@@ -25,8 +25,10 @@ $change-duration: 200ms;
 
   // Four classes, so that it wins over the `:not()` rules of the badge's own styles whatever the
   // order of the stylesheets.
+  // No margin: the padding of the badge spaces the entries, as tall as the rows of the legend of a
+  // `StatusCard`.
   .OverviewWorkloadStatus-legend .OverviewWorkloadStatus-legendContent .LegendBadge {
-    margin-bottom: $margin;
+    margin: 0;
     background: transparent;
     white-space: normal;
     cursor: default;
@@ -41,7 +43,6 @@ $change-duration: 200ms;
 
 // A row of one track that is as tall as its content when open and has no height when collapsed.
 // `visibility` hides the content once it has closed, and shows it as soon as it starts to open.
-// The space below the badge is its margin, inside the content, so that it closes with it.
 .OverviewWorkloadStatus-legendEntry {
   display: grid;
   grid-template-rows: 1fr;
@@ -57,7 +58,11 @@ $change-duration: 200ms;
   }
 }
 
+// A flex container, as the legend of a `PieChart` is: the badge is an inline block, and in a block it
+// would add the height of a line of text to the entry.
 .OverviewWorkloadStatus-legendContent {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
