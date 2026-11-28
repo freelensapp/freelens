@@ -68,9 +68,17 @@ export class PageParam<Value = any> {
 
   @action
   set(value: Value, { mergeGlobals = true, replaceHistory = false } = {}): void {
-    const search = this.toString({ mergeGlobals, value });
+    const { history } = this.dependencies;
+    // The history takes an empty parameter out of the address with an entry of its own, so it is left out here.
+    const search = history.searchParams.normalize(this.toString({ mergeGlobals, value }));
 
-    this.dependencies.history.merge({ search }, replaceHistory);
+    // A value that the address already holds would add an entry that Back goes through with nothing changing. The
+    // address is read where `get()` reads it, so that a value read a step before a change is not written back.
+    if (search === history.searchParams.toString()) {
+      return;
+    }
+
+    history.merge({ search }, replaceHistory);
   }
 
   /**
