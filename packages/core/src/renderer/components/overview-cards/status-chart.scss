@@ -73,8 +73,13 @@ $change-duration: 200ms;
     opacity $change-duration,
     visibility $change-duration;
 
+  // A collapsed entry takes no part in the width of the legend, which follows its widest entry and
+  // is centered under the ring: the hidden empty text, or a closed status with a longer name, would
+  // push the open entries to the left of the ring. It still fills the width of the legend.
   &[data-collapsed] {
     grid-template-rows: 0fr;
+    width: 0;
+    min-width: 100%;
     opacity: 0;
     visibility: hidden;
   }
