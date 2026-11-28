@@ -48,6 +48,21 @@ class NonInjectedCustomResourceColumnOfExtension extends React.Component<
     return { failed: true };
   }
 
+  // A component that threw gets another try with the next version of the object. The boundary is not
+  // keyed by the version instead: a watch gives a new version for every change of the object, its
+  // status included, and remounting would cost a component that renders its state and its effects.
+  componentDidUpdate(prevProps: CustomResourceColumnOfExtensionProps & Dependencies) {
+    const { object } = this.props;
+
+    if (
+      this.state.failed &&
+      (prevProps.object.getId() !== object.getId() ||
+        prevProps.object.getResourceVersion() !== object.getResourceVersion())
+    ) {
+      this.setState({ failed: false });
+    }
+  }
+
   componentDidCatch(error: Error) {
     const { logger, extensionName, object, column } = this.props;
 
@@ -68,7 +83,7 @@ class NonInjectedCustomResourceColumnOfExtension extends React.Component<
   }
 }
 
-const InjectedCustomResourceColumnOfExtension = withInjectables<Dependencies, CustomResourceColumnOfExtensionProps>(
+export const CustomResourceColumnOfExtension = withInjectables<Dependencies, CustomResourceColumnOfExtensionProps>(
   NonInjectedCustomResourceColumnOfExtension,
   {
     getProps: (di, props) => ({
@@ -76,15 +91,4 @@ const InjectedCustomResourceColumnOfExtension = withInjectables<Dependencies, Cu
       logger: di.inject(loggerInjectionToken),
     }),
   },
-);
-
-/**
- * Keyed by the object and its version, so that a component that threw tries
- * again when the object changes.
- */
-export const CustomResourceColumnOfExtension = (props: CustomResourceColumnOfExtensionProps) => (
-  <InjectedCustomResourceColumnOfExtension
-    key={`${props.object.getId()}/${props.object.getResourceVersion()}`}
-    {...props}
-  />
 );

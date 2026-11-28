@@ -6,6 +6,7 @@
 import { CustomResourceDefinition, KubeObject } from "@freelensapp/kube-object";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { noop } from "es-toolkit";
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { renderFor } from "../../test-utils/renderFor";
@@ -70,6 +71,21 @@ const getFluxInstance = (apiVersion: string) =>
       lastAppliedRevision: "v2.4.0@sha256:0123456789abcdef",
       phase: "Running",
     },
+  } as never);
+
+// The object as a watch gives it after a change: another version, with the Ready condition given.
+const getFluxInstanceVersion = (resourceVersion: string, ready: string) =>
+  new KubeObject({
+    apiVersion: `${group}/v1`,
+    kind: "FluxInstance",
+    metadata: {
+      name: "flux",
+      namespace: "flux-system",
+      resourceVersion,
+      selfLink: `/apis/${group}/v1/namespaces/flux-system/fluxinstances/flux`,
+      uid: "flux-uid",
+    },
+    status: { conditions: [{ type: "Ready", status: ready, message: "Reconciliation finished" }] },
   } as never);
 
 const ReadyBadge = ({ value, column }: CustomResourceColumnProps) => (
@@ -216,5 +232,45 @@ describe("<CustomResourceDetails /> with the columns of extensions", () => {
     const result = render(<CustomResourceDetails crd={crd} object={getFluxInstance(`${group}/v2`)} />);
 
     expect(Object.keys(getColumnValues(result.container))).toEqual(["Ready", "Status", "Revision"]);
+  });
+
+  describe("given the object gets a new version", () => {
+    it("keeps the extension's component mounted, so that it keeps its state and its effects", () => {
+      const mounted = vi.fn();
+      const Counting = ({ value }: CustomResourceColumnProps) => {
+        useEffect(() => mounted(), []);
+
+        return <span>{`Ready: ${String(value)}`}</span>;
+      };
+
+      registerColumns(`${group}/v1`, { Ready: { Render: Counting } });
+
+      const result = render(<CustomResourceDetails crd={crd} object={getFluxInstanceVersion("1", "False")} />);
+
+      result.rerender(<CustomResourceDetails crd={crd} object={getFluxInstanceVersion("2", "True")} />);
+
+      expect(getColumnValues(result.container).Ready).toBe("Ready: True");
+      expect(mounted).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives a component that threw another try with the next version", () => {
+      const ThrowingUntilReady = ({ value }: CustomResourceColumnProps) => {
+        if (value !== "True") {
+          throw new Error("not ready");
+        }
+
+        return <span>Ready badge</span>;
+      };
+
+      registerColumns(`${group}/v1`, { Ready: { Render: ThrowingUntilReady } });
+
+      const result = render(<CustomResourceDetails crd={crd} object={getFluxInstanceVersion("1", "False")} />);
+
+      expect(getColumnValues(result.container).Ready).toBe("False");
+
+      result.rerender(<CustomResourceDetails crd={crd} object={getFluxInstanceVersion("2", "True")} />);
+
+      expect(getColumnValues(result.container).Ready).toBe("Ready badge");
+    });
   });
 });
