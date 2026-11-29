@@ -80,6 +80,7 @@ export type PreferenceDescriptors = {
   readonly editorConfiguration: PreferenceDescription<Partial<EditorConfiguration>, EditorConfiguration>;
   readonly terminalConfig: PreferenceDescription<Partial<TerminalConfig>, TerminalConfig>;
   readonly extensionRegistryUrl: PreferenceDescription<StoredExtensionRegistry, ExtensionRegistry>;
+  readonly marketplaceIndexUrl: PreferenceDescription<string | undefined>;
   readonly clusterPageMenuOrder: PreferenceDescription<ClusterPageMenuOrder | undefined>;
 };
 
@@ -274,6 +275,10 @@ const userPreferenceDescriptorsInjectable = getInjectable({
               }
             : val,
         toStore: (val) => (val.location === defaultExtensionRegistryUrlLocation ? undefined : val),
+      }),
+      marketplaceIndexUrl: getPreferenceDescriptor<string | undefined>({
+        fromStore: (val) => val || undefined,
+        toStore: (val) => val || undefined,
       }),
       clusterPageMenuOrder: getPreferenceDescriptor<ClusterPageMenuOrder | undefined>({
         fromStore: (val) => val,

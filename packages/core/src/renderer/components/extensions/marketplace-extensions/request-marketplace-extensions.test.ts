@@ -3,8 +3,11 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { describe, expect, it } from "vitest";
+import { runInAction } from "mobx";
+import { describe, expect, it, vi } from "vitest";
 import extensionApiVersionInjectable from "../../../../common/vars/extension-api-version.injectable";
+import { defaultMarketplaceIndexUrl } from "../../../../features/user-preferences/common/preferences-helpers";
+import userPreferencesStateInjectable from "../../../../features/user-preferences/common/state.injectable";
 import downloadJsonViaChannelInjectable from "../../../fetch/download-json-via-channel-copy.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import marketplaceDownloadErrorInjectable from "./marketplace-download-error.injectable";
@@ -23,6 +26,7 @@ const setUp = (downloadJson: () => Promise<unknown>) => {
   return {
     request: di.inject(requestMarketplaceExtensionsInjectable),
     downloadError: di.inject(marketplaceDownloadErrorInjectable),
+    preferences: di.inject(userPreferencesStateInjectable),
   };
 };
 
@@ -112,5 +116,50 @@ describe("request-marketplace-extensions", () => {
     }));
 
     expect(extensions).toEqual([]);
+  });
+
+  it("downloads the default index when no other is set", async () => {
+    const downloadJson = vi.fn(async () => ({ callWasSuccessful: true, response: list }));
+    const { request } = setUp(downloadJson);
+
+    await request();
+
+    expect(downloadJson).toHaveBeenCalledWith(defaultMarketplaceIndexUrl, expect.anything());
+  });
+
+  it("downloads the index of the preference, and resolves the icons against it", async () => {
+    const downloadJson = vi.fn(async () => ({
+      callWasSuccessful: true,
+      response: {
+        ...list,
+        items: [{ ...list.items[0], spec: { ...list.items[0].spec, icon: "icon.png" } }],
+      },
+    }));
+    const { request, preferences } = setUp(downloadJson);
+
+    runInAction(() => (preferences.marketplaceIndexUrl = "https://mirror.example.com/marketplace/extensions.json"));
+
+    const extensions = await request();
+
+    expect(downloadJson).toHaveBeenCalledWith(
+      "https://mirror.example.com/marketplace/extensions.json",
+      expect.anything(),
+    );
+    expect(extensions[0].iconUrl).toBe("https://mirror.example.com/marketplace/extensions/fluxcd/icon.png");
+  });
+
+  it("does not keep the list of another index when the download of a new one fails", async () => {
+    const responses = [
+      { callWasSuccessful: true, response: list },
+      { callWasSuccessful: false, error: "Not Found" },
+    ];
+    const { request, preferences, downloadError } = setUp(async () => responses.shift());
+
+    expect(await request()).toHaveLength(1);
+
+    runInAction(() => (preferences.marketplaceIndexUrl = "https://mirror.example.com/extensions.json"));
+
+    expect(await request()).toEqual([]);
+    expect(downloadError.get()).toBe("Not Found");
   });
 });

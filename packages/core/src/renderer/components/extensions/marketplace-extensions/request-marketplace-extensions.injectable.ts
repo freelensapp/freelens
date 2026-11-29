@@ -8,14 +8,13 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import { runInAction } from "mobx";
 import extensionApiVersionInjectable from "../../../../common/vars/extension-api-version.injectable";
+import { defaultMarketplaceIndexUrl } from "../../../../features/user-preferences/common/preferences-helpers";
+import userPreferencesStateInjectable from "../../../../features/user-preferences/common/state.injectable";
 import downloadJsonViaChannelInjectable from "../../../fetch/download-json-via-channel-copy.injectable";
 import marketplaceDownloadErrorInjectable from "./marketplace-download-error.injectable";
 import { parseMarketplaceExtensionList } from "./parse-marketplace-extension-list";
 
 import type { MarketplaceExtension } from "./marketplace-extensions.injectable";
-
-const marketplaceExtensionListUrl =
-  "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/v1/extensions.json";
 
 const requestMarketplaceExtensionsInjectable = getInjectable({
   id: "request-marketplace-extensions",
@@ -25,8 +24,11 @@ const requestMarketplaceExtensionsInjectable = getInjectable({
     const freelensVersion = di.inject(extensionApiVersionInjectable);
     const logger = di.inject(loggerInjectionToken);
     const downloadError = di.inject(marketplaceDownloadErrorInjectable);
-    // A refresh that fails keeps the list of the last download that succeeded.
+    const preferences = di.inject(userPreferencesStateInjectable);
+    // A refresh that fails keeps the list of the last download that succeeded,
+    // as long as it came from the same index.
     let lastList: MarketplaceExtension[] = [];
+    let lastListUrl: string | undefined;
 
     const fail = (message: string) => {
       logger.warn(`Failed to download the marketplace: ${message}`);
@@ -36,9 +38,24 @@ const requestMarketplaceExtensionsInjectable = getInjectable({
     };
 
     return async (): Promise<MarketplaceExtension[]> => {
-      const result = await downloadJson(marketplaceExtensionListUrl, {
+      // Read before the first `await`, so that the `asyncComputed` around this
+      // observes the preference and downloads again when it changes.
+      const listUrl = preferences.marketplaceIndexUrl || defaultMarketplaceIndexUrl;
+
+      if (listUrl !== lastListUrl) {
+        lastList = [];
+        lastListUrl = listUrl;
+      }
+
+      const result = await downloadJson(listUrl, {
         timeout: 10_000,
       });
+
+      // The preference changed while this download ran; the request for the
+      // new index owns the list and the error now.
+      if (listUrl !== lastListUrl) {
+        return [];
+      }
 
       if (!result.callWasSuccessful) {
         return fail(String(result.error));
@@ -47,7 +64,7 @@ const requestMarketplaceExtensionsInjectable = getInjectable({
       try {
         lastList = parseMarketplaceExtensionList(result.response, {
           freelensVersion,
-          listUrl: marketplaceExtensionListUrl,
+          listUrl,
         });
       } catch (error) {
         return fail(error instanceof Error ? error.message : String(error));
