@@ -311,4 +311,58 @@ describe("ExtensionCard", () => {
     expect(within(shown).queryByTestId("extension-homepage")).not.toBeInTheDocument();
     expect(within(shown).queryByTestId("extension-repository")).not.toBeInTheDocument();
   });
+
+  describe("the button that enables or disables an extension", () => {
+    it("is not there for an extension that is not installed", () => {
+      renderCard({ entry });
+
+      expect(screen.queryByTestId("extension-toggle-button")).not.toBeInTheDocument();
+    });
+
+    it("disables an enabled extension, below the button that uninstalls or updates it", () => {
+      const onDisable = vi.fn();
+
+      renderCard({ entry, installed: installed(), onDisable });
+
+      const toggle = screen.getByTestId("extension-toggle-button");
+
+      expect(toggle).toHaveTextContent("Disable");
+      expect(toggle).not.toHaveClass("primary");
+      expect(screen.getByRole("button", { name: /^(Uninstall|Update)$/ }).compareDocumentPosition(toggle)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+
+      fireEvent.click(toggle);
+
+      expect(onDisable).toHaveBeenCalledTimes(1);
+      expect(isExpanded()).toBe(false);
+    });
+
+    it("enables a disabled extension, drawn like the button that installs one", () => {
+      const onEnable = vi.fn();
+
+      renderCard({ installed: { ...installed(), isEnabled: false }, onEnable });
+
+      const toggle = screen.getByTestId("extension-toggle-button");
+
+      expect(toggle).toHaveTextContent("Enable");
+      expect(toggle).toHaveClass("primary");
+
+      fireEvent.click(toggle);
+
+      expect(onEnable).toHaveBeenCalledTimes(1);
+    });
+
+    it("cannot enable an extension that is not compatible with this Freelens", () => {
+      renderCard({ installed: { ...installed(), isEnabled: false, isCompatible: false } });
+
+      expect(screen.getByTestId("extension-toggle-button")).toBeDisabled();
+    });
+
+    it("waits while the extension is uninstalled", () => {
+      renderCard({ installed: installed(), isUninstalling: true });
+
+      expect(screen.getByTestId("extension-toggle-button")).toBeDisabled();
+    });
+  });
 });

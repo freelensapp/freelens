@@ -101,11 +101,14 @@ $change-duration: 200ms;
   align-self: stretch;
 }
 
+// One above the other: side by side, the buttons take the width of the metadata.
 .ctaArea {
   flex: 1 1 auto;
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: $margin;
 }
 
 // Drawn like the failing badge of a status card: an extension that runs is tinted with the ok

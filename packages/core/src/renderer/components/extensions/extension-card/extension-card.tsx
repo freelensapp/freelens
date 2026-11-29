@@ -16,6 +16,7 @@ import { ExtensionIcon } from "./extension-icon/extension-icon";
 import { ExtensionPackageTitle } from "./extension-package-title/extension-package-title";
 import { ExtensionProvenance } from "./extension-provenance/extension-provenance";
 import { ExtensionStatusBadge } from "./extension-status-badge/extension-status-badge";
+import { ExtensionToggleButton } from "./extension-toggle-button/extension-toggle-button";
 import { ExtensionVersionPill } from "./extension-version-pill/extension-version-pill";
 import { useExtensionCard } from "./use-extension-card.hook";
 
@@ -177,6 +178,15 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
           </div>
           <div className={styles.ctaArea}>
             <ExtensionActionButton state={ctaState} onClick={ctaHandler} />
+            {installed && (
+              <ExtensionToggleButton
+                isEnabled={installed.isEnabled}
+                isCompatible={installed.isCompatible}
+                isBusy={isInstalling || isUpdating || isUninstalling}
+                onEnable={props.onEnable}
+                onDisable={props.onDisable}
+              />
+            )}
           </div>
         </div>
       </div>

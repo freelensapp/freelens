@@ -426,8 +426,8 @@ describe("Extensions", () => {
 
       await openMenuOfInstalledCard();
 
-      expect(await screen.findByText("Disable")).toHaveAttribute("aria-disabled", "false");
-      expect(await screen.findByText("Uninstall")).toHaveAttribute("aria-disabled", "false");
+      expect(await screen.findByText("Disable", { selector: ".title" })).toHaveAttribute("aria-disabled", "false");
+      expect(await screen.findByText("Uninstall", { selector: ".title" })).toHaveAttribute("aria-disabled", "false");
     });
 
     it("offers Enable in the menu of a disabled extension", async () => {
@@ -436,7 +436,7 @@ describe("Extensions", () => {
 
       await openMenuOfInstalledCard();
 
-      expect(await screen.findByText("Enable")).toHaveAttribute("aria-disabled", "false");
+      expect(await screen.findByText("Enable", { selector: ".title" })).toHaveAttribute("aria-disabled", "false");
     });
 
     it("does not offer Enable for an incompatible extension", async () => {
@@ -445,8 +445,8 @@ describe("Extensions", () => {
 
       await openMenuOfInstalledCard();
 
-      expect(await screen.findByText("Uninstall")).toBeInTheDocument();
-      expect(screen.queryByText("Enable")).not.toBeInTheDocument();
+      expect(await screen.findByText("Uninstall", { selector: ".title" })).toBeInTheDocument();
+      expect(screen.queryByText("Enable", { selector: ".title" })).not.toBeInTheDocument();
     });
 
     it("shows Disabled, not Failed to load, once a failed extension is disabled", async () => {
