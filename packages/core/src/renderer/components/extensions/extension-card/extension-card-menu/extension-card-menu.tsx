@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { Icon } from "@freelensapp/icon";
 import React from "react";
 import { MenuActions, MenuItem } from "../../../menu";
