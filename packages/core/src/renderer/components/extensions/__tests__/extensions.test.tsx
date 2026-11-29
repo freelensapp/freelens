@@ -210,7 +210,7 @@ describe("Extensions", () => {
       </>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Marketplace" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Marketplace" }));
 
     const card = await screen.findByTestId("marketplace-extension-card");
 
@@ -237,7 +237,7 @@ describe("Extensions", () => {
       </>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Marketplace" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Marketplace" }));
 
     const card = await screen.findByTestId("marketplace-extension-card");
 
@@ -256,7 +256,7 @@ describe("Extensions", () => {
 
     render(<Extensions />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Marketplace" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Marketplace" }));
 
     const shown = await screen.findByTestId("marketplace-download-error");
 
@@ -272,7 +272,7 @@ describe("Extensions", () => {
 
     render(<Extensions />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Marketplace" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Marketplace" }));
 
     expect(await screen.findByRole("region", { name: "Test" })).toBeInTheDocument();
     expect(screen.getByTestId("marketplace-refresh-error")).toHaveTextContent("could not be refreshed (offline)");
@@ -301,7 +301,7 @@ describe("Extensions", () => {
 
     render(<Extensions />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Marketplace" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Marketplace" }));
 
     const toggleOf = async (name: string) =>
       within(await screen.findByRole("region", { name })).getByTestId("extension-card-toggle");
@@ -328,7 +328,7 @@ describe("Extensions", () => {
     );
     render(<Extensions />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Marketplace" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Marketplace" }));
     act(() => requests[0]([marketplaceMockExtension({ packageName: "first", displayName: "First" })]));
     expect(await screen.findByText("First")).toBeInTheDocument();
 

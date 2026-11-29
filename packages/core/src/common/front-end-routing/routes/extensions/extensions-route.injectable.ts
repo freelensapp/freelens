@@ -8,11 +8,24 @@ import { getInjectable } from "@ogre-tools/injectable";
 import { computed } from "mobx";
 import { frontEndRouteInjectionToken } from "../../front-end-route-injection-token";
 
+import type { Route } from "../../front-end-route-injection-token";
+
+export const extensionsTabs = ["installed", "marketplace"] as const;
+
+export type ExtensionsTab = (typeof extensionsTabs)[number];
+
+export const isExtensionsTab = (value: unknown): value is ExtensionsTab =>
+  extensionsTabs.includes(value as ExtensionsTab);
+
+export interface ExtensionsPathParameters {
+  tab?: ExtensionsTab;
+}
+
 const extensionsRouteInjectable = getInjectable({
   id: "extensions-route",
 
-  instantiate: () => ({
-    path: "/extensions",
+  instantiate: (): Route<ExtensionsPathParameters> => ({
+    path: "/extensions/:tab?",
     clusterFrame: false,
     isEnabled: computed(() => true),
   }),

@@ -564,14 +564,19 @@ exports[`extensions - navigation using application menu > when navigating to ext
               />
               <div
                 class="tabs"
+                role="tablist"
               >
                 <button
+                  aria-selected="true"
                   class="tabButton tabActive"
+                  role="tab"
                 >
                   Installed
                 </button>
                 <button
+                  aria-selected="false"
                   class="tabButton tabInactive"
+                  role="tab"
                 >
                   Marketplace
                 </button>

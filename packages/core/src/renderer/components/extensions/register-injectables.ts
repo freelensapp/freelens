@@ -13,6 +13,7 @@ import confirmUninstallExtensionInjectable from "./confirm-uninstall-extension.i
 import disableExtensionInjectable from "./disable-extension.injectable";
 import enableExtensionInjectable from "./enable-extension.injectable";
 import extensionsRouteComponentInjectable from "./extensions-route-component.injectable";
+import extensionsTabOfRouteInjectable from "./extensions-tab-of-route.injectable";
 import { registerInjectables as registerGetBaseRegistryUrlInjectables } from "./get-base-registry-url/register-injectables";
 import installExtensionFromInputInjectable from "./install-extension-from-input.injectable";
 import installFromSelectFileDialogInjectable from "./install-from-select-file-dialog.injectable";
@@ -52,6 +53,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(extensionsRouteComponentInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(extensionsTabOfRouteInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

@@ -10,17 +10,25 @@
  */
 
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { useState } from "react";
+import { observer } from "mobx-react";
+import { useEffect } from "react";
+import { extensionsTabs } from "../../../common/front-end-routing/routes/extensions/extensions-route.injectable";
+import navigateToExtensionsInjectable from "../../../common/front-end-routing/routes/extensions/navigate-to-extensions.injectable";
 import { Gutter } from "../gutter";
 import { DropFileInput } from "../input";
 import { SettingLayout } from "../layout/setting-layout";
 import styles from "./extensions.module.scss";
+import extensionsTabOfRouteInjectable from "./extensions-tab-of-route.injectable";
 import { ExtensionInstall } from "./install";
 import installOnDropInjectable from "./install-on-drop.injectable";
 import { InstalledExtensions } from "./installed-extensions";
 import { MarketplaceExtensions } from "./marketplace-extensions/marketplace-extensions";
 import { Notice } from "./notice";
 
+import type { IComputedValue } from "mobx";
+
+import type { ExtensionsTab } from "../../../common/front-end-routing/routes/extensions/extensions-route.injectable";
+import type { NavigateToExtensions } from "../../../common/front-end-routing/routes/extensions/navigate-to-extensions.injectable";
 import type { InstallOnDrop } from "./install-on-drop.injectable";
 
 const ExtensionsNotice = () => (
@@ -30,32 +38,36 @@ const ExtensionsNotice = () => (
 );
 
 interface ExtensionTabsProps {
-  activeTab: "installed" | "marketplace";
-  onTabChange: (tab: "installed" | "marketplace") => void;
+  activeTab: ExtensionsTab;
+  onTabChange: (tab: ExtensionsTab) => void;
 }
 
+const extensionsTabTitles: Record<ExtensionsTab, string> = {
+  installed: "Installed",
+  marketplace: "Marketplace",
+};
+
 const ExtensionTabs = ({ activeTab, onTabChange }: ExtensionTabsProps) => (
-  <div className={styles.tabs}>
-    <button
-      onClick={() => onTabChange("installed")}
-      className={`${styles.tabButton} ${activeTab === "installed" ? styles.tabActive : styles.tabInactive}`}
-    >
-      Installed
-    </button>
-    <button
-      onClick={() => onTabChange("marketplace")}
-      className={`${styles.tabButton} ${activeTab === "marketplace" ? styles.tabActive : styles.tabInactive}`}
-    >
-      Marketplace
-    </button>
+  <div className={styles.tabs} role="tablist">
+    {extensionsTabs.map((tab) => (
+      <button
+        key={tab}
+        role="tab"
+        aria-selected={activeTab === tab}
+        onClick={() => onTabChange(tab)}
+        className={`${styles.tabButton} ${activeTab === tab ? styles.tabActive : styles.tabInactive}`}
+      >
+        {extensionsTabTitles[tab]}
+      </button>
+    ))}
   </div>
 );
 
 interface Dependencies {
   installOnDrop: InstallOnDrop;
+  tabOfRoute: IComputedValue<ExtensionsTab | undefined>;
+  navigateToExtensions: NavigateToExtensions;
 }
-
-type ExtensionsTab = "installed" | "marketplace";
 
 const extensionsActiveTabStorageKey = "extensions-active-tab";
 
@@ -65,13 +77,19 @@ const readStoredActiveTab = (): ExtensionsTab => {
   return stored === "marketplace" ? "marketplace" : "installed";
 };
 
-const NonInjectedExtensions = ({ installOnDrop }: Dependencies) => {
-  const [activeTab, setActiveTab] = useState<ExtensionsTab>(readStoredActiveTab);
+const NonInjectedExtensions = observer(({ installOnDrop, tabOfRoute, navigateToExtensions }: Dependencies) => {
+  const routeTab = tabOfRoute.get();
+  const activeTab = routeTab ?? readStoredActiveTab();
 
-  const changeTab = (tab: ExtensionsTab) => {
-    localStorage.setItem(extensionsActiveTabStorageKey, tab);
-    setActiveTab(tab);
-  };
+  // A link to a tab is remembered like a click on it, so that `/extensions`
+  // alone opens the page where it was left.
+  useEffect(() => {
+    if (routeTab) {
+      localStorage.setItem(extensionsActiveTabStorageKey, routeTab);
+    }
+  }, [routeTab]);
+
+  const changeTab = (tab: ExtensionsTab) => navigateToExtensions(tab, { withoutAffectingBackButton: true });
 
   return (
     <DropFileInput onDropFiles={installOnDrop}>
@@ -88,10 +106,12 @@ const NonInjectedExtensions = ({ installOnDrop }: Dependencies) => {
       </SettingLayout>
     </DropFileInput>
   );
-};
+});
 
 export const Extensions = withInjectables<Dependencies>(NonInjectedExtensions, {
   getProps: (di) => ({
     installOnDrop: di.inject(installOnDropInjectable),
+    tabOfRoute: di.inject(extensionsTabOfRouteInjectable),
+    navigateToExtensions: di.inject(navigateToExtensionsInjectable),
   }),
 });
