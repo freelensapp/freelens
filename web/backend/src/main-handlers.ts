@@ -52,6 +52,12 @@ const CLUSTER_STATE_SYNC_CHANNEL = "cluster-state-sync";
 // not an empty list, or the theme list reads `themes` of undefined.
 const INITIAL_IMPORTED_THEMES_CHANNEL = "initial-imported-themes";
 
+// The update check and the system theme, both of which the main process owns.
+// Answered blindly, the update check's empty list reads as a new version and
+// the app shows "Freelens v is available!" on every load.
+const GET_LATEST_VERSION_CHANNEL = "get-latest-version-channel";
+const INITIAL_SYSTEM_THEME_TYPE_CHANNEL = "initial-system-theme-type";
+
 /** Mirrors ClusterState of packages/core/src/common/cluster-types.ts. */
 interface ClusterState {
   online: boolean;
@@ -207,6 +213,12 @@ export function registerMainHandlers(bridge: WsBridge, kube: KubeClients): void 
   });
 
   bridge.onRequest(INITIAL_IMPORTED_THEMES_CHANNEL, () => ({ themes: [], invalidFiles: [] }));
+
+  // `undefined` is "nothing newer than what is running". The web app is served
+  // by this backend, so there is no release for the user to install.
+  bridge.onRequest(GET_LATEST_VERSION_CHANNEL, () => undefined);
+
+  bridge.onRequest(INITIAL_SYSTEM_THEME_TYPE_CHANNEL, () => "dark");
 
   // Whatever has been activated so far; the renderer asks once at frame start.
   bridge.onRequest(INITIAL_CLUSTER_STATES_CHANNEL, () =>
