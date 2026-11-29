@@ -4,7 +4,15 @@ import React from "react";
 import styles from "./extension-action-button.module.scss";
 import { useExtensionActionButton } from "./use-extension-action-button.hook";
 
-export type ExtensionActionState = "install" | "uninstall" | "installing" | "uninstalling" | "update" | "updating";
+export type ExtensionActionState =
+  | "install"
+  | "uninstall"
+  | "installing"
+  | "uninstalling"
+  | "update"
+  | "updating"
+  // Reinstall is offered from the menu only; the button shows it while it runs.
+  | "reinstalling";
 
 export interface ExtensionActionButtonProps {
   state: ExtensionActionState;

@@ -45,7 +45,10 @@ export interface ExtensionCardProps {
   isInstalledAttested?: boolean;
   loadFailures?: ExtensionLoadFailureInProcess[];
   isInstalling?: boolean;
+  /** Whether the marketplace version is being put in place of the installed one, by an update or a reinstall. */
   isUpdating?: boolean;
+  /** With `isUpdating`: the same version is being installed again. */
+  isReinstalling?: boolean;
   isUninstalling?: boolean;
   onInstall: () => void;
   onUpdate: () => void;
@@ -92,6 +95,7 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
     name,
     displayName,
     version,
+    updateVersion,
     description,
     tier,
     authors,
@@ -131,7 +135,7 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
           <div className={styles.headerRow}>
             <ExtensionStatusBadge variant={tier} />
             <ExtensionPackageTitle name={name} displayName={displayName} link={link} />
-            <ExtensionVersionPill version={version} />
+            <ExtensionVersionPill version={version} updateVersion={updateVersion} />
             {provenance && (
               <ExtensionProvenance
                 provenance={provenance}

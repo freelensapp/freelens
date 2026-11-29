@@ -42,6 +42,13 @@ describe("ExtensionActionButton", () => {
     expect(button.querySelector(".Spinner")).toBeInTheDocument();
   });
 
+  it("names a reinstall that runs as Reinstall, with a spinner", () => {
+    render(<ExtensionActionButton state="reinstalling" onClick={() => {}} />);
+    const button = screen.getByRole("button", { name: "Reinstall" });
+    expect(button).toBeDisabled();
+    expect(button.querySelector(".Spinner")).toBeInTheDocument();
+  });
+
   it("invokes onClick when not disabled", () => {
     const onClick = vi.fn();
     render(<ExtensionActionButton state="install" onClick={onClick} />);

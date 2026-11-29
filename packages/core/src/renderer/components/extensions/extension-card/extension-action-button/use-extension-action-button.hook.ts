@@ -27,13 +27,16 @@ const labelFor = (state: ExtensionActionState): string => {
     case "update":
     case "updating":
       return "Update";
+    case "reinstalling":
+      return "Reinstall";
   }
 };
 
 export const useExtensionActionButton = ({ state }: UseExtensionActionButtonArgs): UseExtensionActionButtonResult => {
   const label = labelFor(state);
   const variant = state === "uninstall" || state === "uninstalling" ? "accent" : "primary";
-  const isSpinnerState = state === "installing" || state === "uninstalling" || state === "updating";
+  const isSpinnerState =
+    state === "installing" || state === "uninstalling" || state === "updating" || state === "reinstalling";
 
   return { label, variant, isSpinnerState };
 };

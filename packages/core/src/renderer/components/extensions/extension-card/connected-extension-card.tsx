@@ -21,6 +21,7 @@ import {
   clearMarketplaceInstalling,
   clearMarketplaceUpdating,
   isMarketplaceInstalling,
+  isMarketplaceReinstalling,
   isMarketplaceUpdating,
   markMarketplaceInstalling,
   markMarketplaceUpdating,
@@ -126,8 +127,8 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
   };
 
   // An update and a reinstall both put the version of the marketplace in place of the installed
-  // one; the installer asks which of the two it is, after the download.
-  const onUpdate = () => {
+  // one; the installer asks which of the two it is, after the download. The card only names it.
+  const update = (isReinstall: boolean) => () => {
     if (!entry?.version || !key) return;
 
     const { packageName, version } = entry;
@@ -141,7 +142,7 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
       },
     );
 
-    markMarketplaceUpdating(key);
+    markMarketplaceUpdating(key, isReinstall);
 
     // The new version replaces the old one after the installer is done, so the card stays updating
     // until the new version is in.
@@ -183,10 +184,11 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
       loadFailures={installed?.isEnabled ? getLoadFailures(installed.id) : []}
       isInstalling={key ? isMarketplaceInstalling(key) : false}
       isUpdating={key ? isMarketplaceUpdating(key) : false}
+      isReinstalling={key ? isMarketplaceReinstalling(key) : false}
       isUninstalling={installed ? extensionInstallationStateStore.isExtensionUninstalling(installed.id) : false}
       onInstall={() => void onInstall()}
-      onUpdate={onUpdate}
-      onReinstall={onUpdate}
+      onUpdate={update(false)}
+      onReinstall={update(true)}
       onUninstall={() => installed && void confirmUninstallExtension(installed)}
       onEnable={toggle(true)}
       onDisable={toggle(false)}

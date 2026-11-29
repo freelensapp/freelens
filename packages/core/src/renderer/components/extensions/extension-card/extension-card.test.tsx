@@ -425,6 +425,44 @@ describe("ExtensionCard", () => {
     });
   });
 
+  describe("the version pill", () => {
+    const pill = () => screen.getByTestId("extension-version-pill");
+
+    it("shows the version Update installs next to the installed one", () => {
+      renderCard({ entry, installed: installed({ version: "2.0.0" }) });
+
+      expect(pill()).toHaveTextContent("v2.0.0 → v2.1.0");
+    });
+
+    it("shows the installed version alone when it is the newest", () => {
+      renderCard({ entry, installed: installed({ version: "2.1.0" }) });
+
+      expect(pill()).toHaveTextContent(/^v2\.1\.0$/);
+    });
+
+    it("does not show a newer version that is for another Freelens", () => {
+      const forFreelens3 = { version: "3.0.0", freelens: "^3.0.0", sha256, provenance: false };
+
+      renderCard({ entry: { ...entry, latestVersion: forFreelens3 }, installed: installed({ version: "2.1.0" }) });
+
+      expect(pill()).toHaveTextContent(/^v2\.1\.0$/);
+    });
+  });
+
+  describe("an update or a reinstall that runs", () => {
+    it("is announced as Update while it updates", () => {
+      renderCard({ entry, installed: installed({ version: "2.0.0" }), isUpdating: true });
+
+      expect(screen.getByRole("button", { name: "Update" })).toBeDisabled();
+    });
+
+    it("is announced as Reinstall while it installs the same version again", () => {
+      renderCard({ entry, installed: installed({ version: "2.1.0" }), isUpdating: true, isReinstalling: true });
+
+      expect(screen.getByRole("button", { name: "Reinstall" })).toBeDisabled();
+    });
+  });
+
   describe("an entry whose newest version is for another Freelens", () => {
     const forFreelens3 = { version: "3.0.0", freelens: "^3.0.0", sha256, provenance: false };
 

@@ -141,8 +141,15 @@ interface Cta {
   unavailableReason?: string;
 }
 
-const deriveCta = ({ entry, installed, isInstalling, isUpdating, isUninstalling }: ExtensionCardProps): Cta => {
-  if (isUpdating) return { state: "updating" };
+const deriveCta = ({
+  entry,
+  installed,
+  isInstalling,
+  isUpdating,
+  isReinstalling,
+  isUninstalling,
+}: ExtensionCardProps): Cta => {
+  if (isUpdating) return { state: isReinstalling ? "reinstalling" : "updating" };
 
   if (entry && installed) {
     if (entry.version && verkit.isGreaterThan(entry.version.version, installed.manifest.version)) {
@@ -170,6 +177,7 @@ const deriveCta = ({ entry, installed, isInstalling, isUpdating, isUninstalling 
 
 const deriveCtaHandler = (props: ExtensionCardProps, ctaState: ExtensionActionState): (() => void) => {
   if (ctaState === "update" || ctaState === "updating") return props.onUpdate;
+  if (ctaState === "reinstalling") return props.onReinstall;
 
   return props.installed ? props.onUninstall : props.onInstall;
 };
@@ -187,6 +195,8 @@ export interface UseExtensionCardResult {
    * The installed version, or the one the marketplace offers.
    */
   version: string;
+  /** The version that Update installs, when the marketplace offers a newer one for this Freelens. */
+  updateVersion: string | undefined;
   description: string;
   /**
    * The tier of the marketplace entry; an extension that is not in the
@@ -250,6 +260,10 @@ export const useExtensionCard = (props: ExtensionCardProps): UseExtensionCardRes
     name: entry?.packageName ?? manifest?.name ?? "",
     displayName: entry?.displayName,
     version: manifest?.version ?? offered?.version ?? "",
+    updateVersion:
+      manifest && entry?.version && verkit.isGreaterThan(entry.version.version, manifest.version)
+        ? entry.version.version
+        : undefined,
     // An installed extension that is in the marketplace takes its texts from the entry, any
     // other from its `package.json`.
     description: entry?.summary ?? summaryOf(manifest?.description),

@@ -509,7 +509,7 @@ describe("Extensions", () => {
 
       expect(within(card).getByText("Test")).toBeInTheDocument();
       expect(within(card).getByText("Test marketplace extension")).toBeInTheDocument();
-      expect(within(card).getByText("v1.2.3")).toBeInTheDocument();
+      expect(within(card).getByText("v1.2.3 → v2.0.0")).toBeInTheDocument();
       expect(within(card).getByRole("button", { name: "Update" })).toBeInTheDocument();
     });
 
@@ -523,6 +523,25 @@ describe("Extensions", () => {
       expect(installExtensionFromInput).toHaveBeenCalledWith("test@2.0.0", {
         checksum: { kind: "sha256", value: sha256, provenance: false },
       });
+    });
+
+    it("announces a reinstall that runs as Reinstall rather than Update", async () => {
+      let finish = () => {};
+
+      installExtensionFromInput.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+      render(<Extensions />);
+
+      await openMenuOfInstalledCard();
+      fireEvent.click(await screen.findByText("Reinstall"));
+
+      const card = await findInstalledCard();
+
+      expect(await within(card).findByRole("button", { name: "Reinstall" })).toBeDisabled();
+      expect(within(card).queryByRole("button", { name: "Update" })).not.toBeInTheDocument();
+
+      // The marks of the card live in a module, so the next test must not find this one running.
+      finish();
+      await waitFor(() => expect(within(card).getByRole("button", { name: "Update" })).toBeEnabled());
     });
 
     it("shows an extension installed from outside the marketplace from its manifest", async () => {
