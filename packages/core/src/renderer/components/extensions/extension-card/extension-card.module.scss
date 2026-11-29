@@ -105,7 +105,7 @@ $change-duration: 200ms;
   flex: 1 1 auto;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
 }
 
 // Drawn like the failing badge of a status card: an extension that runs is tinted with the ok
