@@ -234,27 +234,48 @@ Phase 3 (in progress) — **real data in the real UI**:
       content panels). `app.scss` already locks `html, body, #app` to full
       height with `overflow: hidden`, so there is no stray scroll.
 
-- [x] **Resource visibility from real API discovery.** Replaced the
-      `shouldShowResource → true` override with a discovery routine that queries
-      the apiserver's own discovery documents through `/api-kube` (`/api/v1`,
-      `/apis`, and each group's preferred version) and populates the hosted
-      cluster's `resourcesToShow` set with `formatKubeApiResource` keys — the
-      web-app stand-in for the discovery the Electron main runs on cluster
-      activation. The **real** `shouldShowResource` injectable is left
-      untouched, so the sidebar and routes light up only for resource types the
-      cluster actually serves. Verified: the Workloads submenu (Pods,
-      Deployments, Daemon Sets, Stateful Sets, Replica Sets, Jobs, Cron Jobs)
-      and the Nodes / Workloads Overview pages all render with live data.
+- [x] **Resource visibility from real API discovery.** The `shouldShowResource
+      → true` override is gone. Discovery runs where it belongs, in the
+      headless main (`web/backend/src/discovery.ts`): the apiserver's own
+      discovery documents (`/api/v1`, `/apis`, and each group's preferred
+      version) become the cluster's `resourcesToShow` keys. The **real**
+      `shouldShowResource` injectable is left untouched, so the sidebar and
+      routes light up only for resource types the cluster actually serves.
+
+- [x] **The catalog comes from the headless main.** The page no longer feeds
+      the entity registry: the renderer's own `CatalogEntityRegistry.init()`
+      sends `catalog:init` and listens on `catalog:items`, and the backend
+      answers with the kubeconfig's contexts as `KubernetesCluster` entities.
+      The `electron` stub's `ipcRenderer` and `ipcRendererInjectable` are the
+      same WS connection, so that legacy ipc surface works unchanged.
+
+- [x] **Cluster activation is a main-side channel.** `activate-cluster` makes
+      the context current (so `/api-kube` and the UI always mean the same
+      cluster), discovers the served resource types and the namespaces, and
+      pushes a real `ClusterState` on `cluster-state-sync`, which the
+      renderer's own listener applies. `initial-cluster-state-sync` answers
+      what is already activated. The boot entry requests activation before the
+      frame starts, as the Electron cluster view does.
+
+- [x] **One origin, real paths.** The renderer is the app at `/` and owns the
+      URL: the in-memory history of `getDiForUnitTesting` is replaced with the
+      real browser history, so `/pods` opens the Pods page, the sidebar updates
+      the address bar, and a reload or a shared link lands where it says. The
+      backend falls back to `index.html` for unknown paths. Which cluster's
+      frame a page is is a tab-scoped choice (`?cluster=<id>`, kept in session
+      storage — `web/frontend/src/web-frame.ts`), standing in for the Electron
+      app's per-cluster iframe host. The earlier hand-written UI is at
+      `/demo.html`.
 
 Remaining (phase 3):
-- [ ] Grow `main-handlers.ts` toward the real main: a catalog cluster-list
-      handler (replacing the direct `updateItems`), and move cluster activation
-      + the API discovery above behind a WS handler (so the renderer no longer
-      fetches discovery itself).
+- [ ] Grow `main-handlers.ts` further: the channels the bridge still answers
+      blindly (it logs each one the first time) — the freelens-proxy
+      certificate, the enabled-extensions storage version, the system theme
+      type, the latest-version check.
 - [ ] Optionally run Freelens's real main DI container headless in the backend
       so every channel handler exists automatically.
-- [ ] Serve the booted renderer from the backend as the single-origin SPA (so
-      in-frame routing uses real paths rather than `/boot.html`).
+- [ ] Watches: `subscribeStores` does a one-shot `loadAll` rather than the
+      streaming watch, so the pages do not update by themselves.
 - [ ] Evaluate shipping deploy/expose as a Freelens feature/extension
 
 ## Running it
@@ -266,12 +287,17 @@ minikube start -p freelens-web --driver=docker
 # 2. backend API + (in prod) static frontend, on http://127.0.0.1:4300
 cd web/backend && pnpm dev
 
-# Development UI with HMR (proxies /api to the backend), on http://127.0.0.1:4310
+# Development UI with HMR (proxies /api and /ws to the backend), on http://localhost:4310
 cd web/frontend && pnpm dev
 
 # Production single-origin: build the UI, then open http://127.0.0.1:4300
 cd web/frontend && pnpm build   # backend then serves web/frontend/dist
 ```
+
+`/` is the real Freelens UI: the catalog and the welcome screen. `?cluster=<id>`
+(an id is a kubeconfig context name) opens that cluster's frame in the tab and
+the tab keeps it, so `/pods` stays in the cluster; `?cluster=` returns to the
+catalog. `/demo.html` is the hand-written deploy/expose UI.
 
 Proven end-to-end against `freelens-web`:
 
@@ -340,3 +366,11 @@ curl -XPOST $B/api/portforwards    -d '{"namespace":"default","pod":"<pod>","pod
   `ipcRenderer`; a `build-version` round-trip is verified and the whole UI
   renders over it. The headless main grows one handler at a time toward cluster
   activation + API discovery (which unlocks the live resource pages).
+- Phase 3 — **the real main-side channels**. The catalog is synced over
+  `catalog:init` / `catalog:items` instead of being fed from the page, cluster
+  activation and API discovery moved behind `activate-cluster` with the state
+  pushed back on `cluster-state-sync`, and the renderer is served at `/` with
+  the real browser history, so the URL is a real path again. Verified against
+  a minikube cluster, in dev and in the production single-origin build: the
+  catalog lists both kubeconfig contexts, the sidebar carries the 58 discovered
+  resource types, and `/pods` lists the live pod with its status.
