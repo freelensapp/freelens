@@ -4,13 +4,13 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-// Experiment: boot the REAL Freelens renderer in a plain browser and render its
-// real app shell (ReactApplication + its registered children: sidebar, layout,
-// routed pages). This uses the app's own getDiForUnitTesting to fully wire the
-// renderer DI (every injectable + the fake message bridge + fake-fs overrides),
-// which is the closest working full-renderer container, then renders the real
-// root component. It is a feasibility probe for "the real UI in the browser",
-// separate from the working app at index.html.
+// The app entry: boot the REAL Freelens renderer in a plain browser and render
+// its real app shell (ReactApplication + its registered children: sidebar,
+// layout, routed pages). This uses the app's own getDiForUnitTesting to fully
+// wire the renderer DI (every injectable + the fake-fs overrides), which is the
+// closest working full-renderer container, then renders the real root
+// component. Served at / on the backend's origin, so the renderer's own router
+// owns the path; the earlier hand-written UI is kept at /demo.html.
 
 import "./node-globals.ts";
 import "../../../packages/core/src/renderer/components/app.scss";
@@ -25,21 +25,25 @@ import {
   sendMessageToChannelInjectionToken,
 } from "@freelensapp/messaging";
 import { reactApplicationFeature } from "@freelensapp/react-application";
-import { observableHistoryInjectionToken } from "@freelensapp/routing";
+import { createBrowserHistory, historyInjectionToken } from "@freelensapp/routing";
 import { computed, observable, runInAction } from "mobx";
 import appPathsInjectable from "../../../packages/core/src/common/app-paths/app-paths.injectable.ts";
 import { Cluster } from "../../../packages/core/src/common/cluster/cluster.ts";
 import fetchInjectable from "../../../packages/core/src/common/fetch/fetch.injectable.ts";
-import { navigateToUrlInjectionToken } from "../../../packages/core/src/common/front-end-routing/navigate-to-url-injection-token.ts";
 import { apiBaseServerAddressInjectionToken } from "../../../packages/core/src/common/k8s-api/api-base-configs.ts";
 import productNameInjectable from "../../../packages/core/src/common/vars/product-name.injectable.ts";
+import { defaultThemePreference } from "../../../packages/core/src/common/vars.ts";
 import { activateClusterChannel } from "../../../packages/core/src/features/cluster/activation/common/channels.ts";
 import clustersStateInjectable from "../../../packages/core/src/features/cluster/storage/common/state.injectable.ts";
+import initClusterStoreInjectable from "../../../packages/core/src/features/cluster/storage/renderer/init.injectable.ts";
 import loadEnabledExtensionsStorageInjectable from "../../../packages/core/src/features/extensions/enabled/renderer/load-storage.injectable.ts";
 import selectedNamespacesStorageInjectable from "../../../packages/core/src/features/namespace-filtering/renderer/storage.injectable.ts";
-import lensColorThemePreferenceInjectable from "../../../packages/core/src/features/user-preferences/common/lens-color-theme.injectable.ts";
+import themePreferenceInjectable from "../../../packages/core/src/features/user-preferences/common/theme-preference.injectable.ts";
+import bootstrapInjectable from "../../../packages/core/src/renderer/bootstrap.injectable.ts";
 import hostedClusterInjectable from "../../../packages/core/src/renderer/cluster-frame-context/hosted-cluster.injectable.ts";
 import hostedClusterIdInjectable from "../../../packages/core/src/renderer/cluster-frame-context/hosted-cluster-id.injectable.ts";
+import initClusterFrameInjectable from "../../../packages/core/src/renderer/frames/cluster-frame/init-cluster-frame/init-cluster-frame.injectable.ts";
+import initRootFrameInjectable from "../../../packages/core/src/renderer/frames/root-frame/init-root-frame.injectable.ts";
 import { getDiForUnitTesting } from "../../../packages/core/src/renderer/getDiForUnitTesting.tsx";
 import subscribeStoresInjectable from "../../../packages/core/src/renderer/kube-watch-api/subscribe-stores.injectable.ts";
 import { metricsFeature } from "../../../packages/core/src/renderer/library.ts";
@@ -48,6 +52,7 @@ import systemThemeConfigurationInjectable from "../../../packages/core/src/rende
 import ipcRendererInjectable from "../../../packages/core/src/renderer/utils/channel/ipc-renderer.injectable.ts";
 import createStorageInjectable from "../../../packages/core/src/renderer/utils/create-storage/create-storage.injectable.ts";
 import provideInitialValuesForSyncBoxesInjectable from "../../../packages/core/src/renderer/utils/sync-box/provide-initial-values-for-sync-boxes.injectable.ts";
+import { getFrameClusterId } from "./web-frame.ts";
 import { getWsIpcRenderer } from "./ws-ipc.ts";
 
 const di = getDiForUnitTesting();
@@ -74,12 +79,12 @@ di.override(apiBaseServerAddressInjectionToken, () => globalThis.location.origin
 // production renderer, so the kube-object stores reach /api-kube.
 di.override(fetchInjectable, () => (url, init) => globalThis.fetch(url, init as RequestInit) as never);
 
-// Cluster-frame mode: `?cluster=<id>` renders the real cluster view for that
-// cluster. The hosted cluster is normally resolved from the per-cluster iframe's
-// host + the main-synced cluster store; here we construct it directly from the
-// selected context (a Cluster is just a model). storesAndApisCanBeCreated then
-// becomes true and the kube-object stores fetch through /api-kube.
-const selectedCluster = new URLSearchParams(globalThis.location.search).get("cluster");
+// In a cluster frame (see ./web-frame.ts) the real cluster view renders. The
+// hosted cluster is normally resolved from the per-cluster iframe's host + the
+// main-synced cluster store; here we construct it from the frame's context (a
+// Cluster is just a model). storesAndApisCanBeCreated then becomes true and the
+// kube-object stores fetch through /api-kube.
+const selectedCluster = getFrameClusterId();
 
 // One instance: it is the hosted cluster, and it is also the entry of the
 // cluster store that `getClusterById` looks up when the state arrives.
@@ -148,6 +153,15 @@ di.override(
     },
 );
 
+// getDiForUnitTesting global-overrides the history with an in-memory one (a
+// test has no address bar), which leaves the renderer's router unaware of the
+// URL: every load starts at "/" and navigation never shows. Restore the real
+// browser history, as the production renderer has it, so the renderer owns the
+// path — /pods opens the Pods page, the sidebar updates the address bar, and a
+// reload or a shared link lands where it says. Which cluster's frame this is
+// does not ride on the path (see ./web-frame.ts), so navigation cannot lose it.
+di.override(historyInjectionToken, () => createBrowserHistory());
+
 // Sync-box initial values are pushed from main over IPC; without main, skip the
 // pull (the boxes keep their defaults) rather than iterating `undefined`.
 di.override(provideInitialValuesForSyncBoxesInjectable, () => ({ run: async () => {} }));
@@ -156,11 +170,10 @@ di.override(provideInitialValuesForSyncBoxesInjectable, () => ({ run: async () =
 // be a settable observable (an init runnable assigns to it), not a computed.
 di.override(systemThemeConfigurationInjectable, () => observable.box("dark"));
 
-// Use a fixed theme rather than the system theme, which avoids depending on
-// Electron's nativeTheme (the default theme is Lens dark).
-di.override(lensColorThemePreferenceInjectable, () =>
-  computed(() => ({ useSystemTheme: false, lensThemeId: "lens-dark" })),
-);
+// Use a fixed theme variant rather than the system one, which avoids depending
+// on Electron's nativeTheme. The name is the built-in theme, which `findTheme`
+// falls back to anyway while no theme files are loaded.
+di.override(themePreferenceInjectable, () => computed(() => ({ name: defaultThemePreference, variant: "dark" })));
 
 // getDiForUnitTesting no-ops apply-lens-theme (tests do not paint). Restore the
 // real behavior: write every theme color as a `--<name>` CSS custom property on
@@ -174,15 +187,38 @@ di.override(applyLensThemeInjectable, () => (theme) => {
   document.body.classList.toggle("theme-light", theme.type === "light");
 });
 
-// The cluster store is normally the on-disk store synced with main. Put the
-// hosted cluster straight into it, so the real `clusters` and
-// `getClusterById` see it and the cluster-state-sync listener can apply the
-// state the headless main pushes for it.
+// The cluster store is normally a file on disk that main keeps in sync, and
+// loading it replaces whatever the state holds. The web app has exactly the one
+// cluster of this frame, so seed that instead of loading the file — in the same
+// init step, so the cluster-state-sync runnable that runs after it finds the
+// cluster and applies the state the headless main pushes for it.
 if (hostedCluster) {
-  const clustersState = di.inject(clustersStateInjectable);
-
-  runInAction(() => clustersState.set(hostedCluster.id, hostedCluster));
+  di.override(initClusterStoreInjectable, (dic) => ({
+    run: () => {
+      runInAction(() => dic.inject(clustersStateInjectable).set(hostedCluster.id, hostedCluster));
+    },
+  }));
 }
+
+// getDiForUnitTesting no-ops the bootstrap runnable, because it has side
+// effects. It is what initialises the frame, and the root frame's init is
+// where the catalog registry subscribes to "catalog:items" and asks main for
+// the items, so without it the catalog stays empty. Restore it, running the
+// frame initialisers the real bootstrap picks between — but not the Electron
+// extension discovery it runs first, which needs a filesystem.
+di.override(bootstrapInjectable, (dic) => ({
+  run: async () => {
+    const initializeFrame = process.isMainFrame
+      ? dic.inject(initRootFrameInjectable)
+      : dic.inject(initClusterFrameInjectable);
+
+    try {
+      await initializeFrame();
+    } catch (error) {
+      console.error("[freelens-web] frame initialization failed", error);
+    }
+  },
+}));
 
 // subscribeStores normally starts a streaming watch per store; the test
 // container no-ops it. In the web app we do a one-shot load instead (fetch
@@ -207,40 +243,27 @@ di.override(productNameInjectable, () => "Freelens");
 // needed to paint the shell; skip it.
 di.override(loadEnabledExtensionsStorageInjectable, () => ({ run: async () => {} }));
 
-// startApplication runs the init runnables (which fill initializable state like
-// build-version and app-paths) and then renders the real app into #app, exactly
-// like freelens/src/renderer/index.ts. Rendering ReactApplication by hand would
-// skip the init phase and hit uninitialized-state errors.
 const startApplication = di.inject(startApplicationInjectionToken);
 const requestFromChannel = di.inject(requestFromChannelInjectionToken);
 
-void startApplication().then(async () => {
-  if (!selectedCluster) return;
-
-  // What the Electron app's cluster view requests when it opens a cluster
-  // frame. The main process activates the cluster, discovers what its
-  // apiserver serves, and pushes the cluster state back over
-  // "cluster-state-sync"; the renderer's own listener applies it, which fills
-  // `resourcesToShow` for the real `shouldShowResource`. The headless main
-  // (web/backend/src/main-handlers.ts) answers the same channels, so the page
-  // no longer runs discovery itself.
-  try {
-    await requestFromChannel(activateClusterChannel, { clusterId: selectedCluster });
-  } catch (error) {
-    console.error("[freelens-web] cluster activation failed", error);
+void (async () => {
+  if (selectedCluster) {
+    // What the Electron app's cluster view requests before its frame loads:
+    // the main process activates the cluster and discovers what its apiserver
+    // serves. Here the headless main does the same
+    // (web/backend/src/main-handlers.ts) and keeps the resulting ClusterState,
+    // so the frame's own "initial-cluster-state-sync" request already carries
+    // `resourcesToShow` and the router can match /pods on the first paint.
+    try {
+      await requestFromChannel(activateClusterChannel, { clusterId: selectedCluster });
+    } catch (error) {
+      console.error("[freelens-web] cluster activation failed", error);
+    }
   }
-});
 
-// Expose a client-side navigation helper for the cluster frame (used to open
-// resource pages like Pods, which subscribe their kube-object store and fetch
-// through /api-kube).
-(globalThis as unknown as { freelensGo?: (path: string) => void; freelensDi?: unknown }).freelensGo = (path) => {
-  di.inject(navigateToUrlInjectionToken)(path);
-};
-(globalThis as unknown as { freelensHistory?: unknown }).freelensHistory = di.inject(observableHistoryInjectionToken);
-
-// The catalog's clusters are not fed from here: the renderer's own
-// CatalogEntityRegistry.init() sends "catalog:init" over the bridge and the
-// headless main answers with the kubeconfig's contexts as KubernetesCluster
-// entities (web/backend/src/main-handlers.ts), which is the real main->renderer
-// catalog sync rather than a direct updateItems from the page.
+  // startApplication runs the init runnables (which fill initializable state
+  // like build-version and app-paths) and then renders the real app into #app,
+  // exactly like freelens/src/renderer/index.ts. Rendering ReactApplication by
+  // hand would skip the init phase and hit uninitialized-state errors.
+  await startApplication();
+})();

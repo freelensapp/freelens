@@ -11,6 +11,7 @@
 import { Buffer } from "buffer";
 import { vol } from "memfs";
 import process from "process";
+import { getFrameClusterId } from "./web-frame.ts";
 
 // Seed the in-memory fs with base directories so code that touches /tmp or the
 // home directory (via the memfs-backed fs stub) does not ENOENT at load.
@@ -32,10 +33,9 @@ proc.env ??= {};
 proc.env.NODE_ENV ??= "production";
 
 // Electron sets process.isMainFrame; the renderer's bootstrap uses it to choose
-// the root frame (catalog/welcome) vs a per-cluster frame. Freelens uses one
-// iframe per cluster; the web app emulates that with a `?cluster=<id>` query:
-// without it we are the root frame, with it we render that cluster's frame.
-proc.isMainFrame = !new URLSearchParams(globalThis.location?.search ?? "").has("cluster");
+// the root frame (catalog/welcome) vs a per-cluster frame. See ./web-frame.ts
+// for what a frame is in the web app.
+proc.isMainFrame = getFrameClusterId() === undefined;
 
 g.setImmediate ??= (fn: (...a: unknown[]) => void, ...args: unknown[]) => globalThis.setTimeout(fn, 0, ...args);
 g.clearImmediate ??= (id: unknown) => globalThis.clearTimeout(id as number);

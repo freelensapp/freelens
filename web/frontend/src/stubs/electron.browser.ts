@@ -153,6 +153,15 @@ export const session = {
   fromPartition: () => session.defaultSession,
 };
 
+// Main-process credential storage. A browser has no OS keychain, so it reports
+// encryption as unavailable; the store that uses it is main-side anyway.
+export const safeStorage = {
+  isEncryptionAvailable: () => false,
+  encryptString: notAvailable("safeStorage.encryptString"),
+  decryptString: notAvailable("safeStorage.decryptString"),
+  setUsePlainTextEncryption: () => {},
+};
+
 export class Tray {
   on() {
     return this;
@@ -176,6 +185,7 @@ export default {
   nativeTheme,
   powerMonitor,
   protocol,
+  safeStorage,
   session,
   Tray,
 };

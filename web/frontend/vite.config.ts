@@ -169,5 +169,14 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    rollupOptions: {
+      // Two pages: the real renderer at / (its router owns every other path,
+      // which the backend serves by falling back to index.html) and the
+      // hand-written deploy/expose UI at /demo.html.
+      input: {
+        index: fileURLToPath(new URL("./index.html", import.meta.url)),
+        demo: fileURLToPath(new URL("./demo.html", import.meta.url)),
+      },
+    },
   },
 });
