@@ -3,16 +3,10 @@
  * Copyright (c) OpenLens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-/**
- * Copyright (c) Freelens Authors. All rights reserved.
- * Copyright (c) OpenLens Authors. All rights reserved.
- * Licensed under MIT License. See LICENSE in root directory for more information.
- */
 
 import asyncFn from "@async-fn/vitest";
 import { flushPromises } from "@freelensapp/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { anyObject } from "vitest-mock-extended";
 import writeJsonFileInjectable from "../../common/fs/write-json-file.injectable";
 import broadcastMessageInjectable from "../../common/ipc/broadcast-message.injectable";

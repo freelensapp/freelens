@@ -122,12 +122,18 @@ A file continues fork code when its path was present in the fork-import commit
 git ls-tree -r --name-only 0a5798c9 | grep -x <path>
 ```
 
-or when `git log --follow -- <path>` traces it back to a path that was — that
-is, git itself detects the file as a rename, move, or copy of fork-era code:
+or when `git log --follow -- <path>` traces it back to a path that was through
+renames only, that is, the file is a fork-era file moved or renamed since:
 
 ```sh
-git log --follow --format= --name-only -- <path> | sort -u
+git log --follow --format= --name-status -- <path> | grep -E '^[RC][0-9]'
 ```
+
+Every step on the way back has to be an `R` (rename). A `C` (copy) is a new
+file: git reports a copy for a file written after the pattern of another, which
+is the same inspiration as above, and on short files it reports one when little
+more than the header matches. Stylesheets follow the rule as far as their
+history shows it, on a best-effort basis.
 
 Never add the `OpenLens Authors` line to a file that does not already have it
 just because neighbouring files do. Do not touch legal or license text

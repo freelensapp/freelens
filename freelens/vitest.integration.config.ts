@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { defineConfig } from "vitest/config";
 
 // The integration tests drive a packaged Electron app through Playwright, so

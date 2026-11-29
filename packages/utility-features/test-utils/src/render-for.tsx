@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { DiContextProvider } from "@ogre-tools/injectable-react";
 import { render as testingLibraryRender } from "@testing-library/react";
 import React from "react";
