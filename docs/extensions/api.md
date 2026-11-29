@@ -1516,6 +1516,14 @@ than unverified, and is enabled at once, because it is the development loop. A
 checksum proves transfer integrity, not authenticity: a host which can rewrite
 the tarball can rewrite its sidecar.
 
+A version installed from the marketplace is checked against the `sha256` of
+the marketplace list instead, whose Sigstore signature Freelens verifies
+before it reads the list. When the list says that the build provenance of the
+version is attested for the repository of the extension, which the CI of the
+marketplace checked before it signed the list, the install is recorded as
+such, and the Extensions page marks it apart from a build with only a
+checksum.
+
 ## The three dependency categories
 
 The contract has three, not two:

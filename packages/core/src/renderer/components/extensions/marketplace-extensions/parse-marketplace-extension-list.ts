@@ -19,6 +19,11 @@ const entryKind = "MarketplaceExtension";
 
 const dnsLabel = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 const iconFileName = /^[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$/;
+const sha256 = /^[0-9a-f]{64}$/;
+// Where an attestation of provenance is checked: the repository of the entry,
+// and for a `url`, the release asset of a GitHub repository.
+const githubRepository = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const githubReleaseAsset = /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//;
 
 export interface ParseMarketplaceExtensionListOptions {
   /**
@@ -30,6 +35,11 @@ export interface ParseMarketplaceExtensionListOptions {
    * Where the list was downloaded from: icons are resolved against it.
    */
   listUrl: string;
+  /**
+   * Whether the signature of the list verified. `provenance` of an unsigned
+   * list says nothing, as anyone who serves the list could write it.
+   */
+  isSigned: boolean;
 }
 
 const isString = (value: unknown): value is string => typeof value === "string" && value.length > 0;
@@ -64,25 +74,34 @@ const toAuthor = (value: unknown): MarketplaceExtensionAuthor | undefined => {
 
 /**
  * An item that cannot be installed as the list describes it yields
- * `undefined`: one with `url` needs `integrity`, as the schema of the list
- * requires, since a tarball without it would be installed unverified.
+ * `undefined`: one without `sha256` would be installed unverified, and one
+ * whose `url` is not `https:` would be downloaded in the clear.
  */
-const toVersion = (value: unknown): MarketplaceExtensionVersion | undefined => {
+const toVersion = (value: unknown, isProvenanceBelieved: boolean): MarketplaceExtensionVersion | undefined => {
   if (!isObject(value) || !isString(value.version) || !isString(value.freelens)) {
     return undefined;
   }
 
-  if (value.url === undefined && value.integrity === undefined) {
-    return { version: value.version, freelens: value.freelens };
-  }
-
-  const url = httpsUrl(value.url);
-
-  if (!url || !isString(value.integrity)) {
+  if (!isString(value.sha256) || !sha256.test(value.sha256)) {
     return undefined;
   }
 
-  return { version: value.version, freelens: value.freelens, url, integrity: value.integrity };
+  const url = value.url === undefined ? undefined : httpsUrl(value.url);
+
+  if (value.url !== undefined && !url) {
+    return undefined;
+  }
+
+  const provenance =
+    isProvenanceBelieved && value.provenance === true && (url === undefined || githubReleaseAsset.test(url));
+
+  return {
+    version: value.version,
+    freelens: value.freelens,
+    ...(url ? { url } : {}),
+    sha256: value.sha256,
+    provenance,
+  };
 };
 
 const resolveIcon = (name: string, icon: unknown, listUrl: string): string | undefined => {
@@ -99,7 +118,7 @@ const resolveIcon = (name: string, icon: unknown, listUrl: string): string | und
 
 const toMarketplaceExtension = (
   value: unknown,
-  { freelensVersion, listUrl }: ParseMarketplaceExtensionListOptions,
+  { freelensVersion, listUrl, isSigned }: ParseMarketplaceExtensionListOptions,
 ): MarketplaceExtension | undefined => {
   if (!isObject(value) || value.apiVersion !== apiVersion || value.kind !== entryKind) {
     return undefined;
@@ -118,8 +137,9 @@ const toMarketplaceExtension = (
   }
 
   // The list keeps the items newest first, so the first that matches is the newest.
+  const isProvenanceBelieved = isSigned && isString(spec.repository) && githubRepository.test(spec.repository);
   const items = (Array.isArray(versions) ? versions : [])
-    .map(toVersion)
+    .map((item) => toVersion(item, isProvenanceBelieved))
     .filter((item): item is MarketplaceExtensionVersion => item !== undefined);
   const [latestVersion] = items;
 

@@ -122,16 +122,16 @@ describe("installFromUrl", () => {
     );
   });
 
-  it("checks the integrity it was given instead of asking for a sidecar", async () => {
+  it("checks the checksum it was given instead of asking for a sidecar", async () => {
     respond(digest);
 
-    await installFromUrl(url, { integrity: "sha256-abc=" });
+    await installFromUrl(url, { checksum: { kind: "sha256", value: digest, provenance: true } });
 
     expect(downloadBinaryMock).not.toHaveBeenCalledWith(`${url}.sha256`, expect.anything());
     expect(attemptInstallMock).toHaveBeenCalledWith(
       expect.objectContaining({
         source: { kind: "url", url },
-        checksum: { kind: "integrity", value: "sha256-abc=" },
+        checksum: { kind: "sha256", value: digest, provenance: true },
       }),
       expect.any(Function),
     );

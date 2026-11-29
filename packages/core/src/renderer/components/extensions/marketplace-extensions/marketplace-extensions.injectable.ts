@@ -21,14 +21,23 @@ export interface MarketplaceExtensionAuthor {
 
 /**
  * An item of `spec.versions`. Without `url` it is installed from npm as
- * `<package>@<version>`; with it, from that tarball, checked against
- * `integrity`.
+ * `<package>@<version>`; with it, from that tarball. Either way only a
+ * tarball whose SHA-256 is `sha256` is installed.
  */
 export interface MarketplaceExtensionVersion {
   version: string;
   freelens: string;
   url?: string;
-  integrity?: string;
+  /**
+   * The SHA-256 of the tarball, in lowercase hex.
+   */
+  sha256: string;
+  /**
+   * The build provenance of the tarball is attested for `repository` of the
+   * entry, as the CI of the marketplace verified. Only a signed list is
+   * believed.
+   */
+  provenance: boolean;
 }
 
 export interface MarketplaceExtension {

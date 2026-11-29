@@ -38,6 +38,11 @@ export interface ExtensionCardProps {
   installed?: InstalledExtension;
   /** What the installed extension was installed from, when the install recorded it. */
   installedSource?: InstalledExtensionSource;
+  /**
+   * Whether the installed build came with an attested build provenance, from the signed list of
+   * the marketplace.
+   */
+  isInstalledAttested?: boolean;
   loadFailures?: ExtensionLoadFailureInProcess[];
   isInstalling?: boolean;
   isUpdating?: boolean;
@@ -127,8 +132,12 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
             <ExtensionStatusBadge variant={tier} />
             <ExtensionPackageTitle name={name} displayName={displayName} link={link} />
             <ExtensionVersionPill version={version} />
-            {provenance && installed && (
-              <ExtensionProvenance provenance={provenance} absolutePath={installed.absolutePath} />
+            {provenance && (
+              <ExtensionProvenance
+                provenance={provenance}
+                isInstalled={Boolean(installed)}
+                absolutePath={installed?.absolutePath}
+              />
             )}
           </div>
           <div className={styles.metaRow}>

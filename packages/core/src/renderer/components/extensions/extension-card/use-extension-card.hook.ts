@@ -18,15 +18,17 @@ import type { ExtensionActionState } from "./extension-action-button/extension-a
 import type { ExtensionCardProps } from "./extension-card";
 
 /**
- * How the installed build got here. A managed copy is told apart by whether its
- * checksum was verified; a development install has no checksum to verify.
+ * How the installed build got here, or how the offered one would. A managed copy is told apart by
+ * whether its checksum was verified, and whether the signed list of the marketplace attested where
+ * it was built; a development install has no checksum to verify.
  */
-export type ExtensionProvenance = "development" | "verified" | "unverified";
+export type ExtensionProvenance = "development" | "attested" | "verified" | "unverified";
 
-const provenanceOf = ({ isManaged, isVerified }: InstalledExtension): ExtensionProvenance => {
+const provenanceOf = ({ isManaged, isVerified }: InstalledExtension, isAttested: boolean): ExtensionProvenance => {
   if (!isManaged) return "development";
+  if (!isVerified) return "unverified";
 
-  return isVerified ? "verified" : "unverified";
+  return isAttested ? "attested" : "verified";
 };
 
 /**
@@ -220,7 +222,7 @@ export interface UseExtensionCardResult {
 }
 
 export const useExtensionCard = (props: ExtensionCardProps): UseExtensionCardResult => {
-  const { entry, installed, installedSource, loadFailures = [] } = props;
+  const { entry, installed, installedSource, isInstalledAttested = false, loadFailures = [] } = props;
   const manifest = installed?.manifest;
   const { state: ctaState, unavailableReason: ctaUnavailableReason } = deriveCta(props);
   // What the marketplace installs: the newest version for this Freelens, or, when there is none,
@@ -258,7 +260,10 @@ export const useExtensionCard = (props: ExtensionCardProps): UseExtensionCardRes
     link: entry?.homepage ?? entry?.repository,
     status,
     statusDescription: status === "Failed to load" ? describeLoadFailures(loadFailures) : undefined,
-    provenance: installed ? provenanceOf(installed) : undefined,
+    // Every version of the marketplace has a checksum, and one with provenance is attested too.
+    provenance: installed
+      ? provenanceOf(installed, isInstalledAttested)
+      : offered && (offered.provenance ? "attested" : "verified"),
     details: {
       source: installed
         ? installedSource

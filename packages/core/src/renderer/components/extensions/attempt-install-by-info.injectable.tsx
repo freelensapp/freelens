@@ -22,10 +22,18 @@ import { getTarballDownloadUrl } from "./get-tarball-download-url";
 import type { PackageJson } from "@freelensapp/type-fest";
 import type { ExtendableDisposer } from "@freelensapp/utilities";
 
+import type { InstallChecksum } from "../../../features/extensions/installer/common/checksums";
+
 export interface ExtensionInfo {
   name: string;
   version?: string;
   requireConfirmation?: boolean;
+  /**
+   * The checksum of the tarball of this version, given by whoever named it,
+   * such as the marketplace. It takes the place of the integrity the registry
+   * answers with, which a registry or a mirror could rewrite with the tarball.
+   */
+  checksum?: InstallChecksum;
 }
 
 // @ts-ignore
@@ -66,7 +74,7 @@ const attemptInstallByInfoInjectable = getInjectable({
     const logger = di.inject(loggerInjectionToken);
 
     const installByInfo = async (info: ExtensionInfo, baseUrl: string, disposer: ExtendableDisposer): Promise<void> => {
-      const { name, version: versionOrTagName, requireConfirmation = false } = info;
+      const { name, version: versionOrTagName, requireConfirmation = false, checksum } = info;
       const registryUrl = new URL(baseUrl);
       // keep the path of a registry served under a prefix, such as Artifactory's /artifactory/api/npm/<repo>/
       // a scoped name is escaped the way npm does it: @scope%2fname
@@ -226,7 +234,7 @@ const attemptInstallByInfoInjectable = getInjectable({
           // The concrete version, not the tag that was asked for: a later tag
           // move must not change what counts as installed.
           source: { kind: "registry", name, version },
-          checksum: integrity ? { kind: "integrity", value: integrity } : undefined,
+          checksum: checksum ?? (integrity ? { kind: "integrity", value: integrity } : undefined),
         },
         disposer,
       );

@@ -96,9 +96,11 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
     "installed" in props ? props.installed : installedExtensionsByName.get().get(props.entry.packageName);
   const key = entry ? keyOf(entry) : undefined;
 
-  // An item with `url` comes from that tarball, checked against its `integrity`; any other from npm.
-  const install = (packageName: string, { version, url, integrity }: MarketplaceExtensionVersion) =>
-    url ? installExtensionFromInput(url, { integrity }) : installExtensionFromInput(`${packageName}@${version}`);
+  // An item with `url` comes from that tarball, any other from npm; either has to have its `sha256`.
+  const install = (packageName: string, { version, url, sha256, provenance }: MarketplaceExtensionVersion) =>
+    installExtensionFromInput(url ?? `${packageName}@${version}`, {
+      checksum: { kind: "sha256", value: sha256, provenance },
+    });
 
   // Asked as a `freelens://` link to install an extension asks, before anything is downloaded. An
   // update and an uninstall are asked by the installer and by the uninstall themselves.
@@ -174,6 +176,9 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
       entry={entry}
       installed={installed}
       installedSource={installed ? installedExtensionsState.get(installed.manifest.name)?.source : undefined}
+      isInstalledAttested={
+        installed ? installedExtensionsState.get(installed.manifest.name)?.provenance === true : false
+      }
       // A failure is only reported for an extension the user wants to run.
       loadFailures={installed?.isEnabled ? getLoadFailures(installed.id) : []}
       isInstalling={key ? isMarketplaceInstalling(key) : false}

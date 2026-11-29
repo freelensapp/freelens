@@ -1,11 +1,16 @@
-.verified {
+.attested {
   flex-shrink: 0;
   color: var(--colorOk);
 }
 
-.unverified {
+.verified {
   flex-shrink: 0;
   color: var(--colorWarning);
+}
+
+.unverified {
+  flex-shrink: 0;
+  color: var(--colorError);
 }
 
 .development {

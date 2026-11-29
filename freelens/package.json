@@ -93,6 +93,7 @@
     "proper-lockfile": "catalog:",
     "react": "catalog:",
     "selfsigned": "catalog:",
+    "sigstore": "catalog:",
     "tar": "catalog:",
     "tcp-port-used": "catalog:",
     "tempy": "catalog:",

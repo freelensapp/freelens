@@ -18,6 +18,8 @@ import type { DiRender } from "../../test-utils/renderFor";
 import type { MarketplaceExtension } from "../marketplace-extensions/marketplace-extensions.injectable";
 import type { ExtensionCardProps } from "./extension-card";
 
+const sha256 = "a6031c00b344537f1c7a053750e0897a2ffee5a97de7b6e54a5067922b736494";
+
 const entry: MarketplaceExtension = {
   id: "my-extension",
   packageName: "@jane-doe/my-extension",
@@ -25,8 +27,8 @@ const entry: MarketplaceExtension = {
   summary: "Does one thing.",
   description: "Does **one** thing, well.",
   tier: "community",
-  version: { version: "2.1.0", freelens: "^2.1.0" },
-  latestVersion: { version: "2.1.0", freelens: "^2.1.0" },
+  version: { version: "2.1.0", freelens: "^2.1.0", sha256, provenance: false },
+  latestVersion: { version: "2.1.0", freelens: "^2.1.0", sha256, provenance: false },
   homepage: "https://example.com/my-extension",
   repository: "https://github.com/jane-doe/freelens-my-extension",
   authors: [],
@@ -266,7 +268,7 @@ describe("ExtensionCard", () => {
     it("is the URL of the tarball the marketplace installs from it", () => {
       const url = "https://github.com/jane-doe/freelens-my-extension/releases/download/v2.1.0/my-extension.tgz";
 
-      const version = { version: "2.1.0", freelens: "^2.1.0", url, integrity: "sha256-a" };
+      const version = { version: "2.1.0", freelens: "^2.1.0", url, sha256, provenance: false };
 
       renderCard({ entry: { ...entry, version, latestVersion: version } });
 
@@ -369,8 +371,62 @@ describe("ExtensionCard", () => {
     });
   });
 
+  describe("the verified icon", () => {
+    const provenance = () => screen.getByTestId("extension-provenance");
+    const tooltipOf = async (pattern: RegExp) => {
+      fireEvent.mouseEnter(provenance());
+
+      return screen.findByText(pattern);
+    };
+
+    it("is green for an offered version whose provenance is attested", async () => {
+      const version = { ...entry.version!, provenance: true };
+
+      renderCard({ entry: { ...entry, version, latestVersion: version } });
+
+      expect(provenance()).toHaveAttribute("data-provenance", "attested");
+      expect(await tooltipOf(/^Verified with provenance: it is installed only with the checksum/)).toBeInTheDocument();
+    });
+
+    it("is yellow for an offered version with only its checksum", async () => {
+      renderCard({ entry });
+
+      expect(provenance()).toHaveAttribute("data-provenance", "verified");
+      expect(await tooltipOf(/^Verified: it is installed only with the checksum/)).toBeInTheDocument();
+    });
+
+    it("is green for an installed build that came with its provenance", async () => {
+      renderCard({ entry, installed: installed({ version: "2.1.0" }), isInstalledAttested: true });
+
+      expect(provenance()).toHaveAttribute("data-provenance", "attested");
+      expect(
+        await tooltipOf(/^Verified with provenance: its checksum was checked when it was installed/),
+      ).toBeInTheDocument();
+    });
+
+    it("is about the installed build rather than the offered version", () => {
+      const version = { ...entry.version!, provenance: true };
+
+      renderCard({ entry: { ...entry, version, latestVersion: version }, installed: installed({ version: "2.1.0" }) });
+
+      expect(provenance()).toHaveAttribute("data-provenance", "verified");
+    });
+
+    it("is red for an installed build without a checksum, whatever the marketplace says", () => {
+      const version = { ...entry.version!, provenance: true };
+
+      renderCard({
+        entry: { ...entry, version, latestVersion: version },
+        installed: { ...installed({ version: "2.1.0" }), isVerified: false },
+        isInstalledAttested: true,
+      });
+
+      expect(provenance()).toHaveAttribute("data-provenance", "unverified");
+    });
+  });
+
   describe("an entry whose newest version is for another Freelens", () => {
-    const forFreelens3 = { version: "3.0.0", freelens: "^3.0.0" };
+    const forFreelens3 = { version: "3.0.0", freelens: "^3.0.0", sha256, provenance: false };
 
     const hoverReason = async (button: HTMLElement) => {
       fireEvent.mouseEnter(button.parentElement as HTMLElement);

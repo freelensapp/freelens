@@ -15,12 +15,17 @@ import installFromUrlInjectable from "./attempt-install/install-from-url.injecta
 import attemptInstallByInfoInjectable from "./attempt-install-by-info.injectable";
 import { getMessageFromError } from "./get-message-from-error/get-message-from-error";
 
-import type { InstallFromUrlOptions } from "./attempt-install/install-from-url.injectable";
+import type { InstallChecksum } from "../../../features/extensions/installer/common/checksums";
 
-/**
- * `options` apply to an `http(s)` URL only.
- */
-export type InstallExtensionFromInput = (input: string, options?: InstallFromUrlOptions) => Promise<void>;
+export interface InstallExtensionFromInputOptions {
+  /**
+   * The checksum of the tarball, for an `http(s)` URL or a package name. It
+   * takes the place of the one the source publishes.
+   */
+  checksum?: InstallChecksum;
+}
+
+export type InstallExtensionFromInput = (input: string, options?: InstallExtensionFromInputOptions) => Promise<void>;
 
 /**
  * Only `http:` and `https:` are downloads. `InputValidators.isUrl` accepts
@@ -74,7 +79,7 @@ const installExtensionFromInputInjectable = getInjectable({
         if (extNameCaptures) {
           const { name, version } = extNameCaptures;
 
-          return await attemptInstallByInfo({ name, version });
+          return await attemptInstallByInfo({ name, version, checksum: options?.checksum });
         }
 
         throw new Error(`Unknown format of input: ${input}`);

@@ -8,6 +8,9 @@ import { parseMarketplaceExtensionList } from "./parse-marketplace-extension-lis
 
 const listUrl = "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/v1/extensions.json";
 
+const sha256 = "a6031c00b344537f1c7a053750e0897a2ffee5a97de7b6e54a5067922b736494";
+const releaseUrl = "https://github.com/jane-doe/freelens-my-extension/releases/download/v1.0.0/my-extension-1.0.0.tgz";
+
 const entry = (name: string, spec: Record<string, unknown> = {}) => ({
   apiVersion: "freelens.app/v1",
   kind: "MarketplaceExtension",
@@ -17,7 +20,8 @@ const entry = (name: string, spec: Record<string, unknown> = {}) => ({
     summary: "Does one thing.",
     tier: "community",
     package: "@jane-doe/my-extension",
-    versions: [{ version: "1.0.0", freelens: "^2.0.0" }],
+    repository: "https://github.com/jane-doe/freelens-my-extension",
+    versions: [{ version: "1.0.0", freelens: "^2.0.0", sha256 }],
     ...spec,
   },
 });
@@ -28,8 +32,8 @@ const list = (...items: unknown[]) => ({
   items,
 });
 
-const parse = (response: unknown, freelensVersion = "2.1.0") =>
-  parseMarketplaceExtensionList(response, { freelensVersion, listUrl });
+const parse = (response: unknown, freelensVersion = "2.1.0", isSigned = true) =>
+  parseMarketplaceExtensionList(response, { freelensVersion, listUrl, isSigned });
 
 describe("parseMarketplaceExtensionList", () => {
   it("reads every field of an entry", () => {
@@ -54,8 +58,8 @@ describe("parseMarketplaceExtensionList", () => {
       summary: "Does one thing.",
       description: "Markdown for the details.",
       tier: "official",
-      version: { version: "1.0.0", freelens: "^2.0.0" },
-      latestVersion: { version: "1.0.0", freelens: "^2.0.0" },
+      version: { version: "1.0.0", freelens: "^2.0.0", sha256, provenance: false },
+      latestVersion: { version: "1.0.0", freelens: "^2.0.0", sha256, provenance: false },
       homepage: "https://example.com/my-extension",
       repository: "https://github.com/jane-doe/freelens-my-extension",
       license: "MIT",
@@ -73,9 +77,9 @@ describe("parseMarketplaceExtensionList", () => {
 
   it("offers the newest version whose range matches the running Freelens", () => {
     const versions = [
-      { version: "7.0.0", freelens: "^3.0.0" },
-      { version: "6.2.0", freelens: "^2.1.0" },
-      { version: "6.0.0", freelens: "^2.0.0" },
+      { version: "7.0.0", freelens: "^3.0.0", sha256 },
+      { version: "6.2.0", freelens: "^2.1.0", sha256 },
+      { version: "6.0.0", freelens: "^2.0.0", sha256 },
     ];
 
     expect(parse(list(entry("a", { versions })), "2.1.0")[0].version?.version).toBe("6.2.0");
@@ -85,46 +89,73 @@ describe("parseMarketplaceExtensionList", () => {
 
   it("knows the newest version, whichever Freelens it is for", () => {
     const versions = [
-      { version: "7.0.0", freelens: "^3.0.0" },
-      { version: "6.2.0", freelens: "^2.1.0" },
+      { version: "7.0.0", freelens: "^3.0.0", sha256 },
+      { version: "6.2.0", freelens: "^2.1.0", sha256 },
     ];
 
-    expect(parse(list(entry("a", { versions })), "2.1.0")[0].latestVersion).toEqual(versions[0]);
+    expect(parse(list(entry("a", { versions })), "2.1.0")[0].latestVersion).toEqual({
+      ...versions[0],
+      provenance: false,
+    });
   });
 
   it("keeps an entry with no version for the running Freelens, with nothing to install", () => {
-    const [extension] = parse(list(entry("a", { versions: [{ version: "7.0.0", freelens: "^3.0.0" }] })));
+    const [extension] = parse(list(entry("a", { versions: [{ version: "7.0.0", freelens: "^3.0.0", sha256 }] })));
 
     expect(extension.version).toBeUndefined();
-    expect(extension.latestVersion).toEqual({ version: "7.0.0", freelens: "^3.0.0" });
+    expect(extension.latestVersion).toEqual({ version: "7.0.0", freelens: "^3.0.0", sha256, provenance: false });
   });
 
-  it("installs a version with url from the tarball, with its integrity", () => {
-    const item = {
-      version: "1.0.0",
-      freelens: "^2.0.0",
-      url: "https://github.com/jane-doe/freelens-my-extension/releases/download/v1.0.0/my-extension-1.0.0.tgz",
-      integrity: "sha256-s6PpsK6kuWfyw0I43+NigYudCXL+jfsQjlgM5D5xVv4=",
-    };
+  it("installs a version with url from the tarball, with its sha256", () => {
+    const item = { version: "1.0.0", freelens: "^2.0.0", url: releaseUrl, sha256 };
 
-    expect(parse(list(entry("a", { versions: [item] })))[0].version).toEqual(item);
+    expect(parse(list(entry("a", { versions: [item] })))[0].version).toEqual({ ...item, provenance: false });
   });
 
-  it("skips a version with url but no integrity, which would install unverified", () => {
-    const versions = [
-      { version: "1.1.0", freelens: "^2.0.0", url: "https://example.com/my-extension-1.1.0.tgz" },
-      { version: "1.0.0", freelens: "^2.0.0" },
-    ];
+  it.each([
+    ["no sha256", { version: "1.1.0", freelens: "^2.0.0" }],
+    ["a sha256 that is not hex", { version: "1.1.0", freelens: "^2.0.0", sha256: "sha256-abc=" }],
+    ["a sha256 in uppercase", { version: "1.1.0", freelens: "^2.0.0", sha256: sha256.toUpperCase() }],
+    ["a url that is not https", { version: "1.1.0", freelens: "^2.0.0", url: "http://example.com/a.tgz", sha256 }],
+  ])("skips a version with %s, which would install unverified", (_, item) => {
+    const versions = [item, { version: "1.0.0", freelens: "^2.0.0", sha256 }];
 
-    expect(parse(list(entry("a", { versions })))[0].version).toEqual({ version: "1.0.0", freelens: "^2.0.0" });
+    expect(parse(list(entry("a", { versions })))[0].version?.version).toBe("1.0.0");
   });
 
-  it("skips a version whose url is not https", () => {
-    const versions = [
-      { version: "1.0.0", freelens: "^2.0.0", url: "http://example.com/my-extension-1.0.0.tgz", integrity: "sha256-a" },
-    ];
+  describe("provenance", () => {
+    const provenanceOf = (item: Record<string, unknown>, spec: Record<string, unknown> = {}, isSigned = true) =>
+      parse(
+        list(entry("a", { versions: [{ version: "1.0.0", freelens: "^2.0.0", sha256, ...item }], ...spec })),
+        "2.1.0",
+        isSigned,
+      )[0].version?.provenance;
 
-    expect(parse(list(entry("a", { versions })))).toEqual([]);
+    it("is believed of a version from npm in a signed list", () => {
+      expect(provenanceOf({ provenance: true })).toBe(true);
+    });
+
+    it("is believed of a GitHub release in a signed list", () => {
+      expect(provenanceOf({ url: releaseUrl, provenance: true })).toBe(true);
+    });
+
+    it("is not believed of an unsigned list", () => {
+      expect(provenanceOf({ provenance: true }, {}, false)).toBe(false);
+    });
+
+    it("is not believed of a url that is not a GitHub release", () => {
+      expect(provenanceOf({ url: "https://example.com/a.tgz", provenance: true })).toBe(false);
+    });
+
+    it("is not believed without a repository on GitHub", () => {
+      expect(provenanceOf({ provenance: true }, { repository: "https://gitlab.com/jane-doe/my-extension" })).toBe(
+        false,
+      );
+    });
+
+    it("is false when the version does not claim it", () => {
+      expect(provenanceOf({})).toBe(false);
+    });
   });
 
   it.each(["../icon.png", "sub/icon.png", "icon.svg", "..png"])("has no icon for the file name %s", (icon) => {

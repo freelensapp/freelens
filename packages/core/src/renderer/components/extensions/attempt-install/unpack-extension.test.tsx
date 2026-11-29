@@ -95,6 +95,20 @@ describe("unpackExtension", () => {
     expect(notifications()[0].timeout).toBeGreaterThan(0);
   });
 
+  it("records the provenance that came with the checksum", async () => {
+    await unpackExtension(await request({ kind: "sha256", value: "0".repeat(64), provenance: true }));
+
+    expect(activateInstalledBuildMock).toHaveBeenCalledWith(
+      expect.objectContaining({ verified: true, provenance: true }),
+    );
+  });
+
+  it("records no provenance for a checksum that came without it", async () => {
+    await unpackExtension(await request({ kind: "sha256", value: "0".repeat(64) }));
+
+    expect(activateInstalledBuildMock.mock.calls[0][0]).not.toHaveProperty("provenance");
+  });
+
   describe("without a checksum", () => {
     it("records the build as unverified and leaves it disabled", async () => {
       await unpackExtension(await request());

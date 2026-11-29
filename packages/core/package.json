@@ -130,6 +130,7 @@
     "react-window": "catalog:",
     "rfc6902": "catalog:",
     "selfsigned": "catalog:",
+    "sigstore": "catalog:",
     "tar": "catalog:",
     "tcp-port-used": "catalog:",
     "tempy": "catalog:",

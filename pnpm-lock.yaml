@@ -724,6 +724,9 @@ importers:
       selfsigned:
         specifier: 'catalog:'
         version: 5.5.0
+      sigstore:
+        specifier: 'catalog:'
+        version: 5.0.1(supports-color@8.1.1)
       tar:
         specifier: 'catalog:'
         version: 7.5.23
@@ -1187,6 +1190,9 @@ importers:
       selfsigned:
         specifier: 'catalog:'
         version: 5.5.0
+      sigstore:
+        specifier: 'catalog:'
+        version: 5.0.1(supports-color@8.1.1)
       tar:
         specifier: 'catalog:'
         version: 7.5.23

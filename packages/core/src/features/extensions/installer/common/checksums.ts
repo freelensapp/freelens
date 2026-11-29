@@ -83,8 +83,14 @@ export function verifySha256(data: Uint8Array, expected: string): ChecksumMismat
  * carry a `.tgz.sha256` sidecar beside it. Both establish transfer integrity
  * only: a checksum served by the same host as the tarball says nothing about
  * authenticity, since whoever can rewrite one can rewrite the other.
+ *
+ * The signed list of the marketplace gives a `sha256` from elsewhere, and with
+ * `provenance` says that the build provenance of the tarball with that digest
+ * was attested for the repository of the extension, as its CI verified.
  */
-export type InstallChecksum = { kind: "integrity"; value: string } | { kind: "sha256"; value: string };
+export type InstallChecksum =
+  | { kind: "integrity"; value: string }
+  | { kind: "sha256"; value: string; provenance?: boolean };
 
 export function verifyInstallChecksum(data: Uint8Array, checksum: InstallChecksum): ChecksumMismatch | undefined {
   return checksum.kind === "integrity"

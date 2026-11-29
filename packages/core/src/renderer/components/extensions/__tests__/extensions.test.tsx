@@ -37,8 +37,10 @@ import type { DiRender } from "../../test-utils/renderFor";
 import type { InstallExtensionFromInput } from "../install-extension-from-input.injectable";
 import type { MarketplaceExtension } from "../marketplace-extensions/marketplace-extensions.injectable";
 
+const sha256 = "a6031c00b344537f1c7a053750e0897a2ffee5a97de7b6e54a5067922b736494";
+
 const marketplaceMockExtension = (overrides?: Partial<MarketplaceExtension>): MarketplaceExtension => {
-  const version = overrides?.version ?? { version: "2.0.0", freelens: "^2.0.0" };
+  const version = overrides?.version ?? { version: "2.0.0", freelens: "^2.0.0", sha256, provenance: false };
 
   return {
     id: "test",
@@ -192,16 +194,24 @@ describe("Extensions", () => {
   });
 
   it.each([
-    ["from npm as <package>@<version>", { version: "2.0.0", freelens: "^2.0.0" }, ["@jane-doe/my-extension@2.0.0"]],
     [
-      "from its url, with its integrity",
+      "from npm as <package>@<version>, with its sha256",
+      { version: "2.0.0", freelens: "^2.0.0", sha256, provenance: false },
+      ["@jane-doe/my-extension@2.0.0", { checksum: { kind: "sha256", value: sha256, provenance: false } }],
+    ],
+    [
+      "from its url, with its sha256 and provenance",
       {
         version: "2.0.0",
         freelens: "^2.0.0",
-        url: "https://example.com/my-extension-2.0.0.tgz",
-        integrity: "sha256-abc=",
+        url: "https://github.com/jane-doe/my-extension/releases/download/v2.0.0/my-extension-2.0.0.tgz",
+        sha256,
+        provenance: true,
       },
-      ["https://example.com/my-extension-2.0.0.tgz", { integrity: "sha256-abc=" }],
+      [
+        "https://github.com/jane-doe/my-extension/releases/download/v2.0.0/my-extension-2.0.0.tgz",
+        { checksum: { kind: "sha256", value: sha256, provenance: true } },
+      ],
     ],
   ])("installs a marketplace entry %s", async (_, version, expected) => {
     extensionDiscovery.isLoaded = true;
@@ -293,7 +303,11 @@ describe("Extensions", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: "Update" }));
 
-    await waitFor(() => expect(installExtensionFromInput).toHaveBeenCalledWith("test@2.0.0"));
+    await waitFor(() =>
+      expect(installExtensionFromInput).toHaveBeenCalledWith("test@2.0.0", {
+        checksum: { kind: "sha256", value: sha256, provenance: false },
+      }),
+    );
     await waitFor(() => expect(within(card).getByRole("button", { name: "Update" })).toBeEnabled());
   });
 
@@ -506,7 +520,9 @@ describe("Extensions", () => {
       await openMenuOfInstalledCard();
       fireEvent.click(await screen.findByText("Reinstall"));
 
-      expect(installExtensionFromInput).toHaveBeenCalledWith("test@2.0.0");
+      expect(installExtensionFromInput).toHaveBeenCalledWith("test@2.0.0", {
+        checksum: { kind: "sha256", value: sha256, provenance: false },
+      });
     });
 
     it("shows an extension installed from outside the marketplace from its manifest", async () => {

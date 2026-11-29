@@ -317,19 +317,21 @@ repository in a pull request; its `extensions.md` is the source of truth for
 it, in "A manifest", "Versions", "Icon" and "Adding an extension".
 
 Each item of `versions` names one release and how Freelens gets it, and the
-channels can be mixed in one entry:
+channels can be mixed in one entry. Every item has `sha256`, the digest of the
+tarball in hex, which Freelens checks before it unpacks anything. The
+template's `release.yaml` attaches the tarball and its `.tgz.sha256` to the
+GitHub release and publishes the same tarball to npm, so that file holds the
+digest for both channels. It also attests the build provenance on npm and on
+GitHub, which lets the item claim `provenance: true` for `repository`;
+"Versions" shows how to check a claim before making it.
 
-- **npm.** The item has `version` and `freelens`, and Freelens installs
-  `<package>@<version>` from the registry, checked against the `dist.integrity`
-  npm records. The template's `release.yaml` publishes the package on a tag.
-  Renovate of the marketplace bumps the first npm item after each release, as
-  "Updating an extension" describes.
+- **npm.** The item has `version`, `freelens` and `sha256`, and Freelens
+  installs `<package>@<version>` from the registry. Renovate of the marketplace
+  bumps the first npm item after each release, and a workflow there updates its
+  `sha256`, as "Updating an extension" describes.
 - **A GitHub release, or any other `https:` URL of the tarball.** The item adds
-  `url` and `integrity`: the Subresource Integrity of the tarball, such as
-  `sha256-` and the hash in base64, which Freelens checks before it unpacks
-  anything. The template's `release.yaml` attaches the tarball and its
-  `.tgz.sha256` to the GitHub release; "Versions" shows how to turn that hex
-  digest into `integrity`. Such an item is updated by hand.
+  `url`; `provenance: true` needs the URL of a GitHub release. Such an item is
+  updated by hand.
 
 `package` is the `name` of `package.json` and `version` its `version`.
 `freelens` is its `engines.freelens`, or narrower, and admits Freelens 2.0.0 or
