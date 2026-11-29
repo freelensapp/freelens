@@ -31,6 +31,7 @@ import appPathsInjectable from "../../../packages/core/src/common/app-paths/app-
 import { Cluster } from "../../../packages/core/src/common/cluster/cluster.ts";
 import fetchInjectable from "../../../packages/core/src/common/fetch/fetch.injectable.ts";
 import { apiBaseServerAddressInjectionToken } from "../../../packages/core/src/common/k8s-api/api-base-configs.ts";
+import platformInjectable from "../../../packages/core/src/common/vars/platform.injectable.ts";
 import productNameInjectable from "../../../packages/core/src/common/vars/product-name.injectable.ts";
 import { defaultThemePreference } from "../../../packages/core/src/common/vars.ts";
 import { activateClusterChannel } from "../../../packages/core/src/features/cluster/activation/common/channels.ts";
@@ -42,6 +43,7 @@ import themePreferenceInjectable from "../../../packages/core/src/features/user-
 import bootstrapInjectable from "../../../packages/core/src/renderer/bootstrap.injectable.ts";
 import hostedClusterInjectable from "../../../packages/core/src/renderer/cluster-frame-context/hosted-cluster.injectable.ts";
 import hostedClusterIdInjectable from "../../../packages/core/src/renderer/cluster-frame-context/hosted-cluster-id.injectable.ts";
+import windowControlsTopBarItemInjectable from "../../../packages/core/src/renderer/components/layout/top-bar/top-bar-items/window-controls/window-controls-top-bar-item.injectable.ts";
 import initClusterFrameInjectable from "../../../packages/core/src/renderer/frames/cluster-frame/init-cluster-frame/init-cluster-frame.injectable.ts";
 import initRootFrameInjectable from "../../../packages/core/src/renderer/frames/root-frame/init-root-frame.injectable.ts";
 import { getDiForUnitTesting } from "../../../packages/core/src/renderer/getDiForUnitTesting.tsx";
@@ -101,6 +103,34 @@ if (hostedCluster) {
   di.override(hostedClusterIdInjectable, () => selectedCluster);
   di.override(hostedClusterInjectable, () => hostedCluster);
 }
+
+// `platform` reads Node's process.platform, which getDiForUnitTesting pins to
+// "darwin" so tests are platform-independent. Left alone, the web app is a mac
+// everywhere: mac window chrome, mac-only menu items and Cmd shortcuts on a
+// Windows or Linux browser. The platform that matters here is the viewer's, so
+// read it from the browser rather than from whatever the backend runs on.
+const viewerPlatform: "darwin" | "win32" | "linux" = (() => {
+  const agent = globalThis.navigator;
+  const name = `${(agent as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? ""} ${agent?.platform ?? ""} ${agent?.userAgent ?? ""}`;
+
+  if (/mac/i.test(name)) return "darwin";
+  if (/win/i.test(name)) return "win32";
+
+  return "linux";
+})();
+
+di.override(platformInjectable, () => viewerPlatform);
+
+// The top bar offers minimize / maximize / close on Windows and Linux, where
+// the Electron window has no OS title bar of its own. A browser tab has one,
+// and nothing here owns a window to close, so the controls would be dead
+// buttons: the item is the same, shown never.
+di.override(windowControlsTopBarItemInjectable, () => ({
+  id: "window-controls",
+  orderNumber: 900,
+  isShown: computed(() => false),
+  Component: () => null,
+}));
 
 // App paths normally arrive from the main process; provide virtual ones.
 const virtualAppPaths = {
