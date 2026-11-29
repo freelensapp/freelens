@@ -31,6 +31,7 @@ export interface MessageContext {
 
 export class WsBridge {
   private readonly requestHandlers = new Map<string, RequestHandler>();
+  private readonly unhandled = new Set<string>();
   private readonly messageHandlers = new Map<string, Set<MessageHandler>>();
   private readonly clients = new Set<WebSocket>();
 
@@ -89,7 +90,14 @@ export class WsBridge {
       try {
         // Unhandled channels default to an empty list: most startup "request
         // initial X" channels expect an array, and this keeps the renderer from
-        // iterating undefined while handlers are filled in incrementally.
+        // iterating undefined while handlers are filled in incrementally. A
+        // channel that wants another shape fails in the renderer instead, so
+        // name each one here the first time it is asked for.
+        if (!handler && !this.unhandled.has(msg.channel)) {
+          this.unhandled.add(msg.channel);
+          console.warn(`[freelens-web] no main handler for "${msg.channel}", answering []`);
+        }
+
         const result = handler ? await handler(msg.payload) : [];
         ws.send(JSON.stringify({ t: "res", id: msg.id, result }));
       } catch (error) {

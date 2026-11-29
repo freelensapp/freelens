@@ -45,6 +45,13 @@ const DEACTIVATE_CLUSTER_CHANNEL = "deactivate-cluster";
 const INITIAL_CLUSTER_STATES_CHANNEL = "initial-cluster-state-sync";
 const CLUSTER_STATE_SYNC_CHANNEL = "cluster-state-sync";
 
+// The themes of the themes directory, which the main process reads from disk
+// (packages/core/src/features/theme/files/common/channels.ts). There is no
+// themes directory here yet; the built-in themes are bundled in the renderer,
+// so an empty state is the whole answer — and the renderer needs the shape,
+// not an empty list, or the theme list reads `themes` of undefined.
+const INITIAL_IMPORTED_THEMES_CHANNEL = "initial-imported-themes";
+
 /** Mirrors ClusterState of packages/core/src/common/cluster-types.ts. */
 interface ClusterState {
   online: boolean;
@@ -172,7 +179,10 @@ export function registerMainHandlers(bridge: WsBridge, kube: KubeClients): void 
   // The renderer's catalog asks for the items as soon as its registry starts;
   // answer that one renderer, as the Electron main's catalog sync does.
   bridge.onMessage(CATALOG_INIT_CHANNEL, (_payload, ctx) => {
-    ctx.send(CATALOG_ITEMS_CHANNEL, catalogEntities(kube));
+    const entities = catalogEntities(kube);
+
+    console.log(`[freelens-web] catalog requested: ${entities.length} clusters`);
+    ctx.send(CATALOG_ITEMS_CHANNEL, entities);
   });
 
   // Cluster activation, the real channel the renderer's cluster view requests.
@@ -195,6 +205,8 @@ export function registerMainHandlers(bridge: WsBridge, kube: KubeClients): void 
     clusterStates.set(clusterId, disconnectedState);
     bridge.broadcast(CLUSTER_STATE_SYNC_CHANNEL, { clusterId, state: disconnectedState });
   });
+
+  bridge.onRequest(INITIAL_IMPORTED_THEMES_CHANNEL, () => ({ themes: [], invalidFiles: [] }));
 
   // Whatever has been activated so far; the renderer asks once at frame start.
   bridge.onRequest(INITIAL_CLUSTER_STATES_CHANNEL, () =>
