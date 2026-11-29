@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 export { applicationInformationToken } from "./src/application-information-token.no-coverage";
 export { lensBuildEnvironmentInjectionToken } from "./src/environment-token";
 export { applicationFeature } from "./src/feature";

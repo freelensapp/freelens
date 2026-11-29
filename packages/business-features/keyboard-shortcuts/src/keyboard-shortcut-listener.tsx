@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { useEffect } from "react";
 import invokeShortcutInjectable, { InvokeShortcut } from "./invoke-shortcut.injectable";

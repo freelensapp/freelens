@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
 
 /**
  * This script generates explicit DI registration files to replace webpack's auto-registration
