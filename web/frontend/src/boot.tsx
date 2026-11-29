@@ -33,7 +33,8 @@ import fetchInjectable from "../../../packages/core/src/common/fetch/fetch.injec
 import { navigateToUrlInjectionToken } from "../../../packages/core/src/common/front-end-routing/navigate-to-url-injection-token.ts";
 import { apiBaseServerAddressInjectionToken } from "../../../packages/core/src/common/k8s-api/api-base-configs.ts";
 import productNameInjectable from "../../../packages/core/src/common/vars/product-name.injectable.ts";
-import clustersInjectable from "../../../packages/core/src/features/cluster/storage/common/clusters.injectable.ts";
+import { activateClusterChannel } from "../../../packages/core/src/features/cluster/activation/common/channels.ts";
+import clustersStateInjectable from "../../../packages/core/src/features/cluster/storage/common/state.injectable.ts";
 import loadEnabledExtensionsStorageInjectable from "../../../packages/core/src/features/extensions/enabled/renderer/load-storage.injectable.ts";
 import selectedNamespacesStorageInjectable from "../../../packages/core/src/features/namespace-filtering/renderer/storage.injectable.ts";
 import lensColorThemePreferenceInjectable from "../../../packages/core/src/features/user-preferences/common/lens-color-theme.injectable.ts";
@@ -79,26 +80,21 @@ di.override(fetchInjectable, () => (url, init) => globalThis.fetch(url, init as 
 // selected context (a Cluster is just a model). storesAndApisCanBeCreated then
 // becomes true and the kube-object stores fetch through /api-kube.
 const selectedCluster = new URLSearchParams(globalThis.location.search).get("cluster");
-if (selectedCluster) {
-  di.override(hostedClusterIdInjectable, () => selectedCluster);
-  di.override(
-    hostedClusterInjectable,
-    () =>
-      new Cluster({
-        id: selectedCluster,
-        contextName: selectedCluster,
-        kubeConfigPath: "/virtual/kubeconfig",
-        accessibleNamespaces: [],
-      }),
-  );
 
-  // Resource visibility is driven by the cluster's `resourcesToShow` set, which
-  // the Electron main process fills on cluster activation by discovering the
-  // apiserver's served resources and filtering them by RBAC. We reproduce the
-  // discovery below (after startApplication) by querying the apiserver's own
-  // discovery documents through /api-kube and populating `resourcesToShow`, so
-  // the sidebar shows exactly the resource types the cluster actually serves —
-  // the real `shouldShowResource` injectable is left untouched.
+// One instance: it is the hosted cluster, and it is also the entry of the
+// cluster store that `getClusterById` looks up when the state arrives.
+const hostedCluster = selectedCluster
+  ? new Cluster({
+      id: selectedCluster,
+      contextName: selectedCluster,
+      kubeConfigPath: "/virtual/kubeconfig",
+      accessibleNamespaces: [],
+    })
+  : undefined;
+
+if (hostedCluster) {
+  di.override(hostedClusterIdInjectable, () => selectedCluster);
+  di.override(hostedClusterInjectable, () => hostedCluster);
 }
 
 // App paths normally arrive from the main process; provide virtual ones.
@@ -178,9 +174,15 @@ di.override(applyLensThemeInjectable, () => (theme) => {
   document.body.classList.toggle("theme-light", theme.type === "light");
 });
 
-// The cluster list is synced from main; without it, present an empty list so
-// cluster-state broadcasting iterates nothing instead of undefined.
-di.override(clustersInjectable, () => computed(() => []));
+// The cluster store is normally the on-disk store synced with main. Put the
+// hosted cluster straight into it, so the real `clusters` and
+// `getClusterById` see it and the cluster-state-sync listener can apply the
+// state the headless main pushes for it.
+if (hostedCluster) {
+  const clustersState = di.inject(clustersStateInjectable);
+
+  runInAction(() => clustersState.set(hostedCluster.id, hostedCluster));
+}
 
 // subscribeStores normally starts a streaming watch per store; the test
 // container no-ops it. In the web app we do a one-shot load instead (fetch
@@ -210,57 +212,24 @@ di.override(loadEnabledExtensionsStorageInjectable, () => ({ run: async () => {}
 // like freelens/src/renderer/index.ts. Rendering ReactApplication by hand would
 // skip the init phase and hit uninitialized-state errors.
 const startApplication = di.inject(startApplicationInjectionToken);
+const requestFromChannel = di.inject(requestFromChannelInjectionToken);
 
-void startApplication();
+void startApplication().then(async () => {
+  if (!selectedCluster) return;
 
-// Cluster API discovery: populate the hosted cluster's `resourcesToShow` from
-// the apiserver's own discovery documents, the web-app stand-in for the
-// discovery the Electron main runs on cluster activation. Each served resource
-// becomes a `shouldShowResource` key (`<group>/<plural>`, or just `<plural>`
-// for the core group — exactly what `formatKubeApiResource` produces), so the
-// real sidebar and routes light up only for resource types the cluster serves.
-if (selectedCluster) {
-  void (async () => {
-    const base = `${globalThis.location.origin}/api-kube`;
-    const keys = new Set<string>();
-
-    const addResources = (group: string, resources?: { name?: string }[]) => {
-      for (const resource of resources ?? []) {
-        // Skip subresources (e.g. "pods/status"); only top-level kinds have routes.
-        if (!resource.name || resource.name.includes("/")) continue;
-        keys.add(group ? `${group}/${resource.name}` : resource.name);
-      }
-    };
-
-    try {
-      // Core group (group === "") lives at /api/v1; named groups are listed at
-      // /apis, and each group's preferred version holds its resource list.
-      const core = (await fetch(`${base}/api/v1`).then((r) => r.json())) as {
-        resources?: { name?: string }[];
-      };
-      addResources("", core.resources);
-
-      const groups = (await fetch(`${base}/apis`).then((r) => r.json())) as {
-        groups?: { name: string; preferredVersion?: { groupVersion?: string } }[];
-      };
-      await Promise.all(
-        (groups.groups ?? []).map(async (group) => {
-          const groupVersion = group.preferredVersion?.groupVersion;
-          if (!groupVersion) return;
-          const doc = (await fetch(`${base}/apis/${groupVersion}`).then((r) => r.json())) as {
-            resources?: { name?: string }[];
-          };
-          addResources(group.name, doc.resources);
-        }),
-      );
-
-      const cluster = di.inject(hostedClusterInjectable);
-      runInAction(() => cluster?.resourcesToShow.replace([...keys]));
-    } catch (error) {
-      console.error("[freelens-web] cluster API discovery failed", error);
-    }
-  })();
-}
+  // What the Electron app's cluster view requests when it opens a cluster
+  // frame. The main process activates the cluster, discovers what its
+  // apiserver serves, and pushes the cluster state back over
+  // "cluster-state-sync"; the renderer's own listener applies it, which fills
+  // `resourcesToShow` for the real `shouldShowResource`. The headless main
+  // (web/backend/src/main-handlers.ts) answers the same channels, so the page
+  // no longer runs discovery itself.
+  try {
+    await requestFromChannel(activateClusterChannel, { clusterId: selectedCluster });
+  } catch (error) {
+    console.error("[freelens-web] cluster activation failed", error);
+  }
+});
 
 // Expose a client-side navigation helper for the cluster frame (used to open
 // resource pages like Pods, which subscribe their kube-object store and fetch

@@ -4,6 +4,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { discoverKnownResources, formatKubeApiResources, type KubeApiResource } from "./discovery.ts";
+
 import type { KubeClients } from "./kube.ts";
 import type { WsBridge } from "./ws-bridge.ts";
 
@@ -34,6 +36,44 @@ const virtualAppPaths = {
 const CATALOG_INIT_CHANNEL = "catalog:init";
 const CATALOG_ITEMS_CHANNEL = "catalog:items";
 
+// The cluster activation and state-sync channels of the renderer's own
+// features (packages/core/src/features/cluster/{activation,state-sync}/common).
+// The renderer requests activation when it opens a cluster frame and applies
+// whatever state arrives on the sync channel to that cluster.
+const ACTIVATE_CLUSTER_CHANNEL = "activate-cluster";
+const DEACTIVATE_CLUSTER_CHANNEL = "deactivate-cluster";
+const INITIAL_CLUSTER_STATES_CHANNEL = "initial-cluster-state-sync";
+const CLUSTER_STATE_SYNC_CHANNEL = "cluster-state-sync";
+
+/** Mirrors ClusterState of packages/core/src/common/cluster-types.ts. */
+interface ClusterState {
+  online: boolean;
+  disconnected: boolean;
+  accessible: boolean;
+  ready: boolean;
+  isAdmin: boolean;
+  allowedNamespaces: string[];
+  resourcesToShow: string[];
+  knownResources: KubeApiResource[];
+  isGlobalWatchEnabled: boolean;
+}
+
+const disconnectedState: ClusterState = {
+  online: false,
+  disconnected: true,
+  accessible: false,
+  ready: false,
+  isAdmin: false,
+  allowedNamespaces: [],
+  resourcesToShow: [],
+  knownResources: [],
+  isGlobalWatchEnabled: false,
+};
+
+// The state of every cluster this main has activated, which is what the
+// renderer asks for at frame start and gets pushed on every change.
+const clusterStates = new Map<string, ClusterState>();
+
 interface KubernetesClusterEntity {
   apiVersion: string;
   kind: string;
@@ -61,6 +101,64 @@ function catalogEntities(kube: KubeClients): KubernetesClusterEntity[] {
 }
 
 /**
+ * Activate a cluster: make its context current, then read from its apiserver
+ * what the renderer needs to show it — the resource types it serves and the
+ * namespaces it allows. This is the headless equivalent of the Electron main's
+ * cluster activation, and its result is pushed to the renderer as cluster
+ * state, so `shouldShowResource` and the namespace selector work off real data.
+ *
+ * The cluster id is the kubeconfig context name in the web app, and activating
+ * is what makes that context current, so the /api-kube proxy and the UI always
+ * talk about the same cluster.
+ */
+async function activateCluster(bridge: WsBridge, kube: KubeClients, clusterId: string): Promise<void> {
+  const { contexts } = kube.listContexts();
+
+  if (!contexts.some((context) => context.name === clusterId)) {
+    throw new Error(`No kubeconfig context named "${clusterId}"`);
+  }
+
+  kube.useContext(clusterId);
+
+  const knownResources = await discoverKnownResources(kube);
+  let allowedNamespaces: string[] = [];
+
+  try {
+    const namespaces = await kube.core().listNamespace();
+
+    allowedNamespaces = namespaces.items.map((item) => item.metadata?.name).filter((name): name is string => !!name);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+
+    console.warn(`[freelens-web] cannot list namespaces of ${clusterId}: ${message}`);
+  }
+
+  const state: ClusterState = {
+    online: true,
+    disconnected: false,
+    accessible: true,
+    ready: true,
+    // Listing namespaces cluster-wide is what the admin-only parts of the UI
+    // need; treat being able to do it as being an admin of this cluster.
+    isAdmin: allowedNamespaces.length > 0,
+    allowedNamespaces,
+    resourcesToShow: formatKubeApiResources(knownResources),
+    knownResources,
+    isGlobalWatchEnabled: false,
+  };
+
+  clusterStates.set(clusterId, state);
+  bridge.broadcast(CLUSTER_STATE_SYNC_CHANNEL, { clusterId, state });
+  // The connected cluster changed, so the catalog's phases did too.
+  broadcastCatalog(bridge, kube);
+
+  console.log(
+    `[freelens-web] activated ${clusterId}: ${state.resourcesToShow.length} resource types, ` +
+      `${allowedNamespaces.length} namespaces`,
+  );
+}
+
+/**
  * The headless "main" side: the message-channel handlers the renderer requests
  * at startup and at runtime. This begins with the startup channels the inline
  * boot overrides used to cover, and grows toward the real main process's
@@ -76,6 +174,32 @@ export function registerMainHandlers(bridge: WsBridge, kube: KubeClients): void 
   bridge.onMessage(CATALOG_INIT_CHANNEL, (_payload, ctx) => {
     ctx.send(CATALOG_ITEMS_CHANNEL, catalogEntities(kube));
   });
+
+  // Cluster activation, the real channel the renderer's cluster view requests.
+  bridge.onRequest(ACTIVATE_CLUSTER_CHANNEL, async (payload) => {
+    const clusterId = (payload as { clusterId?: string } | undefined)?.clusterId;
+
+    if (!clusterId) {
+      throw new Error(`"${ACTIVATE_CLUSTER_CHANNEL}" needs a clusterId`);
+    }
+
+    await activateCluster(bridge, kube, clusterId);
+  });
+
+  bridge.onRequest(DEACTIVATE_CLUSTER_CHANNEL, (payload) => {
+    const clusterId =
+      typeof payload === "string" ? payload : (payload as { clusterId?: string } | undefined)?.clusterId;
+
+    if (!clusterId) return;
+
+    clusterStates.set(clusterId, disconnectedState);
+    bridge.broadcast(CLUSTER_STATE_SYNC_CHANNEL, { clusterId, state: disconnectedState });
+  });
+
+  // Whatever has been activated so far; the renderer asks once at frame start.
+  bridge.onRequest(INITIAL_CLUSTER_STATES_CHANNEL, () =>
+    [...clusterStates].map(([clusterId, state]) => ({ clusterId, state })),
+  );
 }
 
 /**
