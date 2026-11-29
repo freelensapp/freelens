@@ -42,7 +42,10 @@ import type { ConfirmUninstallExtension } from "../confirm-uninstall-extension.i
 import type { DisableExtension } from "../disable-extension.injectable";
 import type { EnableExtension } from "../enable-extension.injectable";
 import type { InstallExtensionFromInput } from "../install-extension-from-input.injectable";
-import type { MarketplaceExtension } from "../marketplace-extensions/marketplace-extensions.injectable";
+import type {
+  MarketplaceExtension,
+  MarketplaceExtensionVersion,
+} from "../marketplace-extensions/marketplace-extensions.injectable";
 import type { ExtensionCardProps } from "./extension-card";
 
 /**
@@ -67,7 +70,8 @@ interface Dependencies {
   getLoadFailures: (extensionId: LensExtensionId) => ExtensionLoadFailureInProcess[];
 }
 
-const keyOf = ({ packageName, version }: MarketplaceExtension) => `${packageName}@${version.version}`;
+const keyOf = ({ packageName, version, latestVersion }: MarketplaceExtension) =>
+  `${packageName}@${(version ?? latestVersion).version}`;
 
 const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCardProps & Dependencies) => {
   const {
@@ -93,14 +97,15 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
   const key = entry ? keyOf(entry) : undefined;
 
   // An item with `url` comes from that tarball, checked against its `integrity`; any other from npm.
-  const install = ({ packageName, version: { version, url, integrity } }: MarketplaceExtension) =>
+  const install = (packageName: string, { version, url, integrity }: MarketplaceExtensionVersion) =>
     url ? installExtensionFromInput(url, { integrity }) : installExtensionFromInput(`${packageName}@${version}`);
 
   // Asked as a `freelens://` link to install an extension asks, before anything is downloaded. An
   // update and an uninstall are asked by the installer and by the uninstall themselves.
   const onInstall = async () => {
-    if (!entry || !key) return;
+    if (!entry?.version || !key) return;
 
+    const { packageName, version } = entry;
     const proceed = await confirm({
       message: (
         <p>
@@ -115,15 +120,15 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
     if (!proceed) return;
 
     markMarketplaceInstalling(key);
-    void install(entry).finally(() => clearMarketplaceInstalling(key));
+    void install(packageName, version).finally(() => clearMarketplaceInstalling(key));
   };
 
   // An update and a reinstall both put the version of the marketplace in place of the installed
   // one; the installer asks which of the two it is, after the download.
   const onUpdate = () => {
-    if (!entry || !key) return;
+    if (!entry?.version || !key) return;
 
-    const { packageName } = entry;
+    const { packageName, version } = entry;
     // Whether the installer got as far as unpacking. A cancelled confirmation or a failure before
     // it leaves the installed version as it was, and there is nothing to wait for.
     let isUnpacked = false;
@@ -138,12 +143,12 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
 
     // The new version replaces the old one after the installer is done, so the card stays updating
     // until the new version is in.
-    void install(entry)
+    void install(packageName, version)
       .then(() => {
         stopWatching();
 
         return isUnpacked
-          ? when(() => installedExtensionsByName.get().get(packageName)?.manifest.version === entry.version.version, {
+          ? when(() => installedExtensionsByName.get().get(packageName)?.manifest.version === version.version, {
               timeout: 30_000,
             }).catch(() => undefined)
           : undefined;

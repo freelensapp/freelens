@@ -47,9 +47,15 @@ export interface MarketplaceExtension {
   tier: MarketplaceExtensionTier;
   /**
    * The newest item of `spec.versions` whose range matches the running
-   * Freelens.
+   * Freelens, the one that is installed. An entry has none when all its
+   * versions are for other versions of Freelens.
    */
-  version: MarketplaceExtensionVersion;
+  version?: MarketplaceExtensionVersion;
+  /**
+   * The newest item of `spec.versions`, whichever Freelens it is for. It is
+   * `version` itself unless a newer version needs another Freelens.
+   */
+  latestVersion: MarketplaceExtensionVersion;
   homepage?: string;
   repository?: string;
   license?: string;

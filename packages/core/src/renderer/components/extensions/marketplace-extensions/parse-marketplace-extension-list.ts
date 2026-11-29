@@ -118,13 +118,16 @@ const toMarketplaceExtension = (
   }
 
   // The list keeps the items newest first, so the first that matches is the newest.
-  const version = (Array.isArray(versions) ? versions : [])
+  const items = (Array.isArray(versions) ? versions : [])
     .map(toVersion)
-    .find((item) => item && verkit.satisfies(freelensVersion, item.freelens));
+    .filter((item): item is MarketplaceExtensionVersion => item !== undefined);
+  const [latestVersion] = items;
 
-  if (!version) {
+  if (!latestVersion) {
     return undefined;
   }
+
+  const version = items.find((item) => verkit.satisfies(freelensVersion, item.freelens));
 
   const authors = (Array.isArray(spec.authors) ? spec.authors : [])
     .map(toAuthor)
@@ -138,6 +141,7 @@ const toMarketplaceExtension = (
     description: optionalString(spec.description),
     tier,
     version,
+    latestVersion,
     homepage: httpsUrl(spec.homepage),
     repository: httpsUrl(spec.repository),
     license: optionalString(spec.license),
@@ -147,9 +151,9 @@ const toMarketplaceExtension = (
 };
 
 /**
- * The entries of a `MarketplaceExtensionList` that the running Freelens can
- * install, in the order of the list. An entry that is malformed, or has no
- * item for this Freelens, is left out.
+ * The entries of a `MarketplaceExtensionList`, in the order of the list. An
+ * entry that is malformed, or has no item that can be installed, is left out;
+ * one whose items are all for another Freelens stays, without `version`.
  */
 export const parseMarketplaceExtensionList = (
   response: unknown,

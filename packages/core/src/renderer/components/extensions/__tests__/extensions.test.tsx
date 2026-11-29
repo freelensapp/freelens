@@ -37,16 +37,21 @@ import type { DiRender } from "../../test-utils/renderFor";
 import type { InstallExtensionFromInput } from "../install-extension-from-input.injectable";
 import type { MarketplaceExtension } from "../marketplace-extensions/marketplace-extensions.injectable";
 
-const marketplaceMockExtension = (overrides?: Partial<MarketplaceExtension>): MarketplaceExtension => ({
-  id: "test",
-  packageName: "test",
-  displayName: "Test",
-  summary: "Test marketplace extension",
-  tier: "official",
-  version: { version: "2.0.0", freelens: "^2.0.0" },
-  authors: [],
-  ...overrides,
-});
+const marketplaceMockExtension = (overrides?: Partial<MarketplaceExtension>): MarketplaceExtension => {
+  const version = overrides?.version ?? { version: "2.0.0", freelens: "^2.0.0" };
+
+  return {
+    id: "test",
+    packageName: "test",
+    displayName: "Test",
+    summary: "Test marketplace extension",
+    tier: "official",
+    version,
+    latestVersion: version,
+    authors: [],
+    ...overrides,
+  };
+};
 
 describe("Extensions", () => {
   let extensionLoader: ExtensionLoader;

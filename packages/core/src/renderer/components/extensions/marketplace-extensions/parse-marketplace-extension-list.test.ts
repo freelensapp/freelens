@@ -55,6 +55,7 @@ describe("parseMarketplaceExtensionList", () => {
       description: "Markdown for the details.",
       tier: "official",
       version: { version: "1.0.0", freelens: "^2.0.0" },
+      latestVersion: { version: "1.0.0", freelens: "^2.0.0" },
       homepage: "https://example.com/my-extension",
       repository: "https://github.com/jane-doe/freelens-my-extension",
       license: "MIT",
@@ -77,13 +78,25 @@ describe("parseMarketplaceExtensionList", () => {
       { version: "6.0.0", freelens: "^2.0.0" },
     ];
 
-    expect(parse(list(entry("a", { versions })), "2.1.0")[0].version.version).toBe("6.2.0");
-    expect(parse(list(entry("a", { versions })), "2.0.3")[0].version.version).toBe("6.0.0");
-    expect(parse(list(entry("a", { versions })), "3.0.0")[0].version.version).toBe("7.0.0");
+    expect(parse(list(entry("a", { versions })), "2.1.0")[0].version?.version).toBe("6.2.0");
+    expect(parse(list(entry("a", { versions })), "2.0.3")[0].version?.version).toBe("6.0.0");
+    expect(parse(list(entry("a", { versions })), "3.0.0")[0].version?.version).toBe("7.0.0");
   });
 
-  it("leaves out an entry with no version for the running Freelens", () => {
-    expect(parse(list(entry("a", { versions: [{ version: "7.0.0", freelens: "^3.0.0" }] })))).toEqual([]);
+  it("knows the newest version, whichever Freelens it is for", () => {
+    const versions = [
+      { version: "7.0.0", freelens: "^3.0.0" },
+      { version: "6.2.0", freelens: "^2.1.0" },
+    ];
+
+    expect(parse(list(entry("a", { versions })), "2.1.0")[0].latestVersion).toEqual(versions[0]);
+  });
+
+  it("keeps an entry with no version for the running Freelens, with nothing to install", () => {
+    const [extension] = parse(list(entry("a", { versions: [{ version: "7.0.0", freelens: "^3.0.0" }] })));
+
+    expect(extension.version).toBeUndefined();
+    expect(extension.latestVersion).toEqual({ version: "7.0.0", freelens: "^3.0.0" });
   });
 
   it("installs a version with url from the tarball, with its integrity", () => {

@@ -99,6 +99,7 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
     details,
     isDimmed,
     ctaState,
+    ctaUnavailableReason,
     ctaHandler,
     testId,
   } = useExtensionCard(props);
@@ -162,7 +163,8 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
               onDisable={props.onDisable}
               onEnable={props.onEnable}
               onUninstall={props.onUninstall}
-              onReinstall={entry && installed ? props.onReinstall : undefined}
+              canInstall={Boolean(entry?.version)}
+              onReinstall={entry?.version && installed ? props.onReinstall : undefined}
             />
             <button
               type="button"
@@ -177,7 +179,7 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
             </button>
           </div>
           <div className={styles.ctaArea}>
-            <ExtensionActionButton state={ctaState} onClick={ctaHandler} />
+            <ExtensionActionButton state={ctaState} unavailableReason={ctaUnavailableReason} onClick={ctaHandler} />
             {installed && (
               <ExtensionToggleButton
                 isEnabled={installed.isEnabled}

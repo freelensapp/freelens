@@ -12,6 +12,7 @@ import type { ExtensionStatus } from "../extension-status";
 import type {
   MarketplaceExtensionAuthor,
   MarketplaceExtensionTier,
+  MarketplaceExtensionVersion,
 } from "../marketplace-extensions/marketplace-extensions.injectable";
 import type { ExtensionActionState } from "./extension-action-button/extension-action-button";
 import type { ExtensionCardProps } from "./extension-card";
@@ -123,23 +124,46 @@ const fullDescriptionOf = (description: string | undefined): string | undefined 
   return text && text !== summaryOf(text) ? text : undefined;
 };
 
-const deriveCtaState = ({
-  entry,
-  installed,
-  isInstalling,
-  isUpdating,
-  isUninstalling,
-}: ExtensionCardProps): ExtensionActionState => {
-  if (isUpdating) return "updating";
+/**
+ * What a disabled action would have installed, for its tooltip.
+ */
+const availableFor = ({ version, freelens }: MarketplaceExtensionVersion) =>
+  `Version ${version} is available for Freelens ${freelens}`;
 
-  if (entry && installed && verkit.isGreaterThan(entry.version.version, installed.manifest.version)) {
-    return isInstalling ? "updating" : "update";
+interface Cta {
+  state: ExtensionActionState;
+  /**
+   * Set when the action cannot be taken because the version it would install
+   * is for another Freelens.
+   */
+  unavailableReason?: string;
+}
+
+const deriveCta = ({ entry, installed, isInstalling, isUpdating, isUninstalling }: ExtensionCardProps): Cta => {
+  if (isUpdating) return { state: "updating" };
+
+  if (entry && installed) {
+    if (entry.version && verkit.isGreaterThan(entry.version.version, installed.manifest.version)) {
+      return { state: isInstalling ? "updating" : "update" };
+    }
+
+    if (
+      !isInstalling &&
+      !isUninstalling &&
+      verkit.isGreaterThan(entry.latestVersion.version, installed.manifest.version)
+    ) {
+      return { state: "update", unavailableReason: availableFor(entry.latestVersion) };
+    }
   }
 
-  if (isInstalling) return "installing";
-  if (isUninstalling) return "uninstalling";
+  if (isInstalling) return { state: "installing" };
+  if (isUninstalling) return { state: "uninstalling" };
+  if (installed) return { state: "uninstall" };
 
-  return installed ? "uninstall" : "install";
+  return {
+    state: "install",
+    unavailableReason: entry?.version ? undefined : entry && availableFor(entry.latestVersion),
+  };
 };
 
 const deriveCtaHandler = (props: ExtensionCardProps, ctaState: ExtensionActionState): (() => void) => {
@@ -186,6 +210,11 @@ export interface UseExtensionCardResult {
   isDimmed: boolean;
   details: ExtensionCardDetails;
   ctaState: ExtensionActionState;
+  /**
+   * Why the action button is disabled, when the version it would install is
+   * for another Freelens.
+   */
+  ctaUnavailableReason: string | undefined;
   ctaHandler: () => void;
   testId: string;
 }
@@ -193,7 +222,10 @@ export interface UseExtensionCardResult {
 export const useExtensionCard = (props: ExtensionCardProps): UseExtensionCardResult => {
   const { entry, installed, installedSource, loadFailures = [] } = props;
   const manifest = installed?.manifest;
-  const ctaState = deriveCtaState(props);
+  const { state: ctaState, unavailableReason: ctaUnavailableReason } = deriveCta(props);
+  // What the marketplace installs: the newest version for this Freelens, or, when there is none,
+  // the newest version, which cannot be installed.
+  const offered = entry ? (entry.version ?? entry.latestVersion) : undefined;
   const status = installed ? getExtensionStatus(installed, loadFailures) : undefined;
   // The fields of the `package.json` that the manifest does not type.
   const packageJson = (manifest ?? {}) as { homepage?: unknown; repository?: unknown };
@@ -201,15 +233,21 @@ export const useExtensionCard = (props: ExtensionCardProps): UseExtensionCardRes
     ...(manifest
       ? [{ version: manifest.version, freelens: manifest.engines.freelens, source: "installed" as const }]
       : []),
-    ...(entry && entry.version.version !== manifest?.version
-      ? [{ version: entry.version.version, freelens: entry.version.freelens, source: "marketplace" as const }]
-      : []),
+    ...[entry?.version, entry?.latestVersion]
+      .filter((item, index, items): item is MarketplaceExtensionVersion =>
+        Boolean(
+          item &&
+            item.version !== manifest?.version &&
+            items.findIndex((other) => other?.version === item.version) === index,
+        ),
+      )
+      .map(({ version, freelens }) => ({ version, freelens, source: "marketplace" as const })),
   ];
 
   return {
     name: entry?.packageName ?? manifest?.name ?? "",
     displayName: entry?.displayName,
-    version: manifest?.version ?? entry?.version.version ?? "",
+    version: manifest?.version ?? offered?.version ?? "",
     // An installed extension that is in the marketplace takes its texts from the entry, any
     // other from its `package.json`.
     description: entry?.summary ?? summaryOf(manifest?.description),
@@ -228,9 +266,10 @@ export const useExtensionCard = (props: ExtensionCardProps): UseExtensionCardRes
           : // A build adopted from disk without a record: what it was installed from is not known.
             { label: "Package", value: `${installed.manifest.name}@${installed.manifest.version}` }
         : entry &&
-          (entry.version.url
-            ? { label: "URL", value: entry.version.url }
-            : { label: "Package", value: `${entry.packageName}@${entry.version.version}` }),
+          offered &&
+          (offered.url
+            ? { label: "URL", value: offered.url }
+            : { label: "Package", value: `${entry.packageName}@${offered.version}` }),
       // The summary is on the card already, so the details show a description only when it says
       // more: the one of the entry, or the one of the package.json that the summary cut.
       markdown: entry?.description,
@@ -241,6 +280,7 @@ export const useExtensionCard = (props: ExtensionCardProps): UseExtensionCardRes
     },
     isDimmed: status === "Disabled" || status === "Incompatible",
     ctaState,
+    ctaUnavailableReason,
     ctaHandler: deriveCtaHandler(props, ctaState),
     testId: installed ? "installed-extension-card" : "marketplace-extension-card",
   };

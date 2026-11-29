@@ -26,6 +26,7 @@ const entry: MarketplaceExtension = {
   description: "Does **one** thing, well.",
   tier: "community",
   version: { version: "2.1.0", freelens: "^2.1.0" },
+  latestVersion: { version: "2.1.0", freelens: "^2.1.0" },
   homepage: "https://example.com/my-extension",
   repository: "https://github.com/jane-doe/freelens-my-extension",
   authors: [],
@@ -265,7 +266,9 @@ describe("ExtensionCard", () => {
     it("is the URL of the tarball the marketplace installs from it", () => {
       const url = "https://github.com/jane-doe/freelens-my-extension/releases/download/v2.1.0/my-extension.tgz";
 
-      renderCard({ entry: { ...entry, version: { ...entry.version, url, integrity: "sha256-a" } } });
+      const version = { version: "2.1.0", freelens: "^2.1.0", url, integrity: "sha256-a" };
+
+      renderCard({ entry: { ...entry, version, latestVersion: version } });
 
       expect(sourceOf()).toEqual(["URL", url]);
     });
@@ -364,5 +367,69 @@ describe("ExtensionCard", () => {
 
       expect(screen.getByTestId("extension-toggle-button")).toBeDisabled();
     });
+  });
+
+  describe("an entry whose newest version is for another Freelens", () => {
+    const forFreelens3 = { version: "3.0.0", freelens: "^3.0.0" };
+
+    const hoverReason = async (button: HTMLElement) => {
+      fireEvent.mouseEnter(button.parentElement as HTMLElement);
+
+      return screen.findByText("Version 3.0.0 is available for Freelens ^3.0.0");
+    };
+
+    it("cannot be installed, and says for which Freelens it is", async () => {
+      renderCard({ entry: { ...entry, version: undefined, latestVersion: forFreelens3 } });
+
+      const install = screen.getByRole("button", { name: "Install" });
+
+      expect(install).toBeDisabled();
+      expect(await hoverReason(install)).toBeInTheDocument();
+      expect(screen.getByText("v3.0.0")).toBeInTheDocument();
+    });
+
+    it("cannot be installed from the menu either", () => {
+      renderCard({ entry: { ...entry, version: undefined, latestVersion: forFreelens3 } });
+
+      fireEvent.click(screen.getByTestId("icon-for-extension-card-menu"));
+
+      expect(screen.getByText("Install", { selector: ".title" })).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("cannot be updated to it, and says for which Freelens it is", async () => {
+      renderCard({ entry: { ...entry, latestVersion: forFreelens3 }, installed: installed({ version: "2.1.0" }) });
+
+      const update = screen.getByRole("button", { name: "Update" });
+
+      expect(update).toBeDisabled();
+      expect(await hoverReason(update)).toBeInTheDocument();
+    });
+
+    it("is updated to the newest version for this Freelens when there is a newer one", () => {
+      const onUpdate = vi.fn();
+
+      renderCard({
+        entry: { ...entry, latestVersion: forFreelens3 },
+        installed: installed({ version: "2.0.0" }),
+        onUpdate,
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Update" }));
+
+      expect(onUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it("lists the newest version with the range it needs", () => {
+      renderCard({ entry: { ...entry, latestVersion: forFreelens3 }, installed: installed({ version: "2.1.0" }) });
+
+      expect(screen.getByTestId("extension-details")).toHaveTextContent("3.0.0");
+      expect(screen.getByTestId("extension-details")).toHaveTextContent("^3.0.0");
+    });
+  });
+
+  it("can disable an incompatible extension that is enabled", () => {
+    renderCard({ installed: { ...installed(), isEnabled: true, isCompatible: false } });
+
+    expect(screen.getByTestId("extension-toggle-button")).toBeEnabled();
   });
 });

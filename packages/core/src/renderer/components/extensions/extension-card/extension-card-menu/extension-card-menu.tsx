@@ -11,6 +11,8 @@ export interface ExtensionCardMenuProps {
   canToggle: boolean;
   /** While the extension is installed or uninstalled, the menu offers nothing. */
   isBusy: boolean;
+  /** An entry whose versions are all for another Freelens cannot be installed. */
+  canInstall: boolean;
   onInstall: () => void;
   onDisable: () => void;
   onEnable: () => void;
@@ -25,6 +27,7 @@ export const ExtensionCardMenu: React.FC<ExtensionCardMenuProps> = ({
   isEnabled,
   canToggle,
   isBusy,
+  canInstall,
   onInstall,
   onDisable,
   onEnable,
@@ -33,9 +36,9 @@ export const ExtensionCardMenu: React.FC<ExtensionCardMenuProps> = ({
 }) => (
   <MenuActions id={`extension-card-menu-${id}`} usePortal toolbar={false} data-testid="extension-card-menu">
     {!isInstalled && (
-      <MenuItem disabled={isBusy} onClick={onInstall}>
+      <MenuItem disabled={isBusy || !canInstall} onClick={onInstall}>
         <Icon material="download" />
-        <span className="title" aria-disabled={isBusy}>
+        <span className="title" aria-disabled={isBusy || !canInstall}>
           Install
         </span>
       </MenuItem>

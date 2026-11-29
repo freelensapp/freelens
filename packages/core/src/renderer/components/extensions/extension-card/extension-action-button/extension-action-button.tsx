@@ -8,22 +8,37 @@ export type ExtensionActionState = "install" | "uninstall" | "installing" | "uni
 
 export interface ExtensionActionButtonProps {
   state: ExtensionActionState;
+  /**
+   * Disables the button and says why in its tooltip.
+   */
+  unavailableReason?: string;
   onClick: () => void;
 }
 
-export const ExtensionActionButton: React.FC<ExtensionActionButtonProps> = ({ state, onClick }) => {
+export const ExtensionActionButton: React.FC<ExtensionActionButtonProps> = ({ state, unavailableReason, onClick }) => {
   const { label, variant, isSpinnerState } = useExtensionActionButton({ state });
 
   return (
-    <Button
-      primary={variant === "primary"}
-      accent={variant === "accent"}
-      onClick={onClick}
-      disabled={isSpinnerState}
-      aria-label={isSpinnerState ? label : undefined}
-      className={styles.button}
-    >
-      {isSpinnerState ? <Spinner className={styles.spinner} /> : label}
-    </Button>
+    <ButtonWithReason reason={unavailableReason}>
+      <Button
+        primary={variant === "primary"}
+        accent={variant === "accent"}
+        onClick={onClick}
+        disabled={isSpinnerState || Boolean(unavailableReason)}
+        aria-label={isSpinnerState ? label : undefined}
+        tooltip={unavailableReason}
+        tooltipOverrideDisabled
+        className={styles.button}
+      >
+        {isSpinnerState ? <Spinner className={styles.spinner} /> : label}
+      </Button>
+    </ButtonWithReason>
   );
 };
+
+/**
+ * A disabled button gets no mouse events, so its tooltip opens on hovering its
+ * parent; the wrapper keeps that parent to the button alone.
+ */
+export const ButtonWithReason = ({ reason, children }: { reason: string | undefined; children: React.ReactElement }) =>
+  reason ? <span className={styles.reason}>{children}</span> : children;
