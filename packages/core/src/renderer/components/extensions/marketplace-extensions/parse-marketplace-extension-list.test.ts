@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { parseMarketplaceExtensionList } from "./parse-marketplace-extension-list";
 
-const listUrl = "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/main/extensions.json";
+const listUrl = "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/v1/extensions.json";
 
 const entry = (name: string, spec: Record<string, unknown> = {}) => ({
   apiVersion: "freelens.app/v1",
@@ -59,7 +59,7 @@ describe("parseMarketplaceExtensionList", () => {
       repository: "https://github.com/jane-doe/freelens-my-extension",
       license: "MIT",
       iconUrl:
-        "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/main/extensions/my-extension/icon.png",
+        "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/v1/extensions/my-extension/icon.png",
       authors: [{ name: "Jane Doe", email: "jane@example.com", url: "https://github.com/jane-doe" }],
     });
   });

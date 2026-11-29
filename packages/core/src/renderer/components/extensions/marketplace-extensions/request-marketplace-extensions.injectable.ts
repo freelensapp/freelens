@@ -15,7 +15,7 @@ import { parseMarketplaceExtensionList } from "./parse-marketplace-extension-lis
 import type { MarketplaceExtension } from "./marketplace-extensions.injectable";
 
 const marketplaceExtensionListUrl =
-  "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/main/extensions.json";
+  "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/v1/extensions.json";
 
 const requestMarketplaceExtensionsInjectable = getInjectable({
   id: "request-marketplace-extensions",

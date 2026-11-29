@@ -816,8 +816,9 @@ to the other skill, are relative, because an installed plugin has only its own
 directory. Every other link is a full URL: the extension documents of this
 repository at the release tag the template of the migration issue pins, and
 freelensapp/freelens-example-extension at `main`, because the template is read
-as it is now, and so is `docs/extensions.md` of freelensapp/freelens-marketplace,
-the format of a marketplace entry. A `references/` file is only for content that exists nowhere
+as it is now, and so is `docs/extensions.md` of freelensapp/freelens-marketplace
+at `v1`, the branch of the index the application reads, which holds the format
+of a marketplace entry. A `references/` file is only for content that exists nowhere
 else, which is the template of the migration issue.
 
 The skills depend on freelensapp/freelens-example-extension by name: they cite
