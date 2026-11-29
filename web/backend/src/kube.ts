@@ -4,6 +4,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 import { AppsV1Api, type Cluster, type Context, CoreV1Api, KubeConfig } from "@kubernetes/client-node";
 
 /**
@@ -32,6 +34,21 @@ export class KubeClients {
   /** Switch the active context (affects subsequently created clients). */
   useContext(name: string): void {
     this.config.setCurrentContext(name);
+  }
+
+  /**
+   * Path of the kubeconfig that was loaded: the first entry of KUBECONFIG when
+   * set (that is the file client-go writes to), else the default location. The
+   * catalog entities carry it, as the Electron app's do.
+   */
+  kubeConfigPath(): string {
+    const fromEnv = process.env.KUBECONFIG;
+
+    if (fromEnv) {
+      return fromEnv.split(delimiter).filter(Boolean)[0] ?? "";
+    }
+
+    return join(homedir(), ".kube", "config");
   }
 
   /** The underlying KubeConfig, for APIs (e.g. PortForward) that need it. */

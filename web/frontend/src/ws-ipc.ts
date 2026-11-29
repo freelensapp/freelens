@@ -17,6 +17,8 @@ export interface WsIpcRenderer {
   send(channel: string, payload?: unknown): void;
   on(channel: string, listener: IpcListener): WsIpcRenderer;
   off(channel: string, listener: IpcListener): WsIpcRenderer;
+  removeListener(channel: string, listener: IpcListener): WsIpcRenderer;
+  removeAllListeners(channel?: string): WsIpcRenderer;
 }
 
 export function createWsIpcRenderer(url: string): WsIpcRenderer {
@@ -85,5 +87,34 @@ export function createWsIpcRenderer(url: string): WsIpcRenderer {
       listeners.get(channel)?.delete(listener);
       return this;
     },
+    removeListener(channel, listener) {
+      return this.off(channel, listener);
+    },
+    removeAllListeners(channel) {
+      if (channel === undefined) {
+        listeners.clear();
+      } else {
+        listeners.delete(channel);
+      }
+      return this;
+    },
   };
+}
+
+let sharedIpcRenderer: WsIpcRenderer | undefined;
+
+/**
+ * The page's single bridge connection, at /ws on this origin. Electron gives the
+ * renderer one `ipcRenderer`; the stub for the `electron` module and the DI
+ * messaging tokens all have to reach the same one, or a channel answered on one
+ * socket would be delivered to listeners on another. Connects on first use.
+ */
+export function getWsIpcRenderer(): WsIpcRenderer {
+  if (!sharedIpcRenderer) {
+    const scheme = globalThis.location.protocol === "https:" ? "wss" : "ws";
+
+    sharedIpcRenderer = createWsIpcRenderer(`${scheme}://${globalThis.location.host}/ws`);
+  }
+
+  return sharedIpcRenderer;
 }

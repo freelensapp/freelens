@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { API_KUBE_PREFIX, proxyApiKube } from "./api-kube-proxy.ts";
 import { KubeClients } from "./kube.ts";
-import { registerMainHandlers } from "./main-handlers.ts";
+import { broadcastCatalog, registerMainHandlers } from "./main-handlers.ts";
 import { PortForwardManager } from "./port-forward.ts";
 import { Router, sendJson } from "./router.ts";
 import { serveStatic } from "./static.ts";
@@ -49,6 +49,9 @@ router.post("/api/contexts/use", ({ body }) => {
     throw err;
   }
   kube.useContext(name);
+  // The catalog's connected cluster changed, so push the new items to every
+  // open renderer, as the Electron main's catalog sync reaction does.
+  broadcastCatalog(wsBridge, kube);
   return { currentContext: name };
 });
 

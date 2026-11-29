@@ -21,7 +21,13 @@ import type { Server } from "node:http";
 //   main -> renderer   { t: "msg", channel, payload }        (push)
 
 type RequestHandler = (payload: unknown) => unknown | Promise<unknown>;
-type MessageHandler = (payload: unknown) => void;
+type MessageHandler = (payload: unknown, ctx: MessageContext) => void;
+
+/** What a message handler may do with the renderer that sent the message. */
+export interface MessageContext {
+  /** Push a message back to that one renderer (not every connected client). */
+  send(channel: string, payload: unknown): void;
+}
 
 export class WsBridge {
   private readonly requestHandlers = new Map<string, RequestHandler>();
@@ -34,7 +40,11 @@ export class WsBridge {
     return this;
   }
 
-  /** Register a fire-and-forget message handler for a channel. */
+  /**
+   * Register a fire-and-forget message handler for a channel. The handler may
+   * answer the sender through its context, which is how main-side state is
+   * pushed back on a renderer's request (the catalog does this).
+   */
   onMessage(channel: string, handler: MessageHandler): this {
     const set = this.messageHandlers.get(channel) ?? new Set<MessageHandler>();
     set.add(handler);
@@ -90,8 +100,16 @@ export class WsBridge {
     }
 
     if (msg.t === "msg" && msg.channel) {
+      const ctx: MessageContext = {
+        send: (channel, payload) => {
+          if (ws.readyState === ws.OPEN) {
+            ws.send(JSON.stringify({ t: "msg", channel, payload }));
+          }
+        },
+      };
+
       for (const handler of this.messageHandlers.get(msg.channel) ?? []) {
-        handler(msg.payload);
+        handler(msg.payload, ctx);
       }
     }
   }

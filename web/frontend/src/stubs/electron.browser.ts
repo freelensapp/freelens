@@ -6,10 +6,16 @@
 
 // Browser stub for the `electron` module, aliased in for the web build. The
 // renderer imports only a handful of electron symbols; most are for features
-// that do not apply in a browser (OS clipboard, shell, webFrame zoom). Message
-// passing (ipcRenderer) is replaced by the web messaging bridge, so these are
+// that do not apply in a browser (OS clipboard, shell, webFrame zoom), and are
 // no-ops that keep the modules loading; anything that truly needs them throws a
 // clear error when actually called.
+//
+// `ipcRenderer` is the exception: it is the real transport, carried over the
+// WebSocket bridge to the headless main. Renderer code that imports it from
+// this module (rather than injecting `ipcRendererInjectable`) therefore works
+// unchanged — `CatalogEntityRegistry.init()` does exactly that.
+
+import { getWsIpcRenderer } from "../ws-ipc.ts";
 
 const notAvailable = (name: string) => () => {
   throw new Error(`electron.${name} is not available in the Freelens web build`);
@@ -37,14 +43,31 @@ export const webFrame = {
   getZoomLevel: () => 0,
 };
 
-// Replaced by the web messaging bridge; present so modules that import it load.
+// Backed by the WebSocket bridge to the headless main (see ../ws-ipc.ts). The
+// socket is opened on first use, so importing this module does not connect.
+type IpcListener = (event: unknown, payload: unknown) => void;
+
 export const ipcRenderer = {
-  invoke: async () => undefined,
-  send: () => {},
-  on: () => ipcRenderer,
-  off: () => ipcRenderer,
-  removeListener: () => ipcRenderer,
-  removeAllListeners: () => ipcRenderer,
+  invoke: (channel: string, payload?: unknown) => getWsIpcRenderer().invoke(channel, payload),
+  send: (channel: string, payload?: unknown) => {
+    getWsIpcRenderer().send(channel, payload);
+  },
+  on: (channel: string, listener: IpcListener) => {
+    getWsIpcRenderer().on(channel, listener);
+    return ipcRenderer;
+  },
+  off: (channel: string, listener: IpcListener) => {
+    getWsIpcRenderer().off(channel, listener);
+    return ipcRenderer;
+  },
+  removeListener: (channel: string, listener: IpcListener) => {
+    getWsIpcRenderer().off(channel, listener);
+    return ipcRenderer;
+  },
+  removeAllListeners: (channel?: string) => {
+    getWsIpcRenderer().removeAllListeners(channel);
+    return ipcRenderer;
+  },
 };
 
 export const ipcMain = {

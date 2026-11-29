@@ -37,7 +37,6 @@ import clustersInjectable from "../../../packages/core/src/features/cluster/stor
 import loadEnabledExtensionsStorageInjectable from "../../../packages/core/src/features/extensions/enabled/renderer/load-storage.injectable.ts";
 import selectedNamespacesStorageInjectable from "../../../packages/core/src/features/namespace-filtering/renderer/storage.injectable.ts";
 import lensColorThemePreferenceInjectable from "../../../packages/core/src/features/user-preferences/common/lens-color-theme.injectable.ts";
-import catalogEntityRegistryInjectable from "../../../packages/core/src/renderer/api/catalog/entity/registry.injectable.ts";
 import hostedClusterInjectable from "../../../packages/core/src/renderer/cluster-frame-context/hosted-cluster.injectable.ts";
 import hostedClusterIdInjectable from "../../../packages/core/src/renderer/cluster-frame-context/hosted-cluster-id.injectable.ts";
 import { getDiForUnitTesting } from "../../../packages/core/src/renderer/getDiForUnitTesting.tsx";
@@ -45,9 +44,10 @@ import subscribeStoresInjectable from "../../../packages/core/src/renderer/kube-
 import { metricsFeature } from "../../../packages/core/src/renderer/library.ts";
 import applyLensThemeInjectable from "../../../packages/core/src/renderer/themes/apply-lens-theme.injectable.ts";
 import systemThemeConfigurationInjectable from "../../../packages/core/src/renderer/themes/system-theme.injectable.ts";
+import ipcRendererInjectable from "../../../packages/core/src/renderer/utils/channel/ipc-renderer.injectable.ts";
 import createStorageInjectable from "../../../packages/core/src/renderer/utils/create-storage/create-storage.injectable.ts";
 import provideInitialValuesForSyncBoxesInjectable from "../../../packages/core/src/renderer/utils/sync-box/provide-initial-values-for-sync-boxes.injectable.ts";
-import { createWsIpcRenderer } from "./ws-ipc.ts";
+import { getWsIpcRenderer } from "./ws-ipc.ts";
 
 const di = getDiForUnitTesting();
 
@@ -126,9 +126,14 @@ di.override(appPathsInjectable, () => virtualAppPaths);
 // Route the renderer's messaging layer over the WebSocket bridge to the headless
 // main in the backend (/ws). These three tokens are the whole messaging surface;
 // backing them with the WS ipc is the "httprender" equivalent of Electron IPC.
-const wsIpc = createWsIpcRenderer(
-  `${globalThis.location.protocol === "https:" ? "wss" : "ws"}://${globalThis.location.host}/ws`,
-);
+const wsIpc = getWsIpcRenderer();
+
+// The legacy ipc surface (`ipcRendererInjectable`, and the `electron` module's
+// own `ipcRenderer` via the browser stub) is the same bridge. The catalog's
+// registry uses it directly, so this is what carries "catalog:init" /
+// "catalog:items" between the renderer and the headless main.
+di.override(ipcRendererInjectable, () => wsIpc as never);
+
 di.override(
   requestFromChannelInjectionToken,
   () => (channel: { id: string }, payload?: unknown) => wsIpc.invoke(channel.id, payload),
@@ -265,29 +270,8 @@ if (selectedCluster) {
 };
 (globalThis as unknown as { freelensHistory?: unknown }).freelensHistory = di.inject(observableHistoryInjectionToken);
 
-// Phase 3: feed the catalog the real cluster(s) from the backend's kubeconfig,
-// so "Browse Clusters in Catalog" lists them. In the Electron app these entities
-// are synced from main over IPC; here the backend exposes them over /api.
-void (async () => {
-  try {
-    const { currentContext, contexts } = (await fetch("/api/contexts").then((r) => r.json())) as {
-      currentContext?: string;
-      contexts?: { name: string }[];
-    };
-    const names = (contexts ?? []).map((c) => c.name);
-    if (names.length === 0) return;
-
-    const registry = di.inject(catalogEntityRegistryInjectable);
-    registry.updateItems(
-      names.map((name) => ({
-        apiVersion: "entity.k8slens.dev/v1alpha1",
-        kind: "KubernetesCluster",
-        metadata: { uid: name, name, source: "local", labels: {} },
-        spec: { kubeconfigPath: "/virtual/kubeconfig", kubeconfigContext: name },
-        status: { phase: name === currentContext ? "connected" : "disconnected" },
-      })),
-    );
-  } catch (error) {
-    console.error("[freelens-web] failed to populate catalog clusters", error);
-  }
-})();
+// The catalog's clusters are not fed from here: the renderer's own
+// CatalogEntityRegistry.init() sends "catalog:init" over the bridge and the
+// headless main answers with the kubeconfig's contexts as KubernetesCluster
+// entities (web/backend/src/main-handlers.ts), which is the real main->renderer
+// catalog sync rather than a direct updateItems from the page.
