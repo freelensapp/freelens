@@ -86,6 +86,8 @@ const require = createRequire("<repo>/packages/core/package.json");
 const { Agent, fetch } = require("undici");
 ```
 
+## Copyright Headers
+
 Source files carry one of two header variants. Which one a file gets depends
 on whether it continues code from the original OpenLens fork, not on what its
 neighbours in the same directory look like.
@@ -140,6 +142,19 @@ just because neighbouring files do. Do not touch legal or license text
 (`LICENSE`, `README.md`, `freelens/license-header.txt`,
 `freelens/static/build/license.txt`) or the upstream copyright notices of
 vendored third-party code, which are unrelated to either header variant.
+
+A review of a pull request checks the headers of the files it touches, as the
+check of anything else in it. Every file it adds gets the single-line variant,
+unless git reports the file as a rename of a fork-era file. A file it renames or
+moves keeps the variant it had. No other file gains or loses the
+`OpenLens Authors` line. A file without a header, or with two header blocks, is
+a finding too. These commands list the files to look at, with `R` or `C` for
+what git takes as a rename or a copy:
+
+```sh
+git diff --name-status --diff-filter=ACR origin/main...HEAD
+git diff -U0 origin/main...HEAD | grep -E '^[-+] \* Copyright'
+```
 
 See [#2352](https://github.com/freelensapp/freelens/issues/2352) for the
 cleanup that established this rule.
