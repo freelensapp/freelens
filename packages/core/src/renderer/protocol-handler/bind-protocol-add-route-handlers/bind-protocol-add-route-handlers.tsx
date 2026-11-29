@@ -12,6 +12,7 @@ import type { ShowNotification } from "@freelensapp/notifications";
 import type { NavigateToCatalog } from "../../../common/front-end-routing/routes/catalog/navigate-to-catalog.injectable";
 import type { NavigateToClusterView } from "../../../common/front-end-routing/routes/cluster-view/navigate-to-cluster-view.injectable";
 import type { NavigateToEntitySettings } from "../../../common/front-end-routing/routes/entity-settings/navigate-to-entity-settings.injectable";
+import type { NavigateToExtensions } from "../../../common/front-end-routing/routes/extensions/navigate-to-extensions.injectable";
 import type { GetClusterById } from "../../../features/cluster/storage/common/get-by-id.injectable";
 import type { CatalogEntityRegistry } from "../../api/catalog/entity/registry";
 import type { AttemptInstallByInfo } from "../../components/extensions/attempt-install-by-info.injectable";
@@ -22,7 +23,7 @@ interface Dependencies {
   lensProtocolRouterRenderer: LensProtocolRouterRenderer;
   navigateToCatalog: NavigateToCatalog;
   navigateToAddCluster: () => void;
-  navigateToExtensions: () => void;
+  navigateToExtensions: NavigateToExtensions;
   navigateToEntitySettings: NavigateToEntitySettings;
   navigateToClusterView: NavigateToClusterView;
   navigateToPreferences: (tabId: string) => void;
@@ -125,6 +126,12 @@ export const bindProtocolAddRouteHandlers =
       })
       .addInternalHandler("/extensions", () => {
         navigateToExtensions();
+      })
+      .addInternalHandler("/extensions/installed", () => {
+        navigateToExtensions("installed");
+      })
+      .addInternalHandler("/extensions/marketplace", () => {
+        navigateToExtensions("marketplace");
       })
       .addInternalHandler(
         `/extensions/install${LensProtocolRouter.ExtensionUrlSchema}`,

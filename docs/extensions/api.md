@@ -536,6 +536,12 @@ the ring and pie charts or as cards, by the user's choice in Preferences →
 Personalization → Overview style. An extension shows its own numbers the same
 way with the components the overviews render:
 
+- **`Renderer.Component.Card`** is the panel the host draws its cards on, the
+  capacity and status cards below and the cards of the extensions page among
+  them; a status chart has no panel of its own. Its props,
+  `CardProps`, are the `children`, a `className`, an `aria-label` and an
+  `onClick` that makes the whole card a button. An extension draws a card of
+  its own on it, so that it looks like the cards of the host in every theme.
 - **`Renderer.Component.CapacityCard`** shows the usage of one resource on the
   scale of what is allocatable. Its props, `CapacityCardProps`, are a
   `title`, the `usage` and `allocatable` values, the optional `requests`,
@@ -578,22 +584,22 @@ keeps the card in step with the theme. The canvas of a status chart cannot
 draw a CSS color, so the chart resolves the `color` of each status against its
 own element, and again when the active theme changes; a variable the
 extension sets on an element around the chart resolves as well. Each card is
-a `<section>` named by its title, or a `<button>` when it has an `onClick`; a
-status chart is always a `<section>` named by its title. A `data-testid`
-given to a card or a chart is the prefix of the test ids of its parts. The
-cards set no width: the host lays them out in a grid of columns at least
-200px wide, 16px apart.
-They are square panels without a border, drawn in `--contentColor` like the
-other panels of the overviews, so an extension that shows them among panels of
-its own spaces them the same way. A status card that is a button shows the
-hover with its background, tinted with `--primary`, and the focus with an
-outline.
+a `<section>` named by its title (a `Card` by its `aria-label`), or a
+`<button>` when it has an `onClick`; a status chart is always a `<section>`
+named by its title. A `data-testid` given to a card or a chart is the prefix
+of the test ids of its parts. The cards set no width: the host lays them out
+in a grid of columns at least 200px wide, 16px apart. Every card is a `Card`:
+a square panel without a border, drawn in `--contentColor` like the other
+panels of the overviews, so an extension that shows them among panels of its
+own spaces them the same way. A card that is a button shows the hover with
+its background, tinted with `--primary`, and the focus with an outline.
 
-Every part of a card has a class that starts with the name of the card, such
-as `.CapacityCard-title`, `.CapacityCard-legendRow` or `.StatusCard-header`,
-and every part of a status chart one that starts with `StatusChart-`, such as
-`.StatusChart-title` or `.StatusChart-legendItem`, and none has a generic
-class such as `.header` or `.title`. The styles of the
+The panel has the class `.Card`, and each card adds its own, `.CapacityCard`
+or `.StatusCard`. Every part of a card has a class that starts with the name of
+the card, such as `.CapacityCard-title`, `.CapacityCard-legendRow` or
+`.StatusCard-header`, and every part of a status chart one that starts with
+`StatusChart-`, such as `.StatusChart-title` or `.StatusChart-legendItem`, and
+none has a generic class such as `.header` or `.title`. The styles of the
 page a card is on therefore do not reach into it, and an extension may restyle
 a part by its class ([C10](#c10-styling-and-css)). The state of a part is a
 data attribute rather than a class: `data-warning` on a legend row of a
@@ -1161,7 +1167,7 @@ when it exists, `style.css` otherwise. Looking for a stylesheet the extension
 does not ship leaves no error in the renderer console.
 
 **Surface.** One CSS asset next to the renderer entry. The host's shared
-component classes (`.Tooltip`, `.Button`, `.CapacityCard`, `.StatusCard`,
+component classes (`.Tooltip`, `.Button`, `.Card`, `.CapacityCard`, `.StatusCard`,
 `.StatusChart`, `.ColorSwatch`, `.OrderableList`, `.VirtualList`, …) are global and part of
 the public API and may be targeted; they must not be redefined. So are the classes of the parts of the overview cards and the status chart, which start
 with the name of the component (`.CapacityCard-title`, `.StatusCard-legendRow`, `.StatusChart-title`, …). An extension's own styles
@@ -1577,6 +1583,14 @@ directory install is unverified by construction, is shown as development rather
 than unverified, and is enabled at once, because it is the development loop. A
 checksum proves transfer integrity, not authenticity: a host which can rewrite
 the tarball can rewrite its sidecar.
+
+A version installed from the marketplace is checked against the `sha256` of
+the marketplace list instead, whose Sigstore signature Freelens verifies
+before it reads the list. When the list says that the build provenance of the
+version is attested for the repository of the extension, which the CI of the
+marketplace checked before it signed the list, the install is recorded as
+such, and the Extensions page marks it apart from a build with only a
+checksum.
 
 ## The three dependency categories
 

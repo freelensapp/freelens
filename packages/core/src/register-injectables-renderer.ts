@@ -19,6 +19,7 @@ import { registerInjectables as registerFeaturesFeaturesExtensionCredentialsRend
 import { registerInjectables as registerFeaturesFeaturesExtensionsEnabledRendererInjectables } from "./features/extensions/enabled/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionsInstallerRendererInjectables } from "./features/extensions/installer/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionsLoaderRendererInjectables } from "./features/extensions/loader/renderer/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesExtensionsMarketplaceSignatureRendererInjectables } from "./features/extensions/marketplace-signature/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionsNavigateRendererInjectables } from "./features/extensions/navigate/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionsInjectables } from "./features/extensions/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesFavoritesInjectables } from "./features/favorites/register-injectables";
@@ -72,6 +73,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
   registerFeaturesFeaturesExtensionsEnabledRendererInjectables(di);
   registerFeaturesFeaturesExtensionsInstallerRendererInjectables(di);
   registerFeaturesFeaturesExtensionsLoaderRendererInjectables(di);
+  registerFeaturesFeaturesExtensionsMarketplaceSignatureRendererInjectables(di);
   registerFeaturesFeaturesExtensionsNavigateRendererInjectables(di);
   registerFeaturesFeaturesFavoritesRendererInjectables(di);
   registerFeaturesFeaturesFavoritesInjectables(di);

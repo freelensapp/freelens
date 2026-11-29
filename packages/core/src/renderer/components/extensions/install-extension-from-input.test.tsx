@@ -54,10 +54,19 @@ describe("installExtensionFromInput", () => {
     async (input) => {
       await installExtensionFromInput(input);
 
-      expect(installFromUrlMock).toHaveBeenCalledWith(input);
+      expect(installFromUrlMock).toHaveBeenCalledWith(input, undefined);
       expect(statMock).not.toHaveBeenCalled();
     },
   );
+
+  it("passes the checksum of a URL on to the download", async () => {
+    const input = "https://example.com/my-extension-0.1.0.tgz";
+    const checksum = { kind: "sha256", value: "abc" } as const;
+
+    await installExtensionFromInput(input, { checksum });
+
+    expect(installFromUrlMock).toHaveBeenCalledWith(input, { checksum });
+  });
 
   // `new URL` parses a drive path as a URL with protocol `d:`, which is why the
   // generic `isUrl` validator cannot decide this.
@@ -95,6 +104,22 @@ describe("installExtensionFromInput", () => {
     await installExtensionFromInput("@freelensapp/some-extension@1.2.3");
 
     expect(installFromUrlMock).not.toHaveBeenCalled();
-    expect(attemptInstallByInfoMock).toHaveBeenCalledWith({ name: "@freelensapp/some-extension", version: "1.2.3" });
+    expect(attemptInstallByInfoMock).toHaveBeenCalledWith({
+      name: "@freelensapp/some-extension",
+      version: "1.2.3",
+      checksum: undefined,
+    });
+  });
+
+  it("passes the checksum of a package on to the registry install", async () => {
+    const checksum = { kind: "sha256", value: "abc", provenance: true } as const;
+
+    await installExtensionFromInput("@freelensapp/some-extension@1.2.3", { checksum });
+
+    expect(attemptInstallByInfoMock).toHaveBeenCalledWith({
+      name: "@freelensapp/some-extension",
+      version: "1.2.3",
+      checksum,
+    });
   });
 });

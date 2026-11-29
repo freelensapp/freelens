@@ -8,6 +8,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import React from "react";
 import navigateToCatalogInjectable from "../../../../common/front-end-routing/routes/catalog/navigate-to-catalog.injectable";
 import navigateToEntitySettingsInjectable from "../../../../common/front-end-routing/routes/entity-settings/navigate-to-entity-settings.injectable";
+import navigateToExtensionsInjectable from "../../../../common/front-end-routing/routes/extensions/navigate-to-extensions.injectable";
 import navigateToTerminalInjectable from "../../../../common/front-end-routing/routes/terminal/navigate-to-terminal.injectable";
 // TODO: Importing from features is not OK. Make commands to comply with Open Closed Principle to allow moving implementation under a feature
 import navigateToPreferencesInjectable from "../../../../features/preferences/common/navigate-to-preferences.injectable";
@@ -20,6 +21,7 @@ import { HotbarRenameCommand } from "../../hotbar/hotbar-rename-command";
 import { HotbarSwitchCommand } from "../../hotbar/hotbar-switch-command";
 import commandOverlayInjectable from "../command-overlay.injectable";
 
+import type { NavigateToExtensions } from "../../../../common/front-end-routing/routes/extensions/navigate-to-extensions.injectable";
 import type { DockTabCreate } from "../../dock/dock/store";
 import type { HasCatalogEntitySettingItems } from "../../entity-settings/has-settings.injectable";
 import type { CommandContext, CommandRegistration } from "./commands";
@@ -33,6 +35,7 @@ interface Dependencies {
   hasCatalogEntitySettingItems: HasCatalogEntitySettingItems;
   createTerminalTab: () => DockTabCreate;
   navigateToPreferences: () => void;
+  navigateToExtensions: NavigateToExtensions;
   navigateToCatalog: () => void;
   navigateToEntitySettings: (entityId: string) => void;
   navigateToTerminal: () => void;
@@ -49,6 +52,16 @@ function getInternalCommands(dependencies: Dependencies): CommandRegistration[] 
       id: "app.showPreferences",
       title: "Preferences: Open",
       action: () => dependencies.navigateToPreferences(),
+    },
+    {
+      id: "app.showInstalledExtensions",
+      title: "Extensions: Installed",
+      action: () => dependencies.navigateToExtensions("installed"),
+    },
+    {
+      id: "app.showMarketplace",
+      title: "Extensions: Marketplace",
+      action: () => dependencies.navigateToExtensions("marketplace"),
     },
     {
       id: "clusters.search",
@@ -105,6 +118,7 @@ const internalCommandsInjectable = getInjectable({
       hasCatalogEntitySettingItems: di.inject(hasCatalogEntitySettingItemsInjectable),
       createTerminalTab: di.inject(createTerminalTabInjectable),
       navigateToPreferences: di.inject(navigateToPreferencesInjectable),
+      navigateToExtensions: di.inject(navigateToExtensionsInjectable),
       navigateToCatalog: di.inject(navigateToCatalogInjectable),
       navigateToEntitySettings: di.inject(navigateToEntitySettingsInjectable),
       navigateToTerminal: di.inject(navigateToTerminalInjectable),

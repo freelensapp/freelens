@@ -141,6 +141,7 @@ const unpackExtensionInjectable = getInjectable({
       // were written out or read into: by here the only thing left to say about
       // it is whether there was one.
       const verified = Boolean(checksum);
+      const provenance = checksum?.kind === "sha256" && checksum.provenance === true;
       // The identity of this build: over the archive bytes, not over the
       // extracted tree, whose hash depends on extraction order and filesystem.
       const digest = computeTarballDigest(data);
@@ -178,6 +179,7 @@ const unpackExtensionInjectable = getInjectable({
           digest: shortenDigest(digest),
           source,
           verified,
+          ...(provenance ? { provenance } : {}),
         });
 
         // wait for the loader has actually install it
