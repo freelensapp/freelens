@@ -25,8 +25,14 @@ try {
 const g = globalThis as unknown as Record<string, unknown>;
 
 g.global ??= globalThis;
-g.process ??= process;
 g.Buffer ??= Buffer;
+
+// index.html puts a bare `{ env: {} }` in place for the modules that read
+// `process` as they load. Upgrade it to the real polyfill (nextTick, platform,
+// ...), keeping whatever that early object already carries.
+const early = g.process as Record<string, unknown> | undefined;
+
+g.process = early && typeof early.nextTick !== "function" ? Object.assign(process, early) : (early ?? process);
 
 const proc = g.process as { env?: Record<string, string>; isMainFrame?: boolean };
 proc.env ??= {};

@@ -1,12 +1,21 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Freelens</title>
   </head>
   <body>
     <div id="app"></div>
+    <script>
+    // The renderer's Node-targeted modules read `process.env` and `global`
+    // while they load, and a built bundle can evaluate one of them before
+    // the entry's first import. Put the bare minimum in place here; the
+    // full polyfill (and Buffer, setImmediate, the in-memory fs) arrives
+    // with src/node-globals.ts, which upgrades this object.
+    window.process = window.process || { env: {} };
+    window.global = window.global || window;
+    </script>
     <script type="module" src="/src/boot.tsx"></script>
   </body>
 </html>
