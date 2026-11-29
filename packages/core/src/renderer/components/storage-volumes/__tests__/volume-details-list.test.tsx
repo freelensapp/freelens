@@ -3,6 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import "@testing-library/jest-dom/vitest";
 import { PersistentVolume } from "@freelensapp/kube-object";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
@@ -49,6 +50,14 @@ describe("<VolumeDetailsList />", () => {
 
     expect(result.container.querySelector(".VolumeDetailsList .VirtualList")).toBeNull();
     expect(result.container.querySelectorAll(".VolumeDetailsList .TableRow")).toHaveLength(20);
+  });
+
+  // A scrollable table is a box of its own that the flex column of the details
+  // shrinks to no height at all, which hides every row of the plain table.
+  it("does not make the table a scrolling box of its own", () => {
+    const result = render(<VolumeDetailsList persistentVolumes={volumes(20)} />);
+
+    expect(result.container.querySelector(".VolumeDetailsList .Table")).not.toHaveClass("scrollable");
   });
 
   // The box around the table takes the height of its list, as the stylesheet

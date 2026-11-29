@@ -102,6 +102,7 @@ class NonInjectedVolumeDetailsList extends React.Component<VolumeDetailsListProp
           tableId="storage_volume_details_list"
           items={persistentVolumes}
           selectable
+          scrollable={false}
           virtual={virtual}
           virtualHeight={detailsTableVirtualHeight}
           sortable={this.sortingCallbacks}
