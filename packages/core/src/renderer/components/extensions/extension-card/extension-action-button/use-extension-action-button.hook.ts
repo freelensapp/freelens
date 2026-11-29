@@ -27,6 +27,7 @@ const labelFor = (state: ExtensionActionState): string => {
     case "update":
     case "updating":
       return "Update";
+    case "reinstall":
     case "reinstalling":
       return "Reinstall";
   }

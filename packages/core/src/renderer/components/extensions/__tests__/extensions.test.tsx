@@ -10,7 +10,7 @@ import type { MockedFunction } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { observable, when } from "mobx";
+import { observable, runInAction, when } from "mobx";
 import directoryForDownloadsInjectable from "../../../../common/app-paths/directory-for-downloads/directory-for-downloads.injectable";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import removePathInjectable from "../../../../common/fs/remove.injectable";
@@ -309,6 +309,44 @@ describe("Extensions", () => {
       }),
     );
     await waitFor(() => expect(within(card).getByRole("button", { name: "Update" })).toBeEnabled());
+  });
+
+  it("spins on an update only once the installer is confirmed", async () => {
+    extensionDiscovery.isLoaded = true;
+
+    const confirmed = observable.box(false);
+    const finished = observable.box(false);
+
+    // The installer asks after the download and marks the extension installing once it is answered.
+    installExtensionFromInput.mockImplementation(async () => {
+      await when(() => confirmed.get());
+      extensionInstallationStateStore.setInstalling("test");
+      await when(() => finished.get());
+      extensionInstallationStateStore.clearInstalling("test");
+
+      const installed = extensionLoader.getExtensionById("extensionId")!;
+
+      extensionLoader.addExtension({ ...installed, manifest: { ...installed.manifest, version: "2.0.0" } });
+    });
+
+    render(<Extensions />);
+
+    const card = await findInstalledCard();
+    const update = () => within(card).getByRole("button", { name: "Update" });
+
+    fireEvent.click(update());
+
+    await waitFor(() => expect(update()).toBeDisabled());
+    expect(update().querySelector(".Spinner")).not.toBeInTheDocument();
+
+    runInAction(() => confirmed.set(true));
+
+    await waitFor(() => expect(update().querySelector(".Spinner")).toBeInTheDocument());
+
+    // The marks of the card live in a module, so the next test must not find this one running.
+    runInAction(() => finished.set(true));
+
+    await waitFor(() => expect(within(card).getByRole("button", { name: "Uninstall" })).toBeEnabled());
   });
 
   it("keeps one card of the marketplace expanded at a time", async () => {

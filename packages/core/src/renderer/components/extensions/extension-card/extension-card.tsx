@@ -49,6 +49,8 @@ export interface ExtensionCardProps {
   isUpdating?: boolean;
   /** With `isUpdating`: the same version is being installed again. */
   isReinstalling?: boolean;
+  /** With `isUpdating`: the installer asked, and the user confirmed. */
+  isUpdateConfirmed?: boolean;
   isUninstalling?: boolean;
   onInstall: () => void;
   onUpdate: () => void;
@@ -109,6 +111,7 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
     isDimmed,
     ctaState,
     ctaUnavailableReason,
+    ctaIsPending,
     ctaHandler,
     testId,
   } = useExtensionCard(props);
@@ -192,7 +195,12 @@ export const ExtensionCard: React.FC<ExtensionCardProps> = (props) => {
             </button>
           </div>
           <div className={styles.ctaArea}>
-            <ExtensionActionButton state={ctaState} unavailableReason={ctaUnavailableReason} onClick={ctaHandler} />
+            <ExtensionActionButton
+              state={ctaState}
+              unavailableReason={ctaUnavailableReason}
+              isPending={ctaIsPending}
+              onClick={ctaHandler}
+            />
             {installed && (
               <ExtensionToggleButton
                 isEnabled={installed.isEnabled}

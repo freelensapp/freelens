@@ -449,17 +449,41 @@ describe("ExtensionCard", () => {
     });
   });
 
-  describe("an update or a reinstall that runs", () => {
-    it("is announced as Update while it updates", () => {
+  describe("an update or a reinstall", () => {
+    const spinner = () => screen.getByRole("button", { name: /^(Update|Reinstall)$/ }).querySelector(".Spinner");
+
+    it("waits for the confirmation of the installer without a spinner", () => {
       renderCard({ entry, installed: installed({ version: "2.0.0" }), isUpdating: true });
 
       expect(screen.getByRole("button", { name: "Update" })).toBeDisabled();
+      expect(spinner()).not.toBeInTheDocument();
+    });
+
+    it("spins once the installer is confirmed", () => {
+      renderCard({ entry, installed: installed({ version: "2.0.0" }), isUpdating: true, isUpdateConfirmed: true });
+
+      expect(screen.getByRole("button", { name: "Update" })).toBeDisabled();
+      expect(spinner()).toBeInTheDocument();
     });
 
     it("is announced as Reinstall while it installs the same version again", () => {
+      renderCard({
+        entry,
+        installed: installed({ version: "2.1.0" }),
+        isUpdating: true,
+        isReinstalling: true,
+        isUpdateConfirmed: true,
+      });
+
+      expect(screen.getByRole("button", { name: "Reinstall" })).toBeDisabled();
+      expect(spinner()).toBeInTheDocument();
+    });
+
+    it("is announced as Reinstall while it waits for the confirmation", () => {
       renderCard({ entry, installed: installed({ version: "2.1.0" }), isUpdating: true, isReinstalling: true });
 
       expect(screen.getByRole("button", { name: "Reinstall" })).toBeDisabled();
+      expect(spinner()).not.toBeInTheDocument();
     });
   });
 

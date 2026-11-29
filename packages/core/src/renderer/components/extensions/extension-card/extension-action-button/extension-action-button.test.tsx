@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -47,6 +52,13 @@ describe("ExtensionActionButton", () => {
     const button = screen.getByRole("button", { name: "Reinstall" });
     expect(button).toBeDisabled();
     expect(button.querySelector(".Spinner")).toBeInTheDocument();
+  });
+
+  it("is disabled without a spinner while the action is pending", () => {
+    render(<ExtensionActionButton state="update" isPending onClick={() => {}} />);
+    const button = screen.getByRole("button", { name: "Update" });
+    expect(button).toBeDisabled();
+    expect(button.querySelector(".Spinner")).not.toBeInTheDocument();
   });
 
   it("invokes onClick when not disabled", () => {

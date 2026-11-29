@@ -20,8 +20,10 @@ import marketplaceExtensionsInjectable from "../marketplace-extensions/marketpla
 import {
   clearMarketplaceInstalling,
   clearMarketplaceUpdating,
+  confirmMarketplaceUpdating,
   isMarketplaceInstalling,
   isMarketplaceReinstalling,
+  isMarketplaceUpdateConfirmed,
   isMarketplaceUpdating,
   markMarketplaceInstalling,
   markMarketplaceUpdating,
@@ -132,12 +134,14 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
     if (!entry?.version || !key) return;
 
     const { packageName, version } = entry;
-    // Whether the installer got as far as unpacking. A cancelled confirmation or a failure before
+    // Whether the installer got as far as unpacking, which it does only once its confirmation is
+    // answered; the card shows its spinner from then. A cancelled confirmation or a failure before
     // it leaves the installed version as it was, and there is nothing to wait for.
     let isUnpacked = false;
     const stopWatching = reaction(
       () => extensionInstallationStateStore.isExtensionInstalling(packageName),
       (isInstalling) => {
+        if (isInstalling) confirmMarketplaceUpdating(key);
         isUnpacked ||= isInstalling;
       },
     );
@@ -185,6 +189,7 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
       isInstalling={key ? isMarketplaceInstalling(key) : false}
       isUpdating={key ? isMarketplaceUpdating(key) : false}
       isReinstalling={key ? isMarketplaceReinstalling(key) : false}
+      isUpdateConfirmed={key ? isMarketplaceUpdateConfirmed(key) : false}
       isUninstalling={installed ? extensionInstallationStateStore.isExtensionUninstalling(installed.id) : false}
       onInstall={() => void onInstall()}
       onUpdate={update(false)}
