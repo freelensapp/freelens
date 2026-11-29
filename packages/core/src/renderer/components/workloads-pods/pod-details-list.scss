@@ -13,10 +13,6 @@
 
   .Table {
     margin: 0 (-$margin * 3);
-
-    .TableHead.sticky {
-      top: calc(var(--drawer-spacing) * -1);
-    }
   }
 
   .TableCell {
