@@ -7,6 +7,7 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -157,6 +158,19 @@ export default defineConfig({
     ],
   },
   plugins: [browserStubs(), standardDecorators(), react()],
+  css: {
+    // The same PostCSS step the Electron renderer build registers. Core's
+    // `app.scss` opens with `@import "tailwindcss/index.css"`, and the core
+    // components lay themselves out with Tailwind utilities; without the
+    // plugin that import is inlined unexpanded, every utility class emits no
+    // CSS, and the pages render unstyled in ways that look like broken
+    // layout (the welcome screen left-aligned, rows not centered, no gaps).
+    postcss: {
+      plugins: [tailwindcss()],
+    },
+    // Keep the readable scoped names the Electron build produces.
+    modules: { generateScopedName: "[name]__[local]--[hash:base64:5]" },
+  },
   server: {
     port: 4310,
     // Proxy API calls to the headless backend during development so the
