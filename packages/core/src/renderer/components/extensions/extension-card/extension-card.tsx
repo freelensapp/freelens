@@ -49,8 +49,8 @@ export interface ExtensionCardProps {
   isUpdating?: boolean;
   /** With `isUpdating`: the same version is being installed again. */
   isReinstalling?: boolean;
-  /** With `isUpdating`: the installer asked, and the user confirmed. */
-  isUpdateConfirmed?: boolean;
+  /** With `isUpdating`: the installer asks whether to go on, so the card does not spin. */
+  isAwaitingConfirmation?: boolean;
   isUninstalling?: boolean;
   onInstall: () => void;
   onUpdate: () => void;

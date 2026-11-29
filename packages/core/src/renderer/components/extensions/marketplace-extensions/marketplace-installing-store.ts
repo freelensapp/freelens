@@ -5,15 +5,9 @@
 
 import { observable } from "mobx";
 
-interface Update {
-  /** The update installs the same version again. */
-  isReinstall: boolean;
-  /** The user confirmed it in the installer, which asks only after the download. */
-  isConfirmed: boolean;
-}
-
 const installingKeys = observable.set<string>();
-const updates = observable.map<string, Update>();
+// The value says whether the update installs the same version again.
+const updatingKeys = observable.map<string, boolean>();
 
 export const markMarketplaceInstalling = (key: string): void => {
   installingKeys.add(key);
@@ -26,21 +20,13 @@ export const clearMarketplaceInstalling = (key: string): void => {
 export const isMarketplaceInstalling = (key: string): boolean => installingKeys.has(key);
 
 export const markMarketplaceUpdating = (key: string, isReinstall = false): void => {
-  updates.set(key, { isReinstall, isConfirmed: false });
-};
-
-export const confirmMarketplaceUpdating = (key: string): void => {
-  const update = updates.get(key);
-
-  if (update) updates.set(key, { ...update, isConfirmed: true });
+  updatingKeys.set(key, isReinstall);
 };
 
 export const clearMarketplaceUpdating = (key: string): void => {
-  updates.delete(key);
+  updatingKeys.delete(key);
 };
 
-export const isMarketplaceUpdating = (key: string): boolean => updates.has(key);
+export const isMarketplaceUpdating = (key: string): boolean => updatingKeys.has(key);
 
-export const isMarketplaceReinstalling = (key: string): boolean => updates.get(key)?.isReinstall === true;
-
-export const isMarketplaceUpdateConfirmed = (key: string): boolean => updates.get(key)?.isConfirmed === true;
+export const isMarketplaceReinstalling = (key: string): boolean => updatingKeys.get(key) === true;

@@ -20,6 +20,7 @@ import extensionLoaderInjectable from "../../../../extensions/extension-loader/e
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import currentlyInClusterFrameInjectable from "../../../routes/currently-in-cluster-frame.injectable";
 import { ConfirmDialog } from "../../confirm-dialog";
+import confirmInjectable from "../../confirm-dialog/confirm.injectable";
 import { renderFor } from "../../test-utils/renderFor";
 import { Extensions } from "../extensions";
 import installExtensionFromInputInjectable from "../install-extension-from-input.injectable";
@@ -311,15 +312,19 @@ describe("Extensions", () => {
     await waitFor(() => expect(within(card).getByRole("button", { name: "Update" })).toBeEnabled());
   });
 
-  it("spins on an update only once the installer is confirmed", async () => {
+  it("spins on an update while it downloads and installs, but not while the installer asks", async () => {
     extensionDiscovery.isLoaded = true;
 
-    const confirmed = observable.box(false);
+    const downloaded = observable.box(false);
     const finished = observable.box(false);
+    const confirm = di.inject(confirmInjectable);
 
     // The installer asks after the download and marks the extension installing once it is answered.
     installExtensionFromInput.mockImplementation(async () => {
-      await when(() => confirmed.get());
+      await when(() => downloaded.get());
+
+      if (!(await confirm({ message: "Replace test?", labelOk: "Replace" }))) return;
+
       extensionInstallationStateStore.setInstalling("test");
       await when(() => finished.get());
       extensionInstallationStateStore.clearInstalling("test");
@@ -329,19 +334,31 @@ describe("Extensions", () => {
       extensionLoader.addExtension({ ...installed, manifest: { ...installed.manifest, version: "2.0.0" } });
     });
 
-    render(<Extensions />);
+    render(
+      <>
+        <Extensions />
+        <ConfirmDialog />
+      </>,
+    );
 
     const card = await findInstalledCard();
     const update = () => within(card).getByRole("button", { name: "Update" });
+    const spinner = () => update().querySelector(".Spinner");
 
     fireEvent.click(update());
 
-    await waitFor(() => expect(update()).toBeDisabled());
-    expect(update().querySelector(".Spinner")).not.toBeInTheDocument();
+    await waitFor(() => expect(spinner()).toBeInTheDocument());
 
-    runInAction(() => confirmed.set(true));
+    runInAction(() => downloaded.set(true));
 
-    await waitFor(() => expect(update().querySelector(".Spinner")).toBeInTheDocument());
+    const dialog = await screen.findByTestId("confirmation-dialog");
+
+    expect(update()).toBeDisabled();
+    expect(spinner()).not.toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByTestId("confirm"));
+
+    await waitFor(() => expect(spinner()).toBeInTheDocument());
 
     // The marks of the card live in a module, so the next test must not find this one running.
     runInAction(() => finished.set(true));

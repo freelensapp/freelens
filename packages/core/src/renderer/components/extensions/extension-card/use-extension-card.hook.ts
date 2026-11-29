@@ -139,7 +139,7 @@ interface Cta {
    * is for another Freelens.
    */
   unavailableReason?: string;
-  /** The action waits for the confirmation of the installer, and runs only once it is answered. */
+  /** The action waits for the answer to the confirmation of the installer. */
   isPending?: boolean;
 }
 
@@ -149,13 +149,13 @@ const deriveCta = ({
   isInstalling,
   isUpdating,
   isReinstalling,
-  isUpdateConfirmed,
+  isAwaitingConfirmation,
   isUninstalling,
 }: ExtensionCardProps): Cta => {
   if (isUpdating) {
-    return isUpdateConfirmed
-      ? { state: isReinstalling ? "reinstalling" : "updating" }
-      : { state: isReinstalling ? "reinstall" : "update", isPending: true };
+    return isAwaitingConfirmation
+      ? { state: isReinstalling ? "reinstall" : "update", isPending: true }
+      : { state: isReinstalling ? "reinstalling" : "updating" };
   }
 
   if (entry && installed) {

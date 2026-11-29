@@ -11,6 +11,7 @@ import extensionInstallationStateStoreInjectable from "../../../../extensions/ex
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
 import installedExtensionsStateInjectable from "../../../../features/extensions/installer/common/installed-extensions-state.injectable";
 import confirmInjectable from "../../confirm-dialog/confirm.injectable";
+import confirmDialogStateInjectable from "../../confirm-dialog/state.injectable";
 import confirmUninstallExtensionInjectable from "../confirm-uninstall-extension.injectable";
 import disableExtensionInjectable from "../disable-extension.injectable";
 import enableExtensionInjectable from "../enable-extension.injectable";
@@ -20,10 +21,8 @@ import marketplaceExtensionsInjectable from "../marketplace-extensions/marketpla
 import {
   clearMarketplaceInstalling,
   clearMarketplaceUpdating,
-  confirmMarketplaceUpdating,
   isMarketplaceInstalling,
   isMarketplaceReinstalling,
-  isMarketplaceUpdateConfirmed,
   isMarketplaceUpdating,
   markMarketplaceInstalling,
   markMarketplaceUpdating,
@@ -33,7 +32,7 @@ import { ExtensionCard } from "./extension-card";
 
 import type { ShowNotification } from "@freelensapp/notifications";
 
-import type { IComputedValue } from "mobx";
+import type { IComputedValue, IObservableValue } from "mobx";
 
 import type { IAsyncComputed } from "../../../../common/utils/async-computed";
 import type { ExtensionInstallationStateStore } from "../../../../extensions/extension-installation-state-store/extension-installation-state-store";
@@ -41,6 +40,7 @@ import type { ExtensionLoadFailureInProcess } from "../../../../extensions/exten
 import type { InstalledExtension, LensExtensionId } from "../../../../extensions/installed-extension";
 import type { InstalledExtensionEntry } from "../../../../features/extensions/installer/common/installed-extensions";
 import type { Confirm } from "../../confirm-dialog/confirm.injectable";
+import type { ConfirmDialogParams } from "../../confirm-dialog/confirm-dialog";
 import type { ConfirmUninstallExtension } from "../confirm-uninstall-extension.injectable";
 import type { DisableExtension } from "../disable-extension.injectable";
 import type { EnableExtension } from "../enable-extension.injectable";
@@ -65,6 +65,7 @@ interface Dependencies {
   marketplaceExtensions: IAsyncComputed<MarketplaceExtension[]>;
   installExtensionFromInput: InstallExtensionFromInput;
   confirm: Confirm;
+  confirmDialogState: IObservableValue<ConfirmDialogParams | undefined>;
   confirmUninstallExtension: ConfirmUninstallExtension;
   extensionInstallationStateStore: ExtensionInstallationStateStore;
   enableExtension: EnableExtension;
@@ -83,6 +84,7 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
     marketplaceExtensions,
     installExtensionFromInput,
     confirm,
+    confirmDialogState,
     confirmUninstallExtension,
     extensionInstallationStateStore,
     enableExtension,
@@ -134,14 +136,12 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
     if (!entry?.version || !key) return;
 
     const { packageName, version } = entry;
-    // Whether the installer got as far as unpacking, which it does only once its confirmation is
-    // answered; the card shows its spinner from then. A cancelled confirmation or a failure before
+    // Whether the installer got as far as unpacking. A cancelled confirmation or a failure before
     // it leaves the installed version as it was, and there is nothing to wait for.
     let isUnpacked = false;
     const stopWatching = reaction(
       () => extensionInstallationStateStore.isExtensionInstalling(packageName),
       (isInstalling) => {
-        if (isInstalling) confirmMarketplaceUpdating(key);
         isUnpacked ||= isInstalling;
       },
     );
@@ -189,7 +189,8 @@ const NonInjectedConnectedExtensionCard = observer((props: ConnectedExtensionCar
       isInstalling={key ? isMarketplaceInstalling(key) : false}
       isUpdating={key ? isMarketplaceUpdating(key) : false}
       isReinstalling={key ? isMarketplaceReinstalling(key) : false}
-      isUpdateConfirmed={key ? isMarketplaceUpdateConfirmed(key) : false}
+      // The installer asks after the download; the card does not spin behind its question.
+      isAwaitingConfirmation={Boolean(key && isMarketplaceUpdating(key) && confirmDialogState.get())}
       isUninstalling={installed ? extensionInstallationStateStore.isExtensionUninstalling(installed.id) : false}
       onInstall={() => void onInstall()}
       onUpdate={update(false)}
@@ -216,6 +217,7 @@ export const ConnectedExtensionCard = withInjectables<Dependencies, ConnectedExt
         marketplaceExtensions: di.inject(marketplaceExtensionsInjectable),
         installExtensionFromInput: di.inject(installExtensionFromInputInjectable),
         confirm: di.inject(confirmInjectable),
+        confirmDialogState: di.inject(confirmDialogStateInjectable),
         confirmUninstallExtension: di.inject(confirmUninstallExtensionInjectable),
         extensionInstallationStateStore: di.inject(extensionInstallationStateStoreInjectable),
         enableExtension: di.inject(enableExtensionInjectable),
