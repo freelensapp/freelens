@@ -632,6 +632,44 @@ exports[`show-about-using-tray > when navigating using tray > renders 1`] = `
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -651,88 +689,6 @@ exports[`show-about-using-tray > when navigating using tray > renders 1`] = `
                 >
                   Application
                 </h2>
-                <div
-                  data-preference-item-test="extension-install-registry"
-                >
-                  <section
-                    id="extensionRegistryUrl"
-                  >
-                    <div
-                      class="SubTitle"
-                    >
-                      Extension Registry
-                       
-                    </div>
-                    <div
-                      class="Input theme round black"
-                    >
-                      <label
-                        class="input-area flex items-center gap-2"
-                        id=""
-                      >
-                        <input
-                          class="input grow"
-                          placeholder="Custom Extension Registry URL..."
-                          spellcheck="false"
-                          value=""
-                        />
-                      </label>
-                      <div
-                        class="input-info flex gap-2"
-                      />
-                    </div>
-                    <small
-                      class="hint"
-                    >
-                      The registry for installing extensions by name. 
-                      Leave it empty to use the default registry (https://registry.npmjs.org).
-                    </small>
-                  </section>
-                </div>
-                <div
-                  class="HorizontalLine size-xl"
-                />
-                <div
-                  data-preference-item-test="marketplace-index"
-                >
-                  <section
-                    id="marketplaceIndexUrl"
-                  >
-                    <div
-                      class="SubTitle"
-                    >
-                      Extension Marketplace Index
-                       
-                    </div>
-                    <div
-                      class="Input theme round black"
-                    >
-                      <label
-                        class="input-area flex items-center gap-2"
-                        id=""
-                      >
-                        <input
-                          class="input grow"
-                          placeholder="Custom Marketplace Index URL..."
-                          spellcheck="false"
-                          value=""
-                        />
-                      </label>
-                      <div
-                        class="input-info flex gap-2"
-                      />
-                    </div>
-                    <small
-                      class="hint"
-                    >
-                      The list of extensions the Marketplace tab offers. 
-                      Leave it empty to use the default index (https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/v1/extensions.json).
-                    </small>
-                  </section>
-                </div>
-                <div
-                  class="HorizontalLine size-xl"
-                />
                 <div
                   data-preference-item-test="start-up"
                 >

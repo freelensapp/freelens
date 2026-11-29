@@ -246,7 +246,7 @@ const attemptInstallByInfoInjectable = getInjectable({
       // Checked before the pre-install phase starts, so that the notification can say what to fix.
       if (!isValidUrl(baseUrl)) {
         showErrorNotification(
-          'The URL of the custom extension registry is not valid. Set it in the App preferences, under "Extension Registry".',
+          'The URL of the custom extension registry is not valid. Set it in the Marketplace preferences, under "Extension Registry".',
         );
 
         return;

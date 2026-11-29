@@ -14,7 +14,7 @@ const extensionInstallRegistryPreferenceBlockInjectable = getInjectable({
   instantiate: () => ({
     kind: "block" as const,
     id: "extension-install-registry",
-    parentId: "application-page",
+    parentId: "marketplace-page",
     orderNumber: 20,
     Component: ExtensionInstallRegistry,
   }),

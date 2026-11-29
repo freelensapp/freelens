@@ -13,8 +13,8 @@ const marketplaceIndexPreferenceBlockInjectable = getInjectable({
   instantiate: () => ({
     kind: "block" as const,
     id: "marketplace-index",
-    parentId: "application-page",
-    orderNumber: 21,
+    parentId: "marketplace-page",
+    orderNumber: 10,
     Component: MarketplaceIndex,
   }),
 
