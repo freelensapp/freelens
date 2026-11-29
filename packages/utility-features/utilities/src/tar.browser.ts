@@ -10,7 +10,7 @@
 // without pulling `tar`; calling them throws a clear error. Tarball work (e.g.
 // installing an extension from a .tgz) must run in the backend/main process.
 
-import type { JsonValue } from "type-fest";
+import type { JsonValue } from "@freelensapp/type-fest";
 
 // Defined locally (rather than imported from ./tar) so the browser graph never
 // pulls ./tar, which imports the node-only `tar` package. Keep in lockstep with
