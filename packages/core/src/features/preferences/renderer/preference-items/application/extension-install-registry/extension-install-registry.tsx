@@ -9,9 +9,8 @@ import { runInAction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import { Input } from "../../../../../../renderer/components/input";
-import { isUrl } from "../../../../../../renderer/components/input/input_validators";
+import { inputValidator } from "../../../../../../renderer/components/input/input_validators";
 import { SubTitle } from "../../../../../../renderer/components/layout/sub-title";
-import { Select } from "../../../../../../renderer/components/select";
 import {
   defaultExtensionRegistryUrl,
   defaultExtensionRegistryUrlLocation,
@@ -24,52 +23,47 @@ interface Dependencies {
   state: UserPreferencesState;
 }
 
-const extensionInstallRegistryOptions = [
-  {
-    value: "default",
-    label: "Default Url",
-  },
-  {
-    value: "custom",
-    label: "Custom Url",
-  },
-] as const;
+const isUrl = (value: string) => {
+  try {
+    return Boolean(new URL(value));
+  } catch {
+    return false;
+  }
+};
+
+const isEmptyOrUrl = inputValidator({
+  message: () => "A URL, or empty for the default registry",
+  validate: (value) => !value.trim() || isUrl(value.trim()),
+});
 
 const NonInjectedExtensionInstallRegistry = observer(({ state }: Dependencies) => {
-  const [customUrl, setCustomUrl] = React.useState(state.extensionRegistryUrl.customUrl || "");
+  const [url, setUrl] = React.useState(state.extensionRegistryUrl.customUrl ?? "");
+
+  const save = () => {
+    const value = url.trim();
+
+    if (!value) {
+      runInAction(() => (state.extensionRegistryUrl = { location: defaultExtensionRegistryUrlLocation }));
+    } else if (isUrl(value)) {
+      runInAction(() => (state.extensionRegistryUrl = { location: "custom", customUrl: value }));
+    }
+  };
 
   return (
     <section id="extensionRegistryUrl">
-      <SubTitle title="Extension Install Registry" />
-      <Select
-        id="extension-install-registry-input"
-        options={extensionInstallRegistryOptions}
-        value={state.extensionRegistryUrl.location}
-        onChange={(value) =>
-          runInAction(() => {
-            state.extensionRegistryUrl.location = value?.value ?? defaultExtensionRegistryUrlLocation;
-
-            if (state.extensionRegistryUrl.location === "custom") {
-              state.extensionRegistryUrl.customUrl = "";
-            }
-          })
-        }
-        themeName="lens"
-      />
-      <p className="mt-4 mb-5 leading-relaxed">
-        {"This setting is to change the registry URL for installing extensions by name. "}
-        {`If you are unable to access the default registry (${defaultExtensionRegistryUrl}) you can enter another one below.`}
-      </p>
-
+      <SubTitle title="Extension Registry" />
       <Input
         theme="round-black"
-        validators={isUrl}
-        value={customUrl}
-        onChange={setCustomUrl}
-        onBlur={() => (state.extensionRegistryUrl.customUrl = customUrl)}
+        validators={isEmptyOrUrl}
+        value={url}
+        onChange={setUrl}
+        onBlur={save}
         placeholder="Custom Extension Registry URL..."
-        disabled={state.extensionRegistryUrl.location !== "custom"}
       />
+      <small className="hint">
+        {"The registry for installing extensions by name. "}
+        {`Leave it empty to use the default registry (${defaultExtensionRegistryUrl}).`}
+      </small>
     </section>
   );
 });

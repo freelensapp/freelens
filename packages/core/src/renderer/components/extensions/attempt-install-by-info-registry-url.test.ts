@@ -53,7 +53,7 @@ describe("attemptInstallByInfo, the URL of the registry", () => {
       await attemptInstallByInfo({ name });
 
       expect(showErrorNotificationMock).toHaveBeenCalledWith(
-        'The URL of the custom extension registry is not valid. Set it in the App preferences, under "Extension Install Registry".',
+        'The URL of the custom extension registry is not valid. Set it in the App preferences, under "Extension Registry".',
       );
       expect(downloadJsonMock).not.toHaveBeenCalled();
     },
