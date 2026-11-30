@@ -6,7 +6,7 @@
 import { defineConfig } from "vitest/config";
 
 // The integration tests drive a packaged Electron app through Playwright, so
-// they are not part of the root vitest.config.ts unit-test projects: they need
+// they are not part of the root vitest.config.mts unit-test projects: they need
 // `pnpm build:app:dir` output in dist/ and run only via `pnpm test:integration`.
 export default defineConfig({
   test: {

@@ -31,7 +31,7 @@ files the check uses. See "Runtime Environments in Type-Checking" in
 ## vite-plugin-standard-decorators.mjs
 
 A Vite plugin that lowers standard decorators, which MobX 7 requires and Oxc
-passes through. `freelens/electron.vite.config.ts` and `vitest.config.ts` load
+passes through. `freelens/electron.vite.config.ts` and `vitest.config.mts` load
 it.
 
 ## knip-install-missing-packages.sh

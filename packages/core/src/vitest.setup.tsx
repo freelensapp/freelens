@@ -57,7 +57,7 @@ vi.mock("@freelensapp/tooltip", async (importOriginal) => ({
     }) as typeof K8slensTooltip.withTooltip,
 }));
 // monaco-editor is replaced with __mocks__/monaco-editor.ts through a resolve
-// alias in the root vitest.config.ts: its package has no Node-resolvable
+// alias in the root vitest.config.mts: its package has no Node-resolvable
 // entry, so neither externalization nor vi.mock automocking can load it.
 //
 // The injectable files for getDiForUnitTesting are collected with

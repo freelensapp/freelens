@@ -24,7 +24,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "test:unit": "vitest run -c ../../../vitest.config.ts --project @freelensapp/tooltip"
+    "test:unit": "vitest run -c ../../../vitest.config.mts --project @freelensapp/tooltip"
   },
   "dependencies": {
     "@freelensapp/utilities": "workspace:^",
