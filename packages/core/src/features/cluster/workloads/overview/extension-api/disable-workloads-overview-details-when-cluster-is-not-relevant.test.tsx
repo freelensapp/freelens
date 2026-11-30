@@ -11,6 +11,7 @@ import navigateToWorkloadsOverviewInjectable from "../../../../../common/front-e
 import { getApplicationBuilder } from "../../../../../renderer/components/test-utils/get-application-builder";
 
 import type { AsyncFnMock } from "@freelensapp/test-utils";
+
 import type { RenderResult } from "@testing-library/react";
 
 import type { KubernetesCluster } from "../../../../../common/catalog-entities";
