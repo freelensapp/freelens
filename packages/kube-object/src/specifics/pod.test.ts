@@ -647,10 +647,10 @@ describe("Pods", () => {
   });
 
   describe("getStatusMessage", () => {
-    const status = (name: string, state: PodContainerStatus["state"]): PodContainerStatus => ({
+    const status = (name: string, state: PodContainerStatus["state"], ready = false): PodContainerStatus => ({
       name,
       state,
-      ready: false,
+      ready,
       restartCount: 0,
       image: "dummy",
       imageID: "dummy",
@@ -661,16 +661,19 @@ describe("Pods", () => {
       initContainers = [],
       initContainerStatuses = [],
       containerStatuses = [],
+      ready = false,
     }: {
       phase?: PodPhase;
       initContainers?: Container[];
       initContainerStatuses?: PodContainerStatus[];
       containerStatuses?: PodContainerStatus[];
+      ready?: boolean;
     }) => {
       const pod = getDummyPod();
 
       assert(pod.status);
       pod.status.phase = phase;
+      pod.status.conditions = [{ type: "Ready", status: ready ? "True" : "False", lastTransitionTime: "" }];
       pod.spec.initContainers = initContainers;
       pod.status.initContainerStatuses = initContainerStatuses;
       pod.status.containerStatuses = containerStatuses;
@@ -722,15 +725,47 @@ describe("Pods", () => {
       expect(exited.getStatusMessage()).toBe("ExitCode:2");
     });
 
-    it("keeps a pod running when one of its containers completed", () => {
-      const pod = podWith({
-        containerStatuses: [
-          status("job", { terminated: { reason: "Completed", exitCode: 0, startedAt: "", finishedAt: "" } }),
-          status("app", { running: { startedAt: "now" } }),
-        ],
+    describe("when one of its containers completed", () => {
+      const completed = status("job", {
+        terminated: { reason: "Completed", exitCode: 0, startedAt: "", finishedAt: "" },
       });
 
-      expect(pod.getStatusMessage()).toBe("Running");
+      it("keeps a ready pod running while another container runs and is ready", () => {
+        const pod = podWith({
+          ready: true,
+          containerStatuses: [completed, status("app", { running: { startedAt: "now" } }, true)],
+        });
+
+        expect(pod.getStatusMessage()).toBe("Running");
+      });
+
+      it("shows a pod that is not ready as such while another container runs and is ready", () => {
+        const pod = podWith({
+          containerStatuses: [completed, status("app", { running: { startedAt: "now" } }, true)],
+        });
+
+        expect(pod.getStatusMessage()).toBe("NotReady");
+      });
+
+      it("shows why another container failed", () => {
+        const pod = podWith({
+          phase: "Failed",
+          containerStatuses: [
+            completed,
+            status("app", { terminated: { reason: "Error", exitCode: 1, startedAt: "", finishedAt: "" } }),
+          ],
+        });
+
+        expect(pod.getStatusMessage()).toBe("Error");
+      });
+
+      it("shows the pod completed while another container runs but is not ready", () => {
+        const pod = podWith({
+          containerStatuses: [completed, status("app", { running: { startedAt: "now" } })],
+        });
+
+        expect(pod.getStatusMessage()).toBe("Completed");
+      });
     });
 
     it("shows how many init containers completed while they run", () => {

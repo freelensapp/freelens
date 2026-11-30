@@ -874,16 +874,45 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
       return `Init:${index}/${initContainers.length}`;
     }
 
-    const reason = containerStatuses
-      .map(({ state }) => state?.waiting?.reason || (state?.terminated && terminatedReason(state.terminated)))
-      .find(Boolean);
+    // The first container with a reason gives the pod's, as in kubectl's printPod.
+    let reason: string | undefined;
+    let errorReason: string | undefined;
+    let hasRunning = false;
 
-    // A container that completed while others still run leaves the pod running.
-    if (reason === "Completed" && containerStatuses.some(({ state }) => state?.running)) {
-      return undefined;
+    for (const { state, ready } of containerStatuses) {
+      if (state?.waiting?.reason) {
+        reason ||= state.waiting.reason;
+      } else if (state?.terminated) {
+        const ownReason = terminatedReason(state.terminated);
+
+        reason ||= ownReason;
+
+        if (state.terminated.exitCode !== 0) {
+          errorReason ??= ownReason;
+        }
+      } else if (ready && state?.running) {
+        hasRunning = true;
+      }
     }
 
-    return reason || undefined;
+    // A container that completed does not speak for the others.
+    if (reason === "Completed") {
+      const podIsReady = this.getConditions().some(({ type, status }) => type === "Ready" && status === "True");
+
+      if (hasRunning && podIsReady) {
+        return "Running";
+      }
+
+      if (errorReason) {
+        return errorReason;
+      }
+
+      if (hasRunning) {
+        return "NotReady";
+      }
+    }
+
+    return reason;
   }
 
   getStatusPhase() {
