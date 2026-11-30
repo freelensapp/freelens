@@ -55,6 +55,7 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
         state.downloadCustomMirror = descriptors.downloadCustomMirror.fromStore(preferences.downloadCustomMirror);
         state.editorConfiguration = descriptors.editorConfiguration.fromStore(preferences.editorConfiguration);
         state.extensionRegistryUrl = descriptors.extensionRegistryUrl.fromStore(preferences.extensionRegistryUrl);
+        state.marketplaceIndexUrl = descriptors.marketplaceIndexUrl.fromStore(preferences.marketplaceIndexUrl);
         state.helmBinariesPath = descriptors.helmBinariesPath.fromStore(preferences.helmBinariesPath);
         state.helmServerSide = descriptors.helmServerSide.fromStore(preferences.helmServerSide);
         state.hiddenTableColumns = descriptors.hiddenTableColumns.fromStore(preferences.hiddenTableColumns);
@@ -91,6 +92,7 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
             downloadCustomMirror: descriptors.downloadCustomMirror.toStore(state.downloadCustomMirror),
             editorConfiguration: descriptors.editorConfiguration.toStore(state.editorConfiguration),
             extensionRegistryUrl: descriptors.extensionRegistryUrl.toStore(state.extensionRegistryUrl),
+            marketplaceIndexUrl: descriptors.marketplaceIndexUrl.toStore(state.marketplaceIndexUrl),
             helmBinariesPath: descriptors.helmBinariesPath.toStore(state.helmBinariesPath),
             helmServerSide: descriptors.helmServerSide.toStore(state.helmServerSide),
             hiddenTableColumns: descriptors.hiddenTableColumns.toStore(state.hiddenTableColumns),

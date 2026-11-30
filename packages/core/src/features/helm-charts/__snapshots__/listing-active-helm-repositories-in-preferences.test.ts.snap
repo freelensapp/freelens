@@ -169,6 +169,44 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -631,12 +669,40 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                       Synced Items
                        
                     </div>
-                    <div
-                      class="loading-spinner"
-                    >
+                    <div>
                       <div
-                        class="Spinner singleColor"
-                      />
+                        class="item flex gap-2 items-center justify-between mt-3"
+                      >
+                        <i
+                          class="Icon material focusable"
+                        >
+                          <span
+                            class="icon"
+                            data-icon-name="folder"
+                          >
+                            folder
+                          </span>
+                        </i>
+                        <div
+                          class="flex-grow break-all"
+                        >
+                          /some-home-dir/.kube
+                        </div>
+                        <i
+                          class="Icon material interactive focusable"
+                          tabindex="0"
+                        >
+                          <span
+                            class="icon"
+                            data-icon-name="delete"
+                          >
+                            delete
+                          </span>
+                        </i>
+                        <div>
+                          Remove
+                        </div>
+                      </div>
                     </div>
                   </section>
                 </div>
@@ -1062,6 +1128,44 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -1989,6 +2093,44 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -2799,6 +2941,44 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -3698,6 +3878,44 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -4669,6 +4887,44 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -5482,6 +5738,44 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -6292,6 +6586,44 @@ exports[`listing active helm repositories in preferences > when navigating to pr
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>

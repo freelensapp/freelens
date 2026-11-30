@@ -257,6 +257,35 @@ exports[`extensions - navigation using application menu > renders 1`] = `
                     </span>
                   </i>
                 </li>
+                <li
+                  class="flex grid-12"
+                >
+                  <i
+                    class="Icon col-1 material focusable"
+                  >
+                    <span
+                      class="icon"
+                      data-icon-name="storefront"
+                    >
+                      storefront
+                    </span>
+                  </i>
+                  <a
+                    class="col-10"
+                  >
+                    Extensions Marketplace
+                  </a>
+                  <i
+                    class="Icon col-1 material focusable"
+                  >
+                    <span
+                      class="icon"
+                      data-icon-name="navigate_next"
+                    >
+                      navigate_next
+                    </span>
+                  </i>
+                </li>
               </ul>
             </div>
           </div>
@@ -562,6 +591,25 @@ exports[`extensions - navigation using application menu > when navigating to ext
               <div
                 class="size-md"
               />
+              <div
+                class="tabs"
+                role="tablist"
+              >
+                <button
+                  aria-selected="true"
+                  class="tabButton tabActive"
+                  role="tab"
+                >
+                  Installed
+                </button>
+                <button
+                  aria-selected="false"
+                  class="tabButton tabInactive"
+                  role="tab"
+                >
+                  Marketplace
+                </button>
+              </div>
               <div>
                 <div
                   class="Spinner singleColor center"

@@ -21,7 +21,7 @@
   "types": "./index.ts",
   "scripts": {
     "clean:dist": "pnpm dlx rimraf@6.1.4 dist",
-    "test:unit": "vitest run -c ../../../../vitest.config.ts --project @freelensapp/messaging-fake-bridge"
+    "test:unit": "vitest run -c ../../../../vitest.config.mts --project @freelensapp/messaging-fake-bridge"
   },
   "dependencies": {
     "@async-fn/vitest": "catalog:",

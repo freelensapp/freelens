@@ -88,5 +88,11 @@
   .drawer-content {
     overflow: auto;
     padding: var(--drawer-spacing);
+
+    // The content scrolls under its own padding, so a sticky table head at the
+    // top of the padding would let the rows show through the gap above it.
+    .TableHead.sticky {
+      top: calc(var(--drawer-spacing) * -1);
+    }
   }
 }

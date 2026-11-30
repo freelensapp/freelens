@@ -536,6 +536,12 @@ the ring and pie charts or as cards, by the user's choice in Preferences →
 Personalization → Overview style. An extension shows its own numbers the same
 way with the components the overviews render:
 
+- **`Renderer.Component.Card`** is the panel the host draws its cards on, the
+  capacity and status cards below and the cards of the extensions page among
+  them; a status chart has no panel of its own. Its props,
+  `CardProps`, are the `children`, a `className`, an `aria-label` and an
+  `onClick` that makes the whole card a button. An extension draws a card of
+  its own on it, so that it looks like the cards of the host in every theme.
 - **`Renderer.Component.CapacityCard`** shows the usage of one resource on the
   scale of what is allocatable. Its props, `CapacityCardProps`, are a
   `title`, the `usage` and `allocatable` values, the optional `requests`,
@@ -553,27 +559,47 @@ way with the components the overviews render:
   `StatusCardStatus` has a `label`, a `count`, a CSS `color` and a `tone`
   (`StatusCardTone`): `healthy` statuses make the healthy share, `failing` ones
   the number that fail.
+- **`Renderer.Component.StatusChart`** shows the same as a status card the
+  way the Charts style does: the title with the total in parentheses
+  (`Pods (39)`), a ring of the statuses, and a legend below it with the
+  `label` and the count of each status. Its props, `StatusChartProps`, are
+  `StatusCardProps`, so the same data renders as either. A status chart draws
+  no panel of its own: the overviews draw their rings on a shared panel, and
+  an extension places the chart on a panel of its own. With an `onClick`, the
+  title is a button that calls it, drawn as a link; the ring is not a button.
+  Without items, the ring is grey and the legend gives way to the
+  `emptyText`, or to the `noStatusText` when there are items without a
+  status. The chart accepts the `tone` of a status and does not show it: it
+  has no healthy share and no failing count.
 - **`Common.App.Preferences.getOverviewStyle()`** returns `"charts"`, the
   default, or `"cards"`. It is observable: an `observer` component that calls
-  it renders again when the user switches.
+  it renders again when the user switches, so it renders a `StatusChart` for
+  `"charts"` and a `StatusCard` for `"cards"` from the same props.
 
 The props are the contract, not the shape of the host's metrics or stores, and
 both are plain data with no host type in them. The cards take every color from
 the theme ([C10](#c10-styling-and-css)) apart from the `color` of a status,
 which is what the extension gives: a theme variable such as `var(--colorOk)`
-keeps the card in step with the theme. Each card is a `<section>` named by its
-title, or a `<button>` when it has an `onClick`. A `data-testid` given to a
-card is the prefix of the test ids of its parts. The cards set no width:
-the host lays them out in a grid of columns at least 200px wide, 16px apart.
-They are square panels without a border, drawn in `--contentColor` like the
-other panels of the overviews, so an extension that shows them among panels of
-its own spaces them the same way. A status card that is a button shows the
-hover with its background, tinted with `--primary`, and the focus with an
-outline.
+keeps the card in step with the theme. The canvas of a status chart cannot
+draw a CSS color, so the chart resolves the `color` of each status against its
+own element, and again when the active theme changes; a variable the
+extension sets on an element around the chart resolves as well. Each card is
+a `<section>` named by its title (a `Card` by its `aria-label`), or a
+`<button>` when it has an `onClick`; a status chart is always a `<section>`
+named by its title. A `data-testid` given to a card or a chart is the prefix
+of the test ids of its parts. The cards set no width: the host lays them out
+in a grid of columns at least 200px wide, 16px apart. Every card is a `Card`:
+a square panel without a border, drawn in `--contentColor` like the other
+panels of the overviews, so an extension that shows them among panels of its
+own spaces them the same way. A card that is a button shows the hover with
+its background, tinted with `--primary`, and the focus with an outline.
 
-Every part of a card has a class that starts with the name of the card, such
-as `.CapacityCard-title`, `.CapacityCard-legendRow` or `.StatusCard-header`,
-and none has a generic class such as `.header` or `.title`. The styles of the
+The panel has the class `.Card`, and each card adds its own, `.CapacityCard`
+or `.StatusCard`. Every part of a card has a class that starts with the name of
+the card, such as `.CapacityCard-title`, `.CapacityCard-legendRow` or
+`.StatusCard-header`, and every part of a status chart one that starts with
+`StatusChart-`, such as `.StatusChart-title` or `.StatusChart-legendItem`, and
+none has a generic class such as `.header` or `.title`. The styles of the
 page a card is on therefore do not reach into it, and an extension may restyle
 a part by its class ([C10](#c10-styling-and-css)). The state of a part is a
 data attribute rather than a class: `data-warning` on a legend row of a
@@ -581,6 +607,23 @@ capacity card whose limits are more than what is allocatable, `data-swatch`
 on its legend swatches, `data-healthy` on the bar segments of a healthy
 status of a status card, and `data-failing` on its legend rows of a failing
 one.
+
+A status card animates a change of its statuses, so that its height changes
+smoothly rather than at once, and not at all with reduced motion. The row of
+a status without items, whether given with a count of 0 or left out of the
+list, closes rather than leaving the card at once, and opens again when the
+status gets items back. A row follows its status by its `label`, so the
+labels of one card are distinct. A closed row is not part of the card: it is
+hidden from screen readers, and has no test id and no `data-failing`.
+
+A status chart animates a change of its statuses in the same way, and not at
+all with reduced motion: the arc of a status grows and shrinks, to no width
+when it has no items, and its legend entry opens and closes. A status keeps
+its place in the ring and the legend while the statuses before it come and go,
+whether they are given with a count of 0 or left out of the list, and a status
+the chart gets for the first time comes after those it has. The tooltip names
+the `label` and the share of the status under the cursor, and never of a
+status without items.
 
 `packages/core/src/extensions/__tests__/extension-api-overview-cards.test.tsx`
 covers the components and the preference as an extension reaches them.
@@ -755,7 +798,8 @@ injectables, scoped to the extension and torn down with it.
 `appPreferenceTabs`, `entitySettings`, `statusBarItems`, `kubeObjectDetailItems`,
 `kubeObjectMenuItems`, `kubeWorkloadsOverviewItems`, `commands`, `welcomeMenus`,
 `catalogEntityDetailItems`, `topBarItems`, `additionalCategoryColumns`,
-`customCategoryViews`, `kubeObjectHandlers`, `customResources`.
+`customCategoryViews`, `kubeObjectHandlers`, `customResources`,
+`customResourceColumns`.
 
 Every component in a renderer registration is typed with the props the host
 renders it with and nothing more, so a component that requires another prop
@@ -860,6 +904,66 @@ included. The registration is opt-in, so a model the extension declares without
 presenting it, one it only decorates through `kubeObjectDetailItems` or
 `kubeObjectMenuItems`, stays out of the field and in the tree.
 
+`customResourceColumns` decides how the host shows the printer columns
+(`additionalPrinterColumns`) of a custom resource, in its details and in its
+list: a column rendered with a component of the extension's, or hidden.
+`Renderer.K8sApi.columnsFor(Class, { columns, apiVersions? })` builds an entry,
+with `kind` and `apiVersions` resolved as for `detailsFor`:
+
+```tsx
+customResourceColumns = [
+  Renderer.K8sApi.columnsFor(FluxInstance, {
+    columns: {
+      Ready: { Render: ({ object }) => <ReadyBadge object={object} /> },
+      Status: { hidden: true },
+      Revision: { Render: ({ object, value }) => <Revision object={object} revision={value} /> },
+    },
+  }),
+];
+```
+
+`columns` maps the `name` of a printer column, exactly as the definition writes
+it, to one of:
+
+- `{ Render }`: a component the host renders in place of the value, with the
+  props `{ object, value, column }`: the object, typed as an instance of the
+  class, so a component written for another kind does not compile; `value`,
+  what the column's `jsonPath` gives for the object; and `column`, the printer
+  column as the definition writes it;
+- `{ hidden: true }`: the host does not show the column.
+
+The types are `Common.Types.CustomResourceColumnsRegistration`,
+`CustomResourceColumn` and `CustomResourceColumnProps`.
+
+A registration applies to the objects of its `kind` whose `apiVersion` it
+lists, while the extension is enabled for the cluster. A column it names that
+the definition's version does not have is ignored, so one registration fits
+releases of the definition that add or drop a column; a column it does not name
+shows as before. In the details, a hidden column is left out and a rendered one
+is a `DrawerItem` titled with the column's name; the conditions below the
+columns are the host's as before. The details show the printer columns of the
+object's own version, and those of the preferred version only when the
+definition does not list it. In the list, a hidden column is left out of the
+header, the cells and the columns the user can toggle, and a rendered one's
+cells render the component; the list shows the objects of the preferred
+version, so it applies the registrations of that version. Sorting keeps the raw
+value of the column, whatever the component renders. Reordering is not offered:
+an extension that wants another order hides the columns and renders its own
+items through `kubeObjectDetailItems`.
+
+Each `Render` renders inside an error boundary of the host's. A component that
+throws gets the host's rendering of the value in its place, and the host logs
+the error with the extension's name, the kind and the column; the rest of the
+details and the list render as before. When two enabled extensions name the
+same column of the same kind and version, the host uses the registration of the
+extension registered first and logs a warning naming both.
+
+Freelens 2.2 adds the field and `columnsFor`. An earlier release does not read
+the field, so the columns show as the host shows them, and has no
+`Renderer.K8sApi.columnsFor`: an extension that declares an older
+`engines.freelens` reads the helper as possibly `undefined` and skips the
+registration without it.
+
 `LensMainExtension` fields: `terminalShellEnvModifier`, a function the host
 calls with the environment of every local shell it opens in a cluster's
 terminal. The
@@ -904,7 +1008,14 @@ and keeps the others, and the rejected resource stays in the Custom Resources
 tree. A `customResources` that is not an array is rejected whole: the host logs
 one error with the extension's name and what the field holds, and registers
 none of it. The field is read once, when the extension is registered, so a
-class assigned to it later is not seen.
+class assigned to it later is not seen. `columnsFor` throws as `detailsFor`
+does, and also when an entry of `columns` has neither `Render` nor
+`hidden: true`, or both. A `customResourceColumns` entry is rejected when it is
+not a registration: not an object, with no `kind`, with an `apiVersions` that is
+empty or not an array of strings, or with a `columns` entry `columnsFor` would
+reject. The host logs the error with the extension's name, the entry's index and
+its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
+is not an array is rejected whole, as `customResources` is.
 
 ---
 
@@ -1056,10 +1167,10 @@ when it exists, `style.css` otherwise. Looking for a stylesheet the extension
 does not ship leaves no error in the renderer console.
 
 **Surface.** One CSS asset next to the renderer entry. The host's shared
-component classes (`.Tooltip`, `.Button`, `.CapacityCard`, `.StatusCard`,
-`.ColorSwatch`, `.OrderableList`, `.VirtualList`, …) are global and part of
-the public API and may be targeted; they must not be redefined. So are the classes of the parts of the overview cards, which start
-with the name of the card (`.CapacityCard-title`, `.StatusCard-legendRow`, …). An extension's own styles
+component classes (`.Tooltip`, `.Button`, `.Card`, `.CapacityCard`, `.StatusCard`,
+`.StatusChart`, `.ColorSwatch`, `.OrderableList`, `.VirtualList`, …) are global and part of
+the public API and may be targeted; they must not be redefined. So are the classes of the parts of the overview cards and the status chart, which start
+with the name of the component (`.CapacityCard-title`, `.StatusCard-legendRow`, `.StatusChart-title`, …). An extension's own styles
 belong in CSS Modules.
 
 **Failure mode.** A build that splits CSS per module emits assets the host does
@@ -1472,6 +1583,14 @@ directory install is unverified by construction, is shown as development rather
 than unverified, and is enabled at once, because it is the development loop. A
 checksum proves transfer integrity, not authenticity: a host which can rewrite
 the tarball can rewrite its sidecar.
+
+A version installed from the marketplace is checked against the `sha256` of
+the marketplace list instead, whose Sigstore signature Freelens verifies
+before it reads the list. When the list says that the build provenance of the
+version is attested for the repository of the extension, which the CI of the
+marketplace checked before it signed the list, the install is recorded as
+such, and the Extensions page marks it apart from a build with only a
+checksum.
 
 ## The three dependency categories
 

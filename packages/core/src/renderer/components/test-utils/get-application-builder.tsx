@@ -290,6 +290,10 @@ export const getApplicationBuilder = () => {
         const render = renderFor(windowDi);
 
         rendered = render(<environment.RootComponent />);
+
+        // What the render starts asynchronously, such as an asyncComputed whose promise is already
+        // settled, lands inside act(), so its updates render before the test goes on.
+        await act(async () => {});
       },
 
       send: ({ channel: channelId, data }) => {
@@ -703,8 +707,10 @@ export const getApplicationBuilder = () => {
         "For some reason the hosted cluster is not yet available, are you running in an 'afterWindowStart' callback?",
       );
 
-      runInAction(() => {
-        cluster.resourcesToShow.add(formatKubeApiResource(resource));
+      act(() => {
+        runInAction(() => {
+          cluster.resourcesToShow.add(formatKubeApiResource(resource));
+        });
       });
 
       return builder;

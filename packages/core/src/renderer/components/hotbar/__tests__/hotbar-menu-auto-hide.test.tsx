@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import userPreferencesStateInjectable from "../../../../features/user-preferences/common/state.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
@@ -34,7 +34,9 @@ describe("<HotbarMenu /> auto-hide functionality", () => {
 
   describe("when auto-hide is disabled", () => {
     beforeEach(() => {
-      userPreferencesState.hotbarAutoHide = false;
+      act(() => {
+        userPreferencesState.hotbarAutoHide = false;
+      });
       result.rerender(<HotbarMenu />);
     });
 
@@ -55,7 +57,9 @@ describe("<HotbarMenu /> auto-hide functionality", () => {
 
   describe("when auto-hide is enabled", () => {
     beforeEach(() => {
-      userPreferencesState.hotbarAutoHide = true;
+      act(() => {
+        userPreferencesState.hotbarAutoHide = true;
+      });
       result.rerender(<HotbarMenu />);
     });
 
@@ -128,11 +132,14 @@ describe("<HotbarMenu /> auto-hide functionality", () => {
     let triggerZone: HTMLElement;
 
     beforeEach(() => {
-      userPreferencesState.hotbarAutoHide = true;
-
+      // The hotbar looks the zone up when auto-hide turns on, so the zone has to exist by then.
       triggerZone = document.createElement("div");
       triggerZone.className = "hotbar-trigger-zone";
       document.body.appendChild(triggerZone);
+
+      act(() => {
+        userPreferencesState.hotbarAutoHide = true;
+      });
 
       result.rerender(<HotbarMenu />);
     });

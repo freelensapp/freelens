@@ -258,6 +258,35 @@ exports[`extendability-using-extension-api > given an extension with a weakly ty
                       </span>
                     </i>
                   </li>
+                  <li
+                    class="flex grid-12"
+                  >
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="storefront"
+                      >
+                        storefront
+                      </span>
+                    </i>
+                    <a
+                      class="col-10"
+                    >
+                      Extensions Marketplace
+                    </a>
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="navigate_next"
+                      >
+                        navigate_next
+                      </span>
+                    </i>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -689,6 +718,35 @@ exports[`extendability-using-extension-api > given an extension with top-bar ite
                       class="col-10"
                     >
                       Open a Terminal
+                    </a>
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="navigate_next"
+                      >
+                        navigate_next
+                      </span>
+                    </i>
+                  </li>
+                  <li
+                    class="flex grid-12"
+                  >
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="storefront"
+                      >
+                        storefront
+                      </span>
+                    </i>
+                    <a
+                      class="col-10"
+                    >
+                      Extensions Marketplace
                     </a>
                     <i
                       class="Icon col-1 material focusable"
@@ -1135,6 +1193,35 @@ exports[`extendability-using-extension-api > given an extension with top-bar ite
                       </span>
                     </i>
                   </li>
+                  <li
+                    class="flex grid-12"
+                  >
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="storefront"
+                      >
+                        storefront
+                      </span>
+                    </i>
+                    <a
+                      class="col-10"
+                    >
+                      Extensions Marketplace
+                    </a>
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="navigate_next"
+                      >
+                        navigate_next
+                      </span>
+                    </i>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -1557,6 +1644,35 @@ exports[`extendability-using-extension-api > renders 1`] = `
                       class="col-10"
                     >
                       Open a Terminal
+                    </a>
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="navigate_next"
+                      >
+                        navigate_next
+                      </span>
+                    </i>
+                  </li>
+                  <li
+                    class="flex grid-12"
+                  >
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="storefront"
+                      >
+                        storefront
+                      </span>
+                    </i>
+                    <a
+                      class="col-10"
+                    >
+                      Extensions Marketplace
                     </a>
                     <i
                       class="Icon col-1 material focusable"

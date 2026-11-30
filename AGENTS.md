@@ -86,6 +86,8 @@ const require = createRequire("<repo>/packages/core/package.json");
 const { Agent, fetch } = require("undici");
 ```
 
+## Copyright Headers
+
 Source files carry one of two header variants. Which one a file gets depends
 on whether it continues code from the original OpenLens fork, not on what its
 neighbours in the same directory look like.
@@ -122,18 +124,37 @@ A file continues fork code when its path was present in the fork-import commit
 git ls-tree -r --name-only 0a5798c9 | grep -x <path>
 ```
 
-or when `git log --follow -- <path>` traces it back to a path that was — that
-is, git itself detects the file as a rename, move, or copy of fork-era code:
+or when `git log --follow -- <path>` traces it back to a path that was through
+renames only, that is, the file is a fork-era file moved or renamed since:
 
 ```sh
-git log --follow --format= --name-only -- <path> | sort -u
+git log --follow --format= --name-status -- <path> | grep -E '^[RC][0-9]'
 ```
+
+Every step on the way back has to be an `R` (rename). A `C` (copy) is a new
+file: git reports a copy for a file written after the pattern of another, which
+is the same inspiration as above, and on short files it reports one when little
+more than the header matches. Stylesheets follow the rule as far as their
+history shows it, on a best-effort basis.
 
 Never add the `OpenLens Authors` line to a file that does not already have it
 just because neighbouring files do. Do not touch legal or license text
 (`LICENSE`, `README.md`, `freelens/license-header.txt`,
 `freelens/static/build/license.txt`) or the upstream copyright notices of
 vendored third-party code, which are unrelated to either header variant.
+
+A review of a pull request checks the headers of the files it touches, as the
+check of anything else in it. Every file it adds gets the single-line variant,
+unless git reports the file as a rename of a fork-era file. A file it renames or
+moves keeps the variant it had. No other file gains or loses the
+`OpenLens Authors` line. A file without a header, or with two header blocks, is
+a finding too. These commands list the files to look at, with `R` or `C` for
+what git takes as a rename or a copy:
+
+```sh
+git diff --name-status --diff-filter=ACR origin/main...HEAD
+git diff -U0 origin/main...HEAD | grep -E '^[-+] \* Copyright'
+```
 
 See [#2352](https://github.com/freelensapp/freelens/issues/2352) for the
 cleanup that established this rule.
@@ -556,9 +577,9 @@ verifies added pins and asserts that no existing digest changed.
 
 ### Development Tools (mise)
 
-The development tools (`cosign`, `node`, `yq`) are declared in `mise.toml` and
-pinned with their checksums in `mise.lock`. The lock uses lockfile format
-version 3 (`lockfile_version = 3`), which **needs mise 2026.9.16 or newer**: an
+The development tools (`cosign`, `node`, `pnpm`, `yq`) are declared in
+`mise.toml` and pinned with their checksums in `mise.lock`. The lock uses
+lockfile format version 3 (`lockfile_version = 3`), which **needs mise 2026.9.16 or newer**: an
 older mise rejects the lock, so `mise install` fails until mise is upgraded.
 
 After changing a version in `mise.toml`, regenerate the lock with `mise lock`,
@@ -567,6 +588,16 @@ re-locks only the platform it runs on and leaves the others stale.
 
 The workflows set up Node from `.nvmrc` rather than through mise, so a Node
 version change goes into both `mise.toml` and `.nvmrc`.
+
+pnpm comes from mise in the workflows, not from Corepack, which Node no longer
+bundles. mise is only one way to install it, and developers may use any other:
+whichever pnpm runs reads `packageManager` from the root `package.json` and
+switches itself to that version, whose integrity `pnpm-lock.yaml` pins under
+`packageManagerDependencies`. So `packageManager` decides the version, and
+carries no Corepack hash. The pnpm of `mise.toml` must still equal it: when
+they differ, every CI job downloads pnpm a second time before installing
+anything. Renovate keeps them together, with the catalog entry of
+`pnpm-workspace.yaml`, in one group.
 
 ## Common Development Tasks
 
@@ -806,7 +837,9 @@ to the other skill, are relative, because an installed plugin has only its own
 directory. Every other link is a full URL: the extension documents of this
 repository at the release tag the template of the migration issue pins, and
 freelensapp/freelens-example-extension at `main`, because the template is read
-as it is now. A `references/` file is only for content that exists nowhere
+as it is now, and so is `docs/extensions.md` of freelensapp/freelens-marketplace
+at `v1`, the branch of the index the application reads, which holds the format
+of a marketplace entry. A `references/` file is only for content that exists nowhere
 else, which is the template of the migration issue.
 
 The skills depend on freelensapp/freelens-example-extension by name: they cite
@@ -814,7 +847,10 @@ sections of its `AGENTS.md` and `README.md` by their headings and its files by
 their paths, and `create-extension` puts every tracked file of the template
 into one of its groups (keep, adapt, remove, rewrite). A change there that
 renames such a section, moves or removes such a file, or adds a tracked file
-needs a matching change of the skill here.
+needs a matching change of the skill here. The same holds for the sections of
+`docs/extensions.md` of freelensapp/freelens-marketplace that `create-extension`
+cites by their headings: "A manifest", "Versions", "Icon", "Adding an
+extension" and "Updating an extension".
 
 The template of the migration issue, `references/migration-issue.md` of
 `port-extension-to-v2`, is an issue body:

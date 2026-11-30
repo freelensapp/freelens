@@ -80,6 +80,7 @@ export type PreferenceDescriptors = {
   readonly editorConfiguration: PreferenceDescription<Partial<EditorConfiguration>, EditorConfiguration>;
   readonly terminalConfig: PreferenceDescription<Partial<TerminalConfig>, TerminalConfig>;
   readonly extensionRegistryUrl: PreferenceDescription<StoredExtensionRegistry, ExtensionRegistry>;
+  readonly marketplaceIndexUrl: PreferenceDescription<string | undefined>;
   readonly clusterPageMenuOrder: PreferenceDescription<ClusterPageMenuOrder | undefined>;
 };
 
@@ -266,14 +267,19 @@ const userPreferenceDescriptorsInjectable = getInjectable({
         fromStore: (val) => merge(defaultTerminalConfig, val),
         toStore: (val) => val,
       }),
+      // The URL is the setting: an empty one is the default registry. An older version chose the
+      // location separately, so a stored `default` keeps the default even with a URL beside it, and
+      // a stored `custom` without one falls back to it.
       extensionRegistryUrl: getPreferenceDescriptor<StoredExtensionRegistry, ExtensionRegistry>({
         fromStore: (val) =>
-          !val || val.location === "npmrc"
-            ? {
-                location: defaultExtensionRegistryUrlLocation,
-              }
-            : val,
+          val?.location === "custom" && val.customUrl?.trim()
+            ? { location: "custom", customUrl: val.customUrl.trim() }
+            : { location: defaultExtensionRegistryUrlLocation },
         toStore: (val) => (val.location === defaultExtensionRegistryUrlLocation ? undefined : val),
+      }),
+      marketplaceIndexUrl: getPreferenceDescriptor<string | undefined>({
+        fromStore: (val) => val || undefined,
+        toStore: (val) => val || undefined,
       }),
       clusterPageMenuOrder: getPreferenceDescriptor<ClusterPageMenuOrder | undefined>({
         fromStore: (val) => val,

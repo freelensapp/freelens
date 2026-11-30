@@ -232,8 +232,11 @@ describe("entity running technical tests", () => {
         });
       });
 
-      it("emits catalog change AppEvent when changing the category", () => {
+      it("emits catalog change AppEvent when changing the category", async () => {
         fireEvent.click(rendered.getByText("Web Links"));
+
+        // The catalog switches the tab after it waits for the category to be registered.
+        await act(async () => {});
 
         expect(appEventListener).toHaveBeenCalledWith({
           action: "change-category",

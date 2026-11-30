@@ -5,7 +5,8 @@
  */
 
 import { discoverFor } from "@freelensapp/react-testing-library-discovery";
-import { fireEvent } from "@testing-library/react";
+import { flushPromises } from "@freelensapp/test-utils";
+import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import getActiveHelmRepositoriesInjectable from "../../main/helm/repositories/get-active-helm-repositories/get-active-helm-repositories.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
@@ -61,8 +62,11 @@ describe("preferences - navigation to kubernetes preferences", () => {
     });
 
     describe("when navigating to kubernetes preferences using navigation", () => {
-      beforeEach(() => {
+      beforeEach(async () => {
         builder.preferences.navigation.click("kubernetes");
+
+        // The kubeconfig sync section discovers its files in componentDidMount, after the click.
+        await act(() => flushPromises());
       });
 
       it("renders", () => {

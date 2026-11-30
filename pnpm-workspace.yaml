@@ -45,7 +45,7 @@ catalog:
   electron-builder-squirrel-windows: 26.18.0
   electron-vite: 6.0.0
   playwright: 1.65.1
-  pnpm: 12.21.0
+  pnpm: 12.23.0
   rolldown: 1.2.19
   rolldown-plugin-dts: 0.28.8
   sass-embedded: 1.108.2
@@ -124,7 +124,7 @@ catalog:
   sharp: 0.35.5
   sigstore: 5.0.1
   spdx-license-list: 6.12.0
-  tar: 7.5.23
+  tar: 8.0.2
   tar-stream: 3.2.2
   tcp-port-used: 1.0.3
   tempy: 3.2.0

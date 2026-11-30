@@ -60,6 +60,9 @@ export type CommonStatusBarRegistration = Common.Types.StatusBarRegistration;
 export type CommonPageRegistration = Common.Types.PageRegistration;
 export type CommonAppPreferenceRegistration = Common.Types.AppPreferenceRegistration;
 export type CommonCustomResourceRegistration = Common.Types.CustomResourceRegistration;
+export type CommonCustomResourceColumnsRegistration = Common.Types.CustomResourceColumnsRegistration;
+export type CommonCustomResourceColumn = Common.Types.CustomResourceColumn;
+export type CommonCustomResourceColumnProps = Common.Types.CustomResourceColumnProps;
 // The helper types the signatures of the API are written in.
 export type CommonJsonValue = Common.Types.JsonValue;
 export type CommonPartialDeep = Common.Types.PartialDeep<Renderer.K8sApi.Pod, { recurseIntoArrays: true }>;
@@ -195,9 +198,13 @@ export type RendererVirtualListRefTakesItsAlign = Holds<
   Parameters<RendererVirtualListRef["scrollToItem"]>[1] extends RendererVirtualListAlign ? true : false
 >;
 
-// The overview cards and their props, the contract of their own that both
-// overviews of the host render with, and the preference that chooses between
-// them and the charts.
+// The card the host draws its cards on, the overview cards, the status chart and
+// their props, the contract of their own that both overviews of the host render
+// with, and the preference that chooses between the cards and the charts.
+export type RendererCardProps = Renderer.Component.CardProps;
+export type RendererCardTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.Card>[0] extends RendererCardProps ? true : false
+>;
 export type RendererCapacityCardProps = Renderer.Component.CapacityCardProps;
 export type RendererCapacityCardLabels = Renderer.Component.CapacityCardLabels;
 export type RendererStatusCardProps = Renderer.Component.StatusCardProps;
@@ -208,6 +215,23 @@ export type RendererCapacityCardTakesItsProps = Holds<
 >;
 export type RendererStatusCardTakesItsProps = Holds<
   Parameters<typeof Renderer.Component.StatusCard>[0] extends RendererStatusCardProps ? true : false
+>;
+// The status chart takes the props of the status card, so that the same data
+// renders as either, and the two props grow together.
+export type RendererStatusChartProps = Renderer.Component.StatusChartProps;
+export type RendererStatusChartPropsAreStatusCardProps = Holds<
+  RendererStatusChartProps extends RendererStatusCardProps
+    ? RendererStatusCardProps extends RendererStatusChartProps
+      ? true
+      : false
+    : false
+>;
+export type RendererStatusChartTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.StatusChart>[0] extends RendererStatusChartProps
+    ? RendererStatusChartProps extends Parameters<typeof Renderer.Component.StatusChart>[0]
+      ? true
+      : false
+    : false
 >;
 export type CommonOverviewStyleIsCardsOrCharts = Holds<
   ReturnType<typeof Common.App.Preferences.getOverviewStyle> extends "cards" | "charts"
@@ -345,4 +369,38 @@ export function checkCustomResources(extension: RendererExtension) {
   extension.customResources = [ExampleV1alpha1, ExampleV1alpha2];
   // @ts-expect-error a registration is the class, not its `crd`
   extension.customResources = [ExampleV1alpha1.crd];
+}
+
+// `columnsFor` ties each `Render` to the model class as `detailsFor` ties
+// `Details`, and an entry is either `Render` or `hidden: true`, never both.
+declare const columnsFor: typeof Renderer.K8sApi.columnsFor;
+declare const PodColumn: FunctionComponent<Common.Types.CustomResourceColumnProps<Renderer.K8sApi.Pod>>;
+declare const ExampleV1alpha1Column: FunctionComponent<Common.Types.CustomResourceColumnProps<ExampleV1alpha1>>;
+declare const ExampleV1alpha2ColumnClass: ComponentClass<Common.Types.CustomResourceColumnProps<ExampleV1alpha2>>;
+
+export function checkCustomResourceColumns(extension: RendererExtension) {
+  extension.customResourceColumns = [
+    columnsFor(ExampleV1alpha1, {
+      columns: {
+        Ready: { Render: ExampleV1alpha1Column },
+        Status: { hidden: true },
+        Revision: {
+          Render: ({ object, value, column }) => `${object.spec.title ?? ""} ${String(value)} ${column.name}`,
+        },
+      },
+    }),
+    columnsFor(ExampleV1alpha2, { columns: { Ready: { Render: ExampleV1alpha2ColumnClass } }, apiVersions: ["v2"] }),
+    // @ts-expect-error a function component written for `Pod`, registered for `Deployment`
+    columnsFor(Deployment, { columns: { Ready: { Render: PodColumn } } }),
+    // @ts-expect-error a function component written for `v1alpha1`, registered for `v1alpha2`
+    columnsFor(ExampleV1alpha2, { columns: { Ready: { Render: ExampleV1alpha1Column } } }),
+    // @ts-expect-error a class component written for `v1alpha2`, registered for `v1alpha1`
+    columnsFor(ExampleV1alpha1, { columns: { Ready: { Render: ExampleV1alpha2ColumnClass } } }),
+    // @ts-expect-error an entry with both `Render` and `hidden: true`
+    columnsFor(ExampleV1alpha1, { columns: { Ready: { Render: ExampleV1alpha1Column, hidden: true } } }),
+    // @ts-expect-error an entry with neither `Render` nor `hidden: true`
+    columnsFor(ExampleV1alpha1, { columns: { Ready: {} } }),
+    // @ts-expect-error `hidden` is only ever `true`
+    columnsFor(ExampleV1alpha1, { columns: { Ready: { hidden: false } } }),
+  ];
 }

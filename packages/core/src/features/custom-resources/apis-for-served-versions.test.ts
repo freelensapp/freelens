@@ -4,6 +4,7 @@
  */
 
 import { CustomResourceDefinition, KubeObject } from "@freelensapp/kube-object";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import apiManagerInjectable from "../../common/k8s-api/api-manager/manager.injectable";
 import customResourceDefinitionStoreInjectable from "../../renderer/components/custom-resource-definitions/store.injectable";
@@ -18,29 +19,30 @@ describe("APIs of the versions of a custom resource definition", () => {
   let apiManager: ApiManager;
   let customResourceDefinitionStore: CustomResourceDefinitionStore;
 
-  const setVersions = (versions: CustomResourceDefinitionVersion[]) => {
-    customResourceDefinitionStore.items.replace([
-      new CustomResourceDefinition({
-        apiVersion: "apiextensions.k8s.io/v1",
-        kind: "CustomResourceDefinition",
-        metadata: {
-          name: "examples.example.freelens.app",
-          selfLink: "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/examples.example.freelens.app",
-          uid: "some-uid",
-          resourceVersion: "1",
-        },
-        spec: {
-          group: "example.freelens.app",
-          scope: "Namespaced",
-          names: {
-            kind: "Example",
-            plural: "examples",
+  const setVersions = (versions: CustomResourceDefinitionVersion[]) =>
+    act(() => {
+      customResourceDefinitionStore.items.replace([
+        new CustomResourceDefinition({
+          apiVersion: "apiextensions.k8s.io/v1",
+          kind: "CustomResourceDefinition",
+          metadata: {
+            name: "examples.example.freelens.app",
+            selfLink: "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/examples.example.freelens.app",
+            uid: "some-uid",
+            resourceVersion: "1",
           },
-          versions,
-        },
-      }),
-    ]);
-  };
+          spec: {
+            group: "example.freelens.app",
+            scope: "Namespaced",
+            names: {
+              kind: "Example",
+              plural: "examples",
+            },
+            versions,
+          },
+        }),
+      ]);
+    });
 
   beforeEach(async () => {
     const builder = getApplicationBuilder();

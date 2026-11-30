@@ -1,0 +1,24 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+.attested {
+  flex-shrink: 0;
+  color: var(--colorOk);
+}
+
+.verified {
+  flex-shrink: 0;
+  color: var(--colorWarning);
+}
+
+.unverified {
+  flex-shrink: 0;
+  color: var(--colorError);
+}
+
+.development {
+  flex-shrink: 0;
+  color: var(--textColorPrimary);
+}

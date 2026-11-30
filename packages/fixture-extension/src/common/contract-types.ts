@@ -44,6 +44,9 @@ export type FixturePageRegistration = Common.Types.PageRegistration;
 export type FixtureAppPreferenceRegistration = Common.Types.AppPreferenceRegistration;
 export type FixtureProtocolHandlerRegistration = Common.Types.ProtocolHandlerRegistration;
 export type FixtureCustomResourceRegistration = Common.Types.CustomResourceRegistration;
+export type FixtureCustomResourceColumnsRegistration = Common.Types.CustomResourceColumnsRegistration;
+export type FixtureCustomResourceColumn = Common.Types.CustomResourceColumn;
+export type FixtureCustomResourceColumnProps = Common.Types.CustomResourceColumnProps;
 
 // The helper types the signatures of the API are written in, so that an
 // extension can type what it passes to them, and the declaration names them
@@ -194,9 +197,13 @@ export type VirtualListRefTakesItsAlign = Holds<
   Parameters<FixtureVirtualListRef["scrollToItem"]>[1] extends FixtureVirtualListAlign ? true : false
 >;
 
-// The overview cards are function components, a value only, and their props
-// are types only, so no name is a pair. The props type an extension's own data
+// The card, the overview cards and the status chart are function components, a
+// value only, and their props are types only, so no name is a pair. The props type an extension's own data
 // and have to be what the component takes.
+export type FixtureCardProps = Renderer.Component.CardProps;
+export type CardTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.Card>[0] extends FixtureCardProps ? true : false
+>;
 export type FixtureCapacityCardProps = Renderer.Component.CapacityCardProps;
 export type FixtureCapacityCardLabels = Renderer.Component.CapacityCardLabels;
 export type FixtureStatusCardProps = Renderer.Component.StatusCardProps;
@@ -207,6 +214,23 @@ export type CapacityCardTakesItsProps = Holds<
 >;
 export type StatusCardTakesItsProps = Holds<
   Parameters<typeof Renderer.Component.StatusCard>[0] extends FixtureStatusCardProps ? true : false
+>;
+// The status chart takes the props of the status card, so that an extension
+// renders the same data as either by the overview style.
+export type FixtureStatusChartProps = Renderer.Component.StatusChartProps;
+export type StatusChartPropsAreStatusCardProps = Holds<
+  FixtureStatusChartProps extends FixtureStatusCardProps
+    ? FixtureStatusCardProps extends FixtureStatusChartProps
+      ? true
+      : false
+    : false
+>;
+export type StatusChartTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.StatusChart>[0] extends FixtureStatusChartProps
+    ? FixtureStatusChartProps extends Parameters<typeof Renderer.Component.StatusChart>[0]
+      ? true
+      : false
+    : false
 >;
 export type FixtureOverviewStyle = ReturnType<typeof Common.App.Preferences.getOverviewStyle>;
 export type OverviewStyleIsCardsOrCharts = Holds<

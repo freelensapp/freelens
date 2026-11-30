@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -93,9 +93,11 @@ describe("cluster icon appearance settings", () => {
     it("follows a label saved elsewhere", async () => {
       renderSettings();
 
-      runInAction(() => {
-        cluster.preferences.iconShortName = "E1P";
-      });
+      act(() =>
+        runInAction(() => {
+          cluster.preferences.iconShortName = "E1P";
+        }),
+      );
 
       await waitFor(() => expect(screen.getByTestId("cluster-icon-short-name-input")).toHaveValue("E1P"));
     });
