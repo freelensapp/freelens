@@ -4,6 +4,7 @@
  */
 
 import { CustomResourceDefinition } from "@freelensapp/kube-object";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import navigateToCustomResourcesInjectable from "../../common/front-end-routing/routes/cluster/custom-resources/navigate-to-custom-resources.injectable";
 import customResourceDefinitionStoreInjectable from "../../renderer/components/custom-resource-definitions/store.injectable";
@@ -74,10 +75,12 @@ describe("Viewing Custom Resources of a CRD whose storage version is not served"
     const windowDi = builder.applicationWindow.only.di;
     const navigateToCustomResources = windowDi.inject(navigateToCustomResourcesInjectable);
 
-    navigateToCustomResources({
-      group: "example.freelens.app",
-      name: "examples",
-    });
+    act(() =>
+      navigateToCustomResources({
+        group: "example.freelens.app",
+        name: "examples",
+      }),
+    );
   });
 
   it("shows the table for the custom resource", () => {

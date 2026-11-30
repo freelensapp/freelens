@@ -4,6 +4,7 @@
  */
 
 import { sidebarItemsInjectable } from "@freelensapp/cluster-sidebar";
+import { act } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
@@ -90,9 +91,11 @@ describe("cluster - the declared order of the sidebar menus of an extension", ()
 
     describe("when the user places the block of the extension between items of the host", () => {
       beforeEach(() => {
-        runInAction(() => {
-          getUserPreferences().clusterPageMenuOrder![extensionKey] = 15;
-        });
+        act(() =>
+          runInAction(() => {
+            getUserPreferences().clusterPageMenuOrder![extensionKey] = 15;
+          }),
+        );
       });
 
       it("places the block there, keeping the declared order inside it", () => {

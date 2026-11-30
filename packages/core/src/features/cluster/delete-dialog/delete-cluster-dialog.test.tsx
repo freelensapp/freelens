@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
@@ -99,7 +100,7 @@ describe("Deleting a cluster", () => {
     builder.afterWindowStart(({ windowDi }) => {
       const navigateToCatalog = windowDi.inject(navigateToCatalogInjectable);
 
-      navigateToCatalog();
+      act(() => navigateToCatalog());
     });
 
     rendered = await builder.render();
@@ -133,7 +134,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened for the current cluster", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        openDeleteClusterDialog(config, currentCluster);
+        act(() => openDeleteClusterDialog(config, currentCluster));
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -154,7 +155,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened for not the current cluster", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        openDeleteClusterDialog(config, nonCurrentCluster);
+        act(() => openDeleteClusterDialog(config, nonCurrentCluster));
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -209,7 +210,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        openDeleteClusterDialog(config, currentCluster);
+        act(() => openDeleteClusterDialog(config, currentCluster));
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -243,7 +244,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        openDeleteClusterDialog(config, currentCluster);
+        act(() => openDeleteClusterDialog(config, currentCluster));
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });

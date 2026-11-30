@@ -7,8 +7,10 @@
 import { TextDecoder as TextDecoderNode, TextEncoder } from "node:util";
 import { enableMapSet, setAutoFreeze } from "immer";
 import { configure } from "mobx";
+import { act } from "react";
 import { fetch as undiciFetch } from "undici";
 import { vi } from "vitest";
+import { setAsyncComputedSettler } from "./common/utils/async-computed";
 
 import type * as K8slensTooltip from "@freelensapp/tooltip";
 
@@ -21,6 +23,21 @@ configure({
 
 setAutoFreeze(false); // allow to merge mobx observables
 enableMapSet(); // allow to merge maps and sets
+
+// React runs the handlers of a native click synchronously, outside act(), unlike the fireEvent of
+// Testing Library; the updates they cause then render later, and warn for each component. A test
+// in the node environment has no DOM to click.
+if (typeof HTMLElement !== "undefined") {
+  const nativeClick = HTMLElement.prototype.click;
+
+  HTMLElement.prototype.click = function click(this: HTMLElement) {
+    act(() => {
+      nativeClick.call(this);
+    });
+  };
+
+  setAsyncComputedSettler((update) => act(update));
+}
 
 process.on("unhandledRejection", (err: any) => {
   console.error(err ?? "Test failed without explicit error");

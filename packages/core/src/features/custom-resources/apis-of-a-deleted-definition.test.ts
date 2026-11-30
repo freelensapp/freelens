@@ -5,6 +5,7 @@
 
 import { CustomResourceDefinition } from "@freelensapp/kube-object";
 import { noop } from "@freelensapp/utilities";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import apiManagerInjectable from "../../common/k8s-api/api-manager/manager.injectable";
 import customResourceDefinitionStoreInjectable from "../../renderer/components/custom-resource-definitions/store.injectable";
@@ -80,7 +81,7 @@ describe("APIs of a custom resource definition that is deleted", () => {
     apiManager = windowDi.inject(apiManagerInjectable);
     customResourceDefinitionStore = windowDi.inject(customResourceDefinitionStoreInjectable);
 
-    customResourceDefinitionStore.items.replace([toDefinition("1"), toOtherDefinition("1")]);
+    act(() => customResourceDefinitionStore.items.replace([toDefinition("1"), toOtherDefinition("1")]));
 
     const store = apiManager.getStore(v1ApiBase);
 
@@ -100,8 +101,10 @@ describe("APIs of a custom resource definition that is deleted", () => {
     // Any change to the list of definitions, here to another one, then the
     // deletion itself, which is a MODIFIED event that sets the deletion
     // timestamp before the DELETED event that removes it.
-    customResourceDefinitionStore.items.replace([toDefinition("1"), toOtherDefinition("2")]);
-    customResourceDefinitionStore.items.replace([toDefinition("2", "2026-10-09T00:00:00Z"), toOtherDefinition("2")]);
+    act(() => customResourceDefinitionStore.items.replace([toDefinition("1"), toOtherDefinition("2")]));
+    act(() =>
+      customResourceDefinitionStore.items.replace([toDefinition("2", "2026-10-09T00:00:00Z"), toOtherDefinition("2")]),
+    );
   });
 
   it("has a watch on the store of the definition before the deletion", () => {
@@ -110,7 +113,7 @@ describe("APIs of a custom resource definition that is deleted", () => {
 
   describe("when the definition is removed", () => {
     beforeEach(() => {
-      customResourceDefinitionStore.items.replace([toOtherDefinition("2")]);
+      act(() => customResourceDefinitionStore.items.replace([toOtherDefinition("2")]));
     });
 
     it.each([v1ApiBase, v1alpha2ApiBase])("removes the API of %s", (apiBase) => {
@@ -131,7 +134,7 @@ describe("APIs of a custom resource definition that is deleted", () => {
 
     describe("when the definition is created again", () => {
       beforeEach(() => {
-        customResourceDefinitionStore.items.replace([toDefinition("3"), toOtherDefinition("2")]);
+        act(() => customResourceDefinitionStore.items.replace([toDefinition("3"), toOtherDefinition("2")]));
       });
 
       it("gives it a new store for its new API", () => {
