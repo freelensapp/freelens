@@ -24,14 +24,17 @@ setAutoFreeze(false); // allow to merge mobx observables
 enableMapSet(); // allow to merge maps and sets
 
 // React runs the handlers of a native click synchronously, outside act(), unlike the fireEvent of
-// Testing Library; the updates they cause then render later, and warn for each component.
-const nativeClick = HTMLElement.prototype.click;
+// Testing Library; the updates they cause then render later, and warn for each component. A test
+// in the node environment has no DOM to click.
+if (typeof HTMLElement !== "undefined") {
+  const nativeClick = HTMLElement.prototype.click;
 
-HTMLElement.prototype.click = function click(this: HTMLElement) {
-  act(() => {
-    nativeClick.call(this);
-  });
-};
+  HTMLElement.prototype.click = function click(this: HTMLElement) {
+    act(() => {
+      nativeClick.call(this);
+    });
+  };
+}
 
 process.on("unhandledRejection", (err: any) => {
   console.error(err ?? "Test failed without explicit error");
