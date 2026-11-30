@@ -21,7 +21,7 @@
   "types": "./index.ts",
   "scripts": {
     "clean:dist": "pnpm dlx rimraf@6.1.4 dist",
-    "test:unit": "vitest run -c ../../../vitest.config.ts --project @freelensapp/react-application"
+    "test:unit": "vitest run -c ../../../vitest.config.mts --project @freelensapp/react-application"
   },
   "dependencies": {
     "@freelensapp/application": "workspace:^",

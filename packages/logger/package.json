@@ -20,7 +20,7 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
-    "test:unit": "vitest run -c ../../vitest.config.ts --project @freelensapp/logger"
+    "test:unit": "vitest run -c ../../vitest.config.mts --project @freelensapp/logger"
   },
   "dependencies": {
     "@freelensapp/feature-core": "workspace:^",
