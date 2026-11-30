@@ -58,6 +58,7 @@ $pod-status-color-list: (
   container-ephemeral: $pod-container-ephemeral,
   // Reasons a container waits or terminated, as getStatusMessage() reports them
   pod-initializing: $pod-container-creating,
+  not-ready: $pod-status-pending-color,
   oom-killed: $pod-error,
   image-pull-back-off: $pod-error,
   err-image-pull: $pod-error,
