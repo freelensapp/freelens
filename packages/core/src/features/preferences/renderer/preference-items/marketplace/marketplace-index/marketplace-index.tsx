@@ -56,10 +56,11 @@ const NonInjectedMarketplaceIndex = observer(({ state }: Dependencies) => {
         value={url}
         onChange={setUrl}
         onBlur={save}
-        placeholder={defaultMarketplaceIndexUrl}
+        placeholder="Custom Marketplace Index URL..."
       />
       <small className="hint">
-        {"The list of extensions the Marketplace tab offers. Leave it empty to use the default index."}
+        {"The list of extensions the Marketplace tab offers. "}
+        {`Leave it empty to use the default index (${defaultMarketplaceIndexUrl}).`}
       </small>
     </section>
   );
