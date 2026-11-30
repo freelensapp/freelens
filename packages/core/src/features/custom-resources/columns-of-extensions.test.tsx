@@ -307,13 +307,13 @@ describe("printer columns of custom resources registered by extensions", () => {
       });
 
       it("sorts the registered column by its raw value", async () => {
-        act(() => result.getByTestId("custom-resource-column-title-ready").click());
+        await act(async () => result.getByTestId("custom-resource-column-title-ready").click());
 
-        await waitFor(() => expect(getRowNames()).toEqual(["another-flux", "flux"]), { timeout: 300 });
+        expect(getRowNames()).toEqual(["another-flux", "flux"]);
 
-        act(() => result.getByTestId("custom-resource-column-title-ready").click());
+        await act(async () => result.getByTestId("custom-resource-column-title-ready").click());
 
-        await waitFor(() => expect(getRowNames()).toEqual(["flux", "another-flux"]), { timeout: 300 });
+        expect(getRowNames()).toEqual(["flux", "another-flux"]);
       });
     });
 
