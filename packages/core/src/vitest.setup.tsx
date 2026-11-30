@@ -28,15 +28,23 @@ enableMapSet(); // allow to merge maps and sets
 // Testing Library; the updates they cause then render later, and warn for each component. A test
 // in the node environment has no DOM to click.
 if (typeof HTMLElement !== "undefined") {
+  // Testing Library turns the act() environment off while waitFor() and findBy*() poll, and React
+  // then warns about act() itself rather than about updates outside it.
+  const actWhenSupported = (update: () => void) => {
+    if ((globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT) {
+      act(update);
+    } else {
+      update();
+    }
+  };
+
   const nativeClick = HTMLElement.prototype.click;
 
   HTMLElement.prototype.click = function click(this: HTMLElement) {
-    act(() => {
-      nativeClick.call(this);
-    });
+    actWhenSupported(() => nativeClick.call(this));
   };
 
-  setAsyncComputedSettler((update) => act(update));
+  setAsyncComputedSettler(actWhenSupported);
 }
 
 process.on("unhandledRejection", (err: any) => {

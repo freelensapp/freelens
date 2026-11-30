@@ -64,7 +64,7 @@ describe("zoom preference", () => {
 
   it("steps up through every step with the arrow keys, and stays at the last", async () => {
     setZoom(firstStep);
-    getSlider().focus();
+    act(() => getSlider().focus());
 
     for (const step of zoomSteps.slice(1)) {
       await user.keyboard("{ArrowRight}");
@@ -78,7 +78,7 @@ describe("zoom preference", () => {
 
   it("steps down through every step with the arrow keys, and stays at the first", async () => {
     setZoom(lastStep);
-    getSlider().focus();
+    act(() => getSlider().focus());
 
     for (const step of zoomSteps.toReversed().slice(1)) {
       await user.keyboard("{ArrowLeft}");

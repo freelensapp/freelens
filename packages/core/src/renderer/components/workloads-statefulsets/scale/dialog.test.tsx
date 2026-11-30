@@ -6,7 +6,7 @@
 
 import { statefulSetApiInjectable } from "@freelensapp/kube-api-specifics";
 import { StatefulSet } from "@freelensapp/kube-object";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import storesAndApisCanBeCreatedInjectable from "../../../stores-apis-can-be-created.injectable";
@@ -126,7 +126,7 @@ describe("<StatefulSetScaleDialog />", () => {
     statefulSetApi.getReplicas = vi.fn().mockImplementationOnce(async () => Promise.resolve(initReplicas));
     const { getByTestId } = render(<StatefulSetScaleDialog />);
 
-    openStatefulSetDialog(dummyStatefulSet);
+    act(() => openStatefulSetDialog(dummyStatefulSet));
     // we need to wait for the StatefulSetScaleDialog to show up
     // because there is an <Animate /> in <Dialog /> which renders null at start.
     await waitFor(async () => {
@@ -146,7 +146,7 @@ describe("<StatefulSetScaleDialog />", () => {
     statefulSetApi.getReplicas = vi.fn().mockImplementationOnce(async () => Promise.resolve(initReplicas));
     const component = render(<StatefulSetScaleDialog />);
 
-    openStatefulSetDialog(dummyStatefulSet);
+    act(() => openStatefulSetDialog(dummyStatefulSet));
     await waitFor(async () => {
       expect(await component.findByTestId("desired-scale")).toHaveTextContent(`${initReplicas}`);
       expect(await component.findByTestId("current-scale")).toHaveTextContent(`${initReplicas}`);

@@ -76,8 +76,10 @@ describe("react-application", () => {
         injectionToken: reactApplicationChildrenInjectionToken,
       });
 
-      runInAction(() => {
-        di.register(someContentInjectable);
+      act(() => {
+        runInAction(() => {
+          di.register(someContentInjectable);
+        });
       });
     });
 
@@ -105,8 +107,10 @@ describe("react-application", () => {
           injectionToken: reactApplicationHigherOrderComponentInjectionToken,
         });
 
-        runInAction(() => {
-          di.register(someHigherOrderComponentInjectable);
+        act(() => {
+          runInAction(() => {
+            di.register(someHigherOrderComponentInjectable);
+          });
         });
       });
 

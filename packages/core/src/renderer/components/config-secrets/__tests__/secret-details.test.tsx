@@ -279,10 +279,10 @@ describe("SecretDetails tests", () => {
 
   it("has no certificate section when no certificate can be read", async () => {
     const secret = getSecret(SecretType.Opaque, { "broken.crt": base64.encode(brokenCertificate) });
-    const result = render(<SecretDetails object={secret} />);
+    // The request goes out from an effect of the render, and its answer arrives right after it.
+    const result = await act(async () => render(<SecretDetails object={secret} />));
 
-    await vi.waitFor(() => expect(requestSecretCertificates).toHaveBeenCalled());
-    await requestSecretCertificates.mock.results[0].value;
+    expect(requestSecretCertificates).toHaveBeenCalledTimes(1);
 
     expect(result.queryByText("Certificates")).not.toBeInTheDocument();
   });

@@ -578,6 +578,9 @@ describe("Extensions", () => {
       expect(installExtensionFromInput).toHaveBeenCalledWith("test@2.0.0", {
         checksum: { kind: "sha256", value: sha256, provenance: false },
       });
+
+      // The card clears its mark when the install settles, after the click returned.
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Reinstall" })).not.toBeInTheDocument());
     });
 
     it("announces a reinstall that runs as Reinstall rather than Update", async () => {

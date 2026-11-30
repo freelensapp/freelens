@@ -6,7 +6,7 @@
 
 import { clusterIconSettingsComponentInjectionToken } from "@freelensapp/cluster-settings";
 import { type DiContainer, getInjectable } from "@ogre-tools/injectable";
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -104,9 +104,11 @@ describe("Icon settings", () => {
 
   describe("given registration for cluster settings component injection token", () => {
     beforeEach(() => {
-      runInAction(() => {
-        di.register(newSettingsReactComponent);
-      });
+      act(() =>
+        runInAction(() => {
+          di.register(newSettingsReactComponent);
+        }),
+      );
     });
 
     it("renders external component", async () => {
