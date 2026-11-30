@@ -10,6 +10,7 @@ import { configure } from "mobx";
 import { act } from "react";
 import { fetch as undiciFetch } from "undici";
 import { vi } from "vitest";
+import { setAsyncComputedSettler } from "./common/utils/async-computed";
 
 import type * as K8slensTooltip from "@freelensapp/tooltip";
 
@@ -34,6 +35,8 @@ if (typeof HTMLElement !== "undefined") {
       nativeClick.call(this);
     });
   };
+
+  setAsyncComputedSettler((update) => act(update));
 }
 
 process.on("unhandledRejection", (err: any) => {
