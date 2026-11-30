@@ -1044,7 +1044,12 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                           <div
                             class="TableCell waiting status"
                           >
-                            Waiting
+                            <span
+                              class="truncate"
+                              title="Waiting"
+                            >
+                              Waiting
+                            </span>
                           </div>
                           <div
                             class="TableCell logs"

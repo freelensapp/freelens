@@ -59,7 +59,7 @@
 
     &.status {
       @include workloads-mixins.pod-status-colors;
-      flex-grow: 1.5;
+      flex-grow: 0.7;
     }
 
     &.logs {
