@@ -7,7 +7,7 @@
 import { podMetricsApiInjectable } from "@freelensapp/kube-api-specifics";
 import { PersistentVolumeClaim, Pod, PodMetrics } from "@freelensapp/kube-object";
 import { observable } from "mobx";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mock } from "vitest-mock-extended";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
 import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
@@ -20,6 +20,7 @@ import podStoreInjectable from "../workloads-pods/store.injectable";
 
 import type { PodMetricsApi } from "@freelensapp/kube-api";
 
+import type { MockInstance } from "vitest";
 import type { MockProxy } from "vitest-mock-extended";
 
 import type { PodStore } from "../workloads-pods/store";
@@ -351,6 +352,16 @@ describe("Pod Store tests", () => {
   describe("loadKubeMetrics", () => {
     const forbidden = { kind: "Status", apiVersion: "v1", status: "Failure", reason: "Forbidden", code: 403 };
     let clusterError: unknown;
+    let warn: MockInstance<typeof console.warn>;
+
+    // The store logs a failed request; the tests that make one check the log.
+    beforeEach(() => {
+      warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
 
     beforeEach(() => {
       clusterError = undefined;
@@ -413,6 +424,7 @@ describe("Pod Store tests", () => {
         await podStore.loadKubeMetrics();
 
         expect(loadedIds()).toEqual(["default/foobar"]);
+        expect(warn).toHaveBeenCalledWith("loadKubeMetrics failed", forbidden);
       });
 
       it("keeps the previous pod metrics when no namespace could be listed", async () => {
@@ -422,6 +434,7 @@ describe("Pod Store tests", () => {
         await podStore.loadKubeMetrics();
 
         expect(loadedIds()).toEqual(["default/foobar"]);
+        expect(warn).toHaveBeenCalledWith("loadKubeMetrics failed", forbidden);
       });
 
       it("refreshes them at most one request a second", async () => {
@@ -441,6 +454,7 @@ describe("Pod Store tests", () => {
         await podStore.loadKubeMetrics();
 
         expect(podMetricsApi.list.mock.calls).toEqual([[{ namespace: undefined }]]);
+        expect(warn).toHaveBeenCalledWith("loadKubeMetrics failed", forbidden);
         expect(podStore.kubeMetricsRefreshSeconds).toBe(10);
       });
     });
@@ -452,6 +466,7 @@ describe("Pod Store tests", () => {
       await podStore.loadKubeMetrics();
 
       expect(podMetricsApi.list.mock.calls).toEqual([[{ namespace: undefined }]]);
+      expect(warn).toHaveBeenCalledWith("loadKubeMetrics failed", clusterError);
       expect(podStore.kubeMetricsRefreshSeconds).toBe(10);
     });
 
