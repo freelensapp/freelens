@@ -134,7 +134,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened for the current cluster", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        openDeleteClusterDialog(config, currentCluster);
+        act(() => openDeleteClusterDialog(config, currentCluster));
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -155,7 +155,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened for not the current cluster", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        openDeleteClusterDialog(config, nonCurrentCluster);
+        act(() => openDeleteClusterDialog(config, nonCurrentCluster));
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -210,7 +210,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        openDeleteClusterDialog(config, currentCluster);
+        act(() => openDeleteClusterDialog(config, currentCluster));
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -244,7 +244,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        openDeleteClusterDialog(config, currentCluster);
+        act(() => openDeleteClusterDialog(config, currentCluster));
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
