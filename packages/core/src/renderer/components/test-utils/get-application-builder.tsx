@@ -290,6 +290,10 @@ export const getApplicationBuilder = () => {
         const render = renderFor(windowDi);
 
         rendered = render(<environment.RootComponent />);
+
+        // What the render starts asynchronously, such as an asyncComputed whose promise is already
+        // settled, lands inside act(), so its updates render before the test goes on.
+        await act(async () => {});
       },
 
       send: ({ channel: channelId, data }) => {

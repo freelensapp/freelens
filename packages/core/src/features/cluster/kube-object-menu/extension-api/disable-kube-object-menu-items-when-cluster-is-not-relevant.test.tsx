@@ -4,7 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import asyncFn from "@async-fn/vitest";
+import { asyncFn } from "@freelensapp/test-utils";
 import { KubeObject } from "@freelensapp/kube-object";
 import { getInjectable } from "@ogre-tools/injectable";
 import { act } from "@testing-library/react";
@@ -16,7 +16,7 @@ import { KubeObjectMenu } from "../../../../renderer/components/kube-object-menu
 import { getApplicationBuilder } from "../../../../renderer/components/test-utils/get-application-builder";
 import { routeSpecificComponentInjectionToken } from "../../../../renderer/routes/route-specific-component-injection-token";
 
-import type { AsyncFnMock } from "@async-fn/vitest";
+import type { AsyncFnMock } from "@freelensapp/test-utils";
 import type { RenderResult } from "@testing-library/react";
 
 import type { KubernetesCluster } from "../../../../common/catalog-entities";
