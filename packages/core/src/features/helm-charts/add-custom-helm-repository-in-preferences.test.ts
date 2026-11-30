@@ -6,7 +6,7 @@
 
 import asyncFn from "@async-fn/vitest";
 import { showErrorNotificationInjectable, showSuccessNotificationInjectable } from "@freelensapp/notifications";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import execFileInjectable from "../../common/fs/exec-file.injectable";
 import helmBinaryPathInjectable from "../../main/helm/helm-binary-path.injectable";
@@ -177,7 +177,7 @@ describe("add custom helm repository in preferences", () => {
               fireEvent.click(submitButton);
 
               // TODO: Remove when debounce is removed from WizardStep.submit
-              vi.runOnlyPendingTimers();
+              act(() => vi.runOnlyPendingTimers());
             });
 
             it("renders", async () => {
@@ -365,7 +365,7 @@ describe("add custom helm repository in preferences", () => {
 
                 fireEvent.click(checkbox);
 
-                vi.runOnlyPendingTimers();
+                act(() => vi.runOnlyPendingTimers());
               });
 
               it("renders", async () => {
@@ -381,7 +381,7 @@ describe("add custom helm repository in preferences", () => {
                 fireEvent.click(submitButton);
 
                 // TODO: Remove when debounce is removed from WizardStep.submit
-                vi.runOnlyPendingTimers();
+                act(() => vi.runOnlyPendingTimers());
 
                 expect(execFileMock).toHaveBeenCalledWith(
                   "some-helm-binary-path",
