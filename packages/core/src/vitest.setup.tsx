@@ -7,6 +7,7 @@
 import { TextDecoder as TextDecoderNode, TextEncoder } from "node:util";
 import { enableMapSet, setAutoFreeze } from "immer";
 import { configure } from "mobx";
+import { act } from "react";
 import { fetch as undiciFetch } from "undici";
 import { vi } from "vitest";
 
@@ -21,6 +22,16 @@ configure({
 
 setAutoFreeze(false); // allow to merge mobx observables
 enableMapSet(); // allow to merge maps and sets
+
+// React runs the handlers of a native click synchronously, outside act(), unlike the fireEvent of
+// Testing Library; the updates they cause then render later, and warn for each component.
+const nativeClick = HTMLElement.prototype.click;
+
+HTMLElement.prototype.click = function click(this: HTMLElement) {
+  act(() => {
+    nativeClick.call(this);
+  });
+};
 
 process.on("unhandledRejection", (err: any) => {
   console.error(err ?? "Test failed without explicit error");

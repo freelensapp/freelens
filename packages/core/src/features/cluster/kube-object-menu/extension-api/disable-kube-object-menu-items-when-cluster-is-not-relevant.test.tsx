@@ -7,6 +7,7 @@
 import asyncFn from "@async-fn/vitest";
 import { KubeObject } from "@freelensapp/kube-object";
 import { getInjectable } from "@ogre-tools/injectable";
+import { act } from "@testing-library/react";
 import { computed, runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import { frontEndRouteInjectionToken } from "../../../../common/front-end-routing/front-end-route-injection-token";
@@ -65,7 +66,7 @@ describe("disable kube object menu items when cluster is not relevant", () => {
     const navigateToRoute = windowDi.inject(navigateToRouteInjectionToken);
     const testRoute = windowDi.inject(testRouteInjectable);
 
-    navigateToRoute(testRoute);
+    act(() => navigateToRoute(testRoute));
 
     builder.extensions.enable(testExtension);
   });

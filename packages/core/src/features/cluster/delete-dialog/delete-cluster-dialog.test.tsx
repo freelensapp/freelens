@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
@@ -99,7 +100,7 @@ describe("Deleting a cluster", () => {
     builder.afterWindowStart(({ windowDi }) => {
       const navigateToCatalog = windowDi.inject(navigateToCatalogInjectable);
 
-      navigateToCatalog();
+      act(() => navigateToCatalog());
     });
 
     rendered = await builder.render();
