@@ -70,7 +70,7 @@ const NonInjectedExtensionDetails = ({
             <dd>
               <ul className={styles.versions}>
                 {versions.map(({ version, freelens, source }) => (
-                  <li key={source} data-testid={`extension-freelens-${source}`}>
+                  <li key={version} data-testid={`extension-freelens-${source}`}>
                     <span className={styles.range}>{freelens}</span>
                     {` for v${version} ${source === "installed" ? "installed" : "in the marketplace"}`}
                   </li>

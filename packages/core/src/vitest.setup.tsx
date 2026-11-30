@@ -66,7 +66,7 @@ vi.mock("./renderer/components/monaco-editor/monaco-editor");
 vi.mock("@freelensapp/tooltip", async (importOriginal) => ({
   ...(await importOriginal<typeof K8slensTooltip>()),
   withTooltip: ((Target) =>
-    ({ tooltip, tooltipOverrideDisabled, ...props }: any) => {
+    ({ tooltip, tooltipOverrideDisabled, tooltipFormatters, ...props }: any) => {
       if (tooltip) {
         const testId = props["data-testid"];
 
