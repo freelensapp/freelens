@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { podMetricsApiInjectable } from "@freelensapp/kube-api-specifics";
 import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import navigateToWorkloadsOverviewInjectable from "../../common/front-end-routing/routes/cluster/workloads/overview/navigate-to-workloads-overview.injectable";
@@ -14,6 +15,8 @@ import {
 import currentPathInjectable from "../../renderer/routes/current-path.injectable";
 import userPreferencesStateInjectable from "../user-preferences/common/state.injectable";
 
+import type { PodMetricsApi } from "@freelensapp/kube-api";
+
 import type { RenderResult } from "@testing-library/react";
 
 describe("workload overview", () => {
@@ -22,6 +25,14 @@ describe("workload overview", () => {
 
   beforeEach(async () => {
     builder = getApplicationBuilder().setEnvironmentToClusterFrame();
+
+    // The tests follow the links to the list of pods, which loads their metrics; they stay pending.
+    builder.beforeWindowStart(({ windowDi }) => {
+      windowDi.override(
+        podMetricsApiInjectable,
+        () => ({ list: () => new Promise(() => {}) }) as unknown as PodMetricsApi,
+      );
+    });
 
     builder.afterWindowStart(() => {
       builder.allowKubeResource({
