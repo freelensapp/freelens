@@ -30,8 +30,9 @@ const neutralizeObsoletePromise = Symbol.for("neutralize-obsolete-promise");
 let settleValue = (update: () => void) => update();
 
 /**
- * Lets the unit tests set the value of a settled promise inside React's act(): it arrives in a
- * continuation after whatever the test did, and the observers it reaches would render outside it.
+ * Lets the unit tests set the value of a settled promise, and invalidate it, inside React's act():
+ * both happen in a continuation after whatever the test did, and the observers they reach would
+ * render outside it.
  */
 export const setAsyncComputedSettler = (settler: (update: () => void) => void) => {
   settleValue = settler;
@@ -99,14 +100,16 @@ export function asyncComputed<T>({
     value: computedPromiseResult as IComputedValue<T>,
 
     invalidate: () => {
-      runInAction(() => {
-        invalidateAtom.reportChanged();
-        pendingBox.set(true);
+      settleValue(() =>
+        runInAction(() => {
+          invalidateAtom.reportChanged();
+          pendingBox.set(true);
 
-        if (betweenUpdates === "show-pending-value") {
-          syncValueBox.set(valueWhenPending);
-        }
-      });
+          if (betweenUpdates === "show-pending-value") {
+            syncValueBox.set(valueWhenPending);
+          }
+        }),
+      );
     },
 
     pending: computed(() => {
