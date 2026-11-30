@@ -4,10 +4,9 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import asyncFn from "@async-fn/vitest";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
-import { flushPromises } from "@freelensapp/test-utils";
+import { asyncFn, flushPromises } from "@freelensapp/test-utils";
 import { noop } from "@freelensapp/utilities";
 import { act, type RenderResult, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,8 +17,8 @@ import { getApplicationBuilder } from "../../renderer/components/test-utils/get-
 import requestPublicHelmRepositoriesInjectable from "./child-features/preferences/renderer/adding-of-public-helm-repository/public-helm-repositories/request-public-helm-repositories.injectable";
 
 import type { Logger } from "@freelensapp/logger";
+import type { AsyncFnMock } from "@freelensapp/test-utils";
 
-import type { AsyncFnMock } from "@async-fn/vitest";
 import type { Mock } from "vitest";
 
 import type { ReadYamlFile } from "../../common/fs/read-yaml-file.injectable";

@@ -4,9 +4,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import asyncFn from "@async-fn/vitest";
 import { showErrorNotificationInjectable, showSuccessNotificationInjectable } from "@freelensapp/notifications";
-import { flushPromises } from "@freelensapp/test-utils";
+import { asyncFn, flushPromises } from "@freelensapp/test-utils";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import execFileInjectable from "../../common/fs/exec-file.injectable";
@@ -17,9 +16,9 @@ import { getApplicationBuilder } from "../../renderer/components/test-utils/get-
 import { testUsingFakeTime } from "../../test-utils/use-fake-time";
 import requestPublicHelmRepositoriesInjectable from "./child-features/preferences/renderer/adding-of-public-helm-repository/public-helm-repositories/request-public-helm-repositories.injectable";
 
+import type { AsyncFnMock } from "@freelensapp/test-utils";
 import type { AsyncResult } from "@freelensapp/utilities";
 
-import type { AsyncFnMock } from "@async-fn/vitest";
 import type { RenderResult } from "@testing-library/react";
 import type { Mock } from "vitest";
 
@@ -83,18 +82,16 @@ describe("add custom helm repository in preferences", () => {
 
     describe("when active repositories resolve", () => {
       beforeEach(async () => {
-        await Promise.all([
-          getActiveHelmRepositoriesMock.resolve({
-            callWasSuccessful: true,
-            response: [
-              {
-                name: "Some active repository",
-                url: "some-url",
-                cacheFilePath: "/some-cache-file-for-active",
-              },
-            ],
-          }),
-        ]);
+        await getActiveHelmRepositoriesMock.resolve({
+          callWasSuccessful: true,
+          response: [
+            {
+              name: "Some active repository",
+              url: "some-url",
+              cacheFilePath: "/some-cache-file-for-active",
+            },
+          ],
+        });
       });
 
       it("renders", async () => {
