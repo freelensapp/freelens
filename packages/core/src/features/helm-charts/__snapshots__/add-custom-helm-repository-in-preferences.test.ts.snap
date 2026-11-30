@@ -6077,7 +6077,7 @@ exports[`add custom helm repository in preferences > when navigating to preferen
               data-testid="add-custom-helm-repository-dialog"
             >
               <div
-                class="Input focused"
+                class="Input focused dirty"
               >
                 <label
                   class="input-area flex items-center gap-2"
@@ -6097,7 +6097,7 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                 />
               </div>
               <div
-                class="Input"
+                class="Input dirty"
               >
                 <label
                   class="input-area flex items-center gap-2"
@@ -6165,7 +6165,7 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                   class="flex gap-3 items-center"
                 >
                   <div
-                    class="Input grow shrink-0 basis-0 invalid validating validatingLine"
+                    class="Input grow shrink-0 basis-0"
                   >
                     <label
                       class="input-area flex items-center gap-2"
@@ -6202,7 +6202,7 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                   class="flex gap-3 items-center"
                 >
                   <div
-                    class="Input grow shrink-0 basis-0 invalid validating validatingLine"
+                    class="Input grow shrink-0 basis-0"
                   >
                     <label
                       class="input-area flex items-center gap-2"
@@ -6239,7 +6239,7 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                   class="flex gap-3 items-center"
                 >
                   <div
-                    class="Input grow shrink-0 basis-0 invalid validating validatingLine"
+                    class="Input grow shrink-0 basis-0"
                   >
                     <label
                       class="input-area flex items-center gap-2"
@@ -7342,7 +7342,7 @@ exports[`add custom helm repository in preferences > when navigating to preferen
               data-testid="add-custom-helm-repository-dialog"
             >
               <div
-                class="Input focused"
+                class="Input focused dirty"
               >
                 <label
                   class="input-area flex items-center gap-2"
@@ -7362,7 +7362,7 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                 />
               </div>
               <div
-                class="Input"
+                class="Input dirty"
               >
                 <label
                   class="input-area flex items-center gap-2"
@@ -8513,7 +8513,7 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                   class="flex gap-3 items-center"
                 >
                   <div
-                    class="Input grow shrink-0 basis-0 invalid dirty validating validatingLine"
+                    class="Input grow shrink-0 basis-0 dirty"
                   >
                     <label
                       class="input-area flex items-center gap-2"

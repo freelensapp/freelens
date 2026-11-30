@@ -294,10 +294,13 @@ describe("add custom helm repository in preferences", () => {
           });
 
           describe("when showing the maximal options", () => {
-            beforeEach(() => {
+            beforeEach(async () => {
               const button = rendered.getByTestId("toggle-maximal-options-for-custom-helm-repository-button");
 
               fireEvent.click(button);
+
+              // The file inputs validate their empty paths on mount, once their debounce has passed.
+              await act(async () => vi.runOnlyPendingTimers());
             });
 
             it("shows maximal options", () => {
@@ -366,7 +369,8 @@ describe("add custom helm repository in preferences", () => {
 
                 fireEvent.click(checkbox);
 
-                act(() => vi.runOnlyPendingTimers());
+                // The file inputs validate the paths asynchronously once their debounce has passed.
+                await act(async () => vi.runOnlyPendingTimers());
               });
 
               it("renders", async () => {

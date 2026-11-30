@@ -132,11 +132,14 @@ describe("<HotbarMenu /> auto-hide functionality", () => {
     let triggerZone: HTMLElement;
 
     beforeEach(() => {
-      userPreferencesState.hotbarAutoHide = true;
-
+      // The hotbar looks the zone up when auto-hide turns on, so the zone has to exist by then.
       triggerZone = document.createElement("div");
       triggerZone.className = "hotbar-trigger-zone";
       document.body.appendChild(triggerZone);
+
+      act(() => {
+        userPreferencesState.hotbarAutoHide = true;
+      });
 
       result.rerender(<HotbarMenu />);
     });

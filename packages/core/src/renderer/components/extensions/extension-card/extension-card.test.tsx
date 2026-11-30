@@ -4,7 +4,7 @@
  */
 
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import openLinkInBrowserInjectable from "../../../../common/utils/open-link-in-browser.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
@@ -296,7 +296,8 @@ describe("ExtensionCard", () => {
       Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
       renderCard({ entry, installed: installed(), installedSource: { kind: "directory", path: "/src/my-extension" } });
 
-      fireEvent.click(screen.getByTestId("extension-source-copy"));
+      // The icon shows its feedback once the clipboard has taken the text.
+      await act(async () => fireEvent.click(screen.getByTestId("extension-source-copy")));
 
       expect(writeText).toHaveBeenCalledWith("/src/my-extension");
     });
