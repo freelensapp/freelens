@@ -208,19 +208,19 @@ describe("workloads / pods", () => {
           expect(windowDi.inject(observableHistoryInjectionToken).searchParams.get("node")).toBe("node-a");
         });
 
-        it("keeps the selected namespaces", () => {
-          expect(windowDi.inject(namespaceStoreInjectable).areAllSelectedImplicitly).toBe(false);
+        it("selects all namespaces", () => {
+          expect(windowDi.inject(namespaceStoreInjectable).areAllSelectedImplicitly).toBe(true);
         });
 
-        it("shows only the pods on the node, of the selected namespaces", () => {
+        it("shows only the pods on the node, of every namespace", () => {
           expect(rowOf("on-a")).toBeInTheDocument();
-          expect(rowOf("system-on-a")).not.toBeInTheDocument();
+          expect(rowOf("system-on-a")).toBeInTheDocument();
           expect(rowOf("on-b")).not.toBeInTheDocument();
           expect(rowOf("pending")).not.toBeInTheDocument();
         });
 
         it("counts only the pods on the node, without a page filter", () => {
-          expect(rendered.getByText("1 item")).toBeInTheDocument();
+          expect(rendered.getByText("2 items")).toBeInTheDocument();
           expect(rendered.queryByText("Filtered")).not.toBeInTheDocument();
         });
 
@@ -234,7 +234,7 @@ describe("workloads / pods", () => {
             expect(rowOf("on-a")).toBeInTheDocument();
             expect(rowOf("on-b")).toBeInTheDocument();
             expect(rowOf("pending")).toBeInTheDocument();
-            expect(rendered.getByText("3 items")).toBeInTheDocument();
+            expect(rendered.getByText("4 items")).toBeInTheDocument();
           });
         });
       });
