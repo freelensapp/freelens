@@ -13,13 +13,25 @@
     word-break: break-all;
   }
 
+  // The table does not size its columns (autoSize), so the name takes the room the size leaves, and
+  // the tags of an image wrap rather than cut each other off.
   .name {
-    flex-grow: 4;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    min-width: 0;
   }
 
   .size {
-    flex-grow: 1;
-    text-align: right;
+    flex: 0 0 7rem;
+    justify-content: flex-end;
+    white-space: nowrap;
+    word-break: normal;
+  }
+
+  // The sort icon of the header sits over the right edge of the cell, where the label would end.
+  :global(.TableHead) .size {
+    padding-right: 2.25rem;
   }
 }
 

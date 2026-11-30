@@ -78,6 +78,7 @@ export function NodeDetailsImages({ node }: NodeDetailsImagesProps) {
         tableId="nodes_node_details_images"
         items={filteredImages}
         selectable
+        autoSize={false}
         scrollable={false}
         sortable={{
           [sortBy.name]: getNodeImageName,
