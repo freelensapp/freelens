@@ -182,7 +182,7 @@ describe("workloads / pods", () => {
       // the pods deleted from the cluster.
       const removeSelected = async (...names: string[]) => {
         const podStore = windowDi.inject(podStoreInjectable);
-        const deletePod = vi.spyOn(podStore.api, "delete").mockResolvedValue(null);
+        const deletePod = vi.spyOn(podStore.api, "delete").mockResolvedValue({} as never);
 
         act(() => {
           for (const name of names) {
