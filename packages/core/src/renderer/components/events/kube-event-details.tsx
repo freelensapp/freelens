@@ -3,11 +3,6 @@
  * Copyright (c) OpenLens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
-/**
- * Copyright (c) Freelens Authors. All rights reserved.
- * Copyright (c) OpenLens Authors. All rights reserved.
- * Licensed under MIT License. See LICENSE in root directory for more information.
- */
 
 import { kubeEventApiInjectable } from "@freelensapp/kube-api-specifics";
 import { type KubeEvent, KubeObject } from "@freelensapp/kube-object";
@@ -50,7 +45,8 @@ export function sortEvents(events: KubeEvent[]): KubeEvent[] | undefined {
   return events?.sort((a, b) => timeToUnix(b.lastTimestamp) - timeToUnix(a.lastTimestamp));
 }
 
-// Node events name the node as their object's uid.
+// The uid of a node event's object is the node's name, its uid or empty,
+// depending on the Kubernetes version, so node events are listed by name.
 function involvedObjectFieldSelector(object: KubeObject): string {
   return object.kind === "Node"
     ? `involvedObject.kind=Node,involvedObject.name=${object.getName()}`
@@ -74,6 +70,7 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
   // object's, so they are also listed for the object alone, as kubectl does.
   @observableRef private accessor ownEvents: KubeEvent[] = [];
   private loaded: { uid: string; resourceVersion: string; at: number } | undefined;
+  private relistTimer: ReturnType<typeof setTimeout> | undefined;
 
   componentDidMount() {
     this.disposers.push(this.props.subscribeStores([this.props.eventStore]));
@@ -86,11 +83,13 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
 
   componentWillUnmount() {
     this.loaded = undefined;
+    clearTimeout(this.relistTimer);
     this.disposers.forEach((dispose) => dispose());
   }
 
   // Listed again when the object changes, which it usually does along with its
-  // events, at most once per interval.
+  // events, at most once per interval: a change within the interval is listed
+  // at its end.
   private async loadOwnEvents() {
     const { object, kubeEventApi, logger } = this.props;
 
@@ -102,12 +101,25 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
     const resourceVersion = object.getResourceVersion();
     const { loaded } = this;
 
-    if (
-      loaded?.uid === uid &&
-      (loaded.resourceVersion === resourceVersion || Date.now() - loaded.at < relistIntervalMs)
-    ) {
-      return;
+    if (loaded?.uid === uid) {
+      if (loaded.resourceVersion === resourceVersion) {
+        return;
+      }
+
+      const wait = loaded.at + relistIntervalMs - Date.now();
+
+      if (wait > 0) {
+        this.relistTimer ??= setTimeout(() => {
+          this.relistTimer = undefined;
+          void this.loadOwnEvents();
+        }, wait);
+
+        return;
+      }
     }
+
+    clearTimeout(this.relistTimer);
+    this.relistTimer = undefined;
 
     const current = { uid, resourceVersion, at: Date.now() };
 

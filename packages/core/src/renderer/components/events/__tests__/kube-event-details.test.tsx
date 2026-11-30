@@ -124,7 +124,7 @@ describe("<KubeEventDetails />", () => {
       });
 
     beforeEach(() => {
-      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
       list.mockResolvedValue([]);
     });
 
@@ -132,15 +132,38 @@ describe("<KubeEventDetails />", () => {
       vi.useRealTimers();
     });
 
-    it("lists the events again at most once per ten seconds", async () => {
+    it("lists the events again at once after ten seconds", () => {
+      const { rerender } = render(<KubeEventDetails object={podAt("1")} />);
+
+      vi.advanceTimersByTime(10_000);
+      rerender(<KubeEventDetails object={podAt("2")} />);
+
+      expect(list).toHaveBeenCalledTimes(2);
+    });
+
+    it("lists a change within ten seconds at their end, once", () => {
       const { rerender } = render(<KubeEventDetails object={podAt("1")} />);
 
       rerender(<KubeEventDetails object={podAt("2")} />);
+      rerender(<KubeEventDetails object={podAt("3")} />);
+      vi.advanceTimersByTime(9_999);
       expect(list).toHaveBeenCalledTimes(1);
 
-      vi.advanceTimersByTime(10_000);
-      rerender(<KubeEventDetails object={podAt("3")} />);
+      vi.advanceTimersByTime(1);
       expect(list).toHaveBeenCalledTimes(2);
+
+      vi.advanceTimersByTime(10_000);
+      expect(list).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not list a pending change once the details are closed", () => {
+      const { rerender, unmount } = render(<KubeEventDetails object={podAt("1")} />);
+
+      rerender(<KubeEventDetails object={podAt("2")} />);
+      unmount();
+      vi.advanceTimersByTime(10_000);
+
+      expect(list).toHaveBeenCalledTimes(1);
     });
 
     it("lists the events of another object at once", () => {
@@ -152,7 +175,7 @@ describe("<KubeEventDetails />", () => {
     });
   });
 
-  it("lists the events of a node by its name, which its events use as their uid", async () => {
+  it("lists the events of a node by its kind and name, as their uid differs between Kubernetes versions", async () => {
     const node = new Node({
       apiVersion: "v1",
       kind: "Node",
