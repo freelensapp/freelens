@@ -6,6 +6,7 @@
 
 import asyncFn from "@async-fn/vitest";
 import { showErrorNotificationInjectable, showSuccessNotificationInjectable } from "@freelensapp/notifications";
+import { flushPromises } from "@freelensapp/test-utils";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import execFileInjectable from "../../common/fs/exec-file.injectable";
@@ -68,6 +69,9 @@ describe("add custom helm repository in preferences", () => {
     beforeEach(async () => {
       builder.preferences.navigate();
       builder.preferences.navigation.click("kubernetes");
+
+      // The kubeconfig sync section discovers its files in componentDidMount, after the click.
+      await act(() => flushPromises());
     });
 
     it("renders", async () => {

@@ -5,7 +5,8 @@
  */
 
 import asyncFn from "@async-fn/vitest";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { flushPromises } from "@freelensapp/test-utils";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import execFileInjectable from "../../common/fs/exec-file.injectable";
 import helmBinaryPathInjectable from "../../main/helm/helm-binary-path.injectable";
@@ -51,6 +52,9 @@ describe("remove helm repository from list of active repositories in preferences
     beforeEach(async () => {
       builder.preferences.navigate();
       builder.preferences.navigation.click("kubernetes");
+
+      // The kubeconfig sync section discovers its files in componentDidMount, after the click.
+      await act(() => flushPromises());
     });
 
     it("renders", async () => {
