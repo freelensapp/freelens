@@ -9,9 +9,11 @@ import { Node, Pod } from "@freelensapp/kube-object";
 import { observableHistoryInjectionToken } from "@freelensapp/routing";
 import { act, fireEvent } from "@testing-library/react";
 import * as selectEvent from "react-select-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import navigateToPodsInjectable from "../../../common/front-end-routing/routes/cluster/workloads/pods/navigate-to-pods.injectable";
 import requestMetricsInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-metrics.injectable";
+import confirmDialogStateInjectable from "../../../renderer/components/confirm-dialog/state.injectable";
+import searchUrlPageParamInjectable from "../../../renderer/components/input/search-url-page-param.injectable";
 import namespaceStoreInjectable from "../../../renderer/components/namespaces/store.injectable";
 import nodeStoreInjectable from "../../../renderer/components/nodes/store.injectable";
 import {
@@ -176,6 +178,29 @@ describe("workloads / pods", () => {
       const nodeSelect = () => rendered.getByTestId("pods-node-select-filter");
       const nodeSelectInput = () => nodeSelect().querySelector<HTMLElement>("input")!;
 
+      // Selects the pods, removes the selection from the toolbar and confirms, and returns the names of
+      // the pods deleted from the cluster.
+      const removeSelected = async (...names: string[]) => {
+        const podStore = windowDi.inject(podStoreInjectable);
+        const deletePod = vi.spyOn(podStore.api, "delete").mockResolvedValue(null);
+
+        act(() => {
+          for (const name of names) {
+            podStore.toggleSelection(podStore.items.find((pod) => pod.getName() === name)!);
+          }
+        });
+        fireEvent.click(rendered.container.querySelector(".remove-button")!);
+
+        const confirmDialog = windowDi.inject(confirmDialogStateInjectable).get();
+
+        expect(confirmDialog).toBeDefined();
+        await act(async () => {
+          await confirmDialog!.ok?.();
+        });
+
+        return deletePod.mock.calls.map(([query]) => query?.name);
+      };
+
       beforeEach(async () => {
         applicationBuilder.namespaces.add("kube-system");
         applicationBuilder.afterWindowStart((windowStart) => {
@@ -298,6 +323,10 @@ describe("workloads / pods", () => {
             expect(rendered.container.querySelector(".PageFiltersList")).not.toBeInTheDocument();
           });
 
+          it("removes only the selected pods it shows", async () => {
+            expect(await removeSelected("on-a", "on-b")).toEqual(["on-a"]);
+          });
+
           describe("when all nodes are selected", () => {
             beforeEach(async () => {
               selectEvent.openMenu(nodeSelectInput());
@@ -377,6 +406,12 @@ describe("workloads / pods", () => {
         it("shows the pods on every node", () => {
           expect(rowOf("on-b")).toBeInTheDocument();
           expect(rowOf("pending")).toBeInTheDocument();
+        });
+
+        it("removes only the selected pods the search shows", async () => {
+          act(() => windowDi.inject(searchUrlPageParamInjectable).set("on-a"));
+
+          expect(await removeSelected("on-a", "on-b")).toEqual(["on-a"]);
         });
       });
     });

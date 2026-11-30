@@ -61,6 +61,7 @@ const podsOnNode = (podStore: PodStore, nodeUrlParam: PageParam<string>): KubeIt
     isSelectedAll: (pods) => podStore.isSelectedAll(pods),
     toggleSelectionAll: (pods) => podStore.toggleSelectionAll(pods),
     pickOnlySelected: (pods) => podStore.pickOnlySelected(pods),
+    removeItems: (pods) => podStore.removeItems(pods),
     removeSelectedItems: () => podStore.removeSelectedItems(),
     loadAll: (opts) => podStore.loadAll(opts),
     subscribe: (opts) => podStore.subscribe(opts),
