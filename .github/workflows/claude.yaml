@@ -18,6 +18,12 @@
 #     issue opened by a collaborator) is parsed for markers. The body of the
 #     issue or pull request a collaborator comments on may come from anyone,
 #     so it never selects the model, effort or runner.
+#   - Tag mode puts the earlier comments and reviews of the thread into the
+#     prompt, whoever wrote them, so the trigger check alone would let anyone
+#     who comments first steer the agent. include_comments_by_actor lets in
+#     only those with write access and the bots of this repository. The body
+#     of the issue or pull request still reaches the agent, and its rules in
+#     .github/claude/ci-agent.md say to treat it as data.
 #   - Every marker resolves to a value from a fixed list or a strict pattern,
 #     because the values end up in claude_args, which the action splits like
 #     a shell command line.
@@ -82,6 +88,7 @@ jobs:
       is-fork: ${{ steps.fork.outputs.is-fork }}
       pr-number: ${{ steps.fork.outputs.pr-number }}
       is-agent-pr: ${{ steps.fork.outputs.is-agent-pr }}
+      comment-authors: ${{ steps.authors.outputs.comment-authors }}
 
     permissions:
       actions: read
@@ -105,6 +112,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SENDER: ${{ github.event.sender.login }}
+
+      # The action matches the logins exactly, and an empty list includes
+      # everyone, so a failed or empty lookup fails the job. claude[bot] writes
+      # the earlier answers of the agent, github-actions[bot] the test reports.
+      - name: List the authors whose comments reach the agent
+        id: authors
+        shell: bash
+        run: |
+          AUTHORS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/collaborators?permission=push&per_page=100" --jq '.[].login' | paste -sd, -)
+          if [ -z "$AUTHORS" ]; then
+            echo "::error::No collaborator with write access found"
+            exit 1
+          fi
+          AUTHORS="${AUTHORS},claude[bot],github-actions[bot]"
+          echo "Comments and reviews reach the agent from: $AUTHORS"
+          echo "comment-authors=$AUTHORS" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Parse model, effort and runs-on
         id: parse
@@ -434,6 +459,7 @@ jobs:
           # predates this one; action.yml of v1 has it.
           # trunk-ignore(actionlint/action)
           restrict_untrusted_prs: ${{ needs.parse.outputs.is-agent-pr == 'true' && 'false' || 'true' }}
+          include_comments_by_actor: ${{ needs.parse.outputs.comment-authors }}
           # The app token gets only contents, issues and pull requests unless
           # more is requested, whatever the Claude app itself is granted.
           additional_permissions: |
@@ -472,6 +498,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          include_comments_by_actor: ${{ needs.parse.outputs.comment-authors }}
           claude_args: |-
             --model "${{ needs.parse.outputs.model }}"
             ${{ needs.parse.outputs.effort-arg }}
@@ -508,6 +535,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: anthropics/claude-code-action@v1
         with:
@@ -572,6 +600,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # The script is written here, on Linux, and only executed on Windows, so
       # this job gets read access to the sources but no tool that runs them.
@@ -647,6 +676,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # The script may build or run the project, so the runner gets the same
       # toolchain as the integration tests. Building is left to the script.
@@ -722,6 +752,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download results from Windows
         uses: actions/download-artifact@v8
