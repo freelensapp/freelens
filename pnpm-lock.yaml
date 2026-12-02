@@ -427,8 +427,8 @@ catalogs:
       specifier: 0.57.0
       version: 0.57.0
     node-pty:
-      specifier: 1.2.0-beta.18
-      version: 1.2.0-beta.18
+      specifier: 1.2.0-beta.19
+      version: 1.2.0-beta.19
     openpgp:
       specifier: 6.3.2
       version: 6.3.2
@@ -714,7 +714,7 @@ importers:
         version: 7.1.7
       node-pty:
         specifier: 'catalog:'
-        version: 1.2.0-beta.18
+        version: 1.2.0-beta.19
       proper-lockfile:
         specifier: 'catalog:'
         version: 4.1.2
@@ -1165,7 +1165,7 @@ importers:
         version: 0.57.0(patch_hash=13797188fc232bbd1782f84f1b36aad757375890541f582031d3124ae7c783ba)
       node-pty:
         specifier: 'catalog:'
-        version: 1.2.0-beta.18
+        version: 1.2.0-beta.19
       proper-lockfile:
         specifier: 'catalog:'
         version: 4.1.2
@@ -6141,8 +6141,8 @@ packages:
   node-int64@0.4.0:
     resolution: {integrity: sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==}
 
-  node-pty@1.2.0-beta.18:
-    resolution: {integrity: sha512-3Rej3788OnasAwoSmTZhlCeUraJ9CQldtL5b571b9+3Nv47+PaxA5VPIGOOs+16OYQePTrC1Lrs8a9/df5WPRg==}
+  node-pty@1.2.0-beta.19:
+    resolution: {integrity: sha512-0+5A9oLX4GYEaPTNAxhVKe8AF4yCnJWdR7V5l4LO9crYafPtJyU73pLDxNxpYvXVuT+4JxxRXZmq4fPTI6630A==}
 
   node-releases@2.0.27:
     resolution: {integrity: sha512-nmh3lCkYZ3grZvqcCH+fjmQ7X+H0OeZgP40OierEaAptX4XofMh5kwNbWh7lBduUzCcV/8kZ+NDLCwm2iorIlA==}
@@ -10745,7 +10745,7 @@ snapshots:
 
   node-int64@0.4.0: {}
 
-  node-pty@1.2.0-beta.18:
+  node-pty@1.2.0-beta.19:
     dependencies:
       node-addon-api: 7.1.1
 
