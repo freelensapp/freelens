@@ -1,6 +1,5 @@
 /**
  * Copyright (c) Freelens Authors. All rights reserved.
- * Copyright (c) OpenLens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
@@ -76,6 +75,7 @@ describe("LogControls", () => {
     expect(userPreferencesState.logViewerPreferences).toEqual({
       showTimestamps: true,
       showWordWrap: true,
+      maxCombinedLogsPods: 20,
     });
   });
 
@@ -87,6 +87,7 @@ describe("LogControls", () => {
     expect(userPreferencesState.logViewerPreferences).toEqual({
       showTimestamps: false,
       showWordWrap: false,
+      maxCombinedLogsPods: 20,
     });
   });
 
@@ -112,6 +113,7 @@ describe("LogControls", () => {
     expect(userPreferencesState.logViewerPreferences).toEqual({
       showTimestamps: false,
       showWordWrap: true,
+      maxCombinedLogsPods: 20,
     });
     expect(reloadLogsSpy).toHaveBeenCalledTimes(1);
   });

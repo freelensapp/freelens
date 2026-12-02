@@ -107,6 +107,14 @@ uses a host API whose types name it: `Renderer.Component.MonacoEditor` takes its
 extension that renders it declares `monaco-editor`, at the host's version
 ([C11](#c11-third-party-bundled-libraries)).
 
+**The host's Monaco leaves out what Freelens does not use:** the language
+services of TypeScript and JavaScript, CSS and HTML, and the LSP client.
+`MonacoEditor.typescript`, `MonacoEditor.css`, `MonacoEditor.html` and
+`MonacoEditor.lsp` are empty, although the types of `monaco-editor` declare
+them, so an extension that uses them fails at runtime, not when it compiles.
+Those languages keep their syntax highlighting, and JSON keeps its language
+service.
+
 **Each process publishes the set it has**, which is why the third column exists.
 Main has no window, so it publishes no DOM renderer and no code editor. What it
 has is what an extension's main entry point can really share: `mobx`, where an
@@ -246,11 +254,11 @@ before the first extension loads.
 **Guarantee.** These are the members of each namespace. A symbol not listed here
 is not reachable (see [C1](#c1-packaging-and-publication)).
 
-| Namespace  | Members                                                                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Common`   | `App`, `Catalog`, `Clusters`, `EventBus`, `Proxy`, `Store`, `Types`, `Util`, `logger`; types `InstalledExtension`, `LensExtension`, `LensExtensionManifest`, `Logger`, `PackageJson` |
-| `Main`     | `Catalog`, `Ipc`, `K8s`, `K8sApi`, `LensExtension`, `Navigation`, `Power`, `Shell`, `Util`                                                                                           |
-| `Renderer` | `Catalog`, `Component`, `Ipc`, `K8s`, `K8sApi`, `LensExtension`, `Navigation`, `Theme`, `Util`                                                                                       |
+| Namespace  | Members                                                                                                                                                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Common`   | `App`, `Catalog`, `Clusters`, `Credentials`, `EventBus`, `Proxy`, `Store`, `Types`, `Util`, `logger`; types `ExtensionCredentials`, `InstalledExtension`, `LensExtension`, `LensExtensionManifest`, `Logger`, `PackageJson` |
+| `Main`     | `Catalog`, `Ipc`, `K8s`, `K8sApi`, `LensExtension`, `Navigation`, `Power`, `Shell`, `Util`                                                                                                                                  |
+| `Renderer` | `Catalog`, `Component`, `Ipc`, `K8s`, `K8sApi`, `LensExtension`, `Navigation`, `Theme`, `Util`                                                                                                                              |
 
 There is no `Renderer.React`, no `Renderer.ReactDOM` and no
 `Renderer.Registrations`. React reaches extensions through
@@ -341,6 +349,46 @@ add the member to the omit list and a line to the migration guide.
 at runtime in a renderer without Node — a `ReferenceError` for a global such as
 `Buffer` — and not at compile time.
 
+### `Common.Types` names the helper types of the signatures
+
+Besides the registration shapes, `Common.Types` exports the helper types the
+signatures of the API are written in, so that an extension can type what it
+passes to them:
+
+| Type                | Where the API uses it                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `PartialDeep`       | the data of `KubeApi.create`, `update` and `patch`, of `KubeObjectStore` and `JsonApi` |
+| `ReadonlyDeep`      | `Renderer.Theme.activeTheme`, `Common.Util.readonly`                                   |
+| `RequireAtLeastOne` | `KubeObjectHandlerRegistration`                                                        |
+| `RequireExactlyOne` | the pod volumes and the ingress backends of `K8sApi`                                   |
+| `SetRequired`       | the input validators of `Renderer.Component`                                           |
+| `JsonValue`         | `JSONSchemaProps.example`                                                              |
+| `ValueOf`           | the query parameters of `JsonApi`                                                      |
+
+```ts
+import type { Common, Renderer } from "@freelensapp/extensions";
+
+const patch: Common.Types.PartialDeep<Renderer.K8sApi.Pod> = {
+  metadata: { labels: { team: "storage" } },
+};
+```
+
+**Guarantee.** Each is the type of the same name of type-fest 5.10.0, from a
+copy of its sources that the host carries in a private package, so it
+accepts and rejects the same values, with `exactOptionalPropertyTypes` on or
+off. The declaration imports nothing from `type-fest`
+([C11](#c11-third-party-bundled-libraries)), and an extension needs no
+type-fest to compile against it. Moving the copy to a type-fest that requires
+more of an extension's compiler options waits for a major
+([C14](#c14-versioning-and-compatibility)). `Common.PackageJson` is the
+`PackageJson` of the same copy, as a type alias.
+
+**Failure mode.** A type-fest type that `Common.Types` does not export is not
+reachable through the API. An extension that needs one declares `type-fest` in
+its own `devDependencies`, at any version; the types of that copy are separate
+declarations, which match the ones of the API only as far as the two versions
+agree.
+
 ### `Catalog.getAllClusters()` and `getClusterById()` are observable
 
 `Main.Catalog` and `Renderer.Catalog` both have `getAllClusters()` and
@@ -387,6 +435,354 @@ function through the API and change a cluster's status the way the host does.
 than the host's fails silently, as [C3](#c3-host-provided-singletons)
 describes: it does not fire where it should, and nothing reports it.
 
+### `Credentials` keeps an extension's values encrypted at rest
+
+`Common.Credentials.forExtension(extension)` returns the credentials of an
+extension, typed as `Common.ExtensionCredentials`: string values under string
+keys, for the token, password or API key of a service outside the cluster. It
+works in both processes. `Common.Store.ExtensionStore` writes a plain JSON
+file, which is the wrong place for such a value.
+
+```ts
+import { Common, Main } from "@freelensapp/extensions";
+
+export default class MyExtension extends Main.LensExtension {
+  private readonly credentials = Common.Credentials.forExtension(this);
+
+  async onActivate() {
+    if (await this.credentials.isAvailable()) {
+      const token = await this.credentials.get("api-token");
+      // ...
+    }
+  }
+}
+```
+
+**Guarantee.** A value is never written to disk in clear text. It is
+encrypted with Electron's `safeStorage`, with a key that the operating
+system's secret store holds: the Keychain on macOS, DPAPI on Windows,
+libsecret or KWallet on Linux. That protects it at rest: in backups, on a
+copied disk, from other accounts of the system.
+
+**Surface.**
+
+| Member            | Does                                                                 |
+| ----------------- | -------------------------------------------------------------------- |
+| `isAvailable()`   | resolves to whether the system has a secret store to encrypt with    |
+| `get(key)`        | resolves to the value under `key`, or `undefined` when there is none |
+| `set(key, value)` | stores `value` under `key`, replacing a previous value               |
+| `delete(key)`     | removes the value under `key`; a key without a value is no error     |
+| `keys()`          | resolves to the keys that have a value, sorted                       |
+
+- **Bound to the instance.** `forExtension` takes the extension instance,
+  `this` in the `Main.LensExtension` or `Renderer.LensExtension` subclass, and
+  the host derives the scope from the instance it loaded, never from a string
+  or a property of the instance. Both processes of one extension reach the
+  same values. A field initializer, as above, is a supported place to call
+  it.
+- **Small values.** A key is 1 to 128 characters of `A-Z`, `a-z`, `0-9`,
+  `.`, `_` and `-`. A value is a string of at most 64 KiB in UTF-8.
+- **Keys are in clear text.** Only the values are encrypted; the keys are
+  written to the file as they are. A key names a value and must not hold one,
+  such as a user name or a host that should not be visible: put that in a
+  value, under a key such as `username`.
+- **One file per extension**, in the user data directory, named after the
+  extension's sanitized ID. Uninstalling the extension removes it, for a
+  managed and a development install alike; disabling the extension keeps it.
+- **Errors never contain a value**, nor a key.
+
+**Failure mode.**
+
+- When the system has no secret store, `isAvailable()` resolves to `false` and
+  every other method rejects. On Linux the check fails closed: the store is
+  available only when Electron reports the libsecret or KWallet backend
+  (`gnome_libsecret`, `kwallet`, `kwallet5`, `kwallet6`), and not for
+  `basic_text` (`--password-store=basic`, or a desktop the host does not
+  recognise), `unknown`, any other backend, or an Electron that cannot report
+  one. A session with no secret service at all therefore has no credentials,
+  even where Electron's asynchronous API offers a fallback provider. There is
+  no fallback to clear text and no in-memory substitute: an extension that
+  needs the value asks the user for it again, or tells the user why it cannot
+  keep it.
+- On a Linux desktop the host does not recognise, a user with a running
+  secret store makes it available by starting Freelens with
+  `--password-store=gnome-libsecret` for a Secret Service provider such as
+  GNOME Keyring or KeePassXC, or `--password-store=kwallet6` (or `kwallet5`)
+  for KWallet. An extension that tells the user why it cannot keep a value can
+  point to this.
+- A value that is not an extension instance the host loaded rejects every
+  method with a `TypeError`. So do a key and a value outside the limits.
+- A credentials file that cannot be read as one rejects every method of that
+  extension, and of no other, with an error that names the extension. The
+  host does not replace the file.
+
+**Not guaranteed.** The credentials are not a boundary between extensions, and
+not a protection against programs running as the same user. Extensions run in
+the host's processes and can call `safeStorage` themselves; on Windows any
+process of the user can decrypt DPAPI data, and on Linux any process of the
+session can read an unlocked keyring. Binding the credentials to the extension
+instance keeps one extension from reaching another's values by mistake, not by
+intent.
+
+`packages/core/src/features/extension-credentials/main/__tests__/extension-credentials-store.test.ts`
+covers the store, and
+`packages/core/src/extensions/__tests__/extension-api-credentials.test.ts` the
+binding to the instance through the API.
+
+### The overview cards follow the user's choice of Cards or Charts
+
+The cluster overview and the workloads overview show their numbers either as
+the ring and pie charts or as cards, by the user's choice in Preferences →
+Personalization → Overview style. An extension shows its own numbers the same
+way with the components the overviews render:
+
+- **`Renderer.Component.Card`** is the panel the host draws its cards on, the
+  capacity and status cards below and the cards of the extensions page among
+  them; a status chart has no panel of its own. Its props,
+  `CardProps`, are the `children`, a `className`, an `aria-label` and an
+  `onClick` that makes the whole card a button. An extension draws a card of
+  its own on it, so that it looks like the cards of the host in every theme.
+- **`Renderer.Component.CapacityCard`** shows the usage of one resource on the
+  scale of what is allocatable. Its props, `CapacityCardProps`, are a
+  `title`, the `usage` and `allocatable` values, the optional `requests`,
+  `limits` and `capacity`, a `unit` or a `format` for the values and a
+  `formatHeadline` for the headline number, and `labels`
+  (`CapacityCardLabels`) for the names of the values, each of which keeps its
+  English default when it is not given. The card warns when the limits are
+  more than what is allocatable, and lists the capacity only when it differs
+  from it.
+- **`Renderer.Component.StatusCard`** shows the number of items of one kind and
+  their statuses. Its props, `StatusCardProps`, are a `title`, the `statuses`
+  in the order of the bar, an optional `total` that defaults to the sum of
+  their counts, an `emptyText` for no items and a `noStatusText` for items
+  without a status, and an `onClick` that makes the whole card a button. Each
+  `StatusCardStatus` has a `label`, a `count`, a CSS `color` and a `tone`
+  (`StatusCardTone`): `healthy` statuses make the healthy share, `failing` ones
+  the number that fail.
+- **`Renderer.Component.StatusChart`** shows the same as a status card the
+  way the Charts style does: the title with the total in parentheses
+  (`Pods (39)`), a ring of the statuses, and a legend below it with the
+  `label` and the count of each status. Its props, `StatusChartProps`, are
+  `StatusCardProps`, so the same data renders as either. A status chart draws
+  no panel of its own: the overviews draw their rings on a shared panel, and
+  an extension places the chart on a panel of its own. With an `onClick`, the
+  title is a button that calls it, drawn as a link; the ring is not a button.
+  Without items, the ring is grey and the legend gives way to the
+  `emptyText`, or to the `noStatusText` when there are items without a
+  status. The chart accepts the `tone` of a status and does not show it: it
+  has no healthy share and no failing count.
+- **`Common.App.Preferences.getOverviewStyle()`** returns `"charts"`, the
+  default, or `"cards"`. It is observable: an `observer` component that calls
+  it renders again when the user switches, so it renders a `StatusChart` for
+  `"charts"` and a `StatusCard` for `"cards"` from the same props.
+
+The props are the contract, not the shape of the host's metrics or stores, and
+both are plain data with no host type in them. The cards take every color from
+the theme ([C10](#c10-styling-and-css)) apart from the `color` of a status,
+which is what the extension gives: a theme variable such as `var(--colorOk)`
+keeps the card in step with the theme. The canvas of a status chart cannot
+draw a CSS color, so the chart resolves the `color` of each status against its
+own element, and again when the active theme changes; a variable the
+extension sets on an element around the chart resolves as well. Each card is
+a `<section>` named by its title (a `Card` by its `aria-label`), or a
+`<button>` when it has an `onClick`; a status chart is always a `<section>`
+named by its title. A `data-testid` given to a card or a chart is the prefix
+of the test ids of its parts. The cards set no width: the host lays them out
+in a grid of columns at least 200px wide, 16px apart. Every card is a `Card`:
+a square panel without a border, drawn in `--contentColor` like the other
+panels of the overviews, so an extension that shows them among panels of its
+own spaces them the same way. A card that is a button shows the hover with
+its background, tinted with `--primary`, and the focus with an outline.
+
+The panel has the class `.Card`, and each card adds its own, `.CapacityCard`
+or `.StatusCard`. Every part of a card has a class that starts with the name of
+the card, such as `.CapacityCard-title`, `.CapacityCard-legendRow` or
+`.StatusCard-header`, and every part of a status chart one that starts with
+`StatusChart-`, such as `.StatusChart-title` or `.StatusChart-legendItem`, and
+none has a generic class such as `.header` or `.title`. The styles of the
+page a card is on therefore do not reach into it, and an extension may restyle
+a part by its class ([C10](#c10-styling-and-css)). The state of a part is a
+data attribute rather than a class: `data-warning` on a legend row of a
+capacity card whose limits are more than what is allocatable, `data-swatch`
+on its legend swatches, `data-healthy` on the bar segments of a healthy
+status of a status card, and `data-failing` on its legend rows of a failing
+one.
+
+A status card animates a change of its statuses, so that its height changes
+smoothly rather than at once, and not at all with reduced motion. The row of
+a status without items, whether given with a count of 0 or left out of the
+list, closes rather than leaving the card at once, and opens again when the
+status gets items back. A row follows its status by its `label`, so the
+labels of one card are distinct. A closed row is not part of the card: it is
+hidden from screen readers, and has no test id and no `data-failing`.
+
+A status chart animates a change of its statuses in the same way, and not at
+all with reduced motion: the arc of a status grows and shrinks, to no width
+when it has no items, and its legend entry opens and closes. A status keeps
+its place in the ring and the legend while the statuses before it come and go,
+whether they are given with a count of 0 or left out of the list, and a status
+the chart gets for the first time comes after those it has. The tooltip names
+the `label` and the share of the status under the cursor, and never of a
+status without items.
+
+`packages/core/src/extensions/__tests__/extension-api-overview-cards.test.tsx`
+covers the components and the preference as an extension reaches them.
+
+### The copy controls copy what a view shows
+
+The details views of the host copy a value to the clipboard in one click. An
+extension does the same with the components they render:
+
+- **`Renderer.Component.CopyToClipboardIcon`** copies the text its `getText`
+  returns, and calls it on each click, so the text is the one of that moment.
+  It shows the `content_copy` icon with the tooltip and the `aria-label`
+  "Copy", and `done` with "Copied!" for a few seconds after the write
+  succeeds. A write the clipboard refuses leaves "Copy" in place and shows no
+  notification. Its props, `CopyToClipboardIconProps`, are `getText`, a
+  `className` and a `data-testid`.
+- **`Renderer.Component.CopyableMonacoEditor`** is a `MonacoEditor` with the
+  icon next to its top-right corner, outside the editor, so that it covers
+  neither the text, the minimap nor the scrollbar. Its props,
+  `CopyableMonacoEditorProps`, are those of `MonacoEditor` and a
+  `data-testid`.
+- **`Renderer.Component.CopyableInput`** is an `Input` with the icon after
+  it. Its props, `CopyableInputProps`, are those of `Input`, a
+  `getTextToCopy` that turns what the input shows into the text to copy, as
+  the details of a secret decode its value, `children` that are shown between
+  the input and the icon, such as more icons of the input, and a
+  `data-testid`.
+
+The editor and the input copy what they show: the last value they were given,
+or the last edit made in them, whichever came later. An unsaved edit is
+therefore copied, and `onChange` still gets every edit. A `data-testid` given
+to either is the test id of the whole, and the same with `-copy` the one of
+its icon.
+
+The parts have global classes an extension may restyle
+([C10](#c10-styling-and-css)): `.CopyToClipboardIcon` next to `.Icon` on the
+icon, `.CopyableMonacoEditor` on the wrapper of the editor and
+`.CopyableMonacoEditor-editor` on the editor, `.CopyableInput` on the wrapper
+of the input and `.CopyableInput-input` on the input. They take no color of
+their own.
+
+`packages/core/src/extensions/__tests__/extension-api-copy-to-clipboard.test.tsx`
+covers the components as an extension reaches them.
+
+### An image shows the image the node pulled for it
+
+The details of a pod show the image of a container, and the reference of an
+image volume, as a badge whose tooltip is the image the node pulled for it. An
+extension shows an image the same way with
+**`Renderer.Component.ImageReference`**. Its props, `ImageReferenceProps`, are
+the `reference`, the image as the object names it, which is the label of the
+badge, the `digest`, the image the node pulled, which is its tooltip, a
+`className` and a `data-testid`. Without a `digest`, or with an empty one, the badge has no
+tooltip. The host takes the `digest` of a container from the `imageID` of its
+status, and the one of an image volume from the `volumeStatus.image.imageRef`
+of the mount of the volume in the status of a container, which `K8sApi` types
+as `PodContainerStatus.volumeMounts`. A cluster that does not report the
+digest of an image volume leaves its badge without a tooltip.
+
+The badge has the global class `.ImageReference`, which an extension may
+restyle ([C10](#c10-styling-and-css)). It takes no color of its own.
+
+`packages/core/src/extensions/__tests__/extension-api-image-reference.test.tsx`
+covers the component as an extension reaches it.
+
+### The generic components are the ones the host's views are built from
+
+The host builds its views from a set of generic components. An extension
+renders the same ones, rather than its own copies with their own look and
+their own bugs. Each is a component of `Renderer.Component` and its props
+type, and no type of a library it is built on is part of either: the
+libraries stay an implementation detail that the host may replace.
+
+An extension renders them inside the host's React tree, as it renders any
+component of `Renderer.Component`. `ErrorBoundary` and `Animate` read the
+host's values from there, the history and the default durations, which an
+extension reaches in no other way
+([C7](#c7-the-dependency-injection-surface)). Rendered into a React root of
+the extension's own, they throw.
+
+- **`Renderer.Component.ErrorBoundary`** renders its `children` until one of
+  them throws while it renders. It then shows the error and the component
+  stack in place of the children, with a link to the issue tracker of
+  Freelens and a "Back" button that goes back in the history of the window.
+  Its props, `ErrorBoundaryProps`, are the `children` and a `resetKey`: when
+  it changes, the boundary renders the children again. Give it with the
+  children, from the same render, such as the path of the page they show.
+- **`Renderer.Component.Animate`** renders its only child with the classes of
+  an animation: `.Animate` and the `name`, and `.enter` from the frame after
+  it is shown, or `.leave` from when `enter` turns false, for the
+  `leaveDuration`, after which it renders nothing. It sets the durations as
+  the custom properties `--enter-duration` and `--leave-duration` on the
+  child. Its props, `AnimateProps`, are the `children`, the `name`
+  (`AnimateName`): `opacity`, the default, `slide-right`, `opacity-scale`, or
+  the name of an animation of the extension's own stylesheet, `enter`, which
+  is `true` by default, `enterDuration` and `leaveDuration` in milliseconds,
+  which are the host's defaults when they are not given, and `onEnter` and
+  `onLeave`.
+- **`Renderer.Component.ResizingAnchor`** is the edge the user drags to
+  resize a panel. It is positioned absolutely on the side of its parent that
+  `placement` (`ResizeSide`) and `direction` (`ResizeDirection`) say:
+  `leading` is the left or the top, `trailing` the right or the bottom. Its
+  props, `ResizingAnchorProps`, are those two, `getCurrentExtent` that returns
+  the width or the height of the panel, `onDrag` that gets the new one,
+  between `minExtent` and `maxExtent`, `growthDirection`
+  (`ResizeGrowthDirection`) for a panel that grows towards the top or the
+  left, `onStart`, `onEnd`, `onDoubleClick`, `onlyButtons` to resize with
+  some mouse buttons only, `disabled`, and the callbacks for the extent
+  crossing its limits. A `maxExtent` below the `minExtent` throws.
+- **`Renderer.Component.ColorSwatch`** is a button that shows a `color`, or
+  its `children` as text when it has no color, for a choice that is not one.
+  Its props, `ColorSwatchProps`, are those of a `<button>` but its `color`
+  and `children`, `selected`, and a `tooltip` shown above or below it.
+  **`Renderer.Component.ColorSwatchGroup`** lays out swatches in a row that
+  wraps, as a group named by its `label` (`ColorSwatchGroupProps`).
+  **`Renderer.Component.CustomColorSwatch`** is a swatch that opens a panel
+  with a picker for any color and a field for its hex code. Its props,
+  `CustomColorSwatchProps`, are the custom `value` in use, or `undefined`,
+  an `initialColor` the picker starts from, `onChange`, which gets the color
+  as `#rrggbb` when the picker is released, when the field is left or
+  confirmed, and when the panel closes, and a `data-testid` that is the
+  prefix of the test ids of the panel (`-panel`) and the field (`-hex`).
+- **`Renderer.Component.OrderableList`** is a vertical list whose items the
+  user reorders by dragging them. Its props, `OrderableListProps`, are the
+  `children`, each with a key unique in the list, a `className`, and
+  `onReorder`, which gets the index of the dragged item and the index it was
+  dropped at. The list shows the new order at once, and the order of its
+  children again when they change, so the extension keeps the order it is
+  told. It wraps each child in a **`Renderer.Component.OrderableItem`**,
+  whose props, `OrderableItemProps`, are the `item` and its `id`. Outside a
+  list an item shows its element and cannot be dragged.
+- **`Renderer.Component.VirtualList`** renders only the rows of a long list
+  that are shown. Its props, `VirtualListProps`, are the `items`, either
+  strings or objects with a `getId()`, their `rowHeights` in pixels, `getRow`,
+  which gets the index of a string item or the id of an object and returns
+  the element of its row, the `selectedItemId` it scrolls to, a `width`, a
+  `fixedHeight` instead of the height of its parent, `onScroll` with the
+  scroll event of the list, an `outerRef` to the element that scrolls, and
+  `initialOffset` and `readyOffset`, the number of rows it renders beyond
+  those shown, first and once it has rendered. The style of a row element
+  gets the position of the row. Its ref, `VirtualListRef`, has
+  `scrollToItem`, which takes the index and a `VirtualListAlign`: `start`,
+  `center`, `end`, `auto` or `smart`, and `resetAfterIndex`, which measures
+  the rows again.
+
+They have global classes an extension may restyle
+([C10](#c10-styling-and-css)): `.ErrorBoundary`; `.Animate` with the name of
+the animation, `.enter` and `.leave`; `.ResizingAnchor` with the direction,
+the placement, `.disabled` and `.resizing`, and `.resizing` on the `<body>`
+while it is dragged; `.ColorSwatch`, whose state is `aria-pressed` for the
+selected swatch and `data-text` for one without a color,
+`.ColorSwatchGroup`, `.CustomColorSwatch`, `.CustomColorSwatch-panel` and
+`.CustomColorSwatch-hex`; `.OrderableList` and `.OrderableItem`; and
+`.VirtualList`. They take every color from the theme, but the color a
+swatch shows.
+
+`packages/core/src/extensions/__tests__/extension-api-generic-components.test.tsx`
+covers the components as an extension reaches them.
+
 ---
 
 ## C6. Registration and the extension instance
@@ -402,7 +798,8 @@ injectables, scoped to the extension and torn down with it.
 `appPreferenceTabs`, `entitySettings`, `statusBarItems`, `kubeObjectDetailItems`,
 `kubeObjectMenuItems`, `kubeWorkloadsOverviewItems`, `commands`, `welcomeMenus`,
 `catalogEntityDetailItems`, `topBarItems`, `additionalCategoryColumns`,
-`customCategoryViews`, `kubeObjectHandlers`, `customResources`.
+`customCategoryViews`, `kubeObjectHandlers`, `customResources`,
+`customResourceColumns`.
 
 Every component in a renderer registration is typed with the props the host
 renders it with and nothing more, so a component that requires another prop
@@ -507,6 +904,66 @@ included. The registration is opt-in, so a model the extension declares without
 presenting it, one it only decorates through `kubeObjectDetailItems` or
 `kubeObjectMenuItems`, stays out of the field and in the tree.
 
+`customResourceColumns` decides how the host shows the printer columns
+(`additionalPrinterColumns`) of a custom resource, in its details and in its
+list: a column rendered with a component of the extension's, or hidden.
+`Renderer.K8sApi.columnsFor(Class, { columns, apiVersions? })` builds an entry,
+with `kind` and `apiVersions` resolved as for `detailsFor`:
+
+```tsx
+customResourceColumns = [
+  Renderer.K8sApi.columnsFor(FluxInstance, {
+    columns: {
+      Ready: { Render: ({ object }) => <ReadyBadge object={object} /> },
+      Status: { hidden: true },
+      Revision: { Render: ({ object, value }) => <Revision object={object} revision={value} /> },
+    },
+  }),
+];
+```
+
+`columns` maps the `name` of a printer column, exactly as the definition writes
+it, to one of:
+
+- `{ Render }`: a component the host renders in place of the value, with the
+  props `{ object, value, column }`: the object, typed as an instance of the
+  class, so a component written for another kind does not compile; `value`,
+  what the column's `jsonPath` gives for the object; and `column`, the printer
+  column as the definition writes it;
+- `{ hidden: true }`: the host does not show the column.
+
+The types are `Common.Types.CustomResourceColumnsRegistration`,
+`CustomResourceColumn` and `CustomResourceColumnProps`.
+
+A registration applies to the objects of its `kind` whose `apiVersion` it
+lists, while the extension is enabled for the cluster. A column it names that
+the definition's version does not have is ignored, so one registration fits
+releases of the definition that add or drop a column; a column it does not name
+shows as before. In the details, a hidden column is left out and a rendered one
+is a `DrawerItem` titled with the column's name; the conditions below the
+columns are the host's as before. The details show the printer columns of the
+object's own version, and those of the preferred version only when the
+definition does not list it. In the list, a hidden column is left out of the
+header, the cells and the columns the user can toggle, and a rendered one's
+cells render the component; the list shows the objects of the preferred
+version, so it applies the registrations of that version. Sorting keeps the raw
+value of the column, whatever the component renders. Reordering is not offered:
+an extension that wants another order hides the columns and renders its own
+items through `kubeObjectDetailItems`.
+
+Each `Render` renders inside an error boundary of the host's. A component that
+throws gets the host's rendering of the value in its place, and the host logs
+the error with the extension's name, the kind and the column; the rest of the
+details and the list render as before. When two enabled extensions name the
+same column of the same kind and version, the host uses the registration of the
+extension registered first and logs a warning naming both.
+
+Freelens 2.2 adds the field and `columnsFor`. An earlier release does not read
+the field, so the columns show as the host shows them, and has no
+`Renderer.K8sApi.columnsFor`: an extension that declares an older
+`engines.freelens` reads the helper as possibly `undefined` and skips the
+registration without it.
+
 `LensMainExtension` fields: `terminalShellEnvModifier`, a function the host
 calls with the environment of every local shell it opens in a cluster's
 terminal. The
@@ -551,7 +1008,14 @@ and keeps the others, and the rejected resource stays in the Custom Resources
 tree. A `customResources` that is not an array is rejected whole: the host logs
 one error with the extension's name and what the field holds, and registers
 none of it. The field is read once, when the extension is registered, so a
-class assigned to it later is not seen.
+class assigned to it later is not seen. `columnsFor` throws as `detailsFor`
+does, and also when an entry of `columns` has neither `Render` nor
+`hidden: true`, or both. A `customResourceColumns` entry is rejected when it is
+not a registration: not an object, with no `kind`, with an `apiVersions` that is
+empty or not an array of strings, or with a `columns` entry `columnsFor` would
+reject. The host logs the error with the extension's name, the entry's index and
+its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
+is not an array is rejected whole, as `customResources` is.
 
 ---
 
@@ -703,8 +1167,10 @@ when it exists, `style.css` otherwise. Looking for a stylesheet the extension
 does not ship leaves no error in the renderer console.
 
 **Surface.** One CSS asset next to the renderer entry. The host's shared
-component classes (`.Tooltip`, `.Button`, …) are global and part of the public
-API and may be targeted; they must not be redefined. An extension's own styles
+component classes (`.Tooltip`, `.Button`, `.Card`, `.CapacityCard`, `.StatusCard`,
+`.StatusChart`, `.ColorSwatch`, `.OrderableList`, `.VirtualList`, …) are global and part of
+the public API and may be targeted; they must not be redefined. So are the classes of the parts of the overview cards and the status chart, which start
+with the name of the component (`.CapacityCard-title`, `.StatusCard-legendRow`, `.StatusChart-title`, …). An extension's own styles
 belong in CSS Modules.
 
 **Failure mode.** A build that splits CSS per module emits assets the host does
@@ -727,14 +1193,14 @@ It splits in two:
   `mobx`, `mobx-react`, `monaco-editor`, and the `@types/react` and
   `@types/react-dom` that type the first two.
 - **Free to bundle**: `chart.js`, `react-select`, `conf`, `es-toolkit`, `immer`,
-  `rfc6902`, `type-fest`. A bundled `react-select` still gets the host's React,
+  `rfc6902`. A bundled `react-select` still gets the host's React,
   because that copy's own `import "react"` is rewritten too. `es-toolkit` is
   there only for the `DebouncedFunc` type the declaration imports from
   `es-toolkit/compat`.
 
 **Surface.** The built declaration imports these external specifiers:
-`type-fest`, `mobx`, `mobx-react`, `react`, `react/jsx-runtime`, `react-dom`,
-`conf`, `rfc6902`, `immer`, `es-toolkit/compat`, `monaco-editor`, `chart.js`,
+`mobx`, `mobx-react`, `react`, `react/jsx-runtime`, `react-dom`, `conf`,
+`rfc6902`, `immer`, `es-toolkit/compat`, `monaco-editor`, `chart.js`,
 `react-select`.
 
 This is the complement of the namespace enumeration in
@@ -782,6 +1248,16 @@ members `Common.Util` leaves out
 ([C5](#util-is-freelensapputilities-minus-the-node-bound-members)) with their
 `node:` imports. `@types/node` is therefore not a dependency of the package: an
 extension whose main code needs it declares it itself.
+
+**Nothing of `type-fest` is imported.** The helper types the declaration names
+come from a copy in a private package of the host, inlined like the other
+private packages ([C5](#commontypes-names-the-helper-types-of-the-signatures)), because a
+dependency would impose the floors of each type-fest major, such as the
+TypeScript version and `exactOptionalPropertyTypes`, on every extension. The
+same config enforces it: `build:dist` fails on an import of `type-fest`, which
+a workspace source importing the package would bring back. The doc comments of
+the inlined types still name `type-fest` in their examples; they are not
+imports.
 
 **How the package declares them.** The host-provided entries are in
 `peerDependencies`, each **optional** in `peerDependenciesMeta` alongside
@@ -1095,6 +1571,27 @@ why there is no packing step and no symlink. The renderer loads from
 — one origin for all extensions, because an origin per extension would advertise
 an isolation the host cannot guarantee under `contextIsolation: false`.
 
+**Verified and unverified installs.** A tarball is installed **verified** when
+its source vouches for its bytes: the `dist.integrity` of the registry's
+package metadata, or a `.tgz.sha256` sidecar beside a tarball installed from a
+URL or from a file. A download which does not match its checksum is refused. A
+tarball with no checksum is installed **unverified**, and an unverified install
+stays **disabled** until the user enables it on the Extensions page; a verified
+install is enabled at once. Installing over an enabled extension disables it
+first, so an unverified build installed over it leaves it disabled too. A
+directory install is unverified by construction, is shown as development rather
+than unverified, and is enabled at once, because it is the development loop. A
+checksum proves transfer integrity, not authenticity: a host which can rewrite
+the tarball can rewrite its sidecar.
+
+A version installed from the marketplace is checked against the `sha256` of
+the marketplace list instead, whose Sigstore signature Freelens verifies
+before it reads the list. When the list says that the build provenance of the
+version is attested for the repository of the extension, which the CI of the
+marketplace checked before it signed the list, the install is recorded as
+such, and the Extensions page marks it apart from a build with only a
+checksum.
+
 ## The three dependency categories
 
 The contract has three, not two:
@@ -1109,10 +1606,11 @@ The contract has three, not two:
 - [`docs/extensions/binaries.md`](./binaries.md) — shipped binaries and process invocation
 - [freelens-example-extension](https://github.com/freelensapp/freelens-example-extension) —
   the reference template for building, type-checking, testing and releasing an
-  extension, which this document leaves to the author. It ships two agent
-  skills for coding agents:
-  [`create-freelens-extension`](https://github.com/freelensapp/freelens-example-extension/blob/main/skills/create-freelens-extension/SKILL.md)
+  extension, which this document leaves to the author
+- [`plugins/freelens`](../../plugins/freelens) — the skills for coding agents,
+  a plugin of Claude Code:
+  [`create-extension`](../../plugins/freelens/skills/create-extension/SKILL.md)
   starts a new extension from a copy of the template, and
-  [`port-freelens-extension-to-v2`](https://github.com/freelensapp/freelens-example-extension/blob/main/skills/port-freelens-extension-to-v2/SKILL.md)
+  [`port-extension-to-v2`](../../plugins/freelens/skills/port-extension-to-v2/SKILL.md)
   ports a v1 extension to this API
 - [`docs/styling.md`](../styling.md) — the styling model in full

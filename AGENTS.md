@@ -86,6 +86,8 @@ const require = createRequire("<repo>/packages/core/package.json");
 const { Agent, fetch } = require("undici");
 ```
 
+## Copyright Headers
+
 Source files carry one of two header variants. Which one a file gets depends
 on whether it continues code from the original OpenLens fork, not on what its
 neighbours in the same directory look like.
@@ -122,18 +124,37 @@ A file continues fork code when its path was present in the fork-import commit
 git ls-tree -r --name-only 0a5798c9 | grep -x <path>
 ```
 
-or when `git log --follow -- <path>` traces it back to a path that was — that
-is, git itself detects the file as a rename, move, or copy of fork-era code:
+or when `git log --follow -- <path>` traces it back to a path that was through
+renames only, that is, the file is a fork-era file moved or renamed since:
 
 ```sh
-git log --follow --format= --name-only -- <path> | sort -u
+git log --follow --format= --name-status -- <path> | grep -E '^[RC][0-9]'
 ```
+
+Every step on the way back has to be an `R` (rename). A `C` (copy) is a new
+file: git reports a copy for a file written after the pattern of another, which
+is the same inspiration as above, and on short files it reports one when little
+more than the header matches. Stylesheets follow the rule as far as their
+history shows it, on a best-effort basis.
 
 Never add the `OpenLens Authors` line to a file that does not already have it
 just because neighbouring files do. Do not touch legal or license text
 (`LICENSE`, `README.md`, `freelens/license-header.txt`,
 `freelens/static/build/license.txt`) or the upstream copyright notices of
 vendored third-party code, which are unrelated to either header variant.
+
+A review of a pull request checks the headers of the files it touches, as the
+check of anything else in it. Every file it adds gets the single-line variant,
+unless git reports the file as a rename of a fork-era file. A file it renames or
+moves keeps the variant it had. No other file gains or loses the
+`OpenLens Authors` line. A file without a header, or with two header blocks, is
+a finding too. These commands list the files to look at, with `R` or `C` for
+what git takes as a rename or a copy:
+
+```sh
+git diff --name-status --diff-filter=ACR origin/main...HEAD
+git diff -U0 origin/main...HEAD | grep -E '^[-+] \* Copyright'
+```
 
 See [#2352](https://github.com/freelensapp/freelens/issues/2352) for the
 cleanup that established this rule.
@@ -329,13 +350,18 @@ from both when you move its Node import out.
 
 Every path in the `includes` of a `biome.jsonc` override starts with `**/`,
 negated ones included (`!**/packages/core/src/...`). Trunk Check, which is what
-runs Biome in CI, runs it from a sandbox outside the repository with
-`--config-path` pointing back at `biome.jsonc`, and there a pattern anchored at
-the repository root matches no file, so the override silently does nothing.
-A plain `biome check` from the repository root matches both forms, so only
-`trunk check` shows the difference. `scripts/type-check-environments.mjs`
-checks every path of every override and fails on one that is neither `**` nor
-starts with `**/` or `!**/`.
+runs Biome in CI, runs it on a copy of the files in a sandbox outside the
+repository, and there a pattern anchored at the repository root can match no
+file, so the override silently does nothing. A plain `biome check` from the
+repository root matches both forms, so only `trunk check` shows the
+difference. `scripts/type-check-environments.mjs` checks every path of every
+override and fails on one that is neither `**` nor starts with `**/` or `!**/`.
+
+The Biome commands in `.trunk/trunk.yaml` let Biome find the copy of
+`biome.jsonc` in the sandbox rather than pass `--config-path`. Biome 2.6.4
+ignores every parser option when the config is given explicitly, with
+`--config-path` or `BIOME_CONFIG_PATH`: `css.parser.tailwindDirectives` turns
+off, and every stylesheet with a Tailwind at-rule fails to parse.
 
 ## Knip
 
@@ -371,6 +397,47 @@ so `--no-config-hints` hides the hints about entries only one pass needs.
 
 The check leaves out unused exports and types, and knip cannot report the
 unused classes inside a stylesheet.
+
+## Test Reports
+
+Each test job of `unit-tests.yaml` and `integration-tests.yaml` writes the
+JUnit XML of Vitest next to its GitHub Actions reporter, which annotates the
+failed tests, and uploads it as an artifact named `junit-…`. The artifact also
+holds `job.txt` with the name of the job as GitHub shows it, written by the
+first step of the job, so that a job which fails before its tests still has a
+row in the report, marked as one without results, and the table never looks
+greener than the run. The name links the row to the job; a name that differs
+from the one of the run only leaves the row without a link. A retry of the
+integration tests writes over the XML of the first run, so the report shows
+the result the job ends with.
+
+`.github/scripts/test-report.mjs` turns the artifacts of a run into one
+Markdown table for all its jobs, with the tests that failed below it. It has
+no dependencies, so the jobs that run it need no `pnpm install`. It reads both
+layouts of `download-artifact`, a directory per artifact and, when the pattern
+matches a single artifact, as for the integration tests of a pull request, that
+one extracted into the path itself. It runs in:
+
+- the `report` job of each of the two workflows, for the summary of the run;
+- `test-report.yaml`, a `workflow_run` workflow, for the comment on the pull
+  request, one per workflow, which each run edits rather than adding a new
+  one. The run of a pull request of a fork has a token that cannot comment,
+  and a `workflow_run` run has one that can, as it runs the workflow of the
+  default branch.
+
+That makes the XML of `test-report.yaml` untrusted input with a token that can
+write: it may come from a pull request of a fork. The workflow checks out the
+default branch, runs nothing of the pull request, and only reads the XML as
+text. The script puts every value it takes from the XML into a code span:
+GitHub renders neither Markdown, HTML nor a mention there, while an HTML entity
+or a `<code>` element would still let `[text](url)` link and `@team` notify.
+The pull request is looked up by the head of the run, not taken from an
+artifact, and a run whose commit is no longer the head of an open pull request
+does not comment.
+
+A `workflow_run` workflow runs from the default branch only, so a change of
+`test-report.yaml` takes effect once it is merged; the `report` jobs run in the
+pull request itself.
 
 ## Dependency Injection System
 
@@ -510,9 +577,9 @@ verifies added pins and asserts that no existing digest changed.
 
 ### Development Tools (mise)
 
-The development tools (`cosign`, `node`, `yq`) are declared in `mise.toml` and
-pinned with their checksums in `mise.lock`. The lock uses lockfile format
-version 3 (`lockfile_version = 3`), which **needs mise 2026.9.16 or newer**: an
+The development tools (`cosign`, `node`, `pnpm`, `yq`) are declared in
+`mise.toml` and pinned with their checksums in `mise.lock`. The lock uses
+lockfile format version 3 (`lockfile_version = 3`), which **needs mise 2026.9.16 or newer**: an
 older mise rejects the lock, so `mise install` fails until mise is upgraded.
 
 After changing a version in `mise.toml`, regenerate the lock with `mise lock`,
@@ -522,15 +589,27 @@ re-locks only the platform it runs on and leaves the others stale.
 The workflows set up Node from `.nvmrc` rather than through mise, so a Node
 version change goes into both `mise.toml` and `.nvmrc`.
 
+pnpm comes from mise in the workflows, not from Corepack, which Node no longer
+bundles. mise is only one way to install it, and developers may use any other:
+whichever pnpm runs reads `packageManager` from the root `package.json` and
+switches itself to that version, whose integrity `pnpm-lock.yaml` pins under
+`packageManagerDependencies`. So `packageManager` decides the version, and
+carries no Corepack hash. The pnpm of `mise.toml` must still equal it: when
+they differ, every CI job downloads pnpm a second time before installing
+anything. Renovate keeps them together, with the catalog entry of
+`pnpm-workspace.yaml`, in one group.
+
 ## Common Development Tasks
 
 ### Debugging the Application
 
 **Main Process:**
+
 - Logs in terminal where `pnpm start` was run
 - Use `console.log()` or proper logger
 
 **Renderer Process:**
+
 - Open DevTools in the app
 - Check Console tab for errors and logs
 - Use React DevTools for component inspection
@@ -541,6 +620,7 @@ version change goes into both `mise.toml` and `.nvmrc`.
   AI-agent inspection notes in DEVELOPMENT.md.
 
 **Common Errors:**
+
 - `Tried to register same injectable multiple times` - See DI section above
 - `Tried to inject non-registered injectable` - Check registration files were
   generated. In a unit test, a newly added `*.injectable.ts` can report this
@@ -563,6 +643,31 @@ layer was removed in #2118.
 
 **Cache issues:** Delete the build output and rebuild
 (`rm -rf .turbo packages/core/dist freelens/dist`)
+
+### Rolldown Follows Vite
+
+Rolldown builds the application through vite and electron-vite, which pin it
+with a tilde range, and builds the declaration of `@freelensapp/extensions`
+directly, from the catalog of `pnpm-workspace.yaml`. The catalog's rolldown is
+the version that vite and electron-vite build with, so that the lockfile has a
+single rolldown and both builds use it.
+
+Vite moves to a new minor of rolldown in a release of its own, because its
+plugins depend on what rolldown emits. A newer rolldown forced on a vite that
+does not pin it can break the application without failing the build: the
+bundle is written, and the renderer fails to parse it at runtime, which only
+the integration tests notice. So the catalog never runs ahead of vite, and no
+`overrides` entry forces the catalog's rolldown on vite.
+
+`rolldown.dts.config.mjs` checks it: the `rolldown-follows-vite` plugin fails
+the declaration bundle when the rolldown that vite or electron-vite resolves is
+not the one it runs on. After a bump inside the minor that vite pins,
+`pnpm dedupe` brings both onto one version; on a Renovate branch the
+"Automated npm dedupe for Renovate" workflow does that. Renovate updates
+rolldown, vite and electron-vite in one group, and rolldown by patches only, so
+it never proposes a minor that no vite pins yet. A vite update that pins a new
+minor fails the check in its PR: move the catalog's rolldown on that branch to
+the version vite resolves, and run `pnpm dedupe`.
 
 ### The Electron binary
 
@@ -593,8 +698,9 @@ plain SCSS, CSS Modules, and Tailwind v4). Which one to use is not a matter of
 taste — each has a defined role. Before adding or changing any stylesheet or
 `className`, read [`docs/styling.md`](./docs/styling.md). In short:
 
-- **Theme values** (colors, fonts): CSS custom properties from the TS theme
-  system (`var(--…)`) — the single contract every other system reads.
+- **Theme values** (colors, fonts): CSS custom properties from the theme
+  files (`var(--…)`) — the single contract every other system reads. The
+  format of theme files is in [`docs/themes.md`](./docs/themes.md).
 - **Shared components** (`packages/ui-components`) and anything an extension
   may restyle: global PascalCase class + plain SCSS + `var(--…)`. No Tailwind
   (its JIT only scans core TSX), no CSS Modules (the class names are public
@@ -619,15 +725,13 @@ depends on the question:
 - [`docs/extensions/migrating-from-v1.md`](./docs/extensions/migrating-from-v1.md) — the
   author-facing **porting guide** from v1.
 
-The agent skills of freelensapp/freelens-example-extension,
-`create-freelens-extension` and `port-freelens-extension-to-v2`, link to these
-documents on `main` and cite their sections by name. So does the template of
-the v2 migration issue that a port copies,
-`skills/port-freelens-extension-to-v2/references/migration-issue.md`, except
-that its links are pinned to a commit of this repository. Renaming or removing
-one of the sections below therefore needs a matching change to the `SKILL.md`
-files under `skills/` in that repository, and to that template when its pin
-moves to a commit with the change:
+The skills of the `freelens` plugin ("Skills for Coding Agents") and the
+template of the v2 migration issue that comes with them cite sections of these
+documents by name, and read the documents at the release tag the template pins.
+A section renamed or removed on `main` therefore reaches them when the pin
+moves to a release that has the change: moving the pin checks each of the
+sections below against that release and updates the skills and the template
+with it. Keep this list complete, so that the check has something to go by:
 
 - in `api.md`, the contracts C1 to C15 by number as a range, and C3
   (host-provided singletons), C6 (registration), C9 (routing), C10 (styling
@@ -686,6 +790,129 @@ the Node-bound members `Common.Util` leaves out, with their `node:` imports.
 builtin or references Node's types, and names that tree-shaking as the likely
 cause, so a regression in the plugin fails the build rather than reaching an
 extension.
+
+## Skills for Coding Agents
+
+The skills for the coding agents that write Freelens extensions are the
+`freelens` plugin of Claude Code in `plugins/freelens`, one skill in each
+`skills/<name>/SKILL.md`. The marketplace in `.claude-plugin/marketplace.json`
+lists the plugin. They are for work in an extension's repository, not in this
+one, so they are not in `.claude/skills/`.
+
+The documents install the plugin in two steps, the marketplace added with
+`--sparse .claude-plugin plugins` and the plugin installed from it, because a
+marketplace is a git checkout that Claude Code keeps and updates.
+`claude plugin install freelens --marketplace freelensapp/freelens` works in
+one step, but `install` has no `--sparse`, so its marketplace is a shallow
+checkout of the whole repository. A marketplace added without `--sparse` is
+declared under `extraKnownMarketplaces` in the user settings, and
+`claude plugin marketplace add` with `--sparse` then refuses the same name for
+a different source until `claude plugin marketplace remove freelens` drops it.
+
+| Skill                  | Does                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `create-extension`     | starts a new extension from a copy of freelensapp/freelens-example-extension                     |
+| `port-extension-to-v2` | ports a v1 extension to v2, with the template of the migration issue in `references/` next to it |
+
+The plugin is not in the root of the repository, because Claude Code warns
+about a `CLAUDE.md` in the root of a plugin. It has no `version`, so that
+Claude Code updates it with each commit instead of a version that every change
+of a skill would have to bump; the warning `claude plugin validate` prints
+about it is expected. Its icon, `.claude-plugin/icon.png`, is a copy of
+`freelens/build/icons/512x512.png`, as Claude Code takes no SVG for it.
+
+The front matter has only the fields of the
+[Agent Skills](https://agentskills.io/specification) format, which other agents
+read too: Claude Code ignores a field it does not know, other agents reject it.
+`name` equals the directory name, `description` (at most 1024 characters) says
+what the skill does, when to use it and which of the two skills applies
+otherwise, `license` is `MIT`, and `compatibility` names the network access
+the links need. Keep each `SKILL.md` well under 500 lines. Biome formats them
+with `markdown.parser.frontmatter` of `biome.jsonc`, without which it reads the
+front matter as Markdown and turns its YAML into a heading.
+
+A skill carries the workflow and links to what it relies on rather than
+copying it, so nothing drifts. Links within the plugin, to `references/` and
+to the other skill, are relative, because an installed plugin has only its own
+directory. Every other link is a full URL: the extension documents of this
+repository at the release tag the template of the migration issue pins, and
+freelensapp/freelens-example-extension at `main`, because the template is read
+as it is now, and so is `docs/extensions.md` of freelensapp/freelens-marketplace
+at `v1`, the branch of the index the application reads, which holds the format
+of a marketplace entry. A `references/` file is only for content that exists nowhere
+else, which is the template of the migration issue.
+
+The skills depend on freelensapp/freelens-example-extension by name: they cite
+sections of its `AGENTS.md` and `README.md` by their headings and its files by
+their paths, and `create-extension` puts every tracked file of the template
+into one of its groups (keep, adapt, remove, rewrite). A change there that
+renames such a section, moves or removes such a file, or adds a tracked file
+needs a matching change of the skill here. The same holds for the sections of
+`docs/extensions.md` of freelensapp/freelens-marketplace that `create-extension`
+cites by their headings: "A manifest", "Versions", "Icon", "Adding an
+extension" and "Updating an extension".
+
+The template of the migration issue, `references/migration-issue.md` of
+`port-extension-to-v2`, is an issue body:
+
+- It keeps one paragraph per line, because GitHub turns every newline of an
+  issue body into a line break, and Biome does not rewrap a paragraph.
+- Every mention of the Claude handle in it stays split as `@<!-- -->claude`,
+  and every reference to an issue or a repository is written in full
+  (`owner/repo#N`), because the body is opened in other repositories.
+- Its pin in "Source of truth", a Freelens release tag and the
+  `@freelensapp/extensions` release of the same version, is never older than
+  what the skills or the documents they link to require. Moving it moves the
+  links of the skills to the same tag with it.
+- It names no version of a library or a tool. "Stack alignment" names the
+  file of Freelens that holds each one, read at the pinned tag, so a copied
+  number cannot go stale while the pin stands still.
+- A finding of a port that applies to any port is folded into the generic
+  section it affects. The template keeps no list of findings: the history is
+  in git and in the migration issues of the extensions.
+
+Check the marketplace and the plugin as Claude Code reads them:
+
+```sh
+claude plugin validate .
+claude plugin validate ./plugins/freelens
+```
+
+## Before Opening a Pull Request
+
+A test that fails on `main` and passes on the branch proves the claim of the
+pull request, not that nothing around the change broke. Check the
+surroundings of the change too:
+
+- **The extension API.** Whatever `Common`, `Main` and `Renderer` reach is
+  public. That includes `@freelensapp/utilities` through `Util` and all of
+  `@freelensapp/kube-object` through `K8sApi` (C5 of
+  [`docs/extensions/api.md`](./docs/extensions/api.md)). Changing what such a
+  function returns, or how it compares, orders or fails, changes the contract
+  for every extension (C14). Decide whether the change belongs there, or in a
+  function of the core of its own. A new member there is an addition to the
+  contract as well.
+- **Comparators and sort keys.** A comparator has to be consistent for every
+  value it gets. `<` and `>` are both false for `undefined` and `null`, so
+  `sortCompare` finds them equal to everything, and `sort` then returns an
+  order that depends on the input. The sorting callback of a table column with
+  an optional value returns `""`, as the time zone of cron jobs does, and so
+  does its search filter: the search turns every value into text with
+  `String()`, so `undefined` matches a search for `undef`.
+- **Objects from a watch.** A store builds a new object for every event of
+  its watch, including the events that change only metadata, such as labels,
+  annotations, `managedFields` or the status. A view that copies the data of
+  an object into its own state for editing must not discard unsaved edits on
+  such an event. Replace them only when the data it shows has changed.
+- **Values computed in main.** In the renderer, `process.env` is not the
+  environment of main, which lacks `SHELL` for one, so an injectable that reads
+  the environment or the file system answers differently in each process. A
+  value the renderer shows about what main does, such as a default shell or
+  a path, comes from main over a request channel.
+- **Checking in the application.** Besides the path the description claims,
+  try the empty value, the missing field, and a change in the cluster while
+  the view is open or being edited, and repeat the same steps on `main` as a
+  control.
 
 ## Best Practices
 

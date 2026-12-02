@@ -13,10 +13,12 @@ import confirmUninstallExtensionInjectable from "./confirm-uninstall-extension.i
 import disableExtensionInjectable from "./disable-extension.injectable";
 import enableExtensionInjectable from "./enable-extension.injectable";
 import extensionsRouteComponentInjectable from "./extensions-route-component.injectable";
+import extensionsTabOfRouteInjectable from "./extensions-tab-of-route.injectable";
 import { registerInjectables as registerGetBaseRegistryUrlInjectables } from "./get-base-registry-url/register-injectables";
 import installExtensionFromInputInjectable from "./install-extension-from-input.injectable";
 import installFromSelectFileDialogInjectable from "./install-from-select-file-dialog.injectable";
 import installOnDropInjectable from "./install-on-drop.injectable";
+import { registerInjectables as registerMarketplaceExtensionsInjectables } from "./marketplace-extensions/register-injectables";
 import { registerInjectables as registerReadFileNotifyInjectables } from "./read-file-notify/register-injectables";
 import uninstallExtensionInjectable from "./uninstall-extension.injectable";
 import { registerInjectables as registerUserExtensionsInjectables } from "./user-extensions/register-injectables";
@@ -55,6 +57,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(extensionsTabOfRouteInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(installExtensionFromInputInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
@@ -81,6 +88,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerGetBaseRegistryUrlInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerMarketplaceExtensionsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

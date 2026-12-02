@@ -1,0 +1,22 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 7rem;
+}
+
+.reason {
+  display: inline-flex;
+}
+
+.spinner {
+  --size: 14px;
+  width: var(--size);
+  height: var(--size);
+  border-width: 2px;
+}

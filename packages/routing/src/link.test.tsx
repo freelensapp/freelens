@@ -7,7 +7,7 @@ import { registerFeature } from "@freelensapp/feature-core";
 import { createContainer } from "@ogre-tools/injectable";
 import { registerMobX } from "@ogre-tools/injectable-extension-for-mobx";
 import { DiContextProvider } from "@ogre-tools/injectable-react";
-import { render, waitFor } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -151,7 +151,7 @@ describe("routing <NavLink>", () => {
     expect(result.getByText("go").closest("a")).toHaveClass("active");
   });
 
-  it("reacts to location changes", async () => {
+  it("reacts to location changes", () => {
     const { history, renderInContext } = setup(["/bar"]);
     const result = renderInContext(
       <NavLink to="/foo" className="item">
@@ -161,8 +161,8 @@ describe("routing <NavLink>", () => {
 
     expect(result.getByText("go").closest("a")).not.toHaveClass("active");
 
-    history.push("/foo");
+    act(() => history.push("/foo"));
 
-    await waitFor(() => expect(result.getByText("go").closest("a")).toHaveClass("active"));
+    expect(result.getByText("go").closest("a")).toHaveClass("active");
   });
 });

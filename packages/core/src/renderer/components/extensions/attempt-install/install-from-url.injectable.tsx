@@ -14,7 +14,16 @@ import attemptInstallInjectable from "./attempt-install.injectable";
 
 import type { InstallChecksum } from "../../../../features/extensions/installer/common/checksums";
 
-export type InstallFromUrl = (url: string) => Promise<void>;
+export interface InstallFromUrlOptions {
+  /**
+   * The checksum of the tarball, given by whoever gave the URL, such as the
+   * marketplace. It takes the place of the sidecar, which is then not asked
+   * for.
+   */
+  checksum?: InstallChecksum;
+}
+
+export type InstallFromUrl = (url: string, options?: InstallFromUrlOptions) => Promise<void>;
 
 const sidecarSuffix = ".sha256";
 
@@ -23,7 +32,8 @@ const sidecarSuffix = ".sha256";
  *
  * The checksum comes from a `.tgz.sha256` sidecar beside it, the convention
  * kubectl and others already use. It is optional: a missing sidecar leaves the
- * download unverified, which is a warning rather than a refusal. It proves
+ * download unverified, which installs the extension disabled rather than
+ * refusing it. It proves
  * transfer integrity and not authenticity either way, since a host which can
  * rewrite the tarball can rewrite the sidecar.
  */
@@ -51,7 +61,9 @@ const installFromUrlInjectable = getInjectable({
         return undefined;
       }
 
-      const value = parseChecksumSidecar(result.response.toString("utf-8"), fileName);
+      // A `Uint8Array` over IPC, whose own `toString` lists the bytes rather
+      // than decoding them.
+      const value = parseChecksumSidecar(new TextDecoder().decode(result.response), fileName);
 
       if (!value) {
         logger.info(`[EXTENSION-INSTALL]: the checksum at ${sidecarUrl.href} says nothing about ${fileName}`);
@@ -60,7 +72,7 @@ const installFromUrlInjectable = getInjectable({
       return value ? { kind: "sha256", value } : undefined;
     };
 
-    return async (url) => {
+    return async (url, { checksum } = {}) => {
       const dispose = installStateStore.startPreInstall();
       const result = await downloadBinary(url, { timeout: 300_000 });
 
@@ -79,7 +91,7 @@ const installFromUrlInjectable = getInjectable({
           fileName,
           data: result.response,
           source: { kind: "url", url },
-          checksum: await downloadChecksum(url, fileName),
+          checksum: checksum ?? (await downloadChecksum(url, fileName)),
         },
         dispose,
       );

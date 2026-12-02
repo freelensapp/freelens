@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
  */
 export const shortDigestLength = 8;
 
-const supportedAlgorithms = ["sha1", "sha256", "sha512"] as const;
+const supportedAlgorithms = ["sha1", "sha256", "sha384", "sha512"] as const;
 
 export type SupportedAlgorithm = (typeof supportedAlgorithms)[number];
 
@@ -26,7 +26,7 @@ export interface ChecksumMismatch {
  * The identity of an installed build: sha256 over the archive bytes, not over
  * the extracted tree, whose hash depends on extraction order and filesystem.
  */
-export function computeTarballDigest(data: Buffer): string {
+export function computeTarballDigest(data: Uint8Array): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
@@ -46,7 +46,7 @@ function isSupportedAlgorithm(algorithm: string): algorithm is SupportedAlgorith
  * Throws only when the string is not something we know how to check, which is
  * a different failure: an unverifiable download rather than a corrupt one.
  */
-export function verifySubresourceIntegrity(data: Buffer, integrity: string): ChecksumMismatch | undefined {
+export function verifySubresourceIntegrity(data: Uint8Array, integrity: string): ChecksumMismatch | undefined {
   const separatorIndex = integrity.indexOf("-");
 
   if (separatorIndex < 0) {
@@ -69,7 +69,7 @@ export function verifySubresourceIntegrity(data: Buffer, integrity: string): Che
  * Verify a tarball against a hex sha256 digest, as carried by a `.tgz.sha256`
  * sidecar.
  */
-export function verifySha256(data: Buffer, expected: string): ChecksumMismatch | undefined {
+export function verifySha256(data: Uint8Array, expected: string): ChecksumMismatch | undefined {
   const actual = computeTarballDigest(data);
   const wanted = expected.toLowerCase();
 
@@ -83,10 +83,16 @@ export function verifySha256(data: Buffer, expected: string): ChecksumMismatch |
  * carry a `.tgz.sha256` sidecar beside it. Both establish transfer integrity
  * only: a checksum served by the same host as the tarball says nothing about
  * authenticity, since whoever can rewrite one can rewrite the other.
+ *
+ * The signed list of the marketplace gives a `sha256` from elsewhere, and with
+ * `provenance` says that the build provenance of the tarball with that digest
+ * was attested for the repository of the extension, as its CI verified.
  */
-export type InstallChecksum = { kind: "integrity"; value: string } | { kind: "sha256"; value: string };
+export type InstallChecksum =
+  | { kind: "integrity"; value: string }
+  | { kind: "sha256"; value: string; provenance?: boolean };
 
-export function verifyInstallChecksum(data: Buffer, checksum: InstallChecksum): ChecksumMismatch | undefined {
+export function verifyInstallChecksum(data: Uint8Array, checksum: InstallChecksum): ChecksumMismatch | undefined {
   return checksum.kind === "integrity"
     ? verifySubresourceIntegrity(data, checksum.value)
     : verifySha256(data, checksum.value);
@@ -111,7 +117,7 @@ function fileNameOf(path: string): string {
  * is not one.
  *
  * A sidecar with nothing in it for this file is treated as a sidecar we do not
- * have, which warns rather than refuses.
+ * have, which installs the extension disabled rather than refusing it.
  */
 export function parseChecksumSidecar(contents: string, fileName: string): string | undefined {
   const wanted = fileNameOf(fileName.trim());

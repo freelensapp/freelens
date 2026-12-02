@@ -13,14 +13,6 @@
 
   .Table {
     margin: 0 (-$margin * 3);
-
-    &.virtual {
-      height: 500px;
-    }
-
-    .TableHead.sticky {
-      top: calc(var(--spacing) * -1);
-    }
   }
 
   .TableCell {
@@ -42,6 +34,12 @@
 
     &.namespace {
       flex-grow: 1.2;
+    }
+
+    &.ports {
+      flex-grow: 1.2;
+      min-width: 0;
+      overflow: hidden;
     }
 
     &.cpu {

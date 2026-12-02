@@ -4,7 +4,7 @@
   "project": [],
 
   // vitest is declared as a devDependency in every package with tests: the
-  // root vitest.config.ts uses it as the project-discovery marker, and tests
+  // root vitest.config.mts uses it as the project-discovery marker, and tests
   // written against the enabled globals never import it directly.
   "ignoreDependencies": ["vitest"],
 
@@ -37,7 +37,7 @@
   "workspaces": {
     ".": {
       "entry": [
-        // the electron alias of every project except core in vitest.config.ts,
+        // the electron alias of every project except core in vitest.config.mts,
         // which builds the path with join() where knip cannot see it
         "vitest.electron-stub.ts",
         // probes compiled by `type:check:environments` only, with no importer
@@ -55,7 +55,7 @@
         "pnpm"
       ],
       "ignoreUnresolved": [
-        // vitest.config.ts wires per-project setup files and the canvas mock;
+        // vitest.config.mts wires per-project setup files and the canvas mock;
         // they resolve relative to each project dir (packages/core), not to
         // the root config
         "./src/vitest.setup.tsx",
@@ -186,8 +186,7 @@
         "react",
         "react-dom",
         "react-select",
-        "rfc6902",
-        "type-fest"
+        "rfc6902"
       ],
       "typescript": {
         "config": ["tsconfig.json", "tsconfig.dts.json"]

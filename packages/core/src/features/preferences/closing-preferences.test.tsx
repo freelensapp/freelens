@@ -11,6 +11,7 @@ import {
   searchParamsOptions,
 } from "@freelensapp/routing";
 import { getInjectable } from "@ogre-tools/injectable";
+import { act } from "@testing-library/react";
 import { computed, runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import { frontEndRouteInjectionToken } from "../../common/front-end-routing/front-end-route-injection-token";
@@ -49,7 +50,7 @@ describe("preferences - closing-preferences", () => {
         const testFrontPage = di.inject(testFrontPageRouteInjectable);
 
         return () => {
-          navigateToRoute(testFrontPage);
+          act(() => navigateToRoute(testFrontPage));
         };
       });
     });

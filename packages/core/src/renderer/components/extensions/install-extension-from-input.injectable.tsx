@@ -15,7 +15,17 @@ import installFromUrlInjectable from "./attempt-install/install-from-url.injecta
 import attemptInstallByInfoInjectable from "./attempt-install-by-info.injectable";
 import { getMessageFromError } from "./get-message-from-error/get-message-from-error";
 
-export type InstallExtensionFromInput = (input: string) => Promise<void>;
+import type { InstallChecksum } from "../../../features/extensions/installer/common/checksums";
+
+export interface InstallExtensionFromInputOptions {
+  /**
+   * The checksum of the tarball, for an `http(s)` URL or a package name. It
+   * takes the place of the one the source publishes.
+   */
+  checksum?: InstallChecksum;
+}
+
+export type InstallExtensionFromInput = (input: string, options?: InstallExtensionFromInputOptions) => Promise<void>;
 
 /**
  * Only `http:` and `https:` are downloads. `InputValidators.isUrl` accepts
@@ -52,10 +62,10 @@ const installExtensionFromInputInjectable = getInjectable({
     const showErrorNotification = di.inject(showErrorNotificationInjectable);
     const logger = di.inject(loggerInjectionToken);
 
-    return async (input) => {
+    return async (input, options) => {
       try {
         if (isDownloadUrl(input)) {
-          return await installFromUrl(input);
+          return await installFromUrl(input, options);
         }
 
         const stats = await stat(input).catch(() => undefined);
@@ -69,7 +79,7 @@ const installExtensionFromInputInjectable = getInjectable({
         if (extNameCaptures) {
           const { name, version } = extNameCaptures;
 
-          return await attemptInstallByInfo({ name, version });
+          return await attemptInstallByInfo({ name, version, checksum: options?.checksum });
         }
 
         throw new Error(`Unknown format of input: ${input}`);

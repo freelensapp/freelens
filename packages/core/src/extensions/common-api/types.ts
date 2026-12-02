@@ -4,6 +4,19 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+// The helper types that the signatures of the API are written in, from the
+// copy of type-fest in @freelensapp/type-fest, so that an extension can name
+// them: `Common.Types.PartialDeep<Pod>` for a patch, for one.
+export type {
+  JsonValue,
+  PartialDeep,
+  ReadonlyDeep,
+  RequireAtLeastOne,
+  RequireExactlyOne,
+  SetRequired,
+  ValueOf,
+} from "@freelensapp/type-fest";
+
 export type {
   ProtocolHandlerRegistration,
   RouteHandler as ProtocolRouteHandler,
@@ -23,6 +36,11 @@ export type {
   CustomCategoryViewRegistration,
 } from "../../renderer/components/catalog/custom-views";
 export type { CustomResourceRegistration } from "../../renderer/components/custom-resource-definitions/custom-resource-registration";
+export type {
+  CustomResourceColumn,
+  CustomResourceColumnProps,
+  CustomResourceColumnsRegistration,
+} from "../../renderer/components/custom-resources/custom-resource-columns-registration";
 export type {
   KubeObjectDetailComponents,
   KubeObjectDetailRegistration,
