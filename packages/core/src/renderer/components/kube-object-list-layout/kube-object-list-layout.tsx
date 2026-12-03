@@ -19,6 +19,7 @@ import { resolveCustomColumnPriorities } from "../../../features/custom-table-co
 import openCustomColumnDialogInjectable from "../../../features/custom-table-columns/renderer/custom-column-dialog/open.injectable";
 import customListLayoutColumnsInjectable from "../../../features/custom-table-columns/renderer/custom-list-layout-columns.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
+import watchReconnectInjectable from "../../k8s/watch-reconnect/watch-reconnect.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import { ResourceKindMap, ResourceNames } from "../../utils/rbac";
 import { ItemListLayout } from "../item-object-list/list-layout";
@@ -39,6 +40,7 @@ import type { Disposer } from "@freelensapp/utilities";
 
 import type { IComputedValue } from "mobx";
 
+import type { WatchReconnect } from "../../../common/k8s-api/watch-reconnect";
 import type { OpenCustomColumnDialog } from "../../../features/custom-table-columns/renderer/custom-column-dialog/open.injectable";
 import type { CustomKubeObjectListLayoutColumn } from "../../../features/custom-table-columns/renderer/custom-list-layout-columns.injectable";
 import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
@@ -80,6 +82,7 @@ interface Dependencies {
   generalColumns: GeneralKubeObjectListLayoutColumn[];
   customColumns: IComputedValue<CustomKubeObjectListLayoutColumn[]>;
   openCustomColumnDialog: OpenCustomColumnDialog;
+  watchReconnect: WatchReconnect;
 }
 
 const matchesApiFor =
@@ -109,6 +112,21 @@ const getColumnPriorities = (
 
   return priorities;
 };
+
+// Takes the state as an argument: it is rendered from within the derivation of
+// ItemListLayout, where mobx-react forbids reading this.props.
+const renderClusterUnreachable = (unreachable: boolean) =>
+  unreachable ? (
+    <Icon
+      material="sync_problem"
+      className="cluster-unreachable"
+      data-testid="kube-object-list-layout-cluster-unreachable"
+      tooltip={{
+        children: "Freelens cannot reach the cluster. The list may be out of date until it reconnects.",
+        preferredPositions: TooltipPosition.BOTTOM,
+      }}
+    />
+  ) : null;
 
 const getLoadErrorMessage = (error: unknown): string => {
   if (error instanceof Error) {
@@ -223,6 +241,7 @@ class NonInjectedKubeObjectListLayout<
       openCustomColumnDialog,
       sortingCallbacks = {},
       customizeTableRowProps,
+      watchReconnect,
       ...layoutProps
     } = this.props;
     const resourceName = this.props.resourceName || ResourceNames[ResourceKindMap[store.api.kind]] || store.api.kind;
@@ -334,6 +353,7 @@ class NonInjectedKubeObjectListLayout<
               <>
                 {info}
                 {this.renderLoadErrors()}
+                {renderClusterUnreachable(watchReconnect.isClusterUnreachable)}
               </>
             ),
             ...headerPlaceHolders,
@@ -385,6 +405,7 @@ export const KubeObjectListLayout = withInjectables<
     generalColumns: di.injectMany(kubeObjectListLayoutColumnInjectionToken),
     customColumns: di.inject(customListLayoutColumnsInjectable),
     openCustomColumnDialog: di.inject(openCustomColumnDialogInjectable),
+    watchReconnect: di.inject(watchReconnectInjectable),
   }),
 }) as <K extends KubeObject, A extends KubeApi<K, D>, D extends KubeJsonApiDataFor<K> = KubeJsonApiDataFor<K>>(
   props: KubeObjectListLayoutProps<K, A, D>,

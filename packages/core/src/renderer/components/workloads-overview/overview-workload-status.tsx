@@ -4,39 +4,16 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import "./overview-workload-status.scss";
+import type { PascalCase } from "@freelensapp/type-fest";
 
-import { object } from "@freelensapp/utilities";
-import { withInjectables } from "@ogre-tools/injectable-react";
-import { capitalize } from "es-toolkit";
-import { observer } from "mobx-react";
-import activeThemeInjectable from "../../themes/active.injectable";
-import { PieChart } from "../chart";
-
-import type { IComputedValue } from "mobx";
-import type { PascalCase } from "type-fest";
-
-import type { LensTheme } from "../../themes/lens-theme";
-import type { PieChartData } from "../chart";
-import type { Workload } from "./workloads/workload-injection-token";
+// The statuses of the workloads and their colors. The overview shows them with a `StatusCard` or a `StatusChart`
+// per kind of workload, from the props `toWorkloadStatusProps` of `./workload-status-cards` gives.
 
 export type LowercaseOrPascalCase<T extends string> = Lowercase<T> | PascalCase<T>;
 
 export type WorkloadStatus = Partial<Record<LowercaseOrPascalCase<keyof typeof statusBackgroundColorMapping>, number>>;
 
-function toLowercase<T extends string>(src: T): Lowercase<T> {
-  return src.toLowerCase() as Lowercase<T>;
-}
-
-export interface OverviewWorkloadStatusProps {
-  workload: Workload;
-}
-
-interface Dependencies {
-  activeTheme: IComputedValue<LensTheme>;
-}
-
-const statusBackgroundColorMapping = {
+export const statusBackgroundColorMapping = {
   running: "colorOk",
   scheduled: "colorOk",
   pending: "colorWarning",
@@ -50,62 +27,3 @@ const statusBackgroundColorMapping = {
   unknown: "colorVague",
   complete: "colorSuccess",
 } as const;
-
-const NonInjectedOverviewWorkloadStatus = observer((props: OverviewWorkloadStatusProps & Dependencies) => {
-  const { workload, activeTheme } = props;
-
-  const statusesToBeShown = object.entries(workload.status.get()).filter(([, val]) => val > 0);
-  const theme = activeTheme.get();
-
-  const emptyDataSet = {
-    data: [1],
-    backgroundColor: [theme.colors.pieChartDefaultColor],
-    label: "Empty",
-  };
-  const statusDataSet = {
-    label: "Status",
-    data: statusesToBeShown.map(([, value]) => value),
-    backgroundColor: statusesToBeShown.map(
-      ([status]) => theme.colors[statusBackgroundColorMapping[toLowercase(status)]],
-    ),
-    tooltipLabels: statusesToBeShown.map(
-      ([status]) =>
-        (percent: string) =>
-          `${capitalize(status)}: ${percent}`,
-    ),
-  };
-
-  const chartData: Required<PieChartData> = {
-    datasets: [statusesToBeShown.length > 0 ? statusDataSet : emptyDataSet],
-
-    labels: statusesToBeShown.map(([status, value]) => `${capitalize(status)}: ${value}`),
-  };
-
-  return (
-    <div className="OverviewWorkloadStatus">
-      <div className="flex flex-col items-center grow shrink-0 basis-0">
-        <PieChart
-          data={chartData}
-          options={{
-            elements: {
-              arc: {
-                borderWidth: 0,
-              },
-            },
-          }}
-          data-testid={`workload-overview-status-chart-${workload.title.toLowerCase().replace(/\s+/, "-")}`}
-        />
-      </div>
-    </div>
-  );
-});
-
-export const OverviewWorkloadStatus = withInjectables<Dependencies, OverviewWorkloadStatusProps>(
-  NonInjectedOverviewWorkloadStatus,
-  {
-    getProps: (di, props) => ({
-      ...props,
-      activeTheme: di.inject(activeThemeInjectable),
-    }),
-  },
-);

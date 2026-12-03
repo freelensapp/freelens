@@ -9,6 +9,7 @@
   ],
   "extends": ["config:recommended", ":semanticCommitsDisabled"],
   "prHourlyLimit": 20,
+  "prConcurrentLimit": 50,
   "addLabels": ["renovate"],
   "osvVulnerabilityAlerts": true,
   "rangeStrategy": "bump",
@@ -54,6 +55,11 @@
       "minimumReleaseAge": "25 hours"
     },
     {
+      "description": "No delay for Electron, which ships the security releases of Chromium and Node. pnpm-workspace.yaml exempts it from pnpm's minimumReleaseAge too. Must come after the rule above to override it.",
+      "matchDepNames": ["electron"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
       "description": "peerDependencies are widened.",
       "matchDepTypes": ["peerDependencies"],
       "rangeStrategy": "widen",
@@ -92,6 +98,27 @@
       "groupName": "http-proxy-3",
       "groupSlug": "http-proxy-3",
       "matchDepNames": ["http-proxy-3", "http-proxy"]
+    },
+    {
+      "description": "One PR for pnpm in packageManager, in the catalog and in mise.toml with mise.lock. pnpm switches itself to the version of packageManager, so a pnpm from mise of another version makes every CI job download pnpm a second time.",
+      "groupName": "pnpm",
+      "groupSlug": "pnpm",
+      "matchDepNames": ["pnpm"]
+    },
+    {
+      "description": "One PR for rolldown and the bundlers that pin it, vite and electron-vite: the catalog's rolldown stays on the version they build the application with, which the declaration bundle of @freelensapp/extensions checks.",
+      "groupName": "rolldown and vite",
+      "groupSlug": "rolldown-vite",
+      "matchDepNames": ["rolldown", "vite", "electron-vite"]
+    },
+    {
+      "description": [
+        "Patch updates only for rolldown, inside the minor that vite and electron-vite pin: a newer minor fails the check of the declaration bundle until a vite release pins it.",
+        "A vite update that pins a new minor fails that check in its PR instead, which then moves the catalog's rolldown to the version vite resolves."
+      ],
+      "matchDepNames": ["rolldown"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
     },
     {
       "description": "Packages that misuse semver.",

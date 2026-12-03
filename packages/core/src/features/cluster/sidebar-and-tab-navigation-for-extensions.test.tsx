@@ -141,7 +141,7 @@ describe("cluster - sidebar and tab navigation for extensions", () => {
           .find((route) => route.path === "/extension/some-extension-name/some-child-page-id");
 
         assert(route);
-        navigateToRoute(route);
+        act(() => navigateToRoute(route));
       });
 
       it("renders", () => {
@@ -510,7 +510,7 @@ describe("cluster - sidebar and tab navigation for extensions", () => {
           .find((route) => route.path === "/extension/some-extension-name/some-child-page-id");
 
         assert(route);
-        navigateToRoute(route);
+        act(() => navigateToRoute(route));
       });
 
       it("renders", () => {

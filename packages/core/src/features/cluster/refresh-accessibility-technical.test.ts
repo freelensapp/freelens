@@ -3,28 +3,23 @@
  * Copyright (c) OpenLens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-/**
- * Copyright (c) Freelens Authors. All rights reserved.
- * Copyright (c) OpenLens Authors. All rights reserved.
- * Licensed under MIT License. See LICENSE in root directory for more information.
- */
 
 import asyncFn from "@async-fn/vitest";
 import { flushPromises } from "@freelensapp/test-utils";
-import { PartialDeep } from "type-fest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { anyObject } from "vitest-mock-extended";
-import createAuthorizationApiInjectable from "../../common/cluster/create-authorization-api.injectable";
-import createCoreApiInjectable from "../../common/cluster/create-core-api.injectable";
 import writeJsonFileInjectable from "../../common/fs/write-json-file.injectable";
 import broadcastMessageInjectable from "../../common/ipc/broadcast-message.injectable";
 import clusterConnectionInjectable from "../../main/cluster/cluster-connection.injectable";
+import createAuthorizationApiInjectable from "../../main/cluster/create-authorization-api.injectable";
+import createCoreApiInjectable from "../../main/cluster/create-core-api.injectable";
 import detectClusterMetadataInjectable from "../../main/cluster-detectors/detect-cluster-metadata.injectable";
 import createFreelensK8sProxyInjectable from "../../main/freelens-k8s-proxy/create-freelens-k8s-proxy.injectable";
 import k8sRequestInjectable from "../../main/k8s-request.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 import addClusterInjectable from "./storage/common/add.injectable";
+
+import type { PartialDeep } from "@freelensapp/type-fest";
 
 import type { AsyncFnMock } from "@async-fn/vitest";
 import type {
@@ -141,6 +136,8 @@ describe("Refresh Cluster Accessibility Technical Tests", () => {
         kubeConfigPath: "/some-kube-config-path",
       });
       clusterConnection = mainDi.inject(clusterConnectionInjectable, cluster);
+      // A refresh is only asked of a connected cluster: a disconnected one skips it.
+      cluster.disconnected.set(false);
       refreshPromise = clusterConnection.refreshAccessibilityAndMetadata();
     });
 

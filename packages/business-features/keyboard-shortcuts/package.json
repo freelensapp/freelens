@@ -1,6 +1,6 @@
 {
   "name": "@freelensapp/keyboard-shortcuts",
-  "version": "2.0.0",
+  "version": "2.2.0-0",
   "private": true,
   "description": "Keyboard shortcuts for Freelens",
   "homepage": "https://freelens.app",
@@ -20,8 +20,8 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
-    "clean:dist": "pnpm dlx rimraf@6.1.3 dist",
-    "test:unit": "vitest run -c ../../../vitest.config.ts --project @freelensapp/keyboard-shortcuts"
+    "clean:dist": "pnpm dlx rimraf@6.1.4 dist",
+    "test:unit": "vitest run -c ../../../vitest.config.mts --project @freelensapp/keyboard-shortcuts"
   },
   "dependencies": {
     "@freelensapp/feature-core": "workspace:^",

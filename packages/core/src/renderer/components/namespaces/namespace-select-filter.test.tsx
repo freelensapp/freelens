@@ -4,8 +4,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import asyncFn from "@async-fn/vitest";
 import { Namespace } from "@freelensapp/kube-object";
+import { asyncFn } from "@freelensapp/test-utils";
 import { disposer } from "@freelensapp/utilities";
 import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -23,9 +23,9 @@ import { NamespaceSelectFilter } from "./namespace-select-filter";
 import namespaceStoreInjectable from "./store.injectable";
 
 import type { Fetch } from "@freelensapp/json-api";
+import type { AsyncFnMock } from "@freelensapp/test-utils";
 import type { Disposer } from "@freelensapp/utilities";
 
-import type { AsyncFnMock } from "@async-fn/vitest";
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { RenderResult } from "@testing-library/react";
 

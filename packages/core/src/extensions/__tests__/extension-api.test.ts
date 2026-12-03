@@ -1,6 +1,5 @@
 /**
  * Copyright (c) Freelens Authors. All rights reserved.
- * Copyright (c) OpenLens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
@@ -49,7 +48,18 @@ import { describe, expect, it } from "vitest";
 
 import * as extensions from "../extension-api";
 
-const commonNames = ["App", "Catalog", "Clusters", "EventBus", "Proxy", "Store", "Types", "Util", "logger"];
+const commonNames = [
+  "App",
+  "Catalog",
+  "Clusters",
+  "Credentials",
+  "EventBus",
+  "Proxy",
+  "Store",
+  "Types",
+  "Util",
+  "logger",
+];
 const mainNames = ["Catalog", "Ipc", "K8s", "K8sApi", "LensExtension", "Navigation", "Power", "Shell", "Util"];
 const rendererNames = ["Catalog", "Component", "Ipc", "K8s", "K8sApi", "LensExtension", "Navigation", "Theme", "Util"];
 
@@ -57,6 +67,7 @@ const commonAnchors: Record<string, readonly string[]> = {
   App: ["appName", "version"],
   Catalog: ["CatalogEntity", "KubernetesCluster"],
   Clusters: ["ClusterConnectionStatus"],
+  Credentials: ["forExtension"],
   EventBus: ["appEventBus"],
   Proxy: ["resolveSystemProxy"],
   Store: ["ExtensionStore"],

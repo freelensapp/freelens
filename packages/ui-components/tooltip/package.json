@@ -1,6 +1,6 @@
 {
   "name": "@freelensapp/tooltip",
-  "version": "2.0.0",
+  "version": "2.2.0-0",
   "private": true,
   "description": "Highly extendable tooltip in the Freelens.",
   "homepage": "https://freelens.app",
@@ -24,7 +24,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "test:unit": "vitest run -c ../../../vitest.config.ts --project @freelensapp/tooltip"
+    "test:unit": "vitest run -c ../../../vitest.config.mts --project @freelensapp/tooltip"
   },
   "dependencies": {
     "@freelensapp/utilities": "workspace:^",

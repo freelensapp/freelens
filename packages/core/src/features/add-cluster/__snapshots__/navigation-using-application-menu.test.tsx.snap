@@ -257,6 +257,35 @@ exports[`add-cluster - navigation using application menu > renders 1`] = `
                     </span>
                   </i>
                 </li>
+                <li
+                  class="flex grid-12"
+                >
+                  <i
+                    class="Icon col-1 material focusable"
+                  >
+                    <span
+                      class="icon"
+                      data-icon-name="storefront"
+                    >
+                      storefront
+                    </span>
+                  </i>
+                  <a
+                    class="col-10"
+                  >
+                    Extensions Marketplace
+                  </a>
+                  <i
+                    class="Icon col-1 material focusable"
+                  >
+                    <span
+                      class="icon"
+                      data-icon-name="navigate_next"
+                    >
+                      navigate_next
+                    </span>
+                  </i>
+                </li>
               </ul>
             </div>
           </div>
@@ -374,7 +403,7 @@ exports[`add-cluster - navigation using application menu > renders 1`] = `
           aria-live="assertive"
           id="DndLiveRegion-0"
           role="status"
-          style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+          style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
         />
       </div>
       <div
@@ -706,7 +735,7 @@ exports[`add-cluster - navigation using application menu > when navigating to ad
           aria-live="assertive"
           id="DndLiveRegion-2"
           role="status"
-          style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+          style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
         />
       </div>
       <div

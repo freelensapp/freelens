@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { DragEndEvent, DragStartEvent, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import React, { ReactElement, useEffect, useState } from "react";
 
@@ -32,6 +37,11 @@ const useOrderableListHook = ({ children, onReorder }: OrderableListHookDependen
 
     const dragIndex = items.findIndex((item) => item.key === (active.id as string));
     const dropIndex = items.findIndex((item) => item.key === (over?.id as string));
+
+    // A drop outside the list, or on the dragged item itself, changes nothing.
+    if (dragIndex < 0 || dropIndex < 0 || dragIndex === dropIndex) {
+      return;
+    }
 
     const newItems = [...items];
     const [draggedItem] = newItems.splice(dragIndex, 1);

@@ -1,8 +1,40 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { byOrderNumber } from "@freelensapp/utilities";
 import { getInjectable, type InjectionInstanceWithMeta } from "@ogre-tools/injectable";
 import { computedInjectManyInjectionToken } from "@ogre-tools/injectable-extension-for-mobx";
 import { computed } from "mobx";
 import { type SidebarItemDeclaration, type SidebarItemRegistration, sidebarItemInjectionToken } from "./tokens";
+
+interface PlacedItem {
+  item: Pick<SidebarItemRegistration, "orderNumber" | "orderNumberInBlock">;
+  /** The place of the first item with the same order key, which places the block of the item. */
+  block: number;
+  index: number;
+}
+
+// Compares without subtracting, so that two infinite numbers compare equal.
+const compareNumbers = (left: number, right: number) => (left < right ? -1 : left > right ? 1 : 0);
+
+/**
+ * Sorts by `orderNumber`, keeps the items that share an order key together as one block in the place of its first
+ * item, and orders the items of a block by `orderNumberInBlock`. The order of registration decides the rest. Without
+ * the block, the top-level items of two extensions placed at the same number would interleave.
+ */
+const bySidebarOrder = (left: PlacedItem, right: PlacedItem) =>
+  byOrderNumber(left.item, right.item) ||
+  left.block - right.block ||
+  compareNumbers(
+    left.item.orderNumberInBlock ?? Number.POSITIVE_INFINITY,
+    right.item.orderNumberInBlock ?? Number.POSITIVE_INFINITY,
+  ) ||
+  left.index - right.index;
+
+const orderKeyOf = (item: Pick<SidebarItemDeclaration, "id" | "orderKey">) => item.orderKey ?? item.id;
 
 const getSidebarItemsHierarchy = (
   registrations: InjectionInstanceWithMeta<SidebarItemRegistration>[],
@@ -56,7 +88,13 @@ const getSidebarItemsHierarchy = (
         }),
       };
     })
-    .sort(byOrderNumber);
+    .map((item, index, items) => ({
+      item,
+      index,
+      block: items.findIndex((other) => orderKeyOf(other) === orderKeyOf(item)),
+    }))
+    .sort(bySidebarOrder)
+    .map(({ item }) => item);
 
 const sidebarItemsInjectable = getInjectable({
   id: "sidebar-items",

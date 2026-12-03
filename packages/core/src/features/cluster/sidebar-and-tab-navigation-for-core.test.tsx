@@ -7,7 +7,7 @@
 import { sidebarItemInjectionToken } from "@freelensapp/cluster-sidebar";
 import { flushPromises } from "@freelensapp/test-utils";
 import { getInjectable } from "@ogre-tools/injectable";
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { noop } from "es-toolkit";
 import { computed, runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -66,7 +66,7 @@ describe("cluster - sidebar and tab navigation for core", () => {
         const route = windowDi.inject(testRouteInjectable);
         const navigateToRoute = windowDi.inject(navigateToRouteInjectionToken);
 
-        navigateToRoute(route);
+        act(() => navigateToRoute(route));
       });
 
       it("renders", () => {
