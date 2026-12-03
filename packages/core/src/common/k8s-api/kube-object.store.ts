@@ -565,10 +565,22 @@ export class KubeObjectStore<
             waitUntilDefined(() => this.loadedNamespaces.get()),
           ]);
 
-          if (this.dependencies.context.isGlobalWatchEnabled() && loadedNamespaces.length === 0) {
+          if (loadedNamespaces.length > 0) {
+            for (const namespace of loadedNamespaces) {
+              this.watchNamespace(namespace, abortController, { onLoadFailure });
+            }
+          } else if (this.dependencies.context.isGlobalWatchEnabled()) {
             this.watchNamespace("", abortController, { onLoadFailure });
           } else {
-            for (const namespace of loadedNamespaces) {
+            // Loaded cluster-wide without the right to watch cluster-wide:
+            // watch each namespace from the version of the cluster-wide list.
+            const resourceVersion = this.api.getResourceVersion("");
+
+            for (const namespace of this.dependencies.context.allNamespaces) {
+              if (resourceVersion) {
+                this.api.setResourceVersion(namespace, resourceVersion);
+              }
+
               this.watchNamespace(namespace, abortController, { onLoadFailure });
             }
           }
