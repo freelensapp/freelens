@@ -5,6 +5,8 @@
  */
 
 import {
+  azureManagedPrometheusDocumentationUrl,
+  azurePrometheusProviderKind,
   gkeClusterNameAnnotation,
   gkePrometheusProviderKind,
   gmpFrontendAppLabels,
@@ -15,7 +17,7 @@ import {
 } from "@freelensapp/prometheus";
 import { Spinner } from "@freelensapp/spinner";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { autorun, computed, observable } from "mobx";
+import { autorun, computed, observable, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import { initialFilesystemMountpoints } from "../../../common/cluster-types";
@@ -23,7 +25,7 @@ import requestMetricsProvidersInjectable from "../../../common/k8s-api/endpoints
 import openLinkInBrowserInjectable from "../../../common/utils/open-link-in-browser.injectable";
 import productNameInjectable from "../../../common/vars/product-name.injectable";
 import { Checkbox } from "../checkbox";
-import { Input } from "../input";
+import { Input, InputValidators } from "../input";
 import { SubTitle } from "../layout/sub-title";
 import { Select } from "../select";
 
@@ -45,6 +47,7 @@ function buildPrometheusConfig(
   https: boolean,
   directUrl?: string,
   bearerToken?: string,
+  clusterName?: string,
 ): PrometheusConfig {
   return {
     namespace: parsed[0] || "",
@@ -52,8 +55,9 @@ function buildPrometheusConfig(
     port: parseInt(parsed[2]) || 0,
     prefix,
     https,
-    directUrl: directUrl || undefined,
-    bearerToken: bearerToken || undefined,
+    directUrl: directUrl?.trim() || undefined,
+    bearerToken: bearerToken?.trim() || undefined,
+    clusterName: clusterName?.trim() || undefined,
   };
 }
 
@@ -94,6 +98,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   @observable accessor useHttps = false; // whether to use https scheme for service proxy
   @observable accessor directUrl = ""; // direct URL to Prometheus (bypasses K8s service proxy)
   @observable accessor bearerToken = ""; // bearer token for Prometheus authentication
+  @observable accessor clusterName = ""; // optional cluster label filter for multi-cluster backends
   @observable accessor requestMethod: PrometheusRequestMethod = "POST";
   @observable accessor selectedOption: ProviderValue = autoDetectPrometheus;
   @observable accessor loading = true;
@@ -135,6 +140,10 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     return this.selectedOption === gkePrometheusProviderKind;
   }
 
+  @computed get isAzure(): boolean {
+    return this.selectedOption === azurePrometheusProviderKind;
+  }
+
   componentDidMount() {
     // Capture the cluster before the autorun: mobx-react 9 forbids reading
     // this.props inside a derivation (the autorun below).
@@ -155,12 +164,14 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           this.useHttps = Boolean(prometheus.https);
           this.directUrl = prometheus.directUrl || "";
           this.bearerToken = prometheus.bearerToken || "";
+          this.clusterName = prometheus.clusterName || "";
         } else {
           this.path = "";
           this.customPrefix = "";
           this.useHttps = false;
           this.directUrl = "";
           this.bearerToken = "";
+          this.clusterName = "";
         }
 
         this.requestMethod = prometheusRequestMethod === "GET" ? "GET" : "POST";
@@ -194,35 +205,42 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   }
 
   parsePrometheusPath = (): PrometheusConfig | undefined => {
-    if (!this.selectedOption) {
+    if (!this.selectedOption || this.selectedOption === autoDetectPrometheus) {
       return undefined;
     }
 
     const prefix = this.sanitizePrefix(this.customPrefix);
+    const trimmedDirectUrl = this.isOpenShift || this.isAzure ? this.directUrl.trim() : "";
+    const bearerToken = this.isOpenShift ? this.bearerToken : undefined;
+    const clusterName = this.isAzure ? this.clusterName : undefined;
+    const trimmedPath = this.path.trim();
 
-    // For OpenShift, allow saving with just directUrl (no service path needed)
-    if (this.isOpenShift && this.directUrl) {
-      const parsed = this.path ? this.path.split(/\/|:/, 3) : [];
+    // For OpenShift and Azure Managed Prometheus, allow saving with just directUrl (no service path needed)
+    if (trimmedDirectUrl) {
+      const parsed = trimmedPath ? trimmedPath.split(/\/|:/, 3) : [];
 
-      return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken);
+      return buildPrometheusConfig(parsed, prefix, this.useHttps, trimmedDirectUrl, bearerToken, clusterName);
     }
 
-    if (!this.path) {
+    if (!trimmedPath) {
       return undefined;
     }
 
-    const parsed = this.path.split(/\/|:/, 3);
+    const parsed = trimmedPath.split(/\/|:/, 3);
 
     if (!parsed[0] || !parsed[1] || !parsed[2]) {
       return undefined;
     }
 
-    return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken);
+    return buildPrometheusConfig(parsed, prefix, this.useHttps, undefined, bearerToken, clusterName);
   };
 
   onSaveProvider = () => {
-    this.props.cluster.preferences.prometheusProvider =
-      typeof this.selectedOption === "string" ? { type: this.selectedOption } : undefined;
+    runInAction(() => {
+      this.props.cluster.preferences.prometheusProvider =
+        typeof this.selectedOption === "string" ? { type: this.selectedOption } : undefined;
+      this.props.cluster.preferences.prometheus = this.parsePrometheusPath();
+    });
   };
 
   onSaveAll = () => {
@@ -252,6 +270,28 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           }}
         >
           the Google Cloud documentation
+        </a>
+        .
+      </span>
+    );
+  }
+
+  renderAzureHint() {
+    const { openLinkInBrowser } = this.props;
+
+    return (
+      <span data-testid="cluster-prometheus-azure-hint">
+        {
+          "The Prometheus query endpoint of your Azure Monitor workspace. Find it in Azure Portal or with: az monitor account show --name <workspace> --resource-group <rg> --query metrics.prometheusQueryEndpoint -o tsv. Authentication uses Entra ID automatically via kubelogin (from your kubeconfig) or Azure CLI (az). See "
+        }
+        <a
+          href={azureManagedPrometheusDocumentationUrl}
+          onClick={(event) => {
+            event.preventDefault();
+            void openLinkInBrowser(azureManagedPrometheusDocumentationUrl);
+          }}
+        >
+          the Azure Monitor documentation
         </a>
         .
       </span>
@@ -301,7 +341,9 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                   ? `An address to the Prometheus service (<namespace>/<service>:<port>). For OpenShift this is typically openshift-monitoring/prometheus-k8s:9091. Can be left empty when using a Prometheus ingress/route.`
                   : this.isGke
                     ? this.renderGkeHint()
-                    : `An address to an existing Prometheus installation (<namespace>/<service>:<port>). ${this.props.productName} tries to auto-detect address if left empty.`}
+                    : this.isAzure
+                      ? `Optional in-cluster Prometheus proxy service (<namespace>/<service>:<port>). Leave empty when using the Azure Monitor workspace query endpoint below.`
+                      : `An address to an existing Prometheus installation (<namespace>/<service>:<port>). ${this.props.productName} tries to auto-detect address if left empty.`}
               </small>
             </section>
             <hr />
@@ -316,8 +358,8 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                 }}
               />
               <small className="hint">
-                {this.isOpenShift
-                  ? "Enable HTTPS for the Kubernetes API service proxy path. Not needed when using a Prometheus ingress/route (the route URL scheme is used instead)."
+                {this.isOpenShift || this.isAzure
+                  ? "Enable HTTPS for the Kubernetes API service proxy path. Not needed when using a direct URL (the endpoint URL scheme is used instead)."
                   : "Externally hosted Prometheus might listen using HTTPS. Usually this is not needed."}
               </small>
             </section>
@@ -370,6 +412,40 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                     Service account bearer token for authenticating to Prometheus. On OpenShift, Prometheus requires
                     authentication via kube-rbac-proxy. Generate a long-lived token with: oc create token
                     &lt;service-account&gt; -n openshift-monitoring --duration=8760h
+                  </small>
+                </section>
+              </>
+            )}
+            {this.isAzure && (
+              <>
+                <hr />
+                <section>
+                  <SubTitle title="Azure Monitor workspace query endpoint" />
+                  <Input
+                    theme="round-black"
+                    value={this.directUrl}
+                    onChange={(value) => (this.directUrl = value)}
+                    onBlur={this.onSaveAll}
+                    placeholder="https://<workspace>.<region>.prometheus.monitor.azure.com"
+                    validators={this.directUrl.trim() ? InputValidators.isUrl : undefined}
+                  />
+                  <small className="hint">{this.renderAzureHint()}</small>
+                </section>
+                <hr />
+                <section>
+                  <SubTitle title="Cluster name filter (optional)" />
+                  <Input
+                    theme="round-black"
+                    value={this.clusterName}
+                    onChange={(value) => (this.clusterName = value)}
+                    onBlur={this.onSaveAll}
+                    placeholder="my-aks-cluster"
+                    disabled={!this.directUrl.trim() && !this.path.trim()}
+                  />
+                  <small className="hint">
+                    When multiple clusters send metrics to the same Azure Monitor workspace, enter the cluster name to
+                    filter queries by the cluster label. Configure a workspace query endpoint or proxy service address
+                    first.
                   </small>
                 </section>
               </>

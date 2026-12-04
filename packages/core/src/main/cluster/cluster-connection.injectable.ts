@@ -18,6 +18,7 @@ import { formatKubeApiResource } from "../../common/rbac";
 import { replaceObservableObject } from "../../common/utils/replace-observable-object";
 import clusterVersionDetectorInjectable from "../cluster-detectors/cluster-version-detector.injectable";
 import detectClusterMetadataInjectable from "../cluster-detectors/detect-cluster-metadata.injectable";
+import azurePrometheusTokenProviderInjectable from "../prometheus/get-azure-prometheus-token.injectable";
 import broadcastConnectionUpdateInjectable from "./broadcast-connection-update.injectable";
 import createAuthorizationApiInjectable from "./create-authorization-api.injectable";
 import createCanIInjectable from "./create-can-i.injectable";
@@ -38,6 +39,7 @@ import type { BroadcastMessage } from "../../common/ipc/broadcast-message.inject
 import type { KubeApiResource } from "../../common/rbac";
 import type { DetectClusterMetadata } from "../cluster-detectors/detect-cluster-metadata.injectable";
 import type { FallibleOnlyClusterMetadataDetector } from "../cluster-detectors/token";
+import type { AzurePrometheusTokenProvider } from "../prometheus/get-azure-prometheus-token.injectable";
 import type { BroadcastConnectionUpdate } from "./broadcast-connection-update.injectable";
 import type { CreateAuthorizationApi } from "./create-authorization-api.injectable";
 import type { CreateCanI } from "./create-can-i.injectable";
@@ -56,6 +58,7 @@ import type { RequestApiResources } from "./request-api-resources.injectable";
 interface Dependencies {
   readonly logger: Logger;
   readonly prometheusHandler: ClusterPrometheusHandler;
+  readonly azurePrometheusTokenProvider: AzurePrometheusTokenProvider;
   readonly freelensK8sProxyManager: FreelensK8sProxyManager;
   readonly clusterVersionDetector: FallibleOnlyClusterMetadataDetector;
   createCanI: CreateCanI;
@@ -196,6 +199,7 @@ class ClusterConnection {
   private resetAuthFailureTracking(): void {
     this.consecutiveAuthFailures = 0;
     this.nextRefreshAllowedAt = 0;
+    this.dependencies.azurePrometheusTokenProvider.clearCluster(this.cluster.id);
   }
 
   /**
@@ -254,7 +258,10 @@ class ClusterConnection {
     this.eventsDisposer.push(
       reaction(
         () => this.cluster.prometheusPreferences.get(),
-        (preferences) => this.dependencies.prometheusHandler.setupPrometheus(preferences),
+        (preferences) => {
+          this.dependencies.azurePrometheusTokenProvider.clearCluster(this.cluster.id);
+          this.dependencies.prometheusHandler.setupPrometheus(preferences);
+        },
         { equals: compareStructural },
       ),
       () => clearInterval(refreshTimer),
@@ -699,6 +706,7 @@ const clusterConnectionInjectable = getInjectable({
         freelensK8sProxyManager: di.inject(freelensK8sProxyManagerInjectable, cluster),
         logger: di.inject(loggerInjectionToken),
         prometheusHandler: di.inject(prometheusHandlerInjectable, cluster),
+        azurePrometheusTokenProvider: di.inject(azurePrometheusTokenProviderInjectable),
         broadcastConnectionUpdate: di.inject(broadcastConnectionUpdateInjectable, cluster),
         broadcastMessage: di.inject(broadcastMessageInjectable),
         createListNamespaces: di.inject(createListNamespacesInjectable),

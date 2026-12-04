@@ -3,7 +3,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { gmpFrontendImage, prometheusProviderInjectionToken } from "@freelensapp/prometheus";
+import {
+  azureClusterNameQueryOpt,
+  azurePrometheusProviderKind,
+  gmpFrontendImage,
+  prometheusProviderInjectionToken,
+} from "@freelensapp/prometheus";
 import { registerInjectables } from "@freelensapp/prometheus/src/register-injectables";
 import { createContainer } from "@ogre-tools/injectable";
 import { computed } from "mobx";
@@ -116,9 +121,84 @@ describe("the order of the providers for Auto Detect", () => {
       providers = di.injectMany(prometheusProviderInjectionToken);
     });
 
-    it("registers the GKE provider before another provider, so the registration order alone would pick it", () => {
-      expect(providers[0].kind).toBe("gke");
-      expect(providers[0].isFallback).toBe(true);
+    it("registers the fallback providers before another provider, so the registration order alone would pick them", () => {
+      const operatorIndex = providers.findIndex(({ kind }) => kind === "operator");
+      const gkeIndex = providers.findIndex(({ kind }) => kind === "gke");
+      const azureIndex = providers.findIndex(({ kind }) => kind === azurePrometheusProviderKind);
+
+      expect(azureIndex).toBeGreaterThanOrEqual(0);
+      expect(gkeIndex).toBeGreaterThanOrEqual(0);
+      expect(azureIndex).toBeLessThan(operatorIndex);
+      expect(gkeIndex).toBeLessThan(operatorIndex);
+      expect(providers[azureIndex].isFallback).toBe(true);
+      expect(providers[gkeIndex].isFallback).toBe(true);
+    });
+
+    it("passes azureClusterName in queryOpts when Azure Managed Prometheus is configured with clusterName", async () => {
+      const cluster = {
+        id: "aks-cluster-id",
+        preferences: {
+          prometheusProvider: { type: azurePrometheusProviderKind },
+          prometheus: {
+            namespace: "",
+            service: "",
+            port: 0,
+            prefix: "",
+            directUrl: "https://amw-demo.westeurope.prometheus.monitor.azure.com",
+            clusterName: "aks-prod",
+          },
+        },
+      } as unknown as Cluster;
+      const handler = createClusterPrometheusHandler(
+        {
+          prometheusProviders: computed(() => providers),
+          logger: { info: () => {} } as unknown as Logger,
+          getPrometheusProviderByKind: (kind) => providers.find((provider) => provider.kind === kind)!,
+          loadProxyKubeconfig: (async () => ({
+            makeApiClient: () => fakeClient([], []),
+          })) as unknown as LoadProxyKubeconfig,
+        },
+        cluster,
+      );
+
+      const details = await handler.getPrometheusDetails();
+
+      expect(details.provider.kind).toBe(azurePrometheusProviderKind);
+      expect(details.queryOpts).toEqual({ [azureClusterNameQueryOpt]: "aks-prod" });
+    });
+
+    it("falls back to service auto-detection if a non-directUrl provider has a stale empty-service directUrl", async () => {
+      const cluster = {
+        id: "stale-cluster-id",
+        preferences: {
+          prometheusProvider: { type: "operator" },
+          prometheus: {
+            namespace: "",
+            service: "",
+            port: 0,
+            prefix: "",
+            directUrl: "https://amw-demo.westeurope.prometheus.monitor.azure.com",
+            clusterName: "aks-prod",
+          },
+        },
+      } as unknown as Cluster;
+      const handler = createClusterPrometheusHandler(
+        {
+          prometheusProviders: computed(() => providers),
+          logger: { info: () => {} } as unknown as Logger,
+          getPrometheusProviderByKind: (kind) => providers.find((provider) => provider.kind === kind)!,
+          loadProxyKubeconfig: (async () => ({
+            makeApiClient: () => fakeClient([operatorService], []),
+          })) as unknown as LoadProxyKubeconfig,
+        },
+        cluster,
+      );
+
+      const details = await handler.getPrometheusDetails();
+
+      expect(details.provider.kind).toBe("operator");
+      expect(details.prometheusPath).toBe("monitoring/services/prometheus-operated:9090");
+      expect(details.queryOpts).toBeUndefined();
     });
 
     it("picks another provider that found a service over the GKE provider", async () => {
