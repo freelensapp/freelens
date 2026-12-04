@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+export * from "./src/azure-managed-prometheus";
 export { prometheusFeature } from "./src/feature";
 export * from "./src/gke-frontend";
 export * from "./src/provider";

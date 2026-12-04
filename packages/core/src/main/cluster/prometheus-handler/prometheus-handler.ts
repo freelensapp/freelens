@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { azureClusterNameQueryOpt, azurePrometheusProviderKind } from "@freelensapp/prometheus";
 import { CoreV1Api } from "@kubernetes/client-node";
 
 import type { Logger } from "@freelensapp/logger";
@@ -31,6 +32,8 @@ interface PrometheusServicePreferences {
   port: number;
   prefix: string;
   https?: boolean;
+  directUrl?: string;
+  clusterName?: string;
 }
 
 interface Dependencies {
@@ -44,6 +47,8 @@ export interface ClusterPrometheusHandler {
   setupPrometheus(preferences?: ClusterPrometheusPreferences): void;
   getPrometheusDetails(): Promise<PrometheusDetails>;
 }
+
+const supportsDirectUrlProvider = (kind: string) => kind === "openshift" || kind === azurePrometheusProviderKind;
 
 // Build the Kubernetes service-proxy path. If HTTPS is requested, use the
 // "https:" prefix before the service name per K8s API conventions.
@@ -94,12 +99,28 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     setupPrometheus(cluster.preferences);
 
     if (prometheus && prometheusProvider) {
-      return {
-        kind: prometheusProvider,
-        namespace: prometheus.namespace,
-        service: prometheus.service,
-        port: prometheus.port,
-      };
+      const hasServiceAddress = Boolean(prometheus.namespace && prometheus.service && prometheus.port > 0);
+      const hasDirectUrl = Boolean(supportsDirectUrlProvider(prometheusProvider) && prometheus.directUrl?.trim());
+
+      if (hasServiceAddress || hasDirectUrl) {
+        const clusterName = prometheus.clusterName?.trim();
+
+        return {
+          kind: prometheusProvider,
+          namespace: prometheus.namespace,
+          service: prometheus.service,
+          port: prometheus.port,
+          ...(prometheusProvider === azurePrometheusProviderKind && clusterName
+            ? { queryOpts: { [azureClusterNameQueryOpt]: clusterName } }
+            : {}),
+        };
+      }
+    }
+
+    if (prometheusProvider === azurePrometheusProviderKind) {
+      throw new Error(
+        "Azure Managed Prometheus requires configuring the Azure Monitor workspace query endpoint or a service address",
+      );
     }
 
     const providers = listPotentialProviders();
