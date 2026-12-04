@@ -20,6 +20,8 @@ import visitEntityContextMenuInjectable from "../../../common/catalog/visit-enti
 import { LensKubernetesClusterStatus } from "../../../common/catalog-entities/kubernetes-cluster";
 import activeEntityInjectable from "../../api/catalog/entity/active.injectable";
 import navigateInjectable from "../../navigation/navigate.injectable";
+import splitClusterIdsInjectable from "../cluster-manager/split-view/split-cluster-ids.injectable";
+import toggleSplitClusterInjectable from "../cluster-manager/split-view/toggle-split-cluster.injectable";
 import styles from "./hotbar-entity-icon.module.scss";
 import { HotbarIcon } from "./hotbar-icon";
 
@@ -30,6 +32,7 @@ import type { IComputedValue } from "mobx";
 import type { CatalogCategoryRegistry, CatalogEntity, CatalogEntityContextMenu } from "../../../common/catalog";
 import type { VisitEntityContextMenu } from "../../../common/catalog/visit-entity-context-menu.injectable";
 import type { Navigate } from "../../navigation/navigate.injectable";
+import type { ToggleSplitCluster } from "../cluster-manager/split-view/toggle-split-cluster.injectable";
 
 export interface HotbarEntityIconProps {
   entity: CatalogEntity;
@@ -47,6 +50,8 @@ interface Dependencies {
   catalogCategoryRegistry: CatalogCategoryRegistry;
   activeEntity: IComputedValue<CatalogEntity | undefined>;
   navigate: Navigate;
+  splitClusterIds: readonly string[];
+  toggleSplitCluster: ToggleSplitCluster;
 }
 
 @observer
@@ -95,6 +100,15 @@ class NonInjectedHotbarEntityIcon extends React.Component<HotbarEntityIconProps 
       },
     ]);
 
+    if (this.props.entity.kind === "KubernetesCluster") {
+      const clusterId = this.props.entity.getId();
+
+      this.menuItems.push({
+        title: this.props.splitClusterIds.includes(clusterId) ? "Remove from Split View" : "Add to Split View",
+        onClick: () => this.props.toggleSplitCluster(clusterId),
+      });
+    }
+
     this.props.visitEntityContextMenu(this.props.entity, {
       menuItems: this.menuItems,
       navigate: this.props.navigate,
@@ -135,5 +149,7 @@ export const HotbarEntityIcon = withInjectables<Dependencies, HotbarEntityIconPr
     visitEntityContextMenu: di.inject(visitEntityContextMenuInjectable),
     activeEntity: di.inject(activeEntityInjectable),
     navigate: di.inject(navigateInjectable),
+    splitClusterIds: di.inject(splitClusterIdsInjectable),
+    toggleSplitCluster: di.inject(toggleSplitClusterInjectable),
   }),
 });
