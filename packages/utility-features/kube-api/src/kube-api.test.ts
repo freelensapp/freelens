@@ -1289,21 +1289,25 @@ describe("KubeApi", () => {
         beforeEach(async () => {
           await fetchMock.resolveSpecific(
             ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
-            createMockResponseFromString(
-              "http://127.0.0.1:9999/api-kube/api/v1/pods",
-              JSON.stringify({
-                kind: "PodList",
-                apiVersion: "v1",
-                metadata: {},
-                items: [],
-              }),
-            ),
+            createMockResponseFromString("http://127.0.0.1:9999/api-kube/api/v1/pods", JSON.stringify({ items: [] })),
           );
         });
 
         it("the call should resolve to an empty list", async () => {
           expect(await listRequest).toEqual([]);
         });
+      });
+
+      it("rejects instead of resolving to an empty list when the request resolves with an empty body", async () => {
+        const rejection = expect(listRequest).rejects.toThrow(
+          "GET multiple request to /api/v1/pods returned not an array: null",
+        );
+
+        await fetchMock.resolveSpecific(
+          ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
+          createMockResponseFromString("http://127.0.0.1:9999/api-kube/api/v1/pods", ""),
+        );
+        await rejection;
       });
     });
 
