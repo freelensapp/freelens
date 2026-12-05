@@ -84,5 +84,25 @@
         visibility: hidden;
       }
     }
+
+    &.split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, 1fr);
+      gap: 2px;
+      background-color: var(--borderColor);
+
+      iframe.split-pane {
+        position: static;
+        background-color: var(--mainBackground);
+        opacity: 0.85;
+
+        &.focused {
+          opacity: 1;
+          outline: 2px solid var(--primary);
+          outline-offset: -2px;
+        }
+      }
+    }
   }
 }
