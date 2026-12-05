@@ -21,6 +21,7 @@ import bundledKubectlBinaryPathInjectable from "./bundled-binary-path.injectable
 import { Kubectl } from "./kubectl";
 import kubectlChecksumsInjectable from "./kubectl-checksums.injectable";
 import kubectlDownloadingNormalizedArchInjectable from "./normalized-arch.injectable";
+import isRosettaAvailableInjectable from "./rosetta-available.injectable";
 import kubectlVersionMapInjectable from "./version-map.injectable";
 
 import type { KubectlDependencies } from "./kubectl";
@@ -41,6 +42,7 @@ const createKubectlInjectable = getInjectable({
       bundledKubectlVersion: di.inject(bundledKubectlVersionInjectable),
       kubectlVersionMap: di.inject(kubectlVersionMapInjectable),
       getKubectlChecksum: di.inject(kubectlChecksumsInjectable),
+      isRosettaAvailable: di.inject(isRosettaAvailableInjectable),
       logger: di.inject(loggerInjectionToken),
       downloadBinary: di.inject(downloadBinaryInjectable),
       getDirnameOfPath: di.inject(getDirnameOfPathInjectable),

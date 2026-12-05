@@ -16,6 +16,7 @@ import kubectlApplyAllInjectable from "./kubectl-apply-all.injectable";
 import kubectlChecksumsInjectable from "./kubectl-checksums.injectable";
 import kubectlDeleteAllInjectable from "./kubectl-delete-all.injectable";
 import kubectlDownloadingNormalizedArchInjectable from "./normalized-arch.injectable";
+import isRosettaAvailableInjectable from "./rosetta-available.injectable";
 import kubectlVersionMapInjectable from "./version-map.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -33,6 +34,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(createKubectlInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(isRosettaAvailableInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

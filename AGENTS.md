@@ -562,6 +562,22 @@ pnpm --filter @freelensapp/kubectl-versions compute-versions
 pnpm update-kubectl-checksums
 ```
 
+On an Apple Silicon Mac, a version that upstream never published for
+`darwin/arm64` is downloaded from its pinned `darwin/amd64` artifact instead,
+when Rosetta 2 can translate it. The fallback changes which artifact is
+fetched, never how it is checked: the bytes still have to match the pin for
+their own architecture. It only widens the choice between pinned artifacts, so
+a version with no pin on either architecture, such as one below the pinned
+range, still falls back to the bundled kubectl — as does a Mac without a
+working Rosetta 2.
+
+The proxy kubeconfig authenticates its clients with an exec credential plugin
+whose `apiVersion` follows the cluster's Kubernetes version:
+`client.authentication.k8s.io/v1beta1` below 1.22, where `v1` did not exist
+yet, and `v1` from 1.22 on. The legacy file also sets `KUBERNETES_EXEC_INFO`
+in `exec.env`, because kubectl that old does not pass it to the plugin, which
+would otherwise answer with the version it defaults to and be rejected.
+
 The generator reads `dl.k8s.io` only, never a mirror — pinning bytes from a
 mirror would let a compromised mirror bless its own digest. It skips versions
 already present, which makes a run incremental and an existing pin immutable,

@@ -52,6 +52,7 @@ describe("kubectl", () => {
         version === pinnedVersion && platform === "linux" && arch === "amd64"
           ? { url: `https://dl.k8s.io/release/v${pinnedVersion}/bin/linux/amd64/kubectl`, sha256: contentDigest }
           : undefined,
+      isRosettaAvailable: async () => false,
       logger: {
         debug: () => {},
         info: () => {},
@@ -367,6 +368,127 @@ describe("kubectl", () => {
 
         expect(events).toEqual(["execFile"]);
       });
+    });
+  });
+
+  /**
+   * Apple Silicon can run the x86_64 kubectl through Rosetta 2. When upstream
+   * never published an arm64 build of the pinned version, that is a closer
+   * match to the cluster than the bundled client, so it is the fallback to try
+   * first.
+   */
+  describe("on an Apple Silicon Mac", () => {
+    let rosettaAvailable: boolean;
+
+    const appleSilicon = (
+      pins: ("amd64" | "arm64")[],
+      overrides: Partial<KubectlDependencies> = {},
+    ): KubectlDependencies => ({
+      ...dependencies,
+      normalizedDownloadPlatform: "darwin",
+      normalizedDownloadArch: "arm64",
+      bundledKubectlVersion: "9.9.8",
+      isRosettaAvailable: async () => rosettaAvailable,
+      getKubectlChecksum: ({ version, platform, arch }) =>
+        version === pinnedVersion && platform === "darwin" && pins.includes(arch as "amd64" | "arm64")
+          ? {
+              url: `https://dl.k8s.io/release/v${pinnedVersion}/bin/darwin/${arch}/kubectl`,
+              sha256: contentDigest,
+            }
+          : undefined,
+      execFile: async () => ({
+        callWasSuccessful: true,
+        response: JSON.stringify({ clientVersion: { gitVersion: `v${pinnedVersion}` } }),
+      }),
+      ...overrides,
+    });
+
+    const amd64Url = `https://dl.k8s.io/release/v${pinnedVersion}/bin/darwin/amd64/kubectl`;
+    const arm64Url = `https://dl.k8s.io/release/v${pinnedVersion}/bin/darwin/arm64/kubectl`;
+
+    it("downloads the darwin/amd64 build through Rosetta 2 when the version has no arm64 build", async () => {
+      rosettaAvailable = true;
+      const downloadBinary = vi.fn(async () => ({ callWasSuccessful: true, response: downloaded }) as const);
+      const phases: string[] = [];
+
+      await new Kubectl(appleSilicon(["amd64"], { downloadBinary }), pinnedVersion).downloadKubectl({
+        onPhase: (message) => phases.push(message),
+      });
+
+      expect(downloadBinary).toHaveBeenCalledWith(
+        amd64Url,
+        expect.objectContaining({ stallTimeout: expect.any(Number) }),
+      );
+      expect(await fs.readFile(binaryPath())).toEqual(content);
+      expect(phases).toEqual([`Downloading kubectl v${pinnedVersion} (darwin/amd64 via Rosetta 2) ...`]);
+    });
+
+    it("prefers the darwin/arm64 build when the version has both pins", async () => {
+      rosettaAvailable = true;
+      const isRosettaAvailable = vi.fn(async () => rosettaAvailable);
+      const downloadBinary = vi.fn(async () => ({ callWasSuccessful: true, response: downloaded }) as const);
+
+      await new Kubectl(
+        appleSilicon(["amd64", "arm64"], { downloadBinary, isRosettaAvailable }),
+        pinnedVersion,
+      ).downloadKubectl();
+
+      expect(downloadBinary).toHaveBeenCalledWith(arm64Url, expect.anything());
+      expect(isRosettaAvailable).not.toHaveBeenCalled();
+    });
+
+    it("refuses the amd64 build without Rosetta 2, and says why", async () => {
+      rosettaAvailable = false;
+      const downloadBinary = vi.fn(async () => ({ callWasSuccessful: true, response: downloaded }) as const);
+      const problems: string[] = [];
+
+      const prepared = await new Kubectl(appleSilicon(["amd64"], { downloadBinary }), pinnedVersion).ensureKubectl({
+        onProblem: (problem) => problems.push(problem),
+      });
+
+      expect(prepared).toBe(false);
+      expect(downloadBinary).not.toHaveBeenCalled();
+      expect(problems).toEqual([
+        expect.stringContaining(`No verified checksum is pinned for kubectl v${pinnedVersion} on darwin/arm64`),
+      ]);
+      expect(problems[0]).toContain("A darwin/amd64 build is pinned");
+      expect(problems[0]).toContain("Rosetta 2 is not available");
+    });
+
+    it("does not consider Rosetta on an Intel Mac", async () => {
+      rosettaAvailable = true;
+      const isRosettaAvailable = vi.fn(async () => rosettaAvailable);
+      const downloadBinary = vi.fn(async () => ({ callWasSuccessful: true, response: downloaded }) as const);
+
+      await new Kubectl(
+        appleSilicon(["amd64"], {
+          downloadBinary,
+          isRosettaAvailable,
+          normalizedDownloadArch: "amd64",
+        }),
+        pinnedVersion,
+      ).downloadKubectl();
+
+      expect(downloadBinary).toHaveBeenCalledWith(amd64Url, expect.anything());
+      expect(isRosettaAvailable).not.toHaveBeenCalled();
+    });
+
+    it("does not use the macOS fallback on another platform", async () => {
+      rosettaAvailable = true;
+      const isRosettaAvailable = vi.fn(async () => rosettaAvailable);
+
+      const prepared = await new Kubectl(
+        {
+          ...dependencies,
+          normalizedDownloadArch: "arm64",
+          bundledKubectlVersion: "9.9.8",
+          isRosettaAvailable,
+        },
+        pinnedVersion,
+      ).ensureKubectl();
+
+      expect(prepared).toBe(false);
+      expect(isRosettaAvailable).not.toHaveBeenCalled();
     });
   });
 

@@ -28,6 +28,7 @@ import type { JoinPaths } from "../../common/path/join-paths.injectable";
 import type { NormalizedPlatform } from "../../common/vars/normalized-platform.injectable";
 import type { DownloadBinary, DownloadProgress } from "../fetch/download-binary.injectable";
 import type { GetKubectlChecksum } from "./kubectl-checksums.injectable";
+import type { IsRosettaAvailable } from "./rosetta-available.injectable";
 
 const initScriptVersionString = "# freelens-initscript v4";
 
@@ -165,6 +166,7 @@ export interface KubectlDependencies {
   readonly bundledKubectlVersion: string;
   readonly kubectlVersionMap: Map<string, string>;
   readonly getKubectlChecksum: GetKubectlChecksum;
+  readonly isRosettaAvailable: IsRosettaAvailable;
   readonly logger: Logger;
   downloadBinary: DownloadBinary;
   joinPaths: JoinPaths;
@@ -176,9 +178,24 @@ export interface KubectlDependencies {
 
 export class Kubectl {
   public readonly kubectlVersion: string;
-  protected readonly url: string;
   protected readonly path: string;
   protected readonly dirname: string;
+
+  /**
+   * The architecture this kubectl is downloaded for. It starts as the host's,
+   * and becomes `amd64` on an Apple Silicon Mac when the pinned version has no
+   * arm64 build and Rosetta 2 can run the x86_64 one.
+   */
+  protected downloadArch: KubectlDependencies["normalizedDownloadArch"];
+  protected downloadArchResolved = false;
+  protected usingRosetta = false;
+
+  /**
+   * Set when an arm64 build and a runnable amd64 build both exist as pins for
+   * this version, but Rosetta 2 is not available. Only used to explain the
+   * refusal to the user.
+   */
+  protected rosettaUnavailable = false;
 
   public static invalidBundle = false;
 
@@ -222,7 +239,7 @@ export class Kubectl {
       );
     }
 
-    this.url = `${this.getDownloadMirror()}/v${this.kubectlVersion}/bin/${this.dependencies.normalizedDownloadPlatform}/${this.dependencies.normalizedDownloadArch}/${this.dependencies.kubectlBinaryName}`;
+    this.downloadArch = this.dependencies.normalizedDownloadArch;
     this.dirname = this.dependencies.joinPaths(this.getDownloadDir(), this.kubectlVersion);
     this.path = this.dependencies.joinPaths(this.dirname, this.dependencies.kubectlBinaryName);
   }
@@ -240,15 +257,76 @@ export class Kubectl {
   }
 
   /**
+   * Where the kubectl of this version and download architecture is fetched
+   * from. It is derived rather than stored, because the architecture is chosen
+   * asynchronously, after the pin table has been consulted.
+   */
+  protected get url(): string {
+    return `${this.getDownloadMirror()}/v${this.kubectlVersion}/bin/${this.dependencies.normalizedDownloadPlatform}/${this.downloadArch}/${this.dependencies.kubectlBinaryName}`;
+  }
+
+  /**
    * The verified digest this download must match, or `undefined` when there is
    * none for this version on this platform and architecture.
    */
   protected getPinnedChecksum() {
+    return this.pinnedChecksumFor(this.downloadArch);
+  }
+
+  protected pinnedChecksumFor(arch: KubectlDependencies["normalizedDownloadArch"]) {
     return this.dependencies.getKubectlChecksum({
       version: this.kubectlVersion,
       platform: this.dependencies.normalizedDownloadPlatform,
-      arch: this.dependencies.normalizedDownloadArch,
+      arch,
     });
+  }
+
+  /**
+   * Chooses the architecture to download for, once per instance and before a
+   * pin is looked up.
+   *
+   * Apple Silicon can run the x86_64 kubectl through Rosetta 2, which is a
+   * closer match to an old cluster than the bundled client when upstream never
+   * published an arm64 build of the pinned version. Only the artifact chosen
+   * changes: its bytes still have to match the pin for the architecture they
+   * were downloaded for, and a Mac without a working Rosetta keeps today's
+   * behaviour.
+   */
+  protected async resolveDownloadArch(): Promise<void> {
+    if (this.downloadArchResolved) {
+      return;
+    }
+
+    this.downloadArchResolved = true;
+
+    if (
+      this.dependencies.normalizedDownloadPlatform !== "darwin" ||
+      this.dependencies.normalizedDownloadArch !== "arm64" ||
+      this.pinnedChecksumFor("arm64")
+    ) {
+      return;
+    }
+
+    if (!this.pinnedChecksumFor("amd64")) {
+      return;
+    }
+
+    if (!(await this.dependencies.isRosettaAvailable())) {
+      this.rosettaUnavailable = true;
+      this.dependencies.logger.info(
+        `kubectl ${this.kubectlVersion} has no darwin/arm64 build, and Rosetta 2 is not available ` +
+          `to run its darwin/amd64 build on this Mac`,
+      );
+
+      return;
+    }
+
+    this.downloadArch = "amd64";
+    this.usingRosetta = true;
+    this.dependencies.logger.info(
+      `Using kubectl ${this.kubectlVersion} (darwin/amd64 via Rosetta 2): ` +
+        `no darwin/arm64 build is pinned for this version`,
+    );
   }
 
   public getPathFromPreferences() {
@@ -488,6 +566,8 @@ export class Kubectl {
       return false;
     }
 
+    await this.resolveDownloadArch();
+
     // The lock below is taken on this directory, which a cluster shell also
     // reads its init scripts from (`writeInitScripts`).
     await ensureDir(this.dirname, 0o755);
@@ -497,16 +577,21 @@ export class Kubectl {
     // pinned range, and a platform/architecture upstream never published for
     // that version.
     if (!this.getPinnedChecksum()) {
+      const arch = `${this.dependencies.normalizedDownloadPlatform}/${this.downloadArch}`;
+      const rosettaNote = this.rosettaUnavailable
+        ? ` A darwin/amd64 build is pinned for this version, but Rosetta 2 is not available to run it on this Mac.`
+        : "";
+
       this.dependencies.logger.error(
-        `No verified checksum is pinned for kubectl ${this.kubectlVersion} on ` +
-          `${this.dependencies.normalizedDownloadPlatform}/${this.dependencies.normalizedDownloadArch}, ` +
+        `No verified checksum is pinned for kubectl ${this.kubectlVersion} on ${arch}, ` +
           `so it will not be downloaded. The bundled kubectl ${this.dependencies.bundledKubectlVersion} is used ` +
-          `instead; set the "Path to kubectl binary" preference (kubectlBinariesPath) to use a different one.`,
+          `instead; set the "Path to kubectl binary" preference (kubectlBinariesPath) to use a different one.` +
+          rosettaNote,
       );
       opts.onProblem?.(
-        `No verified checksum is pinned for kubectl v${this.kubectlVersion} on ` +
-          `${this.dependencies.normalizedDownloadPlatform}/${this.dependencies.normalizedDownloadArch}, so it was ` +
-          `not downloaded - using the bundled v${this.dependencies.bundledKubectlVersion}`,
+        `No verified checksum is pinned for kubectl v${this.kubectlVersion} on ${arch}, so it was ` +
+          `not downloaded - using the bundled v${this.dependencies.bundledKubectlVersion}.` +
+          rosettaNote,
       );
 
       return false;
@@ -597,12 +682,14 @@ export class Kubectl {
   }
 
   public async downloadKubectl(opts?: KubectlProgressOptions) {
+    await this.resolveDownloadArch();
+
     const checksum = this.getPinnedChecksum();
 
     if (!checksum) {
       throw new Error(
         `No verified checksum is pinned for kubectl ${this.kubectlVersion} on ` +
-          `${this.dependencies.normalizedDownloadPlatform}/${this.dependencies.normalizedDownloadArch}`,
+          `${this.dependencies.normalizedDownloadPlatform}/${this.downloadArch}`,
       );
     }
 
@@ -610,8 +697,10 @@ export class Kubectl {
 
     this.dependencies.logger.info(`Downloading kubectl ${this.kubectlVersion} from ${this.url} to ${this.path}`);
     // The progress carries no version, so the phase is what tells a caller
-    // which kubectl is being downloaded.
-    opts?.onPhase?.(`Downloading kubectl v${this.kubectlVersion} ...`);
+    // which kubectl is being downloaded, and Rosetta is worth naming because
+    // the download is slower than an arm64 one would be.
+    const viaRosetta = this.usingRosetta ? ` (darwin/amd64 via Rosetta 2)` : "";
+    opts?.onPhase?.(`Downloading kubectl v${this.kubectlVersion}${viaRosetta} ...`);
 
     const response = await this.dependencies.downloadBinary(this.url, {
       onProgress: opts?.onDownloadProgress,

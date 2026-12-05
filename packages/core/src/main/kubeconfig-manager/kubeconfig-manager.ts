@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import * as verkit from "verkit";
 import { dumpConfigYaml } from "../../common/kube-helpers";
 
 import type { Logger } from "@freelensapp/logger";
@@ -20,6 +21,17 @@ import type { KubeConfigData } from "../../common/kube-config";
 import type { GetDirnameOfPath } from "../../common/path/get-dirname.injectable";
 import type { JoinPaths } from "../../common/path/join-paths.injectable";
 import type { FreelensK8sProxyManager } from "../cluster/freelens-k8s-proxy-manager.injectable";
+
+/**
+ * `client.authentication.k8s.io/v1` arrived in Kubernetes 1.22. Clients of an
+ * older cluster understand only `v1beta1`, while every client that understands
+ * `v1` also accepts `v1beta1`, which is why the choice is made per cluster
+ * version rather than by the version of the tool that happens to read the file.
+ */
+type ExecCredentialApiVersion = "client.authentication.k8s.io/v1" | "client.authentication.k8s.io/v1beta1";
+
+const modernExecCredentialApiVersion: ExecCredentialApiVersion = "client.authentication.k8s.io/v1";
+const legacyExecCredentialApiVersion: ExecCredentialApiVersion = "client.authentication.k8s.io/v1beta1";
 
 interface KubeconfigManagerDependencies {
   /**
@@ -66,6 +78,13 @@ export class KubeconfigManager {
    */
   protected tempFilePath: string | null = null;
 
+  /**
+   * The exec credential API version the file at {@link tempFilePath} was
+   * written with, so a cluster whose detected version changes the answer gets
+   * a new file.
+   */
+  protected tempFileExecCredentialApiVersion: ExecCredentialApiVersion | null = null;
+
   constructor(
     private readonly dependencies: KubeconfigManagerDependencies,
     private readonly cluster: Cluster,
@@ -84,12 +103,37 @@ export class KubeconfigManager {
    * @returns The paths to the temporary kubeconfig and to its cache directory
    */
   async ensurePaths(): Promise<ProxyKubeconfigPaths> {
+    const execCredentialApiVersion = this.execCredentialApiVersion;
+
     const kubeconfigPath =
-      this.tempFilePath === null || !(await this.dependencies.pathExists(this.tempFilePath))
-        ? await this.ensureFile()
+      this.tempFilePath === null ||
+      this.tempFileExecCredentialApiVersion !== execCredentialApiVersion ||
+      !(await this.dependencies.pathExists(this.tempFilePath))
+        ? await this.ensureFile(execCredentialApiVersion)
         : this.tempFilePath;
 
     return { kubeconfigPath, cacheDirectoryPath: this.cacheDirectoryPath };
+  }
+
+  /**
+   * The exec credential API version clients of this cluster can parse.
+   *
+   * The detected version is `"unknown"` until the first connection has
+   * finished, and the file is written during that connection. An unknown
+   * version therefore gets `v1beta1`, which is what clients old enough to lack
+   * `v1` understand and what current clients still accept; once the version is
+   * known and modern, the next {@link ensurePaths} rewrites the file with `v1`.
+   */
+  protected get execCredentialApiVersion(): ExecCredentialApiVersion {
+    try {
+      const version = verkit.parse(this.cluster.version.get());
+
+      return version.major === 1 && version.minor < 22
+        ? legacyExecCredentialApiVersion
+        : modernExecCredentialApiVersion;
+    } catch {
+      return legacyExecCredentialApiVersion;
+    }
   }
 
   /**
@@ -109,6 +153,7 @@ export class KubeconfigManager {
     const { cacheDirectoryPath } = this;
 
     this.tempFilePath = null;
+    this.tempFileExecCredentialApiVersion = null;
     this.dependencies.logger.info(
       `[KUBECONFIG-MANAGER]: Deleting temporary kubeconfig: ${kubeconfigPath} and its cache: ${cacheDirectoryPath}`,
     );
@@ -133,7 +178,7 @@ export class KubeconfigManager {
     }
   }
 
-  protected async ensureFile() {
+  protected async ensureFile(execCredentialApiVersion: ExecCredentialApiVersion) {
     try {
       await this.dependencies.freelensK8sProxyManager.ensureRunning();
 
@@ -141,9 +186,11 @@ export class KubeconfigManager {
       // created private so other users cannot reach the files in it.
       await this.dependencies.ensureDirectory(this.directoryForProxyKubeconfig, { mode: 0o700 });
 
-      const kubeconfigPath = await this.createProxyKubeconfig();
+      const kubeconfigPath = await this.createProxyKubeconfig(execCredentialApiVersion);
 
       await this.dependencies.ensureDirectory(this.cacheDirectoryPath);
+
+      this.tempFileExecCredentialApiVersion = execCredentialApiVersion;
 
       return (this.tempFilePath = kubeconfigPath);
     } catch (error) {
@@ -155,7 +202,7 @@ export class KubeconfigManager {
    * Creates new "temporary" kubeconfig that points to the freelens-proxy.
    * This way any user of the config does not need to know anything about the auth etc. details.
    */
-  protected async createProxyKubeconfig(): Promise<string> {
+  protected async createProxyKubeconfig(execCredentialApiVersion: ExecCredentialApiVersion): Promise<string> {
     const {
       id,
       preferences: { defaultNamespace },
@@ -163,6 +210,30 @@ export class KubeconfigManager {
     const contextName = this.cluster.contextName.get();
     const tempFile = this.dependencies.joinPaths(this.directoryForProxyKubeconfig, `kubeconfig-${id}`);
     const kubeConfig = await this.dependencies.loadKubeconfig();
+
+    /**
+     * kubectl before 1.22 does not set `KUBERNETES_EXEC_INFO` itself, so
+     * `freelens-k8s-proxy credential` would answer with its default `v1` and
+     * the old client would reject the answer. A kubeconfig `env` entry
+     * supplies the variable; a client that does set it appends its own value
+     * after this one, and the last value wins.
+     */
+    const execInfoEnvironment =
+      execCredentialApiVersion === legacyExecCredentialApiVersion
+        ? {
+            env: [
+              {
+                name: "KUBERNETES_EXEC_INFO",
+                value: JSON.stringify({
+                  apiVersion: execCredentialApiVersion,
+                  kind: "ExecCredential",
+                  spec: {},
+                }),
+              },
+            ],
+          }
+        : {};
+
     const proxyConfig: PartialDeep<KubeConfigData> = {
       currentContext: contextName,
       clusters: [
@@ -181,9 +252,10 @@ export class KubeconfigManager {
         {
           name: "proxy",
           exec: {
-            apiVersion: "client.authentication.k8s.io/v1",
+            apiVersion: execCredentialApiVersion,
             command: this.dependencies.freelensK8sProxyCredentialCommand,
             args: ["credential"],
+            ...execInfoEnvironment,
             interactiveMode: "Never",
           },
         },

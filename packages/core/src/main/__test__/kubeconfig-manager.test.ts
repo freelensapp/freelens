@@ -6,6 +6,7 @@
 
 import asyncFn from "@async-fn/vitest";
 import { loggerInjectionToken } from "@freelensapp/logger";
+import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import { Cluster } from "../../common/cluster/cluster";
@@ -107,6 +108,7 @@ describe("kubeconfig manager tests", () => {
       id: "foo",
       contextName: "kind-kind",
       kubeConfigPath: "/kind-config.yml",
+      metadata: { version: "v1.30.0" },
     });
 
     kubeConfManager = di.inject(kubeconfigManagerInjectable, clusterFake);
@@ -393,6 +395,78 @@ describe("kubeconfig manager tests", () => {
           });
         });
       });
+    });
+  });
+
+  describe("exec credential API version", () => {
+    const kubeconfig = JSON.stringify({
+      apiVersion: "v1",
+      clusters: [{ name: "kind-kind", cluster: { server: clusterServerUrl } }],
+      contexts: [{ context: { cluster: "kind-kind", user: "kind-kind" }, name: "kind-kind" }],
+      users: [{ name: "kind-kind" }],
+      kind: "Config",
+      preferences: {},
+    });
+
+    let cluster: Cluster;
+
+    const managerWithVersion = (version?: string) => {
+      cluster = new Cluster({
+        id: "exec-version",
+        contextName: "kind-kind",
+        kubeConfigPath: "/kind-config.yml",
+        metadata: version ? { version } : undefined,
+      });
+
+      return di.inject(kubeconfigManagerInjectable, cluster);
+    };
+
+    const writtenKubeconfig = (index = 0) => String(writeFileMock.mock.calls[index]?.[1]);
+
+    /** Lets one preparation finish, in the order it awaits the mocks. */
+    const prepare = async (manager: KubeconfigManager) => {
+      const paths = manager.ensurePaths();
+
+      await ensureServerMock.resolve();
+      await readFileMock.resolve(kubeconfig);
+      await writeFileMock.resolve();
+
+      return paths;
+    };
+
+    it("uses v1 for a cluster whose Kubernetes version supports it", async () => {
+      await prepare(managerWithVersion("v1.30.0"));
+
+      expect(writtenKubeconfig()).toContain("apiVersion: client.authentication.k8s.io/v1\n");
+      expect(writtenKubeconfig()).not.toContain("KUBERNETES_EXEC_INFO");
+    });
+
+    it("uses v1beta1 for a cluster older than Kubernetes 1.22", async () => {
+      await prepare(managerWithVersion("v1.16.14"));
+
+      expect(writtenKubeconfig()).toContain("apiVersion: client.authentication.k8s.io/v1beta1\n");
+      expect(writtenKubeconfig()).toContain("name: KUBERNETES_EXEC_INFO");
+    });
+
+    it("uses v1beta1 while the cluster version is still unknown", async () => {
+      await prepare(managerWithVersion());
+
+      expect(writtenKubeconfig()).toContain("apiVersion: client.authentication.k8s.io/v1beta1\n");
+    });
+
+    it("rewrites the file with v1 once a modern version is detected", async () => {
+      const manager = managerWithVersion();
+
+      await prepare(manager);
+
+      runInAction(() => {
+        cluster.metadata.version = "v1.30.0";
+      });
+      await prepare(manager);
+
+      expect(writeFileMock).toHaveBeenCalledTimes(2);
+      expect(writtenKubeconfig(1)).toContain("apiVersion: client.authentication.k8s.io/v1\n");
+      expect(writtenKubeconfig(1)).not.toContain("KUBERNETES_EXEC_INFO");
     });
   });
 });
