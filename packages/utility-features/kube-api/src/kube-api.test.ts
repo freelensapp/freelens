@@ -1285,7 +1285,28 @@ describe("KubeApi", () => {
         ]);
       });
 
-      describe("when the request resolves with empty data", () => {
+      describe("when the request resolves with an empty PodList", () => {
+        beforeEach(async () => {
+          await fetchMock.resolveSpecific(
+            ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
+            createMockResponseFromString(
+              "http://127.0.0.1:9999/api-kube/api/v1/pods",
+              JSON.stringify({
+                kind: "PodList",
+                apiVersion: "v1",
+                metadata: {},
+                items: [],
+              }),
+            ),
+          );
+        });
+
+        it("the call should resolve to an empty list", async () => {
+          expect(await listRequest).toEqual([]);
+        });
+      });
+
+      describe("when the request resolves with a bare empty items list", () => {
         beforeEach(async () => {
           await fetchMock.resolveSpecific(
             ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
