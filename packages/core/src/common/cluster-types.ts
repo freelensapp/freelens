@@ -125,10 +125,12 @@ export interface ClusterPrometheusPreferences {
     prefix: string;
     /** When true, add "https:" prefix to service proxy path */
     https?: boolean;
-    /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift) */
+    /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift or Azure Managed Prometheus) */
     directUrl?: string;
     /** Bearer token for authenticating to Prometheus (e.g. OpenShift service account token) */
     bearerToken?: string;
+    /** Optional cluster label filter when a backend holds metrics of multiple clusters (e.g. Azure Managed Prometheus) */
+    clusterName?: string;
   };
   prometheusProvider?: {
     type: string;
