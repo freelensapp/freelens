@@ -51,7 +51,7 @@ const binariesKubernetesClusterEntitySettingsInjectable = getInjectable({
     title: "Kubernetes",
     group: "Settings",
     id: "kubernetes",
-    orderNumber: 25,
+    orderNumber: 15,
     components: {
       View: BinariesKubernetesClusterSettings,
     },
