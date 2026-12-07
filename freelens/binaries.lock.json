@@ -58,37 +58,37 @@
     }
   },
   "helm": {
-    "version": "4.3.2",
+    "version": "4.3.3",
     "artifacts": {
       "darwin/x64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-darwin-amd64.tar.gz",
-        "sha256": "9e0068e9ae18c441d27388190ee7f53ae65eba44bfe910b40bdac44c4b51fa71",
-        "binarySha256": "2c64b9b95ed010cf217c9e9f145941afbbafa74e1090fea10f9da35a76def5a0"
+        "url": "https://get.helm.sh/helm-v4.3.3-darwin-amd64.tar.gz",
+        "sha256": "5507653dc84c6df03802241446486777b421737ea15cf16f5bc59db8b31244fe",
+        "binarySha256": "1528dd1377a5302f20d7c300dce1124887ef0a4986e53f263191211c25f0cbe4"
       },
       "darwin/arm64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-darwin-arm64.tar.gz",
-        "sha256": "6f3421de3a8cc2ac578c8cfb33b8edde290dde2871bc1bab12e24f2e5caeaa90",
-        "binarySha256": "090e6b29ce89a1eb5cbb60925d66b9c8fa43dd2f7c14bcf64f6bdc9331295e5a"
+        "url": "https://get.helm.sh/helm-v4.3.3-darwin-arm64.tar.gz",
+        "sha256": "f9159afca8952e25e7fd4f9b74b07cb402b11a6c38c5366f930cfd2ef27f5462",
+        "binarySha256": "d8bc86d729fd64376d03108d6af581beae2b77d579fa5d849b3043ac5f149405"
       },
       "linux/x64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz",
-        "sha256": "d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983",
-        "binarySha256": "876242ea89b1fc07692e179d9abdc47028979fb64b20d85448e85193c8b04931"
+        "url": "https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz",
+        "sha256": "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656",
+        "binarySha256": "aa3a2a5e06dce2711845f61255956373a7360ab3ce4f961e164d15d4e5485d5a"
       },
       "linux/arm64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-linux-arm64.tar.gz",
-        "sha256": "df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0",
-        "binarySha256": "0a070741409d3ec702ae2732f15d2e148984fd48b9b5287b5143781f414e231f"
+        "url": "https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz",
+        "sha256": "4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637",
+        "binarySha256": "a75b5d2deddfc9219d80b2e56c224216843d8137ba4e005862072d2c51ba12bb"
       },
       "windows/x64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-windows-amd64.tar.gz",
-        "sha256": "03af0db72f7ba1108065365a21e2a9e581a6fdf9fd8191156373e17aab75e4dc",
-        "binarySha256": "f21b63927c36ca5fd402da51289c23b4b041b5197c806abd98b1ccfe39b76ab9"
+        "url": "https://get.helm.sh/helm-v4.3.3-windows-amd64.tar.gz",
+        "sha256": "b2cba65f8ec3de4f35ce499a1ea09774568cf8bca1b61569ef52bc67c5b8f011",
+        "binarySha256": "940579ceb8363bcd3baac5514f30a708ee3abe3fb0d3d7ce66894d50dac58043"
       },
       "windows/arm64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-windows-arm64.tar.gz",
-        "sha256": "d409f931b42c47b68c29a7bdad79cb264cf8889eaff0033d6a168ad070005096",
-        "binarySha256": "604ff914da0f384c10afe203eb081c754a3e4e68b69b9df4f7fc99f682475180"
+        "url": "https://get.helm.sh/helm-v4.3.3-windows-arm64.tar.gz",
+        "sha256": "3b01de277bf3bfe2452f28ba6b95609cb5cd7f1cec4e551f33e24ff7b564c5f9",
+        "binarySha256": "3a4e2745fffb1dc1f43ce9c0904db42942a81745e6b772e7f4186b0665643b8d"
       }
     }
   }
