@@ -397,8 +397,8 @@ catalogs:
       specifier: 18.3.2
       version: 18.3.2
     js-yaml:
-      specifier: 5.5.0
-      version: 5.5.0
+      specifier: 5.5.1
+      version: 5.5.1
     jsdom:
       specifier: 31.0.1
       version: 31.0.1
@@ -706,7 +706,7 @@ importers:
         version: 18.3.2
       js-yaml:
         specifier: 'catalog:'
-        version: 5.5.0
+        version: 5.5.1
       mobx:
         specifier: 'catalog:'
         version: 7.1.7
@@ -1145,7 +1145,7 @@ importers:
         version: 18.3.2
       js-yaml:
         specifier: 'catalog:'
-        version: 5.5.0
+        version: 5.5.1
       marked:
         specifier: 'catalog:'
         version: 18.2.1
@@ -5738,8 +5738,8 @@ packages:
     resolution: {integrity: sha512-1td788aAnnZ5qs7V2QIRl1owjtYpbKt749Y3xauqQgwIIGF/xXWz1wMTEBx5O3LK3lXLVuqXPdPxj2BoFHaW9Q==}
     hasBin: true
 
-  js-yaml@5.5.0:
-    resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
+  js-yaml@5.5.1:
+    resolution: {integrity: sha512-yGfcrUmqLe9gF2XWYmoS05HHltnn8w+OW/F7EYBUXXTnqTRjOcliEcSQ/K4joI5ioKhwkAemxHAnxMNuwT5JLg==}
     hasBin: true
 
   jsbn@1.1.0:
@@ -8192,7 +8192,7 @@ snapshots:
       form-data: 4.0.6
       hpagent: 1.2.0
       isomorphic-ws: 5.0.0(ws@8.23.0)
-      js-yaml: 5.5.0
+      js-yaml: 5.5.1
       jsonpath-plus: 10.3.0
       openid-client: 6.8.4
       rfc4648: 1.5.4
@@ -10336,7 +10336,7 @@ snapshots:
     dependencies:
       argparse: 2.0.1
 
-  js-yaml@5.5.0:
+  js-yaml@5.5.1:
     dependencies:
       argparse: 3.0.3
 
