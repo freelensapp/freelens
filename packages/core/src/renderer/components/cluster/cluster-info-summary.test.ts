@@ -8,26 +8,30 @@ import { describe, expect, it } from "vitest";
 import {
   countDistinct,
   describeKubeletSkew,
+  describeRoles,
   getKubeletSkew,
   hasKubeletSkew,
   parseMinorVersion,
   summarizeNodes,
 } from "./cluster-info-summary";
 
-import type { NodeSystemInfo } from "@freelensapp/kube-object";
+import type { NodeSystemInfo, NodeTaint } from "@freelensapp/kube-object";
 
 interface TestNode {
   name: string;
   labels?: Record<string, string>;
+  taints?: Omit<NodeTaint, "timeAdded">[];
+  unschedulable?: boolean;
   ready?: "True" | "False" | "Unknown";
   nodeInfo?: Partial<NodeSystemInfo>;
 }
 
-const createTestNode = ({ name, labels, ready, nodeInfo }: TestNode) =>
+const createTestNode = ({ name, labels, taints, unschedulable, ready, nodeInfo }: TestNode) =>
   new Node({
     apiVersion: "v1",
     kind: "Node",
     metadata: { name, uid: `${name}-uid`, resourceVersion: "1", selfLink: `/api/v1/nodes/${name}`, labels },
+    spec: { taints: taints as NodeTaint[] | undefined, unschedulable },
     status: {
       conditions: ready ? [{ type: "Ready", status: ready }] : undefined,
       nodeInfo: nodeInfo as NodeSystemInfo | undefined,
@@ -78,14 +82,14 @@ describe("getKubeletSkew", () => {
   it("does not report kubelets that differ in their patch version only", () => {
     const skew = getKubeletSkew(["v1.31.2", "v1.31.4"], "v1.31.4");
 
-    expect(skew).toEqual({ minorVersionsDiffer: false, newerThanApiServer: [], olderThanSupported: [] });
+    expect(skew).toEqual({ newerThanApiServer: [], olderThanSupported: [] });
     expect(hasKubeletSkew(skew)).toBe(false);
   });
 
-  it("reports kubelets of different minor versions", () => {
-    const skew = getKubeletSkew(["v1.31.2", "v1.30.6"], "v1.31.2");
+  it("does not report kubelets of different minor versions within the skew policy", () => {
+    const skew = getKubeletSkew(["v1.31.2", "v1.30.6", "v1.28.9"], "v1.31.2");
 
-    expect(skew).toEqual({ minorVersionsDiffer: true, newerThanApiServer: [], olderThanSupported: [] });
+    expect(hasKubeletSkew(skew)).toBe(false);
   });
 
   it("reports a kubelet of a later minor than the API server", () => {
@@ -103,22 +107,17 @@ describe("getKubeletSkew", () => {
   it("judges no kubelet against an unknown API server version", () => {
     const skew = getKubeletSkew(["v1.40.0"], "unknown");
 
-    expect(skew).toEqual({ minorVersionsDiffer: false, newerThanApiServer: [], olderThanSupported: [] });
+    expect(skew).toEqual({ newerThanApiServer: [], olderThanSupported: [] });
   });
 
   it("skips a kubelet version it cannot read", () => {
-    expect(getKubeletSkew(["something"], "v1.31.2")).toEqual({
-      minorVersionsDiffer: false,
-      newerThanApiServer: [],
-      olderThanSupported: [],
-    });
+    expect(getKubeletSkew(["something"], "v1.31.2")).toEqual({ newerThanApiServer: [], olderThanSupported: [] });
   });
 
   it("describes each finding in a sentence", () => {
     const skew = getKubeletSkew(["v1.32.0", "v1.31.2", "v1.26.1"], "v1.31.2");
 
     expect(describeKubeletSkew(skew, "v1.31.2")).toEqual([
-      "The nodes run kubelets of different minor versions.",
       "Kubelet v1.32.0 is newer than the API server (v1.31.2), which is not supported.",
       "Kubelet v1.26.1 is more than 3 minor versions older than the API server (v1.31.2), which is not supported.",
     ]);
@@ -141,12 +140,13 @@ describe("summarizeNodes", () => {
       total: 0,
       ready: 0,
       controlPlane: 0,
+      schedulableControlPlane: 0,
       workers: 0,
       kubeletVersions: [],
       osImages: [],
       platforms: [],
       containerRuntimes: [],
-      skew: { minorVersionsDiffer: false, newerThanApiServer: [], olderThanSupported: [] },
+      skew: { newerThanApiServer: [], olderThanSupported: [] },
     });
   });
 
@@ -180,6 +180,54 @@ describe("summarizeNodes", () => {
     expect(summary.workers).toBe(2);
   });
 
+  it("counts the control plane nodes that take workloads", () => {
+    const controlPlane = { "node-role.kubernetes.io/control-plane": "" };
+    const summary = summarizeNodes(
+      [
+        createTestNode({ name: "schedulable", labels: controlPlane }),
+        createTestNode({
+          name: "tainted",
+          labels: controlPlane,
+          taints: [{ key: "node-role.kubernetes.io/control-plane", effect: "NoSchedule" }],
+        }),
+        createTestNode({
+          name: "legacy-taint",
+          labels: { "node-role.kubernetes.io/master": "" },
+          taints: [{ key: "node-role.kubernetes.io/master", effect: "NoSchedule" }],
+        }),
+        createTestNode({ name: "cordoned", labels: controlPlane, unschedulable: true }),
+        createTestNode({
+          name: "other-taint",
+          labels: controlPlane,
+          taints: [{ key: "dedicated", value: "gpu", effect: "NoSchedule" }],
+        }),
+      ],
+      "v1.31.2",
+    );
+
+    expect(summary.controlPlane).toBe(5);
+    expect(summary.schedulableControlPlane).toBe(2);
+  });
+});
+
+describe("describeRoles", () => {
+  const roles = (controlPlane: number, schedulableControlPlane: number, workers: number) =>
+    describeRoles({ ...summarizeNodes([], "v1.31.2"), controlPlane, schedulableControlPlane, workers });
+
+  it.each([
+    [1, 1, 0, "1 control plane (schedulable)"],
+    [3, 0, 5, "3 control plane, 5 workers"],
+    [3, 3, 1, "3 control plane (schedulable), 1 worker"],
+    [3, 1, 2, "3 control plane (1 schedulable), 2 workers"],
+    [0, 0, 2, "2 workers"],
+  ])("describes %i control plane (%i schedulable) and %i workers", (controlPlane, schedulable, workers, expected) => {
+    expect(roles(controlPlane, schedulable, workers)).toBe(expected);
+  });
+
+  it("describes no roles without nodes", () => {
+    expect(roles(0, 0, 0)).toBeUndefined();
+  });
+
   it("lists the distinct kubelet versions, systems, platforms and runtimes", () => {
     const summary = summarizeNodes(
       [
@@ -206,7 +254,7 @@ describe("summarizeNodes", () => {
       { value: "linux/arm64", count: 1 },
     ]);
     expect(summary.containerRuntimes).toEqual([{ value: "containerd://1.7.22", count: 3 }]);
-    expect(summary.skew.minorVersionsDiffer).toBe(true);
+    expect(hasKubeletSkew(summary.skew)).toBe(false);
   });
 
   it("leaves out what a node does not report", () => {

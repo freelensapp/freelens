@@ -12,7 +12,7 @@ import requestClusterApiUrlInjectable from "../../../features/cluster/connection
 import hostedClusterInjectable from "../../cluster-frame-context/hosted-cluster.injectable";
 import nodeStoreInjectable from "../nodes/store.injectable";
 import styles from "./cluster-info-strip.module.scss";
-import { describeKubeletSkew, hasKubeletSkew, summarizeNodes } from "./cluster-info-summary";
+import { describeKubeletSkew, describeRoles, hasKubeletSkew, summarizeNodes } from "./cluster-info-summary";
 
 import type { Cluster } from "../../../common/cluster/cluster";
 import type { RequestClusterApiUrl } from "../../../features/cluster/connections/renderer/request-api-url.injectable";
@@ -127,11 +127,7 @@ const NonInjectedClusterInfoStrip = observer(({ hostedCluster, nodeStore, reques
       </dl>
       <dl className={styles.facts}>
         <Fact label="Nodes ready" value={`${nodes.ready} / ${nodes.total}`} testId="cluster-info-nodes-ready" />
-        <Fact
-          label="Roles"
-          value={`${nodes.controlPlane} control plane, ${nodes.workers} ${nodes.workers === 1 ? "worker" : "workers"}`}
-          testId="cluster-info-roles"
-        />
+        <Fact label="Roles" value={describeRoles(nodes) ?? unknown} testId="cluster-info-roles" />
         <Fact
           label="Kubelet"
           value={formatDistinct(nodes.kubeletVersions)}

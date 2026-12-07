@@ -24,7 +24,7 @@ import podStoreInjectable from "../workloads-pods/store.injectable";
 import { ClusterInfoStrip } from "./cluster-info-strip";
 import { ClusterOverview } from "./cluster-overview";
 
-import type { NodeSystemInfo } from "@freelensapp/kube-object";
+import type { NodeSystemInfo, NodeTaint } from "@freelensapp/kube-object";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { IObservableArray } from "mobx";
@@ -52,11 +52,13 @@ const node = (
   kubeletVersion: string,
   labels: Record<string, string> = {},
   ready: "True" | "False" = "True",
+  taints: Omit<NodeTaint, "timeAdded">[] = [],
 ) =>
   new Node({
     apiVersion: "v1",
     kind: "Node",
     metadata: { name, uid: `${name}-uid`, resourceVersion: "1", selfLink: `/api/v1/nodes/${name}`, labels },
+    spec: { taints: taints as NodeTaint[] },
     status: {
       conditions: [{ type: "Ready", status: ready }],
       nodeInfo: {
@@ -81,7 +83,9 @@ describe("ClusterInfoStrip", () => {
     di = getDiForUnitTesting();
     render = renderFor(di);
     nodes = observable.array([
-      node("control-plane", "v1.31.2", { "node-role.kubernetes.io/control-plane": "" }),
+      node("control-plane", "v1.31.2", { "node-role.kubernetes.io/control-plane": "" }, "True", [
+        { key: "node-role.kubernetes.io/control-plane", effect: "NoSchedule" },
+      ]),
       node("worker-1", "v1.31.2"),
       node("worker-2", "v1.31.2", {}, "False"),
     ]);
@@ -158,6 +162,35 @@ describe("ClusterInfoStrip", () => {
       expect(screen.queryByTestId("cluster-info-kubelet-warning")).not.toBeInTheDocument();
     });
 
+    describe("when a node joins with an older kubelet the skew policy allows", () => {
+      beforeEach(() => {
+        act(() => {
+          nodes.push(node("worker-3", "v1.30.6"));
+        });
+      });
+
+      it("lists each version with its number of nodes", () => {
+        expect(fact("kubelet")).toHaveTextContent(/v1\.31\.2 \(3\), v1\.30\.6 \(1\)$/);
+      });
+
+      it("does not warn", () => {
+        expect(screen.queryByTestId("cluster-info-kubelet-warning")).not.toBeInTheDocument();
+      });
+    });
+
+    describe("when the only node is a control plane that takes workloads", () => {
+      beforeEach(() => {
+        act(() => {
+          nodes.replace([node("control-plane", "v1.31.2", { "node-role.kubernetes.io/control-plane": "" })]);
+        });
+      });
+
+      it("says so and leaves out the workers", () => {
+        expect(fact("roles")).toHaveTextContent("Roles1 control plane (schedulable)");
+        expect(fact("roles")).not.toHaveTextContent("worker");
+      });
+    });
+
     describe("when a node joins with a newer kubelet", () => {
       beforeEach(() => {
         act(() => {
@@ -172,7 +205,7 @@ describe("ClusterInfoStrip", () => {
       it("warns about the skew", () => {
         expect(screen.getByTestId("cluster-info-kubelet-warning")).toHaveAttribute(
           "aria-label",
-          "The nodes run kubelets of different minor versions. Kubelet v1.32.0 is newer than the API server (v1.31.2), which is not supported.",
+          "Kubelet v1.32.0 is newer than the API server (v1.31.2), which is not supported.",
         );
       });
     });

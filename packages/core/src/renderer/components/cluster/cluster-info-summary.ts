@@ -16,12 +16,11 @@ export interface ValueCount {
   count: number;
 }
 
+/**
+ * The kubelets that break the version skew policy. Kubelets of different versions within the policy
+ * are not a finding: the nodes of a cluster go through every upgrade one by one.
+ */
 export interface KubeletSkew {
-  /**
-   * The nodes run kubelets of different minor versions. Patch versions are left out: they differ
-   * routinely while nodes are upgraded one by one.
-   */
-  minorVersionsDiffer: boolean;
   /** Kubelet versions of a later minor than the API server. */
   newerThanApiServer: string[];
   /** Kubelet versions more than {@link supportedKubeletMinorLag} minors behind the API server. */
@@ -32,6 +31,8 @@ export interface NodeSummary {
   total: number;
   ready: number;
   controlPlane: number;
+  /** Control plane nodes that take workloads too, as the single node of kind, minikube or k3s. */
+  schedulableControlPlane: number;
   workers: number;
   kubeletVersions: ValueCount[];
   osImages: ValueCount[];
@@ -64,12 +65,6 @@ const minorsBehind = (version: MinorVersion, reference: MinorVersion) =>
     ? reference.minor - version.minor
     : (reference.major - version.major) * Number.POSITIVE_INFINITY;
 
-const minorVersionKey = (version: string) => {
-  const parsed = parseMinorVersion(version);
-
-  return parsed ? `${parsed.major}.${parsed.minor}` : version;
-};
-
 export function getKubeletSkew(kubeletVersions: string[], apiServerVersion: string): KubeletSkew {
   const apiServer = parseMinorVersion(apiServerVersion);
   const newerThanApiServer: string[] = [];
@@ -93,15 +88,11 @@ export function getKubeletSkew(kubeletVersions: string[], apiServerVersion: stri
     }
   }
 
-  return {
-    minorVersionsDiffer: new Set(kubeletVersions.map(minorVersionKey)).size > 1,
-    newerThanApiServer,
-    olderThanSupported,
-  };
+  return { newerThanApiServer, olderThanSupported };
 }
 
-export const hasKubeletSkew = ({ minorVersionsDiffer, newerThanApiServer, olderThanSupported }: KubeletSkew) =>
-  minorVersionsDiffer || newerThanApiServer.length > 0 || olderThanSupported.length > 0;
+export const hasKubeletSkew = ({ newerThanApiServer, olderThanSupported }: KubeletSkew) =>
+  newerThanApiServer.length > 0 || olderThanSupported.length > 0;
 
 /**
  * The distinct values, the most common first and equally common ones in natural order. Missing
@@ -128,6 +119,19 @@ export function countDistinct(values: (string | undefined)[]): ValueCount[] {
 const isReady = (node: Node) =>
   node.status?.conditions?.some(({ type, status }) => type === "Ready" && status === "True") ?? false;
 
+const controlPlaneTaintKeys = ["node-role.kubernetes.io/control-plane", "node-role.kubernetes.io/master"];
+
+/**
+ * A control plane node takes workloads unless it is cordoned or carries the taint of its role.
+ */
+const takesWorkloads = (node: Node) =>
+  !node.isUnschedulable() &&
+  !node
+    .getTaints()
+    .some(
+      ({ key, effect }) => controlPlaneTaintKeys.includes(key) && (effect === "NoSchedule" || effect === "NoExecute"),
+    );
+
 const platformOf = (node: Node) => {
   const { operatingSystem, architecture } = node.status?.nodeInfo ?? {};
 
@@ -135,13 +139,15 @@ const platformOf = (node: Node) => {
 };
 
 export function summarizeNodes(nodes: Node[], apiServerVersion: string): NodeSummary {
-  const controlPlane = nodes.filter((node) => node.isMasterNode()).length;
+  const controlPlaneNodes = nodes.filter((node) => node.isMasterNode());
+  const controlPlane = controlPlaneNodes.length;
   const kubeletVersions = countDistinct(nodes.map((node) => node.status?.nodeInfo?.kubeletVersion));
 
   return {
     total: nodes.length,
     ready: nodes.filter(isReady).length,
     controlPlane,
+    schedulableControlPlane: controlPlaneNodes.filter(takesWorkloads).length,
     workers: nodes.length - controlPlane,
     kubeletVersions,
     osImages: countDistinct(nodes.map((node) => node.status?.nodeInfo?.osImage)),
@@ -159,7 +165,6 @@ export function summarizeNodes(nodes: Node[], apiServerVersion: string): NodeSum
  */
 export function describeKubeletSkew(skew: KubeletSkew, apiServerVersion: string): string[] {
   return [
-    ...(skew.minorVersionsDiffer ? ["The nodes run kubelets of different minor versions."] : []),
     ...skew.newerThanApiServer.map(
       (version) => `Kubelet ${version} is newer than the API server (${apiServerVersion}), which is not supported.`,
     ),
@@ -168,4 +173,24 @@ export function describeKubeletSkew(skew: KubeletSkew, apiServerVersion: string)
         `Kubelet ${version} is more than ${supportedKubeletMinorLag} minor versions older than the API server (${apiServerVersion}), which is not supported.`,
     ),
   ];
+}
+
+/**
+ * The roles of the nodes, leaving out a role no node has: `1 control plane (schedulable)` for a
+ * single-node cluster, `3 control plane, 5 workers` for a larger one. `undefined` without nodes.
+ */
+export function describeRoles({ controlPlane, schedulableControlPlane, workers }: NodeSummary): string | undefined {
+  const schedulable =
+    schedulableControlPlane === 0
+      ? ""
+      : schedulableControlPlane === controlPlane
+        ? " (schedulable)"
+        : ` (${schedulableControlPlane} schedulable)`;
+
+  const roles = [
+    ...(controlPlane > 0 ? [`${controlPlane} control plane${schedulable}`] : []),
+    ...(workers > 0 ? [`${workers} ${workers === 1 ? "worker" : "workers"}`] : []),
+  ];
+
+  return roles.length > 0 ? roles.join(", ") : undefined;
 }
