@@ -11,6 +11,7 @@ import {
   debugContainerSpecError,
   parseDebugContainerQuery,
 } from "../../../features/debug-containers/common/debug-container";
+import { nodeDrainTargetError, parseNodeDrainQuery } from "../../../features/node-drain/common/node-drain";
 import { parsePodTerminalQuery, podTerminalTargetError } from "../../../features/pod-terminal/common/pod-terminal";
 import openShellSessionInjectable from "../../shell-session/create-shell-session.injectable";
 import { messageOfError, terminalStatusReporterFor } from "../../shell-session/send-terminal-status";
@@ -42,6 +43,8 @@ const shellApiRequestInjectable = getInjectable({
       const invalidPodTerminal = podTerminal && podTerminalTargetError(podTerminal);
       const debugContainer = isStandalone ? undefined : parseDebugContainerQuery(searchParams);
       const invalidDebugContainer = debugContainer && debugContainerSpecError(debugContainer);
+      const nodeDrain = isStandalone ? undefined : parseNodeDrainQuery(searchParams);
+      const invalidNodeDrain = nodeDrain && nodeDrainTargetError(nodeDrain);
       const cluster = isStandalone ? undefined : getClusterForRequest(req);
       const scope = isStandalone ? standaloneShellScope : cluster?.id;
       const shellKind = isStandalone
@@ -50,9 +53,11 @@ const shellApiRequestInjectable = getInjectable({
           ? `pod ${podTerminal.mode}`
           : debugContainer
             ? "debug container"
-            : nodeName
-              ? "node"
-              : "local";
+            : nodeDrain
+              ? "node drain"
+              : nodeName
+                ? "node"
+                : "local";
 
       if (invalidPodTerminal) {
         logger.warn(`[SHELL-SESSION]: refused a pod terminal: ${invalidPodTerminal}`);
@@ -62,9 +67,14 @@ const shellApiRequestInjectable = getInjectable({
         logger.warn(`[SHELL-SESSION]: refused a debug container: ${invalidDebugContainer}`);
       }
 
+      if (invalidNodeDrain) {
+        logger.warn(`[SHELL-SESSION]: refused a node drain: ${invalidNodeDrain}`);
+      }
+
       if (
         invalidPodTerminal ||
         invalidDebugContainer ||
+        invalidNodeDrain ||
         !tabId ||
         !scope ||
         !authenticateRequest(scope, tabId, shellToken)
@@ -83,6 +93,7 @@ const shellApiRequestInjectable = getInjectable({
             nodeName: isStandalone ? undefined : nodeName,
             podTerminal,
             ...(debugContainer ? { debugContainer } : {}),
+            ...(nodeDrain ? { nodeDrain } : {}),
           }).catch((error) => {
             logger.error(`[SHELL-SESSION]: failed to open a ${shellKind} shell`, error);
 

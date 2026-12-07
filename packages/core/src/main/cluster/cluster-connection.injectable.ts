@@ -18,6 +18,7 @@ import { formatKubeApiResource } from "../../common/rbac";
 import { replaceObservableObject } from "../../common/utils/replace-observable-object";
 import clusterVersionDetectorInjectable from "../cluster-detectors/cluster-version-detector.injectable";
 import detectClusterMetadataInjectable from "../cluster-detectors/detect-cluster-metadata.injectable";
+import { afterClusterActivationInjectionToken } from "./after-cluster-activation";
 import broadcastConnectionUpdateInjectable from "./broadcast-connection-update.injectable";
 import createAuthorizationApiInjectable from "./create-authorization-api.injectable";
 import createCanIInjectable from "./create-can-i.injectable";
@@ -38,6 +39,7 @@ import type { BroadcastMessage } from "../../common/ipc/broadcast-message.inject
 import type { KubeApiResource } from "../../common/rbac";
 import type { DetectClusterMetadata } from "../cluster-detectors/detect-cluster-metadata.injectable";
 import type { FallibleOnlyClusterMetadataDetector } from "../cluster-detectors/token";
+import type { AfterClusterActivation } from "./after-cluster-activation";
 import type { BroadcastConnectionUpdate } from "./broadcast-connection-update.injectable";
 import type { CreateAuthorizationApi } from "./create-authorization-api.injectable";
 import type { CreateCanI } from "./create-can-i.injectable";
@@ -70,6 +72,7 @@ interface Dependencies {
   loadProxyKubeconfig: LoadProxyKubeconfig;
   removeProxyKubeconfig: RemoveProxyKubeconfig;
   loadKubeconfig: LoadKubeconfig;
+  afterActivation: () => AfterClusterActivation[];
 }
 
 /**
@@ -367,6 +370,15 @@ class ClusterConnection {
         level: "info",
         message: "Connected, waiting for view to load ...",
       });
+
+      for (const work of this.dependencies.afterActivation()) {
+        work.run(this.cluster).catch((error) => {
+          this.dependencies.logger.warn(
+            `[CLUSTER]: ${work.id} failed after the activation: ${error}`,
+            this.cluster.getMeta(),
+          );
+        });
+      }
     }
 
     this.activated = true;
@@ -705,6 +717,7 @@ const clusterConnectionInjectable = getInjectable({
         detectClusterMetadata: di.inject(detectClusterMetadataInjectable),
         loadProxyKubeconfig: di.inject(loadProxyKubeconfigInjectable, cluster),
         loadKubeconfig: di.inject(loadKubeconfigInjectable, cluster),
+        afterActivation: () => di.injectMany(afterClusterActivationInjectionToken),
         removeProxyKubeconfig: di.inject(removeProxyKubeconfigInjectable, cluster),
         requestApiResources: di.inject(requestApiResourcesInjectable),
         createAuthorizationApi: di.inject(createAuthorizationApiInjectable),
