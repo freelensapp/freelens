@@ -74,7 +74,9 @@ const openLocalShellSessionInjectable = getInjectable({
       // Before the first await, so that a tab closed during any of them is seen.
       const signal = websocketClosedSignal(args.websocket);
       const closed = (stage: string) => closedDuring(signal, logger, `${args.cluster.id}:${args.tabId}`, stage);
-      const kubectl = createKubectl(args.cluster.version.get());
+      const kubectl = createKubectl(args.cluster.version.get(), {
+        clusterKubectlPath: args.cluster.preferences.kubectlPath,
+      });
       const kubeconfigManager = di.inject(kubeconfigManagerInjectable, args.cluster);
       // The websocket is already upgraded and writable here, long before the
       // PTY exists, which is exactly the stretch that used to be silent.
@@ -92,7 +94,9 @@ const openLocalShellSessionInjectable = getInjectable({
 
       status.info(`Checking kubectl v${kubectl.kubectlVersion} ...`);
 
-      const kubeTools = await resolveKubeTools.forCluster(kubectl, kubectlStatus).finally(() => kubectlStatus.done());
+      const kubeTools = await resolveKubeTools
+        .forCluster(args.cluster, kubectl, kubectlStatus)
+        .finally(() => kubectlStatus.done());
 
       if (closed(`checking kubectl v${kubectl.kubectlVersion}`)) {
         return;

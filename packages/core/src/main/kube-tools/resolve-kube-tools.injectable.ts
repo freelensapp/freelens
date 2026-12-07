@@ -10,6 +10,7 @@ import baseBundledBinariesDirectoryInjectable from "../../common/vars/base-bundl
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
 import bundledKubectlBinaryPathInjectable from "../kubectl/bundled-binary-path.injectable";
 
+import type { Cluster } from "../../common/cluster/cluster";
 import type { Kubectl, KubectlProgressOptions } from "../kubectl/kubectl";
 import type { KubeTools } from "./kube-tools";
 
@@ -21,13 +22,19 @@ export interface ResolveKubeTools {
    */
   withoutCluster(): KubeTools;
   /**
-   * The tools of a cluster terminal: the kubectl matched to the cluster's
-   * version (see {@link Kubectl.getPath}), which may be downloaded, and helm as
-   * without a cluster. The directory of the version-matched kubectl goes first
+   * The tools of a cluster terminal: the kubectl of `kubectl`, created for the
+   * cluster (see {@link Kubectl.getPath}), which may be downloaded, and the
+   * cluster's own helm when its preferences name one, else helm as without a
+   * cluster. The directory of the version-matched kubectl goes first
    * on `PATH` when that is the kubectl the cluster runs, and the bundled
    * binaries directory last.
    */
-  forCluster(kubectl: Kubectl, options?: KubectlProgressOptions): Promise<KubeTools>;
+  forCluster(cluster: Cluster, kubectl: Kubectl, options?: KubectlProgressOptions): Promise<KubeTools>;
+  /**
+   * The helm to run: the cluster's own when its preferences name one, else the
+   * "Path to helm binary" preference (`helmBinariesPath`), else the bundled helm.
+   */
+  helmPath(cluster?: Cluster): string;
 }
 
 const resolveKubeToolsInjectable = getInjectable({
@@ -43,24 +50,25 @@ const resolveKubeToolsInjectable = getInjectable({
     const baseBundledBinariesDirectory = di.inject(baseBundledBinariesDirectoryInjectable);
     const getDirnameOfPath = di.inject(getDirnameOfPathInjectable);
 
-    const getHelmPath = () => state.helmBinariesPath || bundledHelmBinaryPath;
+    const helmPath = (cluster?: Cluster) =>
+      cluster?.preferences.helmPath || state.helmBinariesPath || bundledHelmBinaryPath;
 
     return {
       withoutCluster: () => ({
         // The preference is greyed out while downloading is turned on, and
         // Freelens ignores it then, so the same goes here.
         kubectlPath: (!state.downloadKubectlBinaries && state.kubectlBinariesPath) || bundledKubectlBinaryPath,
-        helmPath: getHelmPath(),
+        helmPath: helmPath(),
         pathPrefix: [],
         pathSuffix: [baseBundledBinariesDirectory],
       }),
-      forCluster: async (kubectl, options) => {
+      forCluster: async (cluster, kubectl, options) => {
         const kubectlPath = await kubectl.getPath(options);
         const versionMatchedPath = kubectl.getVersionMatchedPath();
 
         return {
           kubectlPath,
-          helmPath: getHelmPath(),
+          helmPath: helmPath(cluster),
           pathPrefix:
             state.downloadKubectlBinaries && kubectlPath === versionMatchedPath
               ? [getDirnameOfPath(versionMatchedPath)]
@@ -68,6 +76,7 @@ const resolveKubeToolsInjectable = getInjectable({
           pathSuffix: [baseBundledBinariesDirectory],
         };
       },
+      helmPath,
     };
   },
 });

@@ -155,6 +155,10 @@ describe("Showing correct entity settings", () => {
       expect(rendered.queryByTestId("terminal-tab")).toBeInTheDocument();
     });
 
+    it("shows Kubernetes setting tab header", () => {
+      expect(rendered.queryByTestId("kubernetes-tab")).toBeInTheDocument();
+    });
+
     it("shows Namespaces setting tab header", () => {
       expect(rendered.queryByTestId("namespace-tab")).toBeInTheDocument();
     });
@@ -168,7 +172,8 @@ describe("Showing correct entity settings", () => {
     });
 
     it("shows the setting tabs in the correct order", () => {
-      expect(rendered.getByTestId("proxy-tab").nextSibling).toHaveAttribute("data-testid", "terminal-tab");
+      expect(rendered.getByTestId("proxy-tab").nextSibling).toHaveAttribute("data-testid", "kubernetes-tab");
+      expect(rendered.getByTestId("kubernetes-tab").nextSibling).toHaveAttribute("data-testid", "terminal-tab");
       expect(rendered.getByTestId("terminal-tab").nextSibling).toHaveAttribute("data-testid", "namespace-tab");
       expect(rendered.getByTestId("namespace-tab").nextSibling).toHaveAttribute("data-testid", "metrics-tab");
       expect(rendered.getByTestId("metrics-tab").nextSibling).toHaveAttribute("data-testid", "node-shell-tab");
@@ -204,6 +209,10 @@ describe("Showing correct entity settings", () => {
       expect(rendered.queryByTestId("terminal-tab")).toBeInTheDocument();
     });
 
+    it("shows Kubernetes setting tab header", () => {
+      expect(rendered.queryByTestId("kubernetes-tab")).toBeInTheDocument();
+    });
+
     it("shows Namespaces setting tab header", () => {
       expect(rendered.queryByTestId("namespace-tab")).toBeInTheDocument();
     });
@@ -218,7 +227,8 @@ describe("Showing correct entity settings", () => {
 
     it("shows the setting tabs in the correct order", () => {
       expect(rendered.getByTestId("general-tab").nextSibling).toHaveAttribute("data-testid", "proxy-tab");
-      expect(rendered.getByTestId("proxy-tab").nextSibling).toHaveAttribute("data-testid", "terminal-tab");
+      expect(rendered.getByTestId("proxy-tab").nextSibling).toHaveAttribute("data-testid", "kubernetes-tab");
+      expect(rendered.getByTestId("kubernetes-tab").nextSibling).toHaveAttribute("data-testid", "terminal-tab");
       expect(rendered.getByTestId("terminal-tab").nextSibling).toHaveAttribute("data-testid", "namespace-tab");
       expect(rendered.getByTestId("namespace-tab").nextSibling).toHaveAttribute("data-testid", "metrics-tab");
       expect(rendered.getByTestId("metrics-tab").nextSibling).toHaveAttribute("data-testid", "node-shell-tab");

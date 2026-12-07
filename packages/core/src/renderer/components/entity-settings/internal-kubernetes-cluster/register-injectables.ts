@@ -6,6 +6,7 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import binariesKubernetesClusterEntitySettingsInjectable from "./binaries-settings.injectable";
 import generalKubernetesClusterEntitySettingsInjectable from "./general-settings.injectable";
 import metricsKubernetesClusterEntitySettingsInjectable from "./metrics-settings.injectable";
 import namespaceKubernetesClusterEntitySettingsInjectable from "./namespace-settings.injectable";
@@ -16,6 +17,11 @@ import terminalKubernetesClusterEntitySettingsInjectable from "./terminal-settin
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(binariesKubernetesClusterEntitySettingsInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(generalKubernetesClusterEntitySettingsInjectable);
   } catch (e) {

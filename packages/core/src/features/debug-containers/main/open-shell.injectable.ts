@@ -87,7 +87,9 @@ const openDebugContainerShellInjectable = getInjectable({
       const closed = (stage: string) =>
         closedDuring(signal, dependencies.logger, `${args.cluster.id}:${args.tabId}`, stage);
       const status = terminalStatusReporterFor(args.websocket);
-      const kubectl = createKubectl(args.cluster.version.get());
+      const kubectl = createKubectl(args.cluster.version.get(), {
+        clusterKubectlPath: args.cluster.preferences.kubectlPath,
+      });
 
       status.info("Preparing debug container ...");
       const { kubeconfigPath: proxyKubeconfigPath, cacheDirectoryPath: proxyCacheDirectoryPath } = await di
@@ -97,7 +99,9 @@ const openDebugContainerShellInjectable = getInjectable({
       if (closed("starting the cluster proxy")) return;
 
       const downloadStatus = kubectlStatusOptionsFor(kubectl.kubectlVersion, status);
-      const kubeTools = await resolveKubeTools.forCluster(kubectl, downloadStatus).finally(() => downloadStatus.done());
+      const kubeTools = await resolveKubeTools
+        .forCluster(args.cluster, kubectl, downloadStatus)
+        .finally(() => downloadStatus.done());
 
       if (closed("preparing kubectl")) return;
 

@@ -23,9 +23,9 @@ import kubectlChecksumsInjectable from "./kubectl-checksums.injectable";
 import kubectlDownloadingNormalizedArchInjectable from "./normalized-arch.injectable";
 import kubectlVersionMapInjectable from "./version-map.injectable";
 
-import type { KubectlDependencies } from "./kubectl";
+import type { KubectlDependencies, KubectlOptions } from "./kubectl";
 
-export type CreateKubectl = (version: string) => Kubectl;
+export type CreateKubectl = (version: string, options?: KubectlOptions) => Kubectl;
 
 const createKubectlInjectable = getInjectable({
   id: "create-kubectl",
@@ -50,7 +50,7 @@ const createKubectlInjectable = getInjectable({
       unlink: di.inject(unlinkInjectable),
     };
 
-    return (version) => new Kubectl(dependencies, version);
+    return (version, options) => new Kubectl(dependencies, version, options);
   },
 });
 

@@ -73,7 +73,9 @@ const openNodeShellSessionInjectable = getInjectable({
       const signal = websocketClosedSignal(args.websocket);
       const closed = (stage: string) =>
         closedDuring(signal, dependencies.logger, `${args.cluster.id}:${args.tabId}`, stage);
-      const kubectl = createKubectl(args.cluster.version.get());
+      const kubectl = createKubectl(args.cluster.version.get(), {
+        clusterKubectlPath: args.cluster.preferences.kubectlPath,
+      });
       const kubeconfigManager = di.inject(kubeconfigManagerInjectable, args.cluster);
       const loadProxyKubeconfig = di.inject(loadProxyKubeconfigInjectable, args.cluster);
       const status = terminalStatusReporterFor(args.websocket);
@@ -90,7 +92,9 @@ const openNodeShellSessionInjectable = getInjectable({
 
       status.info(`Checking kubectl v${kubectl.kubectlVersion} ...`);
 
-      const kubeTools = await resolveKubeTools.forCluster(kubectl, kubectlStatus).finally(() => kubectlStatus.done());
+      const kubeTools = await resolveKubeTools
+        .forCluster(args.cluster, kubectl, kubectlStatus)
+        .finally(() => kubectlStatus.done());
 
       if (closed(`checking kubectl v${kubectl.kubectlVersion}`)) {
         return;

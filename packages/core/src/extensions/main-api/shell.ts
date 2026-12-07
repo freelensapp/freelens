@@ -53,11 +53,12 @@ const kubeTools = () => getDiForExtensionApi().inject(kubeToolsForExtensionsInje
  */
 export function getKubectlPath(): Promise<string>;
 /**
- * The kubectl Freelens runs in the terminal of a cluster: the user's "Path to
- * kubectl binary" preference when "Download kubectl binaries matching the
- * Kubernetes cluster version" is off, else the kubectl matched to the
- * cluster's version, downloaded when it is missing, else the bundled one. An
- * absolute path, to run kubectl by.
+ * The kubectl Freelens runs in the terminal of a cluster: the "Path to kubectl
+ * binary" of the cluster's settings when set, else the user's "Path to kubectl
+ * binary" preference when "Download kubectl binaries matching the Kubernetes
+ * cluster version" is off, else the kubectl matched to the cluster's version,
+ * downloaded when it is missing, else the bundled one. An absolute path, to
+ * run kubectl by.
  *
  * Rejects when there is no cluster with the id, when the cluster is not
  * connected, and when the bundled kubectl is not usable, so that Freelens has
@@ -90,8 +91,9 @@ export async function getKubectlPath(clusterId?: ClusterId, options?: KubectlDow
  */
 export function getHelmPath(): Promise<string>;
 /**
- * The helm Freelens runs in the terminal of a cluster. helm does not depend on
- * the cluster's version, so this is the same binary as without a cluster.
+ * The helm Freelens runs in the terminal of a cluster: the "Path to helm
+ * binary" of the cluster's settings when set, else the same binary as without
+ * a cluster. helm does not depend on the cluster's version.
  *
  * Rejects when there is no cluster with the id and when the cluster is not
  * connected.

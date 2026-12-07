@@ -7,6 +7,7 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import kubeconfigManagerInjectable from "../../kubeconfig-manager/kubeconfig-manager.injectable";
+import { clusterHelmTarget } from "../exec-helm/exec-helm.injectable";
 import rollbackHelmReleaseInjectable from "../rollback-helm-release.injectable";
 
 import type { Cluster } from "../../../common/cluster/cluster";
@@ -21,7 +22,7 @@ const rollbackClusterHelmReleaseInjectable = getInjectable({
 
     return async (cluster: Cluster, data: RollbackHelmReleaseData) => {
       const proxyKubeconfigManager = di.inject(kubeconfigManagerInjectable, cluster);
-      const proxyKubeconfig = await proxyKubeconfigManager.ensurePaths();
+      const proxyKubeconfig = clusterHelmTarget(cluster, await proxyKubeconfigManager.ensurePaths());
 
       logger.debug(`[CLUSTER]: rolling back helm release for clusterId=${cluster.id}`, data);
 

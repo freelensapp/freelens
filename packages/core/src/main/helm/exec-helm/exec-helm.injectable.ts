@@ -13,6 +13,7 @@ import type { ExecFileException } from "node:child_process";
 
 import type { AsyncResult } from "@freelensapp/utilities";
 
+import type { Cluster } from "../../../common/cluster/cluster";
 import type { ProxyKubeconfigPaths } from "../../kubeconfig-manager/kubeconfig-manager";
 
 export interface ExecHelmOptions {
@@ -26,7 +27,23 @@ export interface ExecHelmOptions {
    * the proxy token in its environment. Set by {@link proxyKubeconfigHelmOptions}.
    */
   throughProxy?: boolean;
+  /**
+   * The helm to run for this call, when it is the cluster's own. The "Path to
+   * helm binary" preference, else the bundled helm, otherwise.
+   */
+  helmPath?: string;
 }
+
+/** The proxy kubeconfig of a cluster, and the helm the cluster runs. */
+export interface ClusterHelmTarget extends ProxyKubeconfigPaths {
+  /** The cluster's own helm, from its preferences. */
+  readonly helmPath?: string;
+}
+
+export const clusterHelmTarget = (cluster: Cluster, kubeconfig: ProxyKubeconfigPaths): ClusterHelmTarget => ({
+  ...kubeconfig,
+  helmPath: cluster.preferences.helmPath || undefined,
+});
 
 export type ExecHelm = (
   args: string[],
@@ -38,9 +55,10 @@ export type ExecHelm = (
  * flag for the cache directory, so it only gets `KUBECACHEDIR`. The call goes
  * through the proxy, so it also carries the token.
  */
-export const proxyKubeconfigHelmOptions = ({ cacheDirectoryPath }: ProxyKubeconfigPaths): ExecHelmOptions => ({
+export const proxyKubeconfigHelmOptions = ({ cacheDirectoryPath, helmPath }: ClusterHelmTarget): ExecHelmOptions => ({
   env: { KUBECACHEDIR: cacheDirectoryPath },
   throughProxy: true,
+  ...(helmPath ? { helmPath } : {}),
 });
 
 const execHelmInjectable = getInjectable({
@@ -52,10 +70,10 @@ const execHelmInjectable = getInjectable({
     const helmBinaryPath = di.inject(helmBinaryPathInjectable);
     const withFreelensProxyCredentialEnv = di.inject(withFreelensProxyCredentialEnvInjectable);
 
-    return async (args, { env, throughProxy = false } = {}) => {
+    return async (args, { env, throughProxy = false, helmPath } = {}) => {
       const callEnv = { ...execHelmEnv.get(), ...env };
 
-      return execFile(helmBinaryPath, args, {
+      return execFile(helmPath || helmBinaryPath, args, {
         maxBuffer: 32 * 1024 * 1024 * 1024, // 32 MiB
         env: throughProxy ? withFreelensProxyCredentialEnv(callEnv) : callEnv,
       });

@@ -575,6 +575,23 @@ and coverage is not uniform below that floor's neighbours: v1.22.17 has no
 on rather than failing. `.github/workflows/kubectl-checksums-check.yaml`
 verifies added pins and asserts that no existing digest changed.
 
+A cluster older than the pins is served by a binary the user chooses instead:
+the "Path to kubectl binary" and "Path to helm binary" of the cluster's
+settings (`ClusterPreferences.kubectlPath` and `helmPath`) win over the global
+preferences and the version-matched kubectl, and nothing is downloaded for a
+cluster that names its own kubectl.
+
+Such a binary may be built on Kubernetes client libraries older than 1.22,
+which understand only `client.authentication.k8s.io/v1beta1` in the exec
+credential plugin of the proxy kubeconfig and reject the `v1` it normally
+names. `getExecCredentialApiVersion` reads the client version of every binary
+of the user's the cluster runs, its own or the global ones, and the proxy
+kubeconfig is written with `v1beta1` when one of them is older; current clients
+accept it too. Such an old client also does not set `KUBERNETES_EXEC_INFO`, so
+the file sets it in `exec.env`, or `freelens-k8s-proxy credential` would answer
+with `v1`. The bundled and downloaded binaries are never read: they are all new
+enough.
+
 ### Development Tools (mise)
 
 The development tools (`cosign`, `node`, `pnpm`, `yq`) are declared in
