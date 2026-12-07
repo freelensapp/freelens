@@ -4,17 +4,24 @@
  */
 
 import { Icon } from "@freelensapp/icon";
+import { JsonApiErrorParsed } from "@freelensapp/json-api";
 import { Node } from "@freelensapp/kube-object";
+import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import React from "react";
+import { getErrorMessage } from "../../../common/utils/get-error-message";
 import { App } from "../../../extensions/common-api";
 import openConfirmDialogInjectable, { type OpenConfirmDialog } from "../confirm-dialog/open.injectable";
 import createTerminalTabInjectable from "../dock/terminal/create-terminal-tab.injectable";
 import sendCommandInjectable, { type SendCommand } from "../dock/terminal/send-command.injectable";
 import hideDetailsInjectable, { type HideDetails } from "../kube-detail-params/hide-details.injectable";
 import { MenuItem } from "../menu";
+import nodeStoreInjectable from "../nodes/store.injectable";
+
+import type { ShowNotification } from "@freelensapp/notifications";
 
 import type { DockTabCreateSpecific } from "../dock/dock/store";
+import type { NodeStore } from "../nodes/store";
 
 export interface NodeMenuProps {
   object: any;
@@ -26,10 +33,21 @@ interface Dependencies {
   sendCommand: SendCommand;
   openConfirmDialog: OpenConfirmDialog;
   hideDetails: HideDetails;
+  nodeStore: NodeStore;
+  showErrorNotification: ShowNotification;
 }
 
 const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
-  const { object, toolbar, createTerminalTab, sendCommand, openConfirmDialog, hideDetails } = props;
+  const {
+    object,
+    toolbar,
+    createTerminalTab,
+    sendCommand,
+    openConfirmDialog,
+    hideDetails,
+    nodeStore,
+    showErrorNotification,
+  } = props;
 
   if (!object) return null;
   let node: Node;
@@ -58,12 +76,29 @@ const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
     hideDetails();
   };
 
+  // The control plane adds or removes the node.kubernetes.io/unschedulable
+  // taint itself, as it does after `kubectl cordon`.
+  const setUnschedulable = async (unschedulable: boolean) => {
+    try {
+      await nodeStore.patch(node, { spec: { unschedulable } }, "merge");
+    } catch (error) {
+      // The API has already notified the user of a refused request (403).
+      if (error instanceof JsonApiErrorParsed && error.isUsedForNotification) {
+        return;
+      }
+
+      showErrorNotification(
+        `Failed to ${unschedulable ? "cordon" : "uncordon"} node ${nodeName}: ${getErrorMessage(error)}`,
+      );
+    }
+  };
+
   const cordon = () => {
-    sendToTerminal(`${kubectlPath} cordon ${nodeName}`);
+    void setUnschedulable(true);
   };
 
   const unCordon = () => {
-    sendToTerminal(`${kubectlPath} uncordon ${nodeName}`);
+    void setUnschedulable(false);
   };
 
   const drain = () => {
@@ -113,5 +148,7 @@ export const NodeMenu = withInjectables<Dependencies, NodeMenuProps>(NonInjected
     sendCommand: di.inject(sendCommandInjectable),
     openConfirmDialog: di.inject(openConfirmDialogInjectable),
     hideDetails: di.inject(hideDetailsInjectable),
+    nodeStore: di.inject(nodeStoreInjectable),
+    showErrorNotification: di.inject(showErrorNotificationInjectable),
   }),
 });
