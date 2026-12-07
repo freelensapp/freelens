@@ -7,14 +7,14 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import execHelmInjectable, { proxyKubeconfigHelmOptions } from "./exec-helm/exec-helm.injectable";
 
-import type { ProxyKubeconfigPaths } from "../kubeconfig-manager/kubeconfig-manager";
+import type { ClusterHelmTarget } from "./exec-helm/exec-helm.injectable";
 
 export interface DeleteHelmReleaseData {
   name: string;
   namespace: string;
 }
 
-export type DeleteHelmRelease = (kubeconfig: ProxyKubeconfigPaths, data: DeleteHelmReleaseData) => Promise<string>;
+export type DeleteHelmRelease = (kubeconfig: ClusterHelmTarget, data: DeleteHelmReleaseData) => Promise<string>;
 
 const deleteHelmReleaseInjectable = getInjectable({
   id: "delete-helm-release",

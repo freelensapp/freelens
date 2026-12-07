@@ -37,7 +37,7 @@ const stopDebugContainerRouteInjectable = getRouteInjectable({
       path: `${apiPrefix}/debug-containers/stop`,
       payloadValidator: stopDebugContainerPayloadValidator,
     })(async ({ cluster, payload }) => {
-      const kubectl = createKubectl(cluster.version.get());
+      const kubectl = createKubectl(cluster.version.get(), { clusterKubectlPath: cluster.preferences.kubectlPath });
       const { kubeconfigPath, cacheDirectoryPath } = await di
         .inject(kubeconfigManagerInjectable, cluster)
         .ensurePaths();

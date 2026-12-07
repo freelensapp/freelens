@@ -92,8 +92,11 @@ const kubeToolsForExtensionsInjectable = getInjectable({
       return cluster;
     };
 
+    const kubectlForCluster = (cluster: Cluster) =>
+      createKubectl(cluster.version.get(), { clusterKubectlPath: cluster.preferences.kubectlPath });
+
     const toolsForCluster = (cluster: Cluster, options?: KubectlProgressOptions) =>
-      resolveKubeTools.forCluster(createKubectl(cluster.version.get()), options);
+      resolveKubeTools.forCluster(cluster, kubectlForCluster(cluster), options);
 
     const definedOnly = (env: EnvironmentVariables) =>
       Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined));
@@ -106,17 +109,12 @@ const kubeToolsForExtensionsInjectable = getInjectable({
 
         // The same kubectl as `resolveKubeTools.forCluster`, except that an
         // unusable bundle rejects rather than leaving a bare name to `PATH`.
-        return createKubectl(connectedCluster(clusterId).version.get()).getPath(options, {
+        return kubectlForCluster(connectedCluster(clusterId)).getPath(options, {
           whenBundleUnusable: "reject",
         });
       },
-      getHelmPath: async (clusterId) => {
-        if (clusterId !== undefined) {
-          connectedCluster(clusterId);
-        }
-
-        return resolveKubeTools.withoutCluster().helmPath;
-      },
+      getHelmPath: async (clusterId) =>
+        resolveKubeTools.helmPath(clusterId === undefined ? undefined : connectedCluster(clusterId)),
       getEnvironment: async (clusterId, options) => {
         if (clusterId === undefined) {
           return definedOnly(

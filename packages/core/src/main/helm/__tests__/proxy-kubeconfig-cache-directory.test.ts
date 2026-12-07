@@ -72,6 +72,12 @@ describe("helm with the proxy kubeconfig", () => {
       });
     });
 
+    it("runs the helm a call names instead of the preference's", async () => {
+      await di.inject(execHelmInjectable)(["ls"], { helmPath: "/opt/helm-3.6/helm" });
+
+      expect(execFileMock).toHaveBeenCalledWith("/opt/helm-3.6/helm", ["ls"], expect.anything());
+    });
+
     it("adds the proxy token for a call that goes through the proxy", async () => {
       const token = di.inject(freelensProxyTokenInjectable).value;
 
@@ -134,6 +140,19 @@ describe("helm with the proxy kubeconfig", () => {
       expectKubeCacheDir();
     });
 
+    it("passes the cluster's own helm on with the proxy kubeconfig", async () => {
+      await di.inject(deleteHelmReleaseInjectable)(
+        { ...kubeconfig, helmPath: "/opt/helm-3.6/helm" },
+        { name: "some-release", namespace: "some-namespace" },
+      );
+
+      expect(execHelmMock).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        env: { KUBECACHEDIR: kubeconfig.cacheDirectoryPath },
+        throughProxy: true,
+        helmPath: "/opt/helm-3.6/helm",
+      });
+    });
+
     it("installs a chart with KUBECACHEDIR", async () => {
       execHelmMock.mockResolvedValue({ callWasSuccessful: true, response: "NAME: some-release\n" });
 
@@ -173,6 +192,36 @@ describe("helm with the proxy kubeconfig", () => {
       });
 
       expectKubeCacheDir();
+    });
+
+    it("upgrades a release with the cluster's own helm", async () => {
+      const cluster = new Cluster({
+        id: "some-cluster-id",
+        contextName: "some-context",
+        kubeConfigPath: "/some-kubeconfig",
+      });
+
+      cluster.preferences.helmPath = "/opt/helm-3.6/helm";
+      di.override(
+        kubeconfigManagerInjectable,
+        () => ({ ensurePaths: async () => kubeconfig }) as Partial<KubeconfigManager> as KubeconfigManager,
+      );
+      di.unoverride(updateHelmReleaseInjectable);
+      di.override(getHelmReleaseInjectable, () => async () => ({
+        callWasSuccessful: true,
+        response: {} as never,
+      }));
+
+      await di.inject(updateHelmReleaseInjectable)(cluster, "some-release", "some-namespace", {
+        chart: "some-repo/some-chart",
+        values: "",
+        version: "1.0.0",
+      });
+
+      expect(execHelmMock).toHaveBeenCalledExactlyOnceWith(
+        expect.arrayContaining(["upgrade"]),
+        expect.objectContaining({ helmPath: "/opt/helm-3.6/helm" }),
+      );
     });
   });
 });

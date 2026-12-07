@@ -11,7 +11,7 @@ import removePathInjectable from "../../../common/fs/remove.injectable";
 import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import kubeconfigManagerInjectable from "../../kubeconfig-manager/kubeconfig-manager.injectable";
-import execHelmInjectable, { proxyKubeconfigHelmOptions } from "../exec-helm/exec-helm.injectable";
+import execHelmInjectable, { clusterHelmTarget, proxyKubeconfigHelmOptions } from "../exec-helm/exec-helm.injectable";
 import getHelmReleaseInjectable from "./get-helm-release.injectable";
 
 import type { Cluster } from "../../../common/cluster/cluster";
@@ -72,7 +72,7 @@ const updateHelmReleaseInjectable = getInjectable({
           args.push("--server-side=false");
         }
 
-        const result = await execHelm(args, proxyKubeconfigHelmOptions(proxyKubeconfig));
+        const result = await execHelm(args, proxyKubeconfigHelmOptions(clusterHelmTarget(cluster, proxyKubeconfig)));
 
         if (result.callWasSuccessful === false) {
           throw result.error; // keep the same interface

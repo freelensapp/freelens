@@ -149,6 +149,14 @@ interface Preparation {
   readonly result: Promise<boolean>;
 }
 
+export interface KubectlOptions {
+  /**
+   * The cluster's own kubectl, from its preferences. When set, it is the
+   * kubectl to run, and nothing is downloaded for the cluster.
+   */
+  readonly clusterKubectlPath?: string;
+}
+
 export interface KubectlDependencies {
   readonly directoryForKubectlBinaries: string;
   readonly normalizedDownloadPlatform: NormalizedPlatform;
@@ -179,6 +187,7 @@ export class Kubectl {
   protected readonly url: string;
   protected readonly path: string;
   protected readonly dirname: string;
+  protected readonly clusterKubectlPath: string | undefined;
 
   public static invalidBundle = false;
 
@@ -193,7 +202,10 @@ export class Kubectl {
   constructor(
     protected readonly dependencies: KubectlDependencies,
     clusterVersion: string,
+    { clusterKubectlPath }: KubectlOptions = {},
   ) {
+    this.clusterKubectlPath = clusterKubectlPath || undefined;
+
     let version: verkit.SemVer;
     const bundledVersion = verkit.parse(this.dependencies.bundledKubectlVersion);
 
@@ -264,9 +276,10 @@ export class Kubectl {
   }
 
   /**
-   * The kubectl to run for this cluster version: the user's own one when
-   * downloading is turned off, otherwise the version-matched one, downloaded
-   * when it is missing, and the bundled one when that fails.
+   * The kubectl to run for this cluster version: the cluster's own one when
+   * its preferences name one, the user's own one when downloading is turned
+   * off, otherwise the version-matched one, downloaded when it is missing, and
+   * the bundled one when that fails.
    *
    * @param whenBundleUnusable what to do when the bundled kubectl is not
    * usable, so that no kubectl is prepared: `"use-path"` returns the bare
@@ -278,6 +291,10 @@ export class Kubectl {
     opts?: KubectlProgressOptions,
     { whenBundleUnusable = "use-path" }: { whenBundleUnusable?: "use-path" | "reject" } = {},
   ): Promise<string> => {
+    if (this.clusterKubectlPath) {
+      return this.clusterKubectlPath;
+    }
+
     if (this.dependencies.state.downloadKubectlBinaries === false) {
       return this.getPathFromPreferences();
     }
@@ -433,7 +450,7 @@ export class Kubectl {
    * reason has been reported through `opts.onProblem`
    */
   public async ensureKubectl(opts?: KubectlProgressOptions): Promise<boolean> {
-    if (this.dependencies.state.downloadKubectlBinaries === false) {
+    if (this.clusterKubectlPath || this.dependencies.state.downloadKubectlBinaries === false) {
       return true;
     }
 
@@ -501,7 +518,7 @@ export class Kubectl {
         `No verified checksum is pinned for kubectl ${this.kubectlVersion} on ` +
           `${this.dependencies.normalizedDownloadPlatform}/${this.dependencies.normalizedDownloadArch}, ` +
           `so it will not be downloaded. The bundled kubectl ${this.dependencies.bundledKubectlVersion} is used ` +
-          `instead; set the "Path to kubectl binary" preference (kubectlBinariesPath) to use a different one.`,
+          `instead; set the "Path to kubectl binary" of the cluster's settings to use a different one.`,
       );
       opts.onProblem?.(
         `No verified checksum is pinned for kubectl v${this.kubectlVersion} on ` +

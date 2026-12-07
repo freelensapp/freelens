@@ -69,7 +69,11 @@ describe("opening a debug container terminal", () => {
       createKubectlInjectable,
       () => () => ({ kubectlVersion: "1.36.0", getPath: async () => tools.kubectlPath }) as unknown as Kubectl,
     );
-    di.override(resolveKubeToolsInjectable, () => ({ forCluster: resolveTools, withoutCluster: () => tools }));
+    di.override(resolveKubeToolsInjectable, () => ({
+      forCluster: resolveTools,
+      withoutCluster: () => tools,
+      helmPath: () => tools.helmPath,
+    }));
     di.override(createKubeApiInjectable, () => (() => ({ get: getPod })) as unknown as CreateKubeApi);
     di.override(execFileInjectable, () => execFile);
     di.override(writeFileInjectable, () => writeFile);

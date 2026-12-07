@@ -18,6 +18,7 @@ import joinPathsInjectable from "../../common/path/join-paths.injectable";
 import freelensK8sProxyManagerInjectable from "../cluster/freelens-k8s-proxy-manager.injectable";
 import freelensProxyClusterUrlInjectable from "../cluster/freelens-proxy-cluster-url.injectable";
 import freelensK8sProxyCredentialCommandInjectable from "../freelens-k8s-proxy/freelens-k8s-proxy-credential-command.injectable";
+import getExecCredentialApiVersionInjectable from "./get-exec-credential-api-version.injectable";
 import { KubeconfigManager } from "./kubeconfig-manager";
 
 import type { Cluster } from "../../common/cluster/cluster";
@@ -25,8 +26,10 @@ import type { Cluster } from "../../common/cluster/cluster";
 const kubeconfigManagerInjectable = getInjectable({
   id: "kubeconfig-manager",
 
-  instantiate: (di, cluster) =>
-    new KubeconfigManager(
+  instantiate: (di, cluster) => {
+    const getExecCredentialApiVersion = di.inject(getExecCredentialApiVersionInjectable);
+
+    return new KubeconfigManager(
       {
         directoryForUserData: di.inject(directoryForUserDataInjectable),
         logger: di.inject(loggerInjectionToken),
@@ -41,9 +44,11 @@ const kubeconfigManagerInjectable = getInjectable({
         freelensK8sProxyManager: di.inject(freelensK8sProxyManagerInjectable, cluster),
         freelensProxyClusterUrl: di.inject(freelensProxyClusterUrlInjectable, cluster),
         freelensK8sProxyCredentialCommand: di.inject(freelensK8sProxyCredentialCommandInjectable),
+        getExecCredentialApiVersion: () => getExecCredentialApiVersion(cluster),
       },
       cluster,
-    ),
+    );
+  },
   lifecycle: lifecycleEnum.keyedSingleton({
     getInstanceKey: (di, cluster: Cluster) => cluster.id,
   }),
