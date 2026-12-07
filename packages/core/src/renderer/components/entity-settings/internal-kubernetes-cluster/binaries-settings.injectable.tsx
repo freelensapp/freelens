@@ -48,9 +48,9 @@ const binariesKubernetesClusterEntitySettingsInjectable = getInjectable({
   instantiate: () => ({
     apiVersions: new Set(["entity.k8slens.dev/v1alpha1"]),
     kind: "KubernetesCluster",
-    title: "Kubectl and Helm",
+    title: "Kubernetes",
     group: "Settings",
-    id: "binaries",
+    id: "kubernetes",
     orderNumber: 25,
     components: {
       View: BinariesKubernetesClusterSettings,

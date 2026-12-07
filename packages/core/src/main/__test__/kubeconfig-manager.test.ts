@@ -479,5 +479,13 @@ describe("kubeconfig manager tests", () => {
 
       expect(writeFileMock).toHaveBeenCalledTimes(1);
     });
+
+    it("writes the file once for callers that ask while it is being written", async () => {
+      const first = manager.ensurePaths();
+      const second = prepare();
+
+      expect(await first).toEqual(await second);
+      expect(writeFileMock).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -77,6 +77,12 @@ export class KubeconfigManager {
    */
   protected tempFileExecCredentialApiVersion: ExecCredentialApiVersion | null = null;
 
+  /**
+   * The check, and the write it may need, that callers arriving while it runs
+   * share, so that the file is written once rather than once per caller.
+   */
+  protected pendingKubeconfigPath: Promise<string> | null = null;
+
   constructor(
     private readonly dependencies: KubeconfigManagerDependencies,
     private readonly cluster: Cluster,
@@ -95,16 +101,22 @@ export class KubeconfigManager {
    * @returns The paths to the temporary kubeconfig and to its cache directory
    */
   async ensurePaths(): Promise<ProxyKubeconfigPaths> {
+    this.pendingKubeconfigPath ??= this.ensureKubeconfigPath().finally(() => {
+      this.pendingKubeconfigPath = null;
+    });
+
+    return { kubeconfigPath: await this.pendingKubeconfigPath, cacheDirectoryPath: this.cacheDirectoryPath };
+  }
+
+  protected async ensureKubeconfigPath(): Promise<string> {
     // Awaited only where it is needed, after the checks that need no client.
     const execCredentialApiVersion = this.dependencies.getExecCredentialApiVersion();
-    const kubeconfigPath =
-      this.tempFilePath === null ||
+
+    return this.tempFilePath === null ||
       !(await this.dependencies.pathExists(this.tempFilePath)) ||
       this.tempFileExecCredentialApiVersion !== (await execCredentialApiVersion)
-        ? await this.ensureFile(execCredentialApiVersion)
-        : this.tempFilePath;
-
-    return { kubeconfigPath, cacheDirectoryPath: this.cacheDirectoryPath };
+      ? this.ensureFile(execCredentialApiVersion)
+      : this.tempFilePath;
   }
 
   /**
