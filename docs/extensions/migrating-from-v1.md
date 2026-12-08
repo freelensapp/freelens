@@ -1291,6 +1291,14 @@ A response that the cluster cuts off after its status does not resolve with
 part of its body: the request rejects with the `Error` of reading the body,
 whatever its `content-type`.
 
+A response body is read up to 256 MiB. A larger one, by its `content-length`
+or by the bytes received, is not read to the end: the transfer stops and the
+request rejects with a `JsonApiErrorParsed`, whatever its status and
+`content-type`. Its `toString()` gives the status and the limit. A request
+that may answer with more, such as a list of every object of a kind in a large
+cluster, should narrow it with a namespace, a label or field selector, or
+`limit` and `continue`.
+
 A request that gets no answer at all rejects with the `Error` of the
 underlying `fetch`. The usual `error instanceof Error ? error.message :
 String(error)` therefore shows `[object Object]` for a 403. A formatter that

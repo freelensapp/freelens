@@ -167,6 +167,66 @@ function invalidJsonExcerpt(text: string, status: number): string {
   return `: ${excerpt}${text.length > invalidJsonExcerptLength ? "…" : ""}`;
 }
 
+/**
+ * The largest response body `parseResponse` reads, in bytes.
+ *
+ * A safety net, not a tuning knob: no view can use a body this large. A body near the string
+ * limit of V8 either decodes to an empty string without an error, or crashes the renderer in a
+ * fatal check, so a body over this limit fails well before it gets there. Pagination bounds a
+ * list by its number of items and does not change this limit.
+ */
+const maxResponseBodyBytes = 256 * 1024 * 1024;
+const maxResponseBodySize = "256 MiB";
+
+type ReadBodyResult = { tooLarge: false; text: string } | { tooLarge: true };
+
+/**
+ * Reads a response body as UTF-8 text, as `Response#text()` does, unless it is larger than
+ * `maxResponseBodyBytes`. A `content-length` over the limit fails before anything is read, and a
+ * body without one fails once the bytes read exceed it. Either way the body is cancelled, which
+ * stops the transfer. A response without a body stream, such as a 204 or a test double, is
+ * read with `text()`.
+ */
+async function readBody(res: Response): Promise<ReadBodyResult> {
+  const contentLength = Number(res.headers.get("content-length"));
+
+  if (contentLength > maxResponseBodyBytes) {
+    res.body?.cancel().catch(() => {});
+
+    return { tooLarge: true };
+  }
+
+  if (!res.body) {
+    return { tooLarge: false, text: await res.text() };
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+
+  for (;;) {
+    const { done, value } = await reader.read();
+
+    if (done) {
+      break;
+    }
+
+    bytes += value.byteLength;
+
+    if (bytes > maxResponseBodyBytes) {
+      reader.cancel().catch(() => {});
+
+      return { tooLarge: true };
+    }
+
+    // `stream: true` keeps the start of a character split between two chunks for the next one.
+    text += decoder.decode(value, { stream: true });
+  }
+
+  return { tooLarge: false, text: text + decoder.decode() };
+}
+
 export class JsonApiErrorParsed {
   isUsedForNotification = false;
 
@@ -305,7 +365,19 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
   protected async parseResponse(res: Response, log: JsonApiLog): Promise<Data> {
     const { status } = res;
 
-    const text = await res.text();
+    const read = await readBody(res);
+
+    if (read.tooLarge) {
+      const message = `Response with status ${status} was not read, because its body is larger than the limit of ${maxResponseBodySize}`;
+      const error = new JsonApiErrorParsed({ code: status, message }, [message]);
+
+      this.onError.emit(error, res);
+      this.writeLog({ ...log, status, error });
+
+      throw error;
+    }
+
+    const { text } = read;
     const responseLog: JsonApiLog = { ...log, status, bodyLength: text.length };
     const body = parseBody(text, res.headers.get("content-type"));
 
