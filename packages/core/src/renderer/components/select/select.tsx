@@ -217,6 +217,7 @@ class NonInjectedSelect<
       isMulti,
       id: inputId,
       onChange,
+      filterOption = defaultFilter, // This is done because the default filter crashes on symbols
       ...props
     } = this.props;
 
@@ -245,7 +246,7 @@ class NonInjectedSelect<
         }}
         instanceId={inputId}
         inputId={inputId}
-        filterOption={defaultFilter} // This is done because the default filter crashes on symbols
+        filterOption={filterOption}
         isMulti={isMulti}
         options={convertedOptions}
         value={this.findSelectedPropsValue(value, convertedOptions, isMulti)}

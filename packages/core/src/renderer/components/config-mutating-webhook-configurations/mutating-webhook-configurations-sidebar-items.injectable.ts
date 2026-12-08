@@ -23,6 +23,7 @@ const mutatingWebhookConfigurationsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToMutatingWebhookConfigurationsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "mutatingwebhookconfigurations", group: "admissionregistration.k8s.io" },
       orderNumber: 100,
     };
   },

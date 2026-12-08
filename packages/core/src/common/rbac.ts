@@ -55,6 +55,8 @@ export interface KubeApiResource {
   version: string; // the version of the group that serves it
   apiName: string;
   namespaced: boolean;
+  /** The short names that discovery reports for the resource, such as `deploy`; absent when it reports none. */
+  shortNames?: string[];
 }
 
 export interface KubeApiResourceDescriptor {

@@ -23,6 +23,7 @@ const podDisruptionBudgetsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToPodDisruptionBudgetsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "poddisruptionbudgets", group: "policy" },
       orderNumber: 60,
     };
   },
