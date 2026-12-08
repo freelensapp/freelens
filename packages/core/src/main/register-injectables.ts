@@ -21,6 +21,7 @@ import { registerInjectables as registerExtensionLoaderInjectables } from "./ext
 import { registerInjectables as registerFetchInjectables } from "./fetch/register-injectables";
 import { registerInjectables as registerFreelensK8sProxyInjectables } from "./freelens-k8s-proxy/register-injectables";
 import { registerInjectables as registerFreelensProxyInjectables } from "./freelens-proxy/register-injectables";
+import { registerInjectables as registerFsInjectables } from "./fs/register-injectables";
 import getMetricsInjectable from "./get-metrics.injectable";
 import { registerInjectables as registerHelmInjectables } from "./helm/register-injectables";
 import { registerInjectables as registerIpcInjectables } from "./ipc/register-injectables";
@@ -136,6 +137,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerFreelensProxyInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerFsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

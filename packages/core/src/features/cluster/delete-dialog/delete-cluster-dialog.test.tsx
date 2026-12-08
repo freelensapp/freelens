@@ -4,16 +4,21 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { act } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { showErrorNotificationInjectable } from "@freelensapp/notifications";
+import { act, waitFor } from "@testing-library/react";
+import * as yaml from "js-yaml";
+import { beforeEach, describe, expect, it, type MockedFunction, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import { KubeConfig } from "@kubernetes/client-node";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
 import { Cluster } from "../../../common/cluster/cluster";
 import navigateToCatalogInjectable from "../../../common/front-end-routing/routes/catalog/navigate-to-catalog.injectable";
+import readFileInjectable from "../../../common/fs/read-file.injectable";
+import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
 import normalizedPlatformInjectable from "../../../common/vars/normalized-platform.injectable";
+import lockFileInjectable from "../../../main/fs/lock-file.injectable";
 import kubectlBinaryNameInjectable from "../../../main/kubectl/binary-name.injectable";
 import kubectlDownloadingNormalizedArchInjectable from "../../../main/kubectl/normalized-arch.injectable";
 import openDeleteClusterDialogInjectable, {
@@ -24,6 +29,9 @@ import {
   getApplicationBuilder,
 } from "../../../renderer/components/test-utils/get-application-builder";
 import { advanceFakeTime } from "../../../test-utils/use-fake-time";
+import clustersStateInjectable from "../storage/common/state.injectable";
+
+import type { ShowNotification } from "@freelensapp/notifications";
 
 import type { RenderResult } from "@testing-library/react";
 
@@ -82,18 +90,36 @@ describe("Deleting a cluster", () => {
   let openDeleteClusterDialog: OpenDeleteClusterDialog;
   let rendered: RenderResult;
   let config: KubeConfig;
+  let lockEvents: string[];
+  let lockError: Error | undefined;
+  let showErrorNotification: MockedFunction<ShowNotification>;
 
   beforeEach(async () => {
     config = new KubeConfig();
     builder = getApplicationBuilder();
+    lockEvents = [];
+    lockError = undefined;
+    showErrorNotification = vi.fn();
 
     builder.beforeApplicationStart(({ mainDi }) => {
+      mainDi.override(lockFileInjectable, () => async (filePath) => {
+        if (lockError) {
+          throw lockError;
+        }
+
+        lockEvents.push(`lock ${filePath}`);
+
+        return async () => {
+          lockEvents.push(`release ${filePath}`);
+        };
+      });
       mainDi.override(kubectlBinaryNameInjectable, () => "kubectl");
       mainDi.override(kubectlDownloadingNormalizedArchInjectable, () => "amd64");
       mainDi.override(normalizedPlatformInjectable, () => "darwin");
     });
 
     builder.beforeWindowStart(({ windowDi }) => {
+      windowDi.override(showErrorNotificationInjectable, () => showErrorNotification);
       openDeleteClusterDialog = windowDi.inject(openDeleteClusterDialogInjectable);
     });
 
@@ -255,6 +281,80 @@ describe("Deleting a cluster", () => {
 
       it("shows warning", () => {
         expect(rendered.queryByTestId("no-more-contexts-warning")).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe("when the dialog is opened for not the current cluster of a kubeconfig with multiple clusters", () => {
+    let nonCurrentCluster: Cluster;
+
+    beforeEach(async () => {
+      config.loadFromString(multiClusterConfig);
+
+      nonCurrentCluster = new Cluster({
+        id: "some-non-current-context-cluster",
+        contextName: "some-non-current-context",
+        preferences: {
+          clusterName: "some-non-current-context-cluster",
+        },
+        kubeConfigPath: "./temp-kube-config",
+      });
+
+      act(() => openDeleteClusterDialog(config, nonCurrentCluster));
+      advanceFakeTime(1000);
+      await rendered.findByTestId("delete-cluster-dialog");
+    });
+
+    describe("when the kubeconfig file has changed since and the deletion is confirmed", () => {
+      beforeEach(async () => {
+        const mainDi = builder.mainDi;
+
+        mainDi.inject(clustersStateInjectable).set(nonCurrentCluster.id, nonCurrentCluster);
+        await mainDi.inject(writeFileInjectable)(
+          "./temp-kube-config",
+          multiClusterConfig.replace(
+            "contexts:\n",
+            "contexts:\n- context:\n    cluster: some-current-context-cluster\n    user: some-user\n  name: some-added-context\n",
+          ),
+        );
+
+        rendered.getByText("Delete Context").click();
+        await waitFor(() => expect(rendered.queryByTestId("delete-cluster-dialog")).not.toBeInTheDocument());
+      });
+
+      it("removes the context of the cluster in main, under a lock, and keeps the change", async () => {
+        const written = yaml.load(await builder.mainDi.inject(readFileInjectable)("./temp-kube-config")) as {
+          contexts: { name: string }[];
+          "current-context": string;
+        };
+
+        expect(written.contexts.map((context) => context.name)).toEqual(["some-added-context", "some-current-context"]);
+        expect(written["current-context"]).toBe("some-current-context");
+        expect(lockEvents).toEqual(["lock ./temp-kube-config", "release ./temp-kube-config"]);
+      });
+
+      it("does not show an error", () => {
+        expect(showErrorNotification).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("when the deletion is confirmed and the kubeconfig cannot be locked", () => {
+      beforeEach(async () => {
+        builder.mainDi.inject(clustersStateInjectable).set(nonCurrentCluster.id, nonCurrentCluster);
+        lockError = new Error("some lock error");
+
+        rendered.getByText("Delete Context").click();
+        await waitFor(() => expect(rendered.queryByTestId("delete-cluster-dialog")).not.toBeInTheDocument());
+      });
+
+      it("shows the failure", () => {
+        expect(showErrorNotification).toHaveBeenCalledWith(
+          expect.stringMatching(/^Cannot remove cluster, failed to process config file\. .*some lock error/),
+        );
+      });
+
+      it("keeps the cluster", () => {
+        expect(builder.mainDi.inject(clustersStateInjectable).has(nonCurrentCluster.id)).toBe(true);
       });
     });
   });
