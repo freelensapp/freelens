@@ -647,10 +647,6 @@ export class KubeApi<
       return parsed;
     }
 
-    if (!parsed) {
-      return null;
-    }
-
     throw new Error(`GET multiple request to ${url} returned not an array: ${JSON.stringify(parsed)}`);
   }
 
