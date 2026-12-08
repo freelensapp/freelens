@@ -141,6 +141,7 @@
     "winston": "catalog:",
     "winston-transport": "catalog:",
     "ws": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

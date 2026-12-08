@@ -4,7 +4,6 @@
  */
 
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
-import * as yaml from "js-yaml";
 import writeFileInjectable from "../../../../common/fs/write-file.injectable";
 import { loadConfigFromString } from "../../../../common/kube-helpers";
 import readKubeconfigFileInjectable from "../../../../common/kube-helpers/read-kubeconfig-file.injectable";
@@ -12,11 +11,13 @@ import resolveTildeInjectable from "../../../../common/path/resolve-tilde.inject
 import lockFileInjectable from "../../../../main/fs/lock-file.injectable";
 import getClusterByIdInjectable from "../../storage/common/get-by-id.injectable";
 import { removeClusterContextChannel } from "../common/remove-context-channel";
+import { removeContextFromKubeconfig } from "./remove-context-from-kubeconfig";
 
 /**
  * Removes the context of a cluster from the cluster's kubeconfig, and sets the
  * current context the user chose. The file is read, changed and written under
- * one lock, so that a change made to it while the dialog was open is kept.
+ * one lock, so that a change made to it while the dialog was open is kept, and
+ * it is changed in place, so that nothing else in it changes.
  */
 const removeClusterContextChannelListenerInjectable = getRequestChannelListenerInjectable({
   id: "remove-cluster-context-channel-listener",
@@ -44,25 +45,23 @@ const removeClusterContextChannelListenerInjectable = getRequestChannelListenerI
       const release = await lockFile(filePath);
 
       try {
-        const { config, error } = loadConfigFromString(await readKubeconfigFile(filePath));
+        const source = await readKubeconfigFile(filePath);
+        const { config, error } = loadConfigFromString(source);
 
-        // What did not validate would be dropped from the file on writing it.
+        // A file that does not validate is not a kubeconfig to change.
         if (error) {
           throw new Error(`the kubeconfig is not valid: ${error.message}`);
         }
 
-        config.contexts = config.contexts.filter((context) => context.name !== contextName);
+        const contextsLeft = config.contexts.filter((context) => context.name !== contextName);
 
-        if (newCurrentContext !== undefined) {
-          if (!config.contexts.some((context) => context.name === newCurrentContext)) {
-            throw new Error(`there is no context "${newCurrentContext}" left in the kubeconfig`);
-          }
-
-          config.setCurrentContext(newCurrentContext);
+        if (newCurrentContext !== undefined && !contextsLeft.some((context) => context.name === newCurrentContext)) {
+          throw new Error(`there is no context "${newCurrentContext}" left in the kubeconfig`);
         }
 
-        // What `dumpYaml` of @kubernetes/client-node writes for a kubeconfig.
-        const contents = yaml.dump(JSON.parse(config.exportConfig()));
+        // Only the context and the current context change: the rest of the file
+        // stays as the user wrote it, including what the model does not know.
+        const contents = removeContextFromKubeconfig(source, { contextName, newCurrentContext });
 
         await writeFile(filePath, contents);
       } finally {
