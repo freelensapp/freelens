@@ -239,6 +239,15 @@ export class JsonApiErrorParsed {
     return this.error.code === DOMException.ABORT_ERR;
   }
 
+  /**
+   * The `code` of the error body, which a Kubernetes `Status` sets to its HTTP status, or the
+   * HTTP status of a response whose body was too large or not valid JSON. `undefined` when the
+   * body carries no code.
+   */
+  get code(): number | undefined {
+    return this.error.code;
+  }
+
   toString() {
     return this.messages.join("\n");
   }

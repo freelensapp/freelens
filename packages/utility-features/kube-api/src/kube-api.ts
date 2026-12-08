@@ -7,7 +7,7 @@
 // Base class for building all kubernetes apis
 
 import assert from "node:assert";
-import { stringifyQuery } from "@freelensapp/json-api";
+import { JsonApiErrorParsed, stringifyQuery } from "@freelensapp/json-api";
 import {
   isJsonApiData,
   isJsonApiDataList,
@@ -15,7 +15,7 @@ import {
   isPartialJsonApiData,
   KubeStatus,
 } from "@freelensapp/kube-object";
-import { isDefined, noop, WrappedAbortController } from "@freelensapp/utilities";
+import { isDefined, isObject, noop, WrappedAbortController } from "@freelensapp/utilities";
 import { matches, merge } from "es-toolkit/compat";
 import { observable } from "mobx";
 import { createKubeApiURL, parseKubeApi } from "./kube-api-parse";
@@ -120,6 +120,67 @@ export interface KubeApiQueryParams {
   continue?: string; // might be used with ?limit from second request
   labelSelector?: string | string[]; // restrict list of objects by their labels, e.g. labelSelector: ["label=value"]
   fieldSelector?: string | string[]; // restrict list of objects by their fields, e.g. fieldSelector: "field=name"
+}
+
+/**
+ * The number of items {@link KubeApi.list} requests per page when its caller sets no `limit`,
+ * the page size of `kubectl`.
+ */
+export const listPageSize = 500;
+
+/**
+ * The `continue` token of a page of a list, or `undefined` for its last page, or for a response
+ * that is not a list.
+ */
+function getContinueToken(data: unknown): string | undefined {
+  if (!isObject(data) || !isObject(data.metadata)) {
+    return undefined;
+  }
+
+  const { continue: token } = data.metadata;
+
+  return typeof token === "string" && token !== "" ? token : undefined;
+}
+
+/**
+ * Whether a request failed with 410 Gone, which is how the API server answers a `continue` token
+ * that has expired.
+ */
+function isGone(error: unknown): boolean {
+  return error instanceof JsonApiErrorParsed && error.code === 410;
+}
+
+/**
+ * A page after the first of a list failed with 410 Gone: its `continue` token has expired, and
+ * the list has to start again from the first page. `cause` is the error of the request.
+ */
+class ExpiredContinueError extends Error {
+  constructor(cause: unknown) {
+    super("The continue token of a list has expired", { cause });
+  }
+}
+
+/**
+ * Merges the pages of a list into one list, with the items of every page in order and the
+ * metadata of the last page, which has no `continue` token. A single page is returned as it
+ * came, whatever it is, so that a list of one request is parsed as it always was.
+ */
+function mergePages(url: string, pages: unknown[]): unknown {
+  const [first, ...rest] = pages;
+
+  if (rest.length === 0) {
+    return first;
+  }
+
+  const lists = pages.map((page, index) => {
+    if (!isObject(page) || !(Array.isArray(page.items) || page.items === null)) {
+      throw new Error(`GET multiple request to ${url} returned page ${index + 1} that is not a list`);
+    }
+
+    return { ...page, items: (page.items ?? []) as unknown[] };
+  });
+
+  return { ...lists[lists.length - 1], items: lists.flatMap((list) => list.items) };
 }
 
 export interface KubeApiListOptions {
@@ -640,7 +701,11 @@ export class KubeApi<
     await this.checkPreferredVersion();
 
     const url = this.formatUrlForListing(namespace);
-    const res = await this.request.get(url, { query }, reqInit);
+    // A caller that sets its own `limit`, or pages on its own with `continue`, gets one request.
+    const res =
+      query?.limit === undefined && query?.continue === undefined
+        ? await this.requestAllPages(url, query, reqInit)
+        : await this.request.get(url, { query }, reqInit);
     const parsed = this.parseResponse(res, namespace);
 
     if (Array.isArray(parsed)) {
@@ -648,6 +713,65 @@ export class KubeApi<
     }
 
     throw new Error(`GET multiple request to ${url} returned not an array: ${JSON.stringify(parsed)}`);
+  }
+
+  /**
+   * Requests a list in pages of {@link listPageSize} items, and resolves with one list of the
+   * items of every page, in order. A `continue` token that has expired starts the list again,
+   * once. An error on any page rejects: the list is never resolved with part of its items.
+   */
+  private async requestAllPages(url: string, query: KubeApiQueryParams | undefined, reqInit: RequestInit | undefined) {
+    try {
+      return await this.requestPages(url, query, reqInit);
+    } catch (error) {
+      if (!(error instanceof ExpiredContinueError)) {
+        throw error;
+      }
+
+      try {
+        return await this.requestPages(url, query, reqInit);
+      } catch (error) {
+        throw error instanceof ExpiredContinueError ? error.cause : error;
+      }
+    }
+  }
+
+  /**
+   * One pass over the pages of a list. The pages are kept as they came, and merged into one
+   * list only after the last one, so that `parseResponse` runs once, on the whole list: the
+   * resource version is recorded only for a complete list, as for a list of one request. All
+   * the pages come from the snapshot of the first one, so its resource version is the one of
+   * every page.
+   */
+  private async requestPages(url: string, query: KubeApiQueryParams | undefined, reqInit: RequestInit | undefined) {
+    const pages: unknown[] = [];
+    let token: string | undefined;
+
+    do {
+      if (token !== undefined) {
+        // A load aborted while a page was on its way sends no request for the next one.
+        reqInit?.signal?.throwIfAborted();
+      }
+
+      // The API server refuses a `resourceVersion` next to a `continue` token: the token
+      // already carries the snapshot of the first page.
+      const pageQuery =
+        token === undefined
+          ? { ...query, limit: listPageSize }
+          : { ...query, resourceVersion: undefined, limit: listPageSize, continue: token };
+      let page: unknown;
+
+      try {
+        page = await this.request.get(url, { query: pageQuery }, reqInit);
+      } catch (error) {
+        throw token !== undefined && isGone(error) ? new ExpiredContinueError(error) : error;
+      }
+
+      pages.push(page);
+      token = getContinueToken(page);
+    } while (token !== undefined);
+
+    return mergePages(url, pages);
   }
 
   async get(desc: ResourceDescriptor, query?: KubeApiQueryParams): Promise<Object | null> {
