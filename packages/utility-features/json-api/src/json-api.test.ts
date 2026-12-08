@@ -25,6 +25,81 @@ const createResponse = (text: string, status = 200, contentType?: string): Fetch
   arrayBuffer: async () => new ArrayBuffer(0),
 });
 
+const mebibyte = 1024 * 1024;
+const responseBodyLimit = 256 * mebibyte;
+
+interface StreamedResponse {
+  response: FetchResponse;
+  body: ReadableStream<Uint8Array>;
+  /** How many chunks the stream gave. */
+  pulls: () => number;
+  /** Whether the stream was cancelled. */
+  cancelled: () => boolean;
+}
+
+/**
+ * A response whose body is a stream of the given chunks. A chunk is given by reference, so a
+ * body of many chunks that are the same buffer holds that buffer only once.
+ */
+const createStreamedResponse = (
+  chunks: Iterable<Uint8Array>,
+  { status = 200, contentType, contentLength }: { status?: number; contentType?: string; contentLength?: number } = {},
+): StreamedResponse => {
+  const iterator = chunks[Symbol.iterator]();
+  let pulls = 0;
+  let cancelled = false;
+  const headers: Record<string, string | undefined> = {
+    "content-type": contentType,
+    "content-length": contentLength === undefined ? undefined : String(contentLength),
+  };
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull: (controller) => {
+        const next = iterator.next();
+
+        if (next.done) {
+          controller.close();
+        } else {
+          pulls += 1;
+          controller.enqueue(next.value);
+        }
+      },
+      cancel: () => {
+        cancelled = true;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const fail = async (): Promise<never> => {
+    throw new Error("the body is read through its stream");
+  };
+
+  return {
+    response: {
+      ok: status >= 200 && status < 300,
+      status,
+      statusText: "OK",
+      headers: {
+        get: (name) => headers[name.toLowerCase()] ?? null,
+      },
+      body,
+      text: fail,
+      json: fail,
+      arrayBuffer: fail,
+    },
+    body,
+    pulls: () => pulls,
+    cancelled: () => cancelled,
+  };
+};
+
+/** The same chunk `count` times. */
+function* repeat(chunk: Uint8Array, count: number): Generator<Uint8Array> {
+  for (let i = 0; i < count; i += 1) {
+    yield chunk;
+  }
+}
+
 describe("JsonApi", () => {
   let logger: Mocked<Logger>;
   let response: FetchResponse;
@@ -164,6 +239,127 @@ describe("JsonApi", () => {
       response = createResponse("Oops, something went wrong.");
 
       await expect(api.get("/items")).resolves.toBe("Oops, something went wrong.");
+    });
+  });
+
+  describe("reading the body", () => {
+    const chunk = new Uint8Array(16 * mebibyte).fill(0x61);
+    const chunksInLimit = responseBodyLimit / chunk.byteLength;
+    const tooLargeMessage =
+      "Response with status 200 was not read, because its body is larger than the limit of 256 MiB";
+
+    it("returns a body of exactly the limit", async () => {
+      const streamed = createStreamedResponse(repeat(chunk, chunksInLimit), { contentType: "text/plain" });
+
+      response = streamed.response;
+
+      const data = await api.get("/pods/some-pod/log");
+
+      expect(typeof data).toBe("string");
+      expect((data as unknown as string).length).toBe(responseBodyLimit);
+      expect(streamed.cancelled()).toBe(false);
+    });
+
+    it("cancels a body over the limit once the limit is exceeded, and rejects by the status and the limit", async () => {
+      const streamed = createStreamedResponse(
+        [...repeat(chunk, chunksInLimit), new Uint8Array([0x61]), ...repeat(chunk, 100)],
+        { contentType: "application/json" },
+      );
+
+      response = streamed.response;
+
+      const error = await api.get("/items").catch((error: unknown) => error);
+
+      expect(error).toBeInstanceOf(JsonApiErrorParsed);
+      expect(String(error)).toBe(tooLargeMessage);
+      expect(streamed.cancelled()).toBe(true);
+      expect(streamed.pulls()).toBe(chunksInLimit + 1);
+    });
+
+    it("rejects a body over the limit whatever its status", async () => {
+      response = createStreamedResponse(repeat(chunk, chunksInLimit + 1), { status: 500 }).response;
+
+      const error = await api.get("/items").catch((error: unknown) => error);
+
+      expect(String(error)).toBe(
+        "Response with status 500 was not read, because its body is larger than the limit of 256 MiB",
+      );
+    });
+
+    it("rejects a content-length over the limit without reading the body, and cancels it", async () => {
+      const streamed = createStreamedResponse(repeat(chunk, 1), {
+        contentType: "application/json",
+        contentLength: responseBodyLimit + 1,
+      });
+      const getReader = vi.spyOn(streamed.body, "getReader");
+
+      response = streamed.response;
+
+      const error = await api.get("/items").catch((error: unknown) => error);
+
+      expect(error).toBeInstanceOf(JsonApiErrorParsed);
+      expect(String(error)).toBe(tooLargeMessage);
+      expect(getReader).not.toHaveBeenCalled();
+      expect(streamed.pulls()).toBe(0);
+      expect(streamed.cancelled()).toBe(true);
+    });
+
+    it("reads a body whose content-length is the limit", async () => {
+      response = createStreamedResponse([new TextEncoder().encode('{"kind":"PodList","items":[]}')], {
+        contentType: "application/json",
+        contentLength: responseBodyLimit,
+      }).response;
+
+      await expect(api.get("/items")).resolves.toEqual({ kind: "PodList", items: [] });
+    });
+
+    it("emits a body over the limit on onError and logs it without a body", async () => {
+      const onError = vi.fn();
+
+      api.onError.addListener(onError);
+      response = createStreamedResponse(repeat(chunk, 1), { contentLength: responseBodyLimit + 1 }).response;
+
+      await expect(api.get("/items")).rejects.toBeInstanceOf(JsonApiErrorParsed);
+      expect(onError).toHaveBeenCalledWith(expect.any(JsonApiErrorParsed), response);
+      expect(logger.debug).toHaveBeenCalledWith("[JSON-API] request GET http://127.0.0.1:9999/api/items", {
+        status: 200,
+        bodyLength: undefined,
+      });
+    });
+
+    it("decodes a character split between two chunks whole", async () => {
+      const bytes = new TextEncoder().encode('{"name":"zażółć 🚀"}');
+      const split = bytes.indexOf(0xc5) + 1; // inside the two bytes of "ż"
+      const emoji = bytes.indexOf(0xf0) + 2; // inside the four bytes of the rocket
+
+      response = createStreamedResponse(
+        [bytes.subarray(0, split), bytes.subarray(split, emoji), bytes.subarray(emoji)],
+        { contentType: "application/json" },
+      ).response;
+
+      await expect(api.get("/items")).resolves.toEqual({ name: "zażółć 🚀" });
+    });
+
+    it("rejects with the error of a body cut off while it is read", async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          controller.enqueue(new TextEncoder().encode('{"kind":"PodList","items":['));
+          controller.error(new TypeError("terminated"));
+        },
+      });
+
+      response = { ...createResponse("", 200, "application/json"), body };
+
+      await expect(api.get("/items")).rejects.toThrow("terminated");
+    });
+
+    it("reads a response without a body stream with text()", async () => {
+      response = createResponse('{"some":"data"}', 200, "application/json");
+
+      const text = vi.spyOn(response, "text");
+
+      await expect(api.get("/items")).resolves.toEqual({ some: "data" });
+      expect(text).toHaveBeenCalled();
     });
   });
 
