@@ -27,11 +27,12 @@ line=$(jq -r '
   "▶ \($tool): \($what // "" | one_line)"
 ' <<<"$input" 2>/dev/null) || exit 0
 
-# The nearest ancestor that is the script of a step of the runner. On a runner
+# The nearest ancestor that is the script of a step of the runner, or the
+# entry point of the action, which that script replaces with exec. On a runner
 # without /proc nothing matches, and nothing is printed.
 pid=$$
 while [[ -n $pid && $pid -gt 1 ]]; do
-  if tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q '/_temp/[^ ]*\.sh'; then
+  if tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -qE '/_temp/[^ ]*\.sh|/src/entrypoints/run\.ts'; then
     printf '%s\n' "$line" >"/proc/$pid/fd/1" 2>/dev/null
     break
   fi
