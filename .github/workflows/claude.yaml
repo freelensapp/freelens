@@ -460,6 +460,7 @@ jobs:
           # trunk-ignore(actionlint/action)
           restrict_untrusted_prs: ${{ needs.parse.outputs.is-agent-pr == 'true' && 'false' || 'true' }}
           include_comments_by_actor: ${{ needs.parse.outputs.comment-authors }}
+          show_full_output: true
           # The app token gets only contents, issues and pull requests unless
           # more is requested, whatever the Claude app itself is granted.
           additional_permissions: |
