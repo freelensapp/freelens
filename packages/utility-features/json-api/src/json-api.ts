@@ -150,6 +150,23 @@ function parseBody(text: string, contentType: string | null): ParsedBody {
   return { callWasSuccessful: true, response: text };
 }
 
+const invalidJsonExcerptLength = 200;
+
+/**
+ * The start of a body that does not parse, for a failed status only. Such a body is usually the
+ * error page of a proxy or a load balancer, whose text says what went wrong. A successful one is
+ * data cut off in transfer, which may hold the contents of a Secret, so it is never quoted.
+ */
+function invalidJsonExcerpt(text: string, status: number): string {
+  if (status >= 200 && status < 300) {
+    return "";
+  }
+
+  const excerpt = text.slice(0, invalidJsonExcerptLength);
+
+  return `: ${excerpt}${text.length > invalidJsonExcerptLength ? "…" : ""}`;
+}
+
 export class JsonApiErrorParsed {
   isUsedForNotification = false;
 
@@ -293,7 +310,7 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
     const body = parseBody(text, res.headers.get("content-type"));
 
     if (!body.callWasSuccessful) {
-      const message = `Response with status ${status} has a JSON content type, but its body of ${text.length} characters is not valid JSON`;
+      const message = `Response with status ${status} has a JSON content type, but its body of ${text.length} characters is not valid JSON${invalidJsonExcerpt(text, status)}`;
       const error = new JsonApiErrorParsed({ code: status, message }, [message]);
 
       this.onError.emit(error, res);

@@ -96,13 +96,25 @@ describe("JsonApi", () => {
       expect(onError).toHaveBeenCalledWith(expect.any(JsonApiErrorParsed), response);
     });
 
-    it("fails a failed response whose body does not parse without its body", async () => {
+    it("fails a failed response whose body does not parse with the start of its body", async () => {
       response = createResponse("upstream connect error", 503, "application/json");
 
       const error = await api.get("/items").catch((error: unknown) => error);
 
       expect(String(error)).toBe(
-        "Response with status 503 has a JSON content type, but its body of 22 characters is not valid JSON",
+        "Response with status 503 has a JSON content type, but its body of 22 characters is not valid JSON: upstream connect error",
+      );
+    });
+
+    it("quotes at most 200 characters of a failed response whose body does not parse", async () => {
+      const body = `<html>${"x".repeat(1_000)}`;
+
+      response = createResponse(body, 502, "application/json");
+
+      const error = await api.get("/items").catch((error: unknown) => error);
+
+      expect(String(error)).toBe(
+        `Response with status 502 has a JSON content type, but its body of ${body.length} characters is not valid JSON: ${body.slice(0, 200)}…`,
       );
     });
 

@@ -1283,8 +1283,9 @@ status outside 2xx rejects, with one of two shapes, neither of them an `Error`:
 
 A response with a JSON `content-type` whose body does not parse, such as one
 cut off in transfer, rejects with a `JsonApiErrorParsed` whatever its status,
-2xx included. Its `toString()` gives the status and the length of the body,
-never the body.
+2xx included. Its `toString()` gives the status and the length of the body.
+For a status outside 2xx it also quotes the first 200 characters of the body,
+such as the error page of a proxy; a 2xx body is never quoted.
 
 A request that gets no answer at all rejects with the `Error` of the
 underlying `fetch`. The usual `error instanceof Error ? error.message :
