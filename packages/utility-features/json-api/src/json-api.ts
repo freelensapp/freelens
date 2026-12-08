@@ -170,12 +170,13 @@ function invalidJsonExcerpt(text: string, status: number): string {
 /**
  * The largest response body `parseResponse` reads, in bytes.
  *
- * Without pagination a list comes in one response, which grows with the cluster. A body near
- * the string limit of V8 either decodes to an empty string without an error, or crashes the
- * renderer in a fatal check, so a body over this limit fails before it gets there. The
- * pagination of lists will lower it.
+ * A safety net, not a tuning knob: no view can use a body this large. A body near the string
+ * limit of V8 either decodes to an empty string without an error, or crashes the renderer in a
+ * fatal check, so a body over this limit fails well before it gets there. Pagination bounds a
+ * list by its number of items and does not change this limit.
  */
 const maxResponseBodyBytes = 256 * 1024 * 1024;
+const maxResponseBodySize = "256 MiB";
 
 type ReadBodyResult = { tooLarge: false; text: string } | { tooLarge: true };
 
@@ -224,10 +225,6 @@ async function readBody(res: Response): Promise<ReadBodyResult> {
   }
 
   return { tooLarge: false, text: text + decoder.decode() };
-}
-
-function formatBytes(bytes: number): string {
-  return bytes % (1024 * 1024) === 0 ? `${bytes / (1024 * 1024)} MiB` : `${bytes} bytes`;
 }
 
 export class JsonApiErrorParsed {
@@ -371,7 +368,7 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
     const read = await readBody(res);
 
     if (read.tooLarge) {
-      const message = `Response with status ${status} was not read, because its body is larger than the limit of ${formatBytes(maxResponseBodyBytes)}`;
+      const message = `Response with status ${status} was not read, because its body is larger than the limit of ${maxResponseBodySize}`;
       const error = new JsonApiErrorParsed({ code: status, message }, [message]);
 
       this.onError.emit(error, res);
