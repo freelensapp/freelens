@@ -154,7 +154,7 @@ function formatCores(cores: number): string {
 }
 
 @observer
-export class NonInjectedNodesRoute extends React.Component<Dependencies> {
+class NonInjectedNodesRoute extends React.Component<Dependencies> {
   private readonly disposers: (() => void)[] = [];
 
   @observable accessor metrics: NodeMetricData | null = null;
