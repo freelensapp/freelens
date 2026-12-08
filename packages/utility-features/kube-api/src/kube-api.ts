@@ -15,7 +15,7 @@ import {
   isPartialJsonApiData,
   KubeStatus,
 } from "@freelensapp/kube-object";
-import { isDefined, isObject, noop, WrappedAbortController } from "@freelensapp/utilities";
+import { isDefined, noop, WrappedAbortController } from "@freelensapp/utilities";
 import { matches, merge } from "es-toolkit/compat";
 import { observable } from "mobx";
 import { createKubeApiURL, parseKubeApi } from "./kube-api-parse";
@@ -645,10 +645,6 @@ export class KubeApi<
 
     if (Array.isArray(parsed)) {
       return parsed;
-    }
-
-    if (isObject(res) && Array.isArray(res.items) && res.items.length === 0) {
-      return [];
     }
 
     throw new Error(`GET multiple request to ${url} returned not an array: ${JSON.stringify(parsed)}`);

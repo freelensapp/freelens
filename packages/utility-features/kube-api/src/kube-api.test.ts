@@ -1306,17 +1306,16 @@ describe("KubeApi", () => {
         });
       });
 
-      describe("when the request resolves with a bare empty items list", () => {
-        beforeEach(async () => {
-          await fetchMock.resolveSpecific(
-            ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
-            createMockResponseFromString("http://127.0.0.1:9999/api-kube/api/v1/pods", JSON.stringify({ items: [] })),
-          );
-        });
+      it("rejects when the request resolves with an items list that is not a Kubernetes list", async () => {
+        const rejection = expect(listRequest).rejects.toThrow(
+          "GET multiple request to /api/v1/pods returned not an array: null",
+        );
 
-        it("the call should resolve to an empty list", async () => {
-          expect(await listRequest).toEqual([]);
-        });
+        await fetchMock.resolveSpecific(
+          ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
+          createMockResponseFromString("http://127.0.0.1:9999/api-kube/api/v1/pods", JSON.stringify({ items: [] })),
+        );
+        await rejection;
       });
 
       it("rejects instead of resolving to an empty list when the request resolves with an empty body", async () => {
