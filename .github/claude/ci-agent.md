@@ -298,6 +298,10 @@ The following CLI tools are explicitly allowed in the workflow:
 - `mkdir`, `touch`, `cp`, `mv`, `rm` — for file and directory operations
 - `tee`, `echo` — for pipeline debugging and scripting
 
+Give every Bash call a `description` that says in a few words what it does.
+The log of the job shows one line per tool call, and the description above
+the command, so that a maintainer can follow the run while it goes.
+
 Before committing any changes, apply the same validation rules as human
 developers:
 
