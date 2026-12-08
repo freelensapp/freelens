@@ -18,6 +18,7 @@ import { Dialog } from "../dialog";
 import styles from "./command-container.module.scss";
 import { CommandDialog } from "./command-dialog";
 import commandOverlayInjectable from "./command-overlay.injectable";
+import { getCommandPaletteShortcut } from "./command-palette-shortcut";
 
 import type { IComputedValue } from "mobx";
 
@@ -57,7 +58,7 @@ class NonInjectedCommandContainer extends React.Component<Dependencies> {
 
     this.disposers.push(
       this.props.legacyOnChannelListen(ipcChannel, action),
-      addWindowEventListener("keydown", onKeyboardShortcut(isMac ? "Shift+Cmd+P" : "Shift+Ctrl+P", action)),
+      addWindowEventListener("keydown", onKeyboardShortcut(getCommandPaletteShortcut(isMac), action)),
       addWindowEventListener("keydown", (event) => {
         if (event.code === "Escape") {
           event.stopPropagation();
