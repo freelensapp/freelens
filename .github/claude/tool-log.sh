@@ -23,9 +23,12 @@ line=$(jq -r '
     elif $tool == "WebFetch" then $in.url
     elif $tool == "WebSearch" then $in.query
     elif $tool == "TodoWrite" then ([$in.todos[]? | select(.status == "in_progress") | .content] | first // "")
-    else $in | tojson
-    end ) as $what |
-  "▶ \($tool): \($what // "" | one_line)"
+    else ""
+    end // "" | one_line) as $what |
+  ($in.description // "" | one_line | .[0:120]) as $description |
+  [ (if $description != "" and $description != $what then "# \($description)" else empty end),
+    "▶ \($tool)" + (if $what != "" then ": \($what)" else "" end)
+  ] | join("\n")
 ' <<<"$input" 2>/dev/null) || exit 0
 
 # The nearest ancestor that is the script of a step of the runner, or the
