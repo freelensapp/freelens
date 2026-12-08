@@ -77,6 +77,24 @@ describe("KubeApi", () => {
       expect(await logs).toBe("log line");
     });
 
+    it("returns a log line that looks like JSON as text, by the text/plain the API server sends logs with", async () => {
+      const api = new PodApi({
+        logDebug: vi.fn(),
+        logError: vi.fn(),
+        logInfo: vi.fn(),
+        logWarn: vi.fn(),
+        maybeKubeApi: kubeJsonApi,
+      });
+      const logs = api.getLogs({ name: "test", namespace: "default" }, { container: "app" });
+      await flushPromises();
+
+      const url = "http://127.0.0.1:9999/api-kube/api/v1/namespaces/default/pods/test/log?container=app";
+      const line = '{"level":"info","msg":"started"}\n';
+
+      await fetchMock.resolve(createMockResponseFromString(url, line, 200, { "content-type": "text/plain" }));
+      expect(await logs).toBe(line);
+    });
+
     it("leaves undefined and null query values out of the URL", async () => {
       const api = new PodApi({
         logDebug: vi.fn(),
