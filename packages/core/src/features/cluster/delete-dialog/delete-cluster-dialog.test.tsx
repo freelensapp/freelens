@@ -7,7 +7,7 @@
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { act, waitFor } from "@testing-library/react";
 import * as yaml from "js-yaml";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, type MockedFunction, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import { KubeConfig } from "@kubernetes/client-node";
@@ -30,6 +30,8 @@ import {
 } from "../../../renderer/components/test-utils/get-application-builder";
 import { advanceFakeTime } from "../../../test-utils/use-fake-time";
 import clustersStateInjectable from "../storage/common/state.injectable";
+
+import type { ShowNotification } from "@freelensapp/notifications";
 
 import type { RenderResult } from "@testing-library/react";
 
@@ -90,7 +92,7 @@ describe("Deleting a cluster", () => {
   let config: KubeConfig;
   let lockEvents: string[];
   let lockError: Error | undefined;
-  let showErrorNotification: ReturnType<typeof vi.fn>;
+  let showErrorNotification: MockedFunction<ShowNotification>;
 
   beforeEach(async () => {
     config = new KubeConfig();
