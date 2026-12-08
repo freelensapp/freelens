@@ -22,13 +22,5 @@
       "Edit(**/*.pem)",
       "Edit(**/*.key)"
     ]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "*",
-        "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.github/claude/tool-log.sh\"" }]
-      }
-    ]
   }
 }

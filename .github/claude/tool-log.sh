@@ -12,11 +12,12 @@ input=$(cat)
 
 line=$(jq -r '
   def one_line: tostring | gsub("\\s+"; " ") | .[0:300];
+  def relative: ltrimstr(($ENV.GITHUB_WORKSPACE // "") + "/");
   .tool_name as $tool | (.tool_input // {}) as $in |
   ( if $tool == "Bash" then $in.command
-    elif ($in | has("file_path")) then $in.file_path
-    elif ($in | has("notebook_path")) then $in.notebook_path
-    elif $tool == "Grep" then "\($in.pattern) \($in.path // "")"
+    elif ($in | has("file_path")) then $in.file_path | relative
+    elif ($in | has("notebook_path")) then $in.notebook_path | relative
+    elif $tool == "Grep" then "\($in.pattern) \($in.path // "" | relative)"
     elif $tool == "Glob" then $in.pattern
     elif $tool == "Task" then $in.description
     elif $tool == "WebFetch" then $in.url
