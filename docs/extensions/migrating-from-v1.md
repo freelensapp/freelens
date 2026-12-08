@@ -1287,9 +1287,9 @@ the status and the length of the body. For a status outside 2xx it also quotes
 the first 200 characters of the body, such as the error page of a proxy; a 2xx
 body is never quoted.
 
-A response the cluster cuts off in transfer, after its status, is no response
-with part of its body: the application fails the transfer, and the request
-rejects with the `Error` of reading the body, whatever its `content-type`.
+A response that the cluster cuts off after its status does not resolve with
+part of its body: the request rejects with the `Error` of reading the body,
+whatever its `content-type`.
 
 A request that gets no answer at all rejects with the `Error` of the
 underlying `fetch`. The usual `error instanceof Error ? error.message :
