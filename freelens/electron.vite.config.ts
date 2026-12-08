@@ -418,7 +418,23 @@ export default defineConfig({
       // makes Electron load the emitted static/build/main.js as ESM.
       lib: { entry: resolve(root, "src/main/index.ts"), formats: ["es"] },
       rollupOptions: {
-        output: { entryFileNames: "main.js" },
+        output: {
+          entryFileNames: "main.js",
+          // The fault-signal guard has to run before any dependency listens to
+          // the fault signals (src/common/fault-signal-guard.ts). An ES module
+          // evaluates its imports before its own body, and the bundle keeps
+          // its dependencies as external imports, so a guard inlined into
+          // main.js would run after them. In a chunk of its own it is the
+          // first import of main.js, and runs first.
+          codeSplitting: {
+            groups: [
+              {
+                name: "fault-signal-guard",
+                test: /[\\/]src[\\/]common[\\/](install-)?fault-signal-guard\.ts$/,
+              },
+            ],
+          },
+        },
       },
     },
   },
