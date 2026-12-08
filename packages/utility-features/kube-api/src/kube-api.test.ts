@@ -1293,7 +1293,7 @@ describe("KubeApi", () => {
 
       it("should request that the pods from all namespaces", () => {
         expect(fetchMock.mock.lastCall).toMatchObject([
-          "http://127.0.0.1:9999/api-kube/api/v1/pods",
+          "http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500",
           {
             headers: {
               "content-type": "application/json",
@@ -1306,9 +1306,9 @@ describe("KubeApi", () => {
       describe("when the request resolves with an empty PodList", () => {
         beforeEach(async () => {
           await fetchMock.resolveSpecific(
-            ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
+            ["http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500"],
             createMockResponseFromString(
-              "http://127.0.0.1:9999/api-kube/api/v1/pods",
+              "http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500",
               JSON.stringify({
                 kind: "PodList",
                 apiVersion: "v1",
@@ -1330,8 +1330,11 @@ describe("KubeApi", () => {
         );
 
         await fetchMock.resolveSpecific(
-          ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
-          createMockResponseFromString("http://127.0.0.1:9999/api-kube/api/v1/pods", JSON.stringify({ items: [] })),
+          ["http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500"],
+          createMockResponseFromString(
+            "http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500",
+            JSON.stringify({ items: [] }),
+          ),
         );
         await rejection;
       });
@@ -1342,8 +1345,8 @@ describe("KubeApi", () => {
         );
 
         await fetchMock.resolveSpecific(
-          ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
-          createMockResponseFromString("http://127.0.0.1:9999/api-kube/api/v1/pods", ""),
+          ["http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500"],
+          createMockResponseFromString("http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500", ""),
         );
         await rejection;
       });
@@ -1362,7 +1365,7 @@ describe("KubeApi", () => {
 
       it("should request that the pods from all namespaces", () => {
         expect(fetchMock.mock.lastCall).toMatchObject([
-          "http://127.0.0.1:9999/api-kube/api/v1/pods",
+          "http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500",
           {
             headers: {
               "content-type": "application/json",
@@ -1375,9 +1378,9 @@ describe("KubeApi", () => {
       describe("when the request resolves with empty data", () => {
         beforeEach(async () => {
           await fetchMock.resolveSpecific(
-            ["http://127.0.0.1:9999/api-kube/api/v1/pods"],
+            ["http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500"],
             createMockResponseFromString(
-              "http://127.0.0.1:9999/api-kube/api/v1/pods",
+              "http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500",
               JSON.stringify({
                 kind: "PodList",
                 apiVersion: "v1",
@@ -1407,7 +1410,7 @@ describe("KubeApi", () => {
 
       it("should request that the pods from just the default namespace", () => {
         expect(fetchMock.mock.lastCall).toMatchObject([
-          "http://127.0.0.1:9999/api-kube/api/v1/namespaces/default/pods",
+          "http://127.0.0.1:9999/api-kube/api/v1/namespaces/default/pods?limit=500",
           {
             headers: {
               "content-type": "application/json",
@@ -1420,9 +1423,9 @@ describe("KubeApi", () => {
       describe("when the request resolves with empty data", () => {
         beforeEach(async () => {
           await fetchMock.resolveSpecific(
-            ["http://127.0.0.1:9999/api-kube/api/v1/namespaces/default/pods"],
+            ["http://127.0.0.1:9999/api-kube/api/v1/namespaces/default/pods?limit=500"],
             createMockResponseFromString(
-              "http://127.0.0.1:9999/api-kube/api/v1/namespaces/default/pods",
+              "http://127.0.0.1:9999/api-kube/api/v1/namespaces/default/pods?limit=500",
               JSON.stringify({
                 kind: "PodList",
                 apiVersion: "v1",
@@ -1437,6 +1440,221 @@ describe("KubeApi", () => {
           expect(await listRequest).toEqual([]);
         });
       });
+    });
+  });
+
+  describe("listing pods in pages", () => {
+    const base = "http://127.0.0.1:9999/api-kube/api/v1/pods";
+    const firstPage = `${base}?limit=500`;
+    const pageAfter = (token: string) => `${base}?limit=500&continue=${token}`;
+
+    const podList = (
+      names: string[],
+      { token, resourceVersion = "100" }: { token?: string; resourceVersion?: string } = {},
+    ) =>
+      JSON.stringify({
+        kind: "PodList",
+        apiVersion: "v1",
+        metadata: { resourceVersion, ...(token ? { continue: token } : {}) },
+        items: names.map((name) => ({
+          apiVersion: "v1",
+          kind: "Pod",
+          metadata: {
+            name,
+            namespace: "default",
+            uid: `uid-${name}`,
+            resourceVersion: "1",
+            selfLink: `/api/v1/namespaces/default/pods/${name}`,
+          },
+        })),
+      });
+
+    const expired = JSON.stringify({
+      kind: "Status",
+      apiVersion: "v1",
+      metadata: {},
+      status: "Failure",
+      message: "The provided continue parameter is too old to display a consistent list result.",
+      reason: "Expired",
+      code: 410,
+    });
+
+    const respond = async (url: string, body: string, status = 200) => {
+      await fetchMock.resolveSpecific([url], createMockResponseFromString(url, body, status));
+      await flushPromises();
+    };
+
+    const requestedUrls = () => fetchMock.mock.calls.map(([url]) => url);
+    const names = async (request: Promise<Pod[] | null>) => (await request)?.map((pod) => pod.getName());
+
+    let api: PodApi;
+
+    beforeEach(() => {
+      api = new PodApi({
+        logDebug: logger.debug,
+        logError: logger.error,
+        logInfo: logger.info,
+        logWarn: logger.error,
+        maybeKubeApi: kubeJsonApi,
+      });
+    });
+
+    it("requests the pages with limit and continue and resolves with their items in order", async () => {
+      const request = api.list();
+
+      await flushPromises();
+      await respond(firstPage, podList(["a", "b"], { token: "token-1" }));
+      await respond(pageAfter("token-1"), podList(["c", "d"], { token: "token-2" }));
+      await respond(pageAfter("token-2"), podList(["e"]));
+
+      expect(await names(request)).toEqual(["a", "b", "c", "d", "e"]);
+      expect(requestedUrls()).toEqual([firstPage, pageAfter("token-1"), pageAfter("token-2")]);
+    });
+
+    it("records the resource version of the list only once the last page has arrived, and the watch starts from it", async () => {
+      const request = api.list();
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { token: "token-1", resourceVersion: "100" }));
+
+      expect(api.getResourceVersion("")).toBeUndefined();
+
+      await respond(pageAfter("token-1"), podList(["b"], { resourceVersion: "100" }));
+      await request;
+
+      expect(api.getResourceVersion("")).toBe("100");
+      expect(api.getWatchUrl("")).toBe("/api/v1/pods?watch=1&resourceVersion=100");
+    });
+
+    it("ends after one request when the response has no continue token", async () => {
+      const request = api.list();
+
+      await flushPromises();
+      await respond(firstPage, podList(["a", "b"]));
+
+      expect(await names(request)).toEqual(["a", "b"]);
+      expect(requestedUrls()).toEqual([firstPage]);
+    });
+
+    it("makes one request with the caller's own limit and resolves with that page only", async () => {
+      const request = api.list({}, { limit: 1 });
+      const url = `${base}?limit=1`;
+
+      await flushPromises();
+      await respond(url, podList(["a"], { token: "token-1" }));
+
+      expect(await names(request)).toEqual(["a"]);
+      expect(requestedUrls()).toEqual([url]);
+    });
+
+    it("keeps the selectors on every page and leaves the resource version out of the continued ones", async () => {
+      const request = api.list({}, { labelSelector: "app=web", resourceVersion: "5" });
+      const first = `${base}?labelSelector=app%3Dweb&resourceVersion=5&limit=500`;
+      const second = `${base}?labelSelector=app%3Dweb&limit=500&continue=token-1`;
+
+      await flushPromises();
+      await respond(first, podList(["a"], { token: "token-1" }));
+      await respond(second, podList(["b"]));
+
+      expect(await names(request)).toEqual(["a", "b"]);
+      expect(requestedUrls()).toEqual([first, second]);
+    });
+
+    it("passes the same request options, abort signal included, to every page", async () => {
+      const controller = new AbortController();
+      const request = api.list({ reqInit: { signal: controller.signal } });
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { token: "token-1" }));
+      await respond(pageAfter("token-1"), podList(["b"]));
+      await request;
+
+      expect(fetchMock.mock.calls.map(([, init]) => init?.signal)).toEqual([controller.signal, controller.signal]);
+    });
+
+    it("stops between pages when the load is aborted", async () => {
+      const controller = new AbortController();
+      const request = api.list({ reqInit: { signal: controller.signal } });
+      const rejection = expect(request).rejects.toMatchObject({ name: "AbortError" });
+
+      await flushPromises();
+      controller.abort();
+      await respond(firstPage, podList(["a"], { token: "token-1" }));
+
+      await rejection;
+      expect(requestedUrls()).toEqual([firstPage]);
+    });
+
+    it("starts the list again when a continue token has expired", async () => {
+      const request = api.list();
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { token: "token-1", resourceVersion: "100" }));
+      await respond(pageAfter("token-1"), expired, 410);
+      await respond(firstPage, podList(["a", "b"], { token: "token-2", resourceVersion: "200" }));
+      await respond(pageAfter("token-2"), podList(["c"], { resourceVersion: "200" }));
+
+      expect(await names(request)).toEqual(["a", "b", "c"]);
+      expect(requestedUrls()).toEqual([firstPage, pageAfter("token-1"), firstPage, pageAfter("token-2")]);
+      expect(api.getResourceVersion("")).toBe("200");
+    });
+
+    it("rejects when the continue token expires a second time", async () => {
+      const request = api.list();
+      const rejection = expect(request).rejects.toMatchObject({ code: 410 });
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { token: "token-1" }));
+      await respond(pageAfter("token-1"), expired, 410);
+      await respond(firstPage, podList(["a"], { token: "token-2" }));
+      await respond(pageAfter("token-2"), expired, 410);
+
+      await rejection;
+      expect(requestedUrls()).toHaveLength(4);
+      expect(api.getResourceVersion("")).toBeUndefined();
+    });
+
+    it("does not start again on a 410 of the first page", async () => {
+      const request = api.list();
+      const rejection = expect(request).rejects.toMatchObject({ code: 410 });
+
+      await flushPromises();
+      await respond(firstPage, expired, 410);
+
+      await rejection;
+      expect(requestedUrls()).toEqual([firstPage]);
+    });
+
+    it("rejects, without part of the items, when a later page fails", async () => {
+      const request = api.list();
+      const rejection = expect(request).rejects.toMatchObject({ code: 500 });
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { token: "token-1" }));
+      await respond(
+        pageAfter("token-1"),
+        JSON.stringify({ kind: "Status", apiVersion: "v1", status: "Failure", reason: "InternalError", code: 500 }),
+        500,
+      );
+
+      await rejection;
+      expect(requestedUrls()).toEqual([firstPage, pageAfter("token-1")]);
+      expect(api.getResourceVersion("")).toBeUndefined();
+    });
+
+    it("rejects when a page with a continue token has no list of items", async () => {
+      const request = api.list();
+      const rejection = expect(request).rejects.toThrow(
+        "GET multiple request to /api/v1/pods returned a page without a list of items",
+      );
+
+      await flushPromises();
+      await respond(
+        firstPage,
+        JSON.stringify({ kind: "PodList", apiVersion: "v1", metadata: { resourceVersion: "1", continue: "token-1" } }),
+      );
+
+      await rejection;
     });
   });
 });

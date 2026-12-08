@@ -239,6 +239,14 @@ export class JsonApiErrorParsed {
     return this.error.code === DOMException.ABORT_ERR;
   }
 
+  /**
+   * The code of the error: the `code` of the Kubernetes `Status` in the body of the response,
+   * or the HTTP status of a response whose body could not be read.
+   */
+  get code(): number | undefined {
+    return this.error.code;
+  }
+
   toString() {
     return this.messages.join("\n");
   }
