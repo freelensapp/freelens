@@ -161,7 +161,7 @@ class NonInjectedNodesRoute extends React.Component<Dependencies> {
 
   // mobx-react 9 forbids reading this.props inside a derivation. The row/cell
   // renderers and sorting callbacks (renderTableContents, renderCpuUsage,
-  // renderMemoryUsage, renderPodsUsage, podsByNode, ...) run inside the
+  // renderMemoryUsage, renderPodsUsage, ...) run inside the
   // Table/KubeObjectListLayout render — a derivation other than this
   // component's own render — so they read props from this observable snapshot,
   // refreshed on every update, instead of this.props.
@@ -196,39 +196,12 @@ class NonInjectedNodesRoute extends React.Component<Dependencies> {
     this.observableProps = this.props;
   }
 
-  // Plain getter (not @computed): reached from the row/cell renderers and
-  // sorting callbacks, which run in a foreign derivation, so it reads props
-  // from the observable snapshot instead of this.props (mobx-react 9).
-  get podsByNode(): Map<string, Pod[]> {
-    const { podStore } = this.observableProps;
-    const podsByNode = new Map<string, Pod[]>();
-
-    if (!podStore.isLoaded) {
-      return podsByNode;
-    }
-
-    for (const pod of podStore.items) {
-      const nodeName = pod.spec.nodeName;
+  getNonTerminatedPods(node: Node): Pod[] {
+    return this.observableProps.podStore.getPodsByNode(node.getName()).filter((pod) => {
       const phase = pod.getStatusPhase();
 
-      if (!nodeName || phase === "Succeeded" || phase === "Failed") {
-        continue;
-      }
-
-      const pods = podsByNode.get(nodeName);
-
-      if (pods) {
-        pods.push(pod);
-      } else {
-        podsByNode.set(nodeName, [pod]);
-      }
-    }
-
-    return podsByNode;
-  }
-
-  getNonTerminatedPods(node: Node): Pod[] {
-    return this.podsByNode.get(node.getName()) ?? [];
+      return phase !== "Succeeded" && phase !== "Failed";
+    });
   }
 
   getNodePodCapacity(node: Node): number {
