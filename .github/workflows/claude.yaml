@@ -410,9 +410,11 @@ jobs:
         continue-on-error: true
 
       # Fetched by URL from the base repository, so the system prompt never
-      # comes from the tree under review. AGENTS.md holds the rules for every
-      # agent, .github/claude/ci-agent.md the ones for this workflow only. A
-      # missing file fails the step rather than running without those rules.
+      # comes from the tree under review, nor the hook that logs the tool
+      # calls, which runs as a command in fork review mode too. AGENTS.md
+      # holds the rules for every agent, .github/claude/ci-agent.md the ones
+      # for this workflow only. A missing file fails the step rather than
+      # running without those rules.
       - name: Use the latest agent rules
         shell: bash
         run: |
@@ -422,6 +424,7 @@ jobs:
             echo
             git show FETCH_HEAD:.github/claude/ci-agent.md
           } > /tmp/agent-rules.md
+          git show FETCH_HEAD:.github/claude/tool-log.sh > /tmp/claude-tool-log.sh
           if [ "$IS_FORK" = "true" ]; then
             cat >> /tmp/agent-rules.md <<'EOF'
 
@@ -460,7 +463,8 @@ jobs:
           # trunk-ignore(actionlint/action)
           restrict_untrusted_prs: ${{ needs.parse.outputs.is-agent-pr == 'true' && 'false' || 'true' }}
           include_comments_by_actor: ${{ needs.parse.outputs.comment-authors }}
-          show_full_output: true
+          settings: |
+            {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}]}}
           # The app token gets only contents, issues and pull requests unless
           # more is requested, whatever the Claude app itself is granted.
           additional_permissions: |
@@ -500,6 +504,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           include_comments_by_actor: ${{ needs.parse.outputs.comment-authors }}
+          settings: |
+            {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}]}}
           claude_args: |-
             --model "${{ needs.parse.outputs.model }}"
             ${{ needs.parse.outputs.effort-arg }}
