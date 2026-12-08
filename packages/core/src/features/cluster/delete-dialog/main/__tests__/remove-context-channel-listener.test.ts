@@ -47,8 +47,9 @@ describe("the channel listener that removes the context of a cluster from its ku
 
   const writeKubeconfig = (contents: string) => di.inject(writeFileInjectable)(kubeConfigPath, contents);
 
-  const readKubeconfig = async () =>
-    yaml.load(await di.inject(readFileInjectable)(kubeConfigPath)) as WrittenKubeconfig;
+  const readKubeconfigText = () => di.inject(readFileInjectable)(kubeConfigPath);
+
+  const readKubeconfig = async () => yaml.load(await readKubeconfigText()) as WrittenKubeconfig;
 
   beforeEach(async () => {
     di = getDiForUnitTesting();
@@ -116,29 +117,104 @@ describe("the channel listener that removes the context of a cluster from its ku
     expect(written["current-context"]).toBe("some-other-context");
   });
 
-  it("writes the file as the exported config dumped with js-yaml", async () => {
-    await request({ clusterId: "some-cluster-id", kubeConfigPath, newCurrentContext: "some-other-context" });
-
-    expect(await di.inject(readFileInjectable)(kubeConfigPath)).toBe(`apiVersion: v1
+  describe("given a kubeconfig with fields, comments and a style of its own", () => {
+    const issueKubeconfig = (currentContext: string) => `# my clusters
+apiVersion: v1
 kind: Config
+preferences:
+  colors: true
 clusters:
-  - name: some-cluster
-    cluster:
-      server: https://localhost
-      insecure-skip-tls-verify: false
+- name: prod
+  cluster:
+    server: https://prod.example.com
+    certificate-authority-data: Q0E=
+    tls-server-name: api.prod.internal
+    proxy-url: socks5://localhost:1080
+    disable-compression: true
+    extensions:
+    - name: client.authentication.k8s.io/exec
+      extension: {audience: prod}
 users:
-  - name: some-user
-    user:
-      token: some-token
+- name: prod-user
+  user:
+    exec:
+      apiVersion: client.authentication.k8s.io/v1
+      command: gke-gcloud-auth-plugin
+      interactiveMode: IfAvailable
+      provideClusterInfo: true
+      installHint: Install gke-gcloud-auth-plugin
 contexts:
-  - name: some-other-context
+- name: prod
+  context: {cluster: prod, user: prod-user, namespace: apps}
+- name: old
+  context: {cluster: prod, user: prod-user}
+current-context: ${currentContext}
+extensions:
+- name: my-tool
+  extension: {foo: bar}
+`;
+
+    const withoutOld = (contents: string) =>
+      contents.replace("- name: old\n  context: {cluster: prod, user: prod-user}\n", "");
+
+    beforeEach(() => {
+      di.inject(clustersStateInjectable).set(
+        "old-cluster-id",
+        new Cluster({ id: "old-cluster-id", contextName: "old", kubeConfigPath }),
+      );
+    });
+
+    it("removes only the lines of the context", async () => {
+      await writeKubeconfig(issueKubeconfig("prod"));
+
+      await request({ clusterId: "old-cluster-id", kubeConfigPath });
+
+      expect(await readKubeconfigText()).toBe(withoutOld(issueKubeconfig("prod")));
+    });
+
+    it("changes only the value of the current context besides", async () => {
+      await writeKubeconfig(issueKubeconfig("old"));
+
+      await request({ clusterId: "old-cluster-id", kubeConfigPath, newCurrentContext: "prod" });
+
+      expect(await readKubeconfigText()).toBe(withoutOld(issueKubeconfig("prod")));
+    });
+
+    it("keeps the flow style and the comments between the entries", async () => {
+      const contents = `clusters: [{name: prod, cluster: {server: "https://prod.example.com"}}]
+users: [{name: prod-user, user: {token: abc}}]
+contexts:
+  # the first one
+  - name: prod
+    context: {cluster: prod, user: prod-user}
+
+  # the one to remove
+  - name: old # inline
     context:
-      cluster: some-cluster
-      name: some-other-context
-      user: some-user
-preferences: {}
-current-context: some-other-context
+      cluster: prod
+      user: prod-user
+  # the last one
+  - {name: dev, context: {cluster: prod, user: prod-user}} # flow
+current-context: 'old' # quoted
+`;
+
+      await writeKubeconfig(contents);
+
+      await request({ clusterId: "old-cluster-id", kubeConfigPath, newCurrentContext: "dev" });
+
+      expect(await readKubeconfigText()).toBe(`clusters: [{name: prod, cluster: {server: "https://prod.example.com"}}]
+users: [{name: prod-user, user: {token: abc}}]
+contexts:
+  # the first one
+  - name: prod
+    context: {cluster: prod, user: prod-user}
+
+  # the one to remove
+  # the last one
+  - {name: dev, context: {cluster: prod, user: prod-user}} # flow
+current-context: 'dev' # quoted
 `);
+    });
   });
 
   it("keeps a change of the file made after the dialog was opened", async () => {
