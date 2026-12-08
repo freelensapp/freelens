@@ -57,7 +57,13 @@ export interface JsonApiLog {
   method: FetchMethod;
   reqUrl: string;
   reqInit: RequestInit;
+  /** The status of the response. */
+  status?: number;
+  /** The length of the response body, as `String#length` counts it. */
+  bodyLength?: number;
+  /** The data of a successful response. `writeLog` does not log it. */
   data?: any;
+  /** The error a failed response rejects with. `writeLog` does not log it. */
   error?: any;
 }
 
@@ -102,6 +108,63 @@ export type ParamsAndQuery<Params, Query> =
 export interface JsonApiDependencies {
   fetch: Fetch;
   readonly logger: Logger;
+}
+
+/**
+ * Whether a `content-type` names JSON: `application/json`, or a type with the `+json` suffix such
+ * as `application/merge-patch+json`. Parameters such as `charset` do not count.
+ */
+function isJsonContentType(contentType: string): boolean {
+  const mediaType = contentType.split(";", 1)[0].trim().toLowerCase();
+
+  return mediaType === "application/json" || mediaType.endsWith("+json");
+}
+
+type ParsedBody = { callWasSuccessful: true; response: unknown } | { callWasSuccessful: false };
+
+/**
+ * Reads a response body by its `content-type`:
+ *
+ * - an empty body is `{}`, whatever the type;
+ * - a JSON type is parsed, and a body that does not parse fails;
+ * - any other type is the text as it is;
+ * - without a type, the body is parsed when it parses, and is the text otherwise.
+ */
+function parseBody(text: string, contentType: string | null): ParsedBody {
+  if (!text) {
+    return { callWasSuccessful: true, response: {} };
+  }
+
+  if (!contentType) {
+    const parsed = json.parse(text);
+
+    return { callWasSuccessful: true, response: parsed.callWasSuccessful ? parsed.response : text };
+  }
+
+  if (isJsonContentType(contentType)) {
+    const parsed = json.parse(text);
+
+    return parsed.callWasSuccessful ? parsed : { callWasSuccessful: false };
+  }
+
+  return { callWasSuccessful: true, response: text };
+}
+
+const invalidJsonExcerptLength = 200;
+
+/**
+ * The start of a body that does not parse, for a failed status only. Such a body is usually the
+ * error page of a proxy or a load balancer, whose text says what went wrong. A successful one is
+ * data cut off in transfer, which may hold the contents of a Secret, so it is never quoted.
+ */
+function invalidJsonExcerpt(text: string, status: number): string {
+  if (status >= 200 && status < 300) {
+    return "";
+  }
+
+  const excerpt = text.slice(0, invalidJsonExcerptLength);
+
+  return `: ${excerpt}${text.length > invalidJsonExcerptLength ? "…" : ""}`;
 }
 
 export class JsonApiErrorParsed {
@@ -243,18 +306,30 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
     const { status } = res;
 
     const text = await res.text();
-    const parseResponse = json.parse(text || "{}");
-    const data = parseResponse.callWasSuccessful ? (parseResponse.response as Data) : (text as Data);
+    const responseLog: JsonApiLog = { ...log, status, bodyLength: text.length };
+    const body = parseBody(text, res.headers.get("content-type"));
+
+    if (!body.callWasSuccessful) {
+      const message = `Response with status ${status} has a JSON content type, but its body of ${text.length} characters is not valid JSON${invalidJsonExcerpt(text, status)}`;
+      const error = new JsonApiErrorParsed({ code: status, message }, [message]);
+
+      this.onError.emit(error, res);
+      this.writeLog({ ...responseLog, error });
+
+      throw error;
+    }
+
+    const data = body.response as Data;
 
     if (status >= 200 && status < 300) {
       this.onData.emit(data, res);
-      this.writeLog({ ...log, data });
+      this.writeLog({ ...responseLog, data });
 
       return data;
     }
 
     if (log.method === "GET" && res.status === 403) {
-      this.writeLog({ ...log, error: data });
+      this.writeLog({ ...responseLog, error: data });
 
       throw data;
     }
@@ -262,7 +337,7 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
     const error = new JsonApiErrorParsed(data as JsonApiError, this.parseError(data, res));
 
     this.onError.emit(error, res);
-    this.writeLog({ ...log, error });
+    this.writeLog({ ...responseLog, error });
 
     throw error;
   }
@@ -289,9 +364,14 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
     return [res.statusText || "Error!"];
   }
 
+  /**
+   * Logs a response by its method, URL, status and body length, never by its body or its
+   * error: the logger formats everything it is given before it decides whether to write it,
+   * so a body passed to it is serialized in full even when nothing logs `debug`.
+   */
   protected writeLog(log: JsonApiLog) {
-    const { method, reqUrl, ...params } = log;
+    const { method, reqUrl, status, bodyLength } = log;
 
-    this.dependencies.logger.debug(`[JSON-API] request ${method} ${reqUrl}`, params);
+    this.dependencies.logger.debug(`[JSON-API] request ${method} ${reqUrl}`, { status, bodyLength });
   }
 }
