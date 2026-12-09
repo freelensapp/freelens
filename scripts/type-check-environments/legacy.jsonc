@@ -61,7 +61,6 @@
     "packages/core/src/common/vars/process-arch.injectable.ts",
     "packages/core/src/common/vars/user-info.injectable.ts",
     "packages/core/src/extensions/base-extension-store.ts",
-    "packages/core/src/extensions/extension-discovery/extension-discovery.ts",
     "packages/core/src/extensions/extension-loader/extension-loader.ts",
     "packages/core/src/extensions/extension-loader/file-system-provisioner-store/get-hash.injectable.ts",
     "packages/core/src/extensions/ipc/ipc-registrar.ts",

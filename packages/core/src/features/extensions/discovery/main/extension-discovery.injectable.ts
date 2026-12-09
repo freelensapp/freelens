@@ -6,24 +6,24 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import ensureDirInjectable from "../../common/fs/ensure-dir.injectable";
-import pathExistsInjectable from "../../common/fs/path-exists.injectable";
-import readDirectoryInjectable from "../../common/fs/read-directory.injectable";
-import readJsonFileInjectable from "../../common/fs/read-json-file.injectable";
-import removePathInjectable from "../../common/fs/remove.injectable";
-import watchInjectable from "../../main/fs/watch/watch.injectable";
-import getBasenameOfPathInjectable from "../../common/path/get-basename.injectable";
-import joinPathsInjectable from "../../common/path/join-paths.injectable";
-import { extensionCredentialsBackendInjectionToken } from "../../features/extension-credentials/common/extension-credentials-backend-injection-token";
-import isExtensionEnabledInjectable from "../../features/extensions/enabled/common/is-enabled.injectable";
-import extensionsRootInjectable from "../../features/extensions/installer/common/extensions-root.injectable";
-import forgetInstalledExtensionInjectable from "../../features/extensions/installer/common/forget-installed-extension.injectable";
-import installedExtensionsStateInjectable from "../../features/extensions/installer/common/installed-extensions-state.injectable";
-import recordInstalledExtensionInjectable from "../../features/extensions/installer/common/record-installed-extension.injectable";
-import sweepOrphanedExtensionBuildsInjectable from "../../features/extensions/installer/common/sweep-orphaned-builds.injectable";
-import extensionLoaderInjectable from "../extension-loader/extension-loader.injectable";
+import ensureDirInjectable from "../../../../common/fs/ensure-dir.injectable";
+import pathExistsInjectable from "../../../../common/fs/path-exists.injectable";
+import readDirectoryInjectable from "../../../../common/fs/read-directory.injectable";
+import readJsonFileInjectable from "../../../../common/fs/read-json-file.injectable";
+import removePathInjectable from "../../../../common/fs/remove.injectable";
+import getBasenameOfPathInjectable from "../../../../common/path/get-basename.injectable";
+import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
+import isCompatibleExtensionInjectable from "../../../../extensions/extension-discovery/is-compatible-extension/is-compatible-extension.injectable";
+import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
+import watchInjectable from "../../../../main/fs/watch/watch.injectable";
+import { extensionCredentialsBackendInjectionToken } from "../../../extension-credentials/common/extension-credentials-backend-injection-token";
+import isExtensionEnabledInjectable from "../../enabled/common/is-enabled.injectable";
+import extensionsRootInjectable from "../../installer/common/extensions-root.injectable";
+import forgetInstalledExtensionInjectable from "../../installer/common/forget-installed-extension.injectable";
+import installedExtensionsStateInjectable from "../../installer/common/installed-extensions-state.injectable";
+import recordInstalledExtensionInjectable from "../../installer/common/record-installed-extension.injectable";
+import sweepOrphanedExtensionBuildsInjectable from "../../installer/common/sweep-orphaned-builds.injectable";
 import { ExtensionDiscovery } from "./extension-discovery";
-import isCompatibleExtensionInjectable from "./is-compatible-extension/is-compatible-extension.injectable";
 
 const extensionDiscoveryInjectable = getInjectable({
   id: "extension-discovery",
