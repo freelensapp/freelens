@@ -72,6 +72,10 @@ export type GetRequestOptions = () => Promise<RequestInit>;
 export interface JsonApiConfig {
   apiBase: string;
   serverAddress: string;
+  /**
+   * @deprecated Has no effect: `JsonApi` never reads it. Kept so that a config
+   * that sets it still compiles; it will be removed in the next major release.
+   */
   debug?: boolean;
   getRequestOptions?: GetRequestOptions;
 }
@@ -261,9 +265,7 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
 
   protected readonly reqInit: Defaulted<RequestInit, keyof (typeof JsonApi)["reqInitDefault"]>;
 
-  static readonly configDefault: Partial<JsonApiConfig> = {
-    debug: false,
-  };
+  static readonly configDefault: Partial<JsonApiConfig> = {};
 
   constructor(
     protected readonly dependencies: JsonApiDependencies,
