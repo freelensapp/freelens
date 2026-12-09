@@ -29,31 +29,31 @@
     }
   },
   "kubectl": {
-    "version": "1.37.3",
+    "version": "1.37.4",
     "artifacts": {
       "darwin/x64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/darwin/amd64/kubectl",
-        "sha256": "82db1bc2b466e9f46ed36d609d8c10523a425664e6e648a666df252b9502fe9e"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/darwin/amd64/kubectl",
+        "sha256": "c05ca5243893c412800aae8f5fbec76408775bc4df5bff20c0d174cc8a51f410"
       },
       "darwin/arm64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/darwin/arm64/kubectl",
-        "sha256": "7ac1234e7731e902e5ab2153e2ed29bbe7abddd7b0be5ffd94afb7df47da8f27"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/darwin/arm64/kubectl",
+        "sha256": "8d1fa50cc2f7d4bce004a0fd91c3e4d25cb4f8af4ba72c0ca2f6087c594b4e70"
       },
       "linux/x64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/linux/amd64/kubectl",
-        "sha256": "9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/linux/amd64/kubectl",
+        "sha256": "dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8"
       },
       "linux/arm64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/linux/arm64/kubectl",
-        "sha256": "da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/linux/arm64/kubectl",
+        "sha256": "266da77a984d697e61062c7e37ddfee81b95804913ea7e564a9188a04784d871"
       },
       "windows/x64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/windows/amd64/kubectl.exe",
-        "sha256": "98ee2ce86421b2e2ff24b4d3c081883487694371b8ca2e40e125f413677a5337"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/windows/amd64/kubectl.exe",
+        "sha256": "f167b827e2592ab050128d6d73c6d369fad6e6092b89c27ef1c48b923688acee"
       },
       "windows/arm64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/windows/arm64/kubectl.exe",
-        "sha256": "bf55dc93d14e9a49a57224e78088b6bb387564ff94c69090ac0ed22120f7f1f3"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/windows/arm64/kubectl.exe",
+        "sha256": "70169e0334a33371bd9581b30ccbc74fb74c862154c8695a3db13256c1608d17"
       }
     }
   },
