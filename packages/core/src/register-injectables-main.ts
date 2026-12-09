@@ -50,6 +50,7 @@ import { registerInjectables as registerFeaturesFeaturesThemeFilesMainInjectable
 import { registerInjectables as registerFeaturesFeaturesThemeSystemTypeMainInjectables } from "./features/theme/system-type/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesUserPreferencesMainInjectables } from "./features/user-preferences/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesUserPreferencesInjectables } from "./features/user-preferences/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesUserResourceTemplatesMainInjectables } from "./features/user-resource-templates/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesVarsBuildVersionMainInjectables } from "./features/vars/build-version/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesVarsInjectables } from "./features/vars/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesWeblinksMainInjectables } from "./features/weblinks/main/register-injectables";
@@ -105,6 +106,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
   registerFeaturesFeaturesThemeSystemTypeMainInjectables(di);
   registerFeaturesFeaturesUserPreferencesMainInjectables(di);
   registerFeaturesFeaturesUserPreferencesInjectables(di);
+  registerFeaturesFeaturesUserResourceTemplatesMainInjectables(di);
   registerFeaturesFeaturesVarsInjectables(di);
   registerFeaturesFeaturesVarsBuildVersionMainInjectables(di);
   registerFeaturesFeaturesWeblinksMainInjectables(di);

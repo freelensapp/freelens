@@ -13,7 +13,7 @@ import readDirectoryInjectable from "../../common/fs/read-directory.injectable";
 import readJsonFileInjectable from "../../common/fs/read-json-file.injectable";
 import readJsonSyncInjectable from "../../common/fs/read-json-sync.injectable";
 import removePathInjectable from "../../common/fs/remove.injectable";
-import watchInjectable from "../../common/fs/watch/watch.injectable";
+import watchInjectable from "../../main/fs/watch/watch.injectable";
 import writeJsonSyncInjectable from "../../common/fs/write-json-sync.injectable";
 import extensionApiVersionInjectable from "../../common/vars/extension-api-version.injectable";
 import installedExtensionsStateInjectable from "../../features/extensions/installer/common/installed-extensions-state.injectable";

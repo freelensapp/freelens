@@ -27,7 +27,7 @@ import type { PathExists } from "../../common/fs/path-exists.injectable";
 import type { ReadDirectory } from "../../common/fs/read-directory.injectable";
 import type { ReadJson } from "../../common/fs/read-json-file.injectable";
 import type { RemovePath } from "../../common/fs/remove.injectable";
-import type { Watch, Watcher } from "../../common/fs/watch/watch.injectable";
+import type { Watch, Watcher } from "../../main/fs/watch/watch.injectable";
 import type { GetBasenameOfPath } from "../../common/path/get-basename.injectable";
 import type { JoinPaths } from "../../common/path/join-paths.injectable";
 import type { IsExtensionEnabled } from "../../features/extensions/enabled/common/is-enabled.injectable";

@@ -11,7 +11,7 @@ import pathExistsInjectable from "../../common/fs/path-exists.injectable";
 import readDirectoryInjectable from "../../common/fs/read-directory.injectable";
 import readJsonFileInjectable from "../../common/fs/read-json-file.injectable";
 import removePathInjectable from "../../common/fs/remove.injectable";
-import watchInjectable from "../../common/fs/watch/watch.injectable";
+import watchInjectable from "../../main/fs/watch/watch.injectable";
 import getBasenameOfPathInjectable from "../../common/path/get-basename.injectable";
 import joinPathsInjectable from "../../common/path/join-paths.injectable";
 import { extensionCredentialsBackendInjectionToken } from "../../features/extension-credentials/common/extension-credentials-backend-injection-token";
