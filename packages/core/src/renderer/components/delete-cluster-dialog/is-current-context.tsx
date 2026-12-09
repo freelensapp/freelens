@@ -5,8 +5,8 @@
  */
 
 import type { Cluster } from "../../../common/cluster/cluster";
-import type { KubeConfigData } from "../../../common/kube-config";
+import type { ClusterKubeconfigContexts } from "../../../features/cluster/kubeconfig-contexts/common/channel";
 
-export function isCurrentContext(config: KubeConfigData, cluster: Cluster) {
-  return config.currentContext == cluster.contextName.get();
+export function isCurrentContext(kubeconfig: Pick<ClusterKubeconfigContexts, "currentContext">, cluster: Cluster) {
+  return kubeconfig.currentContext == cluster.contextName.get();
 }

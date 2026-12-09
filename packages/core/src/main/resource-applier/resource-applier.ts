@@ -6,7 +6,7 @@
 
 import * as yaml from "js-yaml";
 import { temporaryDirectory, temporaryFile } from "tempy";
-import { defaultYamlDumpOptions } from "../../common/kube-helpers";
+import { defaultYamlDumpOptions } from "../../common/yaml-dump-options";
 
 import type { Logger } from "@freelensapp/logger";
 import type { AsyncResult } from "@freelensapp/utilities";

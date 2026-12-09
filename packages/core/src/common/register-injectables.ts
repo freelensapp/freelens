@@ -11,7 +11,6 @@ import { registerInjectables as registerAppPathsInjectables } from "./app-paths/
 import { registerInjectables as registerCatalogInjectables } from "./catalog/register-injectables";
 import { registerInjectables as registerCatalogEntitiesInjectables } from "./catalog-entities/register-injectables";
 import { registerInjectables as registerCertificateInjectables } from "./certificate/register-injectables";
-import { registerInjectables as registerClusterInjectables } from "./cluster/register-injectables";
 import clusterFramesInjectable from "./cluster-frames.injectable";
 import { registerInjectables as registerDependencyInjectionInjectables } from "./dependency-injection/register-injectables";
 import { registerInjectables as registerDirectoryForLensLocalStorageInjectables } from "./directory-for-lens-local-storage/register-injectables";
@@ -22,7 +21,6 @@ import { registerInjectables as registerGetConfigurationFileModelInjectables } f
 import { registerInjectables as registerIpcInjectables } from "./ipc/register-injectables";
 import { registerInjectables as registerK8sInjectables } from "./k8s/register-injectables";
 import { registerInjectables as registerK8sApiInjectables } from "./k8s-api/register-injectables";
-import { registerInjectables as registerKubeHelpersInjectables } from "./kube-helpers/register-injectables";
 import logErrorInjectable from "./log-error.injectable";
 import { registerInjectables as registerOsInjectables } from "./os/register-injectables";
 import { registerInjectables as registerPathInjectables } from "./path/register-injectables";
@@ -68,11 +66,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
-    registerClusterInjectables(di);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
     registerDependencyInjectionInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
@@ -114,11 +107,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerK8sApiInjectables(di);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    registerKubeHelpersInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

@@ -5,10 +5,10 @@
 
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
 import writeFileInjectable from "../../../../common/fs/write-file.injectable";
-import { loadConfigFromString } from "../../../../common/kube-helpers";
-import readKubeconfigFileInjectable from "../../../../common/kube-helpers/read-kubeconfig-file.injectable";
 import resolveTildeInjectable from "../../../../common/path/resolve-tilde.injectable";
 import lockFileInjectable from "../../../../main/fs/lock-file.injectable";
+import { loadConfigFromString } from "../../../../main/kube-helpers";
+import readKubeconfigFileInjectable from "../../../../main/kube-helpers/read-kubeconfig-file.injectable";
 import getClusterByIdInjectable from "../../storage/common/get-by-id.injectable";
 import { removeClusterContextChannel } from "../common/remove-context-channel";
 import { removeContextFromKubeconfig } from "./remove-context-from-kubeconfig";

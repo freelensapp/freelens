@@ -9,9 +9,9 @@ import { Cluster } from "../../../../../common/cluster/cluster";
 import fsInjectable from "../../../../../common/fs/fs.injectable";
 import readFileInjectable from "../../../../../common/fs/read-file.injectable";
 import writeFileInjectable from "../../../../../common/fs/write-file.injectable";
-import readKubeconfigFileInjectable from "../../../../../common/kube-helpers/read-kubeconfig-file.injectable";
 import lockFileInjectable from "../../../../../main/fs/lock-file.injectable";
 import { getDiForUnitTesting } from "../../../../../main/getDiForUnitTesting";
+import readKubeconfigFileInjectable from "../../../../../main/kube-helpers/read-kubeconfig-file.injectable";
 import clustersStateInjectable from "../../../storage/common/state.injectable";
 import removeClusterContextChannelListenerInjectable from "../remove-context-channel-listener.injectable";
 

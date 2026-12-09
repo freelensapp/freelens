@@ -5,11 +5,11 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
+import resolveTildeInjectable from "../../common/path/resolve-tilde.injectable";
 import { loadValidatedConfig } from "../kube-helpers";
-import resolveTildeInjectable from "../path/resolve-tilde.injectable";
 import readKubeconfigFileInjectable from "./read-kubeconfig-file.injectable";
 
-import type { Cluster } from "../cluster/cluster";
+import type { Cluster } from "../../common/cluster/cluster";
 import type { ValidateKubeConfigResult } from "../kube-helpers";
 
 export type LoadValidatedClusterConfig = (cluster: Cluster) => Promise<ValidateKubeConfigResult>;

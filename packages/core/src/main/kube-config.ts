@@ -45,8 +45,8 @@ function addUnique<T extends { name: string }>(list: T[], entry: T, kind: string
  * The content of a kubeconfig, with the accessors of the `KubeConfig` of
  * @kubernetes/client-node that work on it alone, behaving the same. Importing
  * that `KubeConfig` brings its HTTP client and every authentication provider
- * along, which the renderer, which only reads and edits kubeconfigs, must not
- * bundle. Main builds a client `KubeConfig` from it where it makes requests.
+ * along, which the code that only reads and edits kubeconfigs does not need.
+ * A client `KubeConfig` is built from it where requests are made.
  */
 export class KubeConfigData {
   clusters: Cluster[];

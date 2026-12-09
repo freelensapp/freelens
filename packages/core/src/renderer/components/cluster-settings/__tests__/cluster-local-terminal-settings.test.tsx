@@ -9,8 +9,8 @@ import { waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
-import loadKubeconfigInjectable from "../../../../common/cluster/load-kubeconfig.injectable";
 import statInjectable from "../../../../common/fs/stat.injectable";
+import requestClusterKubeconfigContextsInjectable from "../../../../features/cluster/kubeconfig-contexts/renderer/request-cluster-kubeconfig-contexts.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { renderFor } from "../../test-utils/renderFor";
 import { ClusterLocalTerminalSetting } from "../local-terminal-settings";
@@ -25,7 +25,7 @@ describe("ClusterLocalTerminalSettings", () => {
   let render: DiRender;
   let showErrorNotificationMock: Mock;
   let statMock: Mock;
-  let loadKubeconfigMock: Mock;
+  let requestClusterKubeconfigContextsMock: Mock;
   let user: UserEvent;
 
   beforeEach(() => {
@@ -39,8 +39,8 @@ describe("ClusterLocalTerminalSettings", () => {
 
     di.override(showErrorNotificationInjectable, () => showErrorNotificationMock);
 
-    loadKubeconfigMock = vi.fn();
-    di.override(loadKubeconfigInjectable, () => loadKubeconfigMock);
+    requestClusterKubeconfigContextsMock = vi.fn();
+    di.override(requestClusterKubeconfigContextsInjectable, () => requestClusterKubeconfigContextsMock);
 
     render = renderFor(di);
 
@@ -48,8 +48,9 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should render the current settings", async () => {
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({}),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [{ name: "some-context-name" }],
     }));
 
     const cluster = new Cluster({
@@ -68,8 +69,12 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should change placeholder for 'Default Namespace' to be the namespace from the kubeconfig", async () => {
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({ namespace: "blat" }),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [
+        { name: "some-other-context-name", namespace: "foo" },
+        { name: "some-context-name", namespace: "blat" },
+      ],
     }));
 
     const cluster = new Cluster({
@@ -88,8 +93,9 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should save the new default namespace after clicking away", async () => {
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({}),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [{ name: "some-context-name" }],
     }));
 
     const cluster = new Cluster({
@@ -120,8 +126,9 @@ describe("ClusterLocalTerminalSettings", () => {
       } as Stats;
     });
 
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({}),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [{ name: "some-context-name" }],
     }));
 
     const cluster = new Cluster({
@@ -150,8 +157,9 @@ describe("ClusterLocalTerminalSettings", () => {
       } as Stats;
     });
 
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({}),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [{ name: "some-context-name" }],
     }));
 
     const cluster = new Cluster({

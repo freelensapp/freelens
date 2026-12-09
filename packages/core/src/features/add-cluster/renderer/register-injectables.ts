@@ -6,13 +6,19 @@
  * This replaces the webpack-based auto-registration system.
  */
 
-import loadKubeconfigInjectable from "./load-kubeconfig.injectable";
+import requestAddPastedKubeconfigInjectable from "./request-add-pasted-kubeconfig.injectable";
+import requestParsePastedKubeconfigInjectable from "./request-parse-pasted-kubeconfig.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
-    di.register(loadKubeconfigInjectable);
+    di.register(requestAddPastedKubeconfigInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestParsePastedKubeconfigInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
