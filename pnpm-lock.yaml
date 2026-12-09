@@ -415,8 +415,8 @@ catalogs:
       specifier: 0.3.1
       version: 0.3.1
     mobx:
-      specifier: 7.1.7
-      version: 7.1.7
+      specifier: 7.1.8
+      version: 7.1.8
     mobx-utils:
       specifier: 6.1.1
       version: 6.1.1
@@ -566,8 +566,8 @@ catalogs:
       specifier: ^11.2.10
       version: 11.2.10
     mobx:
-      specifier: ^7.1.7
-      version: 7.1.7
+      specifier: ^7.1.8
+      version: 7.1.8
     monaco-editor:
       specifier: ^0.58.0
       version: 0.58.0
@@ -676,7 +676,7 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       auto-bind:
         specifier: 'catalog:'
         version: 5.0.1
@@ -712,7 +712,7 @@ importers:
         version: 5.5.1
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       node-pty:
         specifier: 'catalog:'
         version: 1.2.0-beta.19
@@ -872,7 +872,7 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -891,7 +891,7 @@ importers:
         version: link:../../utility-features/utilities
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -909,7 +909,7 @@ importers:
         version: 31.0.1(@noble/hashes@2.4.0)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@types/node@24.19.2)(@vitest/coverage-v8@5.1.1)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.2.2(supports-color@8.1.1))(sass-embedded@1.108.2)(sass@1.108.2)(stylus@0.62.0(supports-color@8.1.1))(terser@5.39.0)(yaml@2.9.1))
@@ -940,10 +940,10 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
     devDependencies:
       '@freelensapp/typescript':
         specifier: workspace:^
@@ -1082,10 +1082,10 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       '@xterm/addon-fit':
         specifier: 'catalog:'
         version: 0.11.0
@@ -1154,13 +1154,13 @@ importers:
         version: 18.2.1
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       mobx-utils:
         specifier: 'catalog:'
-        version: 6.1.1(mobx@7.1.7)
+        version: 6.1.1(mobx@7.1.8)
       monaco-editor:
         specifier: 'catalog:'
         version: 0.58.0
@@ -1399,10 +1399,10 @@ importers:
         version: 11.2.10
       mobx:
         specifier: catalog:extensions
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       monaco-editor:
         specifier: catalog:extensions
         version: 0.58.0
@@ -1448,7 +1448,7 @@ importers:
         version: 19.3.0
       mobx:
         specifier: catalog:extensions
-        version: 7.1.7
+        version: 7.1.8
       react:
         specifier: catalog:extensions
         version: 19.3.1
@@ -1646,13 +1646,13 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1662,7 +1662,7 @@ importers:
         version: link:../infrastructure/typescript
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       '@testing-library/jest-dom':
         specifier: 'catalog:'
         version: 7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.1)
@@ -1795,7 +1795,7 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
     devDependencies:
       '@freelensapp/application':
         specifier: workspace:^
@@ -1814,7 +1814,7 @@ importers:
         version: link:../../../infrastructure/typescript
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       '@testing-library/jest-dom':
         specifier: 'catalog:'
         version: 7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.1)
@@ -1832,7 +1832,7 @@ importers:
         version: 31.0.1(@noble/hashes@2.4.0)
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -1859,10 +1859,10 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
     devDependencies:
       '@freelensapp/typescript':
         specifier: workspace:^
@@ -1912,7 +1912,7 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1921,7 +1921,7 @@ importers:
         version: 31.0.1(@noble/hashes@2.4.0)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1983,13 +1983,13 @@ importers:
         version: link:../../../infrastructure/typescript
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       electron:
         specifier: 'catalog:'
         version: 44.12.2(supports-color@8.1.1)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -2038,16 +2038,16 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2099,13 +2099,13 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2161,13 +2161,13 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2180,7 +2180,7 @@ importers:
         version: link:../../utility-features/utilities
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       '@testing-library/jest-dom':
         specifier: 'catalog:'
         version: 7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.1)
@@ -2225,13 +2225,13 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2247,7 +2247,7 @@ importers:
         version: link:../../infrastructure/typescript
       '@ogre-tools/injectable-extension-for-mobx':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)
       '@testing-library/jest-dom':
         specifier: 'catalog:'
         version: 7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.1)
@@ -2295,7 +2295,7 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       auto-bind:
         specifier: 'catalog:'
         version: 5.0.1
@@ -2304,10 +2304,10 @@ importers:
         version: 1.53.2
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2335,10 +2335,10 @@ importers:
         version: 1.53.2
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2391,10 +2391,10 @@ importers:
         version: 1.53.2
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       mobx-react:
         specifier: 10.0.4
-        version: 10.0.4(mobx@7.1.7)(react@19.3.1)
+        version: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2498,7 +2498,7 @@ importers:
         version: 1.53.2
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
     devDependencies:
       '@async-fn/vitest':
         specifier: 'catalog:'
@@ -2589,7 +2589,7 @@ importers:
         version: 31.0.1(@noble/hashes@2.4.0)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@types/node@24.19.2)(@vitest/coverage-v8@5.1.1)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.2.2(supports-color@8.1.1))(sass-embedded@1.108.2)(sass@1.108.2)(stylus@0.62.0(supports-color@8.1.1))(terser@5.39.0)(yaml@2.9.1))
@@ -2616,7 +2616,7 @@ importers:
         version: 27.0.0(@ogre-tools/fp@27.0.0)
       '@ogre-tools/injectable-react':
         specifier: 'catalog:'
-        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)
+        version: 27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2625,7 +2625,7 @@ importers:
         version: 1.53.2
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -2668,7 +2668,7 @@ importers:
         version: 1.53.2
       mobx:
         specifier: 'catalog:'
-        version: 7.1.7
+        version: 7.1.8
       react:
         specifier: 'catalog:'
         version: 19.3.1
@@ -5479,6 +5479,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -6096,8 +6097,8 @@ packages:
     peerDependencies:
       mobx: ^6.0.0
 
-  mobx@7.1.7:
-    resolution: {integrity: sha512-fzFPm0u0xHxrAyjFsjfA/a99JgyvLh8R/bnTe7uD37cwbO5O7OUrv/e6Q4rlYdBGCf3rR/pVvh1OVMPF10ghng==}
+  mobx@7.1.8:
+    resolution: {integrity: sha512-jKBLu8+6ok7eNuN4mmUT29VsSUnAsK+vNPzXF8uJ1qmlaiUGTgHo2CFGfRoNUsDhq5ctKVZhV0R3S7elrEDZww==}
 
   mock-http@1.1.1:
     resolution: {integrity: sha512-97fZUUUd+/cUhLv1nNoMpB2vjNS1rNqfuXqxcWXZNiDjEQbwbiZfxnkvg1YpUDJS6LP99Ic5OVVszu+bQDQcDg==}
@@ -8422,19 +8423,19 @@ snapshots:
     dependencies:
       lodash: 4.18.1
 
-  '@ogre-tools/injectable-extension-for-mobx@27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.7)':
+  '@ogre-tools/injectable-extension-for-mobx@27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx@7.1.8)':
     dependencies:
       '@ogre-tools/fp': 27.0.0
       '@ogre-tools/injectable': 27.0.0(@ogre-tools/fp@27.0.0)
-      mobx: 7.1.7
+      mobx: 7.1.8
 
-  '@ogre-tools/injectable-react@27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1))(mobx@7.1.7)(react@19.3.1)':
+  '@ogre-tools/injectable-react@27.0.0(@ogre-tools/fp@27.0.0)(@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0))(mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1))(mobx@7.1.8)(react@19.3.1)':
     dependencies:
       '@ogre-tools/fp': 27.0.0
       '@ogre-tools/injectable': 27.0.0(@ogre-tools/fp@27.0.0)
       lodash: 4.18.1
-      mobx: 7.1.7
-      mobx-react: 10.0.4(mobx@7.1.7)(react@19.3.1)
+      mobx: 7.1.8
+      mobx-react: 10.0.4(mobx@7.1.8)(react@19.3.1)
       react: 19.3.1
 
   '@ogre-tools/injectable@27.0.0(@ogre-tools/fp@27.0.0)':
@@ -10689,22 +10690,22 @@ snapshots:
     dependencies:
       minimist: 1.2.8
 
-  mobx-react-lite@5.1.3(mobx@7.1.7)(react@19.3.1):
+  mobx-react-lite@5.1.3(mobx@7.1.8)(react@19.3.1):
     dependencies:
-      mobx: 7.1.7
+      mobx: 7.1.8
       react: 19.3.1
 
-  mobx-react@10.0.4(mobx@7.1.7)(react@19.3.1):
+  mobx-react@10.0.4(mobx@7.1.8)(react@19.3.1):
     dependencies:
-      mobx: 7.1.7
-      mobx-react-lite: 5.1.3(mobx@7.1.7)(react@19.3.1)
+      mobx: 7.1.8
+      mobx-react-lite: 5.1.3(mobx@7.1.8)(react@19.3.1)
       react: 19.3.1
 
-  mobx-utils@6.1.1(mobx@7.1.7):
+  mobx-utils@6.1.1(mobx@7.1.8):
     dependencies:
-      mobx: 7.1.7
+      mobx: 7.1.8
 
-  mobx@7.1.7: {}
+  mobx@7.1.8: {}
 
   mock-http@1.1.1:
     dependencies:
