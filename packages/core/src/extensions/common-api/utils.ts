@@ -20,8 +20,6 @@ import { getDiForExtensionApi } from "../extension-api-di";
  * whole package that would carry them into the bundled declarations.
  */
 const {
-  readFileFromTar: _readFileFromTar,
-  listTarEntries: _listTarEntries,
   unionPATHs: _unionPATHs,
   base64: _base64,
   isBuffer: _isBuffer,
