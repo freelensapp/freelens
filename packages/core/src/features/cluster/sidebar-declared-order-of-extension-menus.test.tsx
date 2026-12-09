@@ -8,9 +8,9 @@ import { act } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import directoryForLensLocalStorageInjectable from "../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
 import writeJsonSyncInjectable from "../../common/fs/write-json-sync.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
+import directoryForLensLocalStorageInjectable from "../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 import userPreferencesStateInjectable from "../user-preferences/common/state.injectable";
 
 import type { SidebarItemDeclaration } from "@freelensapp/cluster-sidebar";
@@ -25,8 +25,8 @@ describe("cluster - the declared order of the sidebar menus of an extension", ()
   beforeEach(() => {
     applicationBuilder = getApplicationBuilder();
     applicationBuilder.setEnvironmentToClusterFrame();
-    applicationBuilder.beforeWindowStart(({ windowDi }) => {
-      windowDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    applicationBuilder.beforeApplicationStart(({ mainDi }) => {
+      mainDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
     });
     applicationBuilder.extensions.enable({
       id: "some-extension-id",
