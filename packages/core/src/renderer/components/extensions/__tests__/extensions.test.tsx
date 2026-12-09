@@ -12,6 +12,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { observable, runInAction, when } from "mobx";
 import directoryForDownloadsInjectable from "../../../../common/app-paths/directory-for-downloads/directory-for-downloads.injectable";
+import directoryForTempInjectable from "../../../../common/app-paths/directory-for-temp/directory-for-temp.injectable";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import removePathInjectable from "../../../../common/fs/remove.injectable";
 import extensionDiscoveryInjectable from "../../../../extensions/extension-discovery/extension-discovery.injectable";
@@ -75,6 +76,7 @@ describe("Extensions", () => {
 
       di.override(directoryForUserDataInjectable, () => "some-directory-for-user-data");
       di.override(directoryForDownloadsInjectable, () => "some-directory-for-downloads");
+      di.override(directoryForTempInjectable, () => "some-directory-for-temp");
       di.override(currentlyInClusterFrameInjectable, () => false);
 
       render = renderFor(di);
