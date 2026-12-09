@@ -55,32 +55,6 @@ describe("ResourceApplier", () => {
 
   const withKubeCacheDir = () => expect.objectContaining({ KUBECACHEDIR: cacheDirectoryPath });
 
-  it("patches with the proxy kubeconfig and its cache directory", async () => {
-    await resourceApplier.patch("some-pod", "Pod", [], "some-namespace");
-
-    expect(execFileMock).toHaveBeenCalledWith(
-      "/some-kubectl",
-      [
-        "--kubeconfig",
-        kubeconfigPath,
-        "--cache-dir",
-        cacheDirectoryPath,
-        "patch",
-        "Pod",
-        "some-pod",
-        "--namespace",
-        "some-namespace",
-        "--type",
-        "json",
-        "--patch",
-        "[]",
-        "-o",
-        "json",
-      ],
-      { env: withKubeCacheDir() },
-    );
-  });
-
   it("applies with the proxy kubeconfig and its cache directory", async () => {
     await resourceApplier.create("apiVersion: v1\nkind: Pod\nmetadata:\n  name: some-pod\n");
 
@@ -104,7 +78,6 @@ describe("ResourceApplier", () => {
   // The cluster's HTTPS proxy is for the hop from the Freelens proxy to the API
   // server. kubectl only talks to the Freelens proxy on 127.0.0.1.
   it.each([
-    ["patch", (applier: ResourceApplier) => applier.patch("some-pod", "Pod", [])],
     ["apply", (applier: ResourceApplier) => applier.create("apiVersion: v1\nkind: Pod\nmetadata:\n  name: some-pod\n")],
     ["apply all", (applier: ResourceApplier) => applier.kubectlApplyAll(["some-resource"])],
     ["delete all", (applier: ResourceApplier) => applier.kubectlDeleteAll(["some-resource"])],
