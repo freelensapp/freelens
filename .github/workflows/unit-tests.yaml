@@ -174,28 +174,14 @@ jobs:
         shell: bash
         run: for f in $(git ls-files --others --exclude-standard); do git diff --no-index --stat --exit-code /dev/null $f; done
 
+  # The required check of the matrix, and the summary of the run.
+  # The comment on a pull request comes from the Test report workflow, whose
+  # token can write on a pull request of a fork too.
   unit-tests:
     name: unit tests
 
     needs: test-unit
     if: always()
-
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 5
-
-    steps:
-      - name: Check the result of the matrix
-        run: test "${RESULT}" = success
-        env:
-          RESULT: ${{ needs.test-unit.result }}
-
-  # The summary of the run. The comment on a pull request comes from the Test
-  # report workflow, whose token can write on a pull request of a fork too.
-  report:
-    name: report
-
-    needs: test-unit
-    if: ${{ !cancelled() }}
 
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
@@ -234,3 +220,10 @@ jobs:
         run: |
           gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" --jq '.jobs[] | [.name, .html_url] | @tsv' > jobs.tsv
           node .github/scripts/test-report.mjs reports jobs.tsv "Unit tests" >> "${GITHUB_STEP_SUMMARY}"
+
+      # Last, and always, so that a failed summary does not skip it.
+      - name: Check the result of the matrix
+        if: always()
+        run: test "${RESULT}" = success
+        env:
+          RESULT: ${{ needs.test-unit.result }}

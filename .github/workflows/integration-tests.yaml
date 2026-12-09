@@ -553,32 +553,18 @@ jobs:
     steps: *test-integration-steps
 
   # The one check the branch rules require of the integration tests, rather
-  # than the jobs of the matrix, whose names change with it. It leaves out the
-  # macOS and Windows job, which a pull request skips.
+  # than the jobs of the matrix, whose names change with it, and the summary of
+  # the run. It waits for the macOS and Windows job too, for the summary, but
+  # does not check its result: a pull request skips that job. The comment on a
+  # pull request comes from the Test report workflow, see "Test Reports" in
+  # AGENTS.md.
   integration-tests:
     name: integration tests
-
-    needs: test-integration
-    if: always()
-
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 5
-
-    steps:
-      - name: Check the result of the matrix
-        run: test "${RESULT}" = success
-        env:
-          RESULT: ${{ needs.test-integration.result }}
-
-  # The summary of the run. The comment on a pull request comes from the Test
-  # report workflow, see "Test Reports" in AGENTS.md.
-  report:
-    name: report
 
     needs:
       - test-integration
       - test-integration-macos-windows
-    if: ${{ !cancelled() && github.event_name != 'schedule' }}
+    if: always()
 
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
@@ -589,6 +575,7 @@ jobs:
 
     steps:
       - name: Checkout
+        if: github.event_name != 'schedule'
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -598,18 +585,21 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Setup node
+        if: github.event_name != 'schedule'
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
 
       - name: Download the reports of the tests
+        if: github.event_name != 'schedule'
         uses: actions/download-artifact@v8
         with:
           pattern: junit-*
           path: reports
 
       - name: Summary of the reports
+        if: github.event_name != 'schedule'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -617,6 +607,13 @@ jobs:
         run: |
           gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" --jq '.jobs[] | [.name, .html_url] | @tsv' > jobs.tsv
           node .github/scripts/test-report.mjs reports jobs.tsv "Integration tests" >> "${GITHUB_STEP_SUMMARY}"
+
+      # Last, and always, so that a failed summary does not skip it.
+      - name: Check the result of the matrix
+        if: always()
+        run: test "${RESULT}" = success
+        env:
+          RESULT: ${{ needs.test-integration.result }}
 
   security-scan:
     name: security scan

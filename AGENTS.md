@@ -444,7 +444,8 @@ layouts of `download-artifact`, a directory per artifact and, when the pattern
 matches a single artifact, as for the integration tests of a pull request, that
 one extracted into the path itself. It runs in:
 
-- the `report` job of each of the two workflows, for the summary of the run;
+- the `unit tests` and `integration tests` jobs, the required check of the
+  matrix of each workflow, for the summary of the run;
 - `test-report.yaml`, a `workflow_run` workflow, for the comment on the pull
   request, one per workflow, which each run edits rather than adding a new
   one. The run of a pull request of a fork has a token that cannot comment,
@@ -462,8 +463,8 @@ artifact, and a run whose commit is no longer the head of an open pull request
 does not comment.
 
 A `workflow_run` workflow runs from the default branch only, so a change of
-`test-report.yaml` takes effect once it is merged; the `report` jobs run in the
-pull request itself.
+`test-report.yaml` takes effect once it is merged; the summaries of the runs
+come from the pull request itself.
 
 ## Dependency Injection System
 
