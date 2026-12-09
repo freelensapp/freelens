@@ -9,10 +9,10 @@ import { NotificationStatus, notificationsStoreInjectable } from "@freelensapp/n
 import fse from "fs-extra";
 import { computed } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import extractTarInjectable from "../../../../common/fs/extract-tar.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
 import activateInstalledBuildInjectable from "../../../../features/extensions/installer/common/activate-installed-build.injectable";
 import extensionsRootInjectable from "../../../../features/extensions/installer/common/extensions-root.injectable";
+import requestUnpackExtensionTarballInjectable from "../../../../features/extensions/installer/renderer/request-unpack-tarball.injectable";
 import { textOf } from "../../../../test-utils/text-of";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import unpackExtensionInjectable from "./unpack-extension.injectable";
@@ -32,6 +32,7 @@ describe("unpackExtension", () => {
   let workDir: string;
   let setIsEnabledMock: Mock;
   let activateInstalledBuildMock: Mock;
+  let requestUnpackExtensionTarballMock: Mock;
   // Whether the build comes up enabled once discovery has it, which the
   // enabled state left behind for its name decides.
   let comesUpEnabled: boolean;
@@ -59,9 +60,12 @@ describe("unpackExtension", () => {
     workDir = await fse.mkdtemp(path.join(os.tmpdir(), "freelens-unpack-extension-"));
 
     di.override(extensionsRootInjectable, () => path.join(workDir, "extensions"));
-    di.override(extractTarInjectable, () => async (_filePath, opts) => {
-      await fse.outputJson(path.join(opts?.cwd ?? workDir, "package", "package.json"), { name: "my-extension" });
+    requestUnpackExtensionTarballMock = vi.fn(async ({ destination }: { destination: string }) => {
+      await fse.outputJson(path.join(destination, "package.json"), { name: "my-extension" });
+
+      return { callWasSuccessful: true };
     });
+    di.override(requestUnpackExtensionTarballInjectable, () => requestUnpackExtensionTarballMock);
     activateInstalledBuildMock = vi.fn(async () => {});
     di.override(activateInstalledBuildInjectable, () => activateInstalledBuildMock);
     comesUpEnabled = false;
@@ -107,6 +111,34 @@ describe("unpackExtension", () => {
     await unpackExtension(await request({ kind: "sha256", value: "0".repeat(64) }));
 
     expect(activateInstalledBuildMock.mock.calls[0][0]).not.toHaveProperty("provenance");
+  });
+
+  it("asks main to unpack the downloaded tarball into the build directory of its version", async () => {
+    const validated = await request({ kind: "sha256", value: "0".repeat(64) });
+
+    await unpackExtension(validated);
+
+    expect(requestUnpackExtensionTarballMock).toHaveBeenCalledWith({
+      tarball: validated.tempFile,
+      destination: expect.stringMatching(/[\\/]extensions[\\/]my-extension[\\/]0\.1\.0-[0-9a-f]+$/),
+    });
+    expect(activateInstalledBuildMock).toHaveBeenCalledWith(
+      expect.objectContaining({ path: requestUnpackExtensionTarballMock.mock.calls[0][0].destination }),
+    );
+  });
+
+  it("shows the error main reports for a broken archive, and activates nothing", async () => {
+    requestUnpackExtensionTarballMock.mockResolvedValue({
+      callWasSuccessful: false,
+      error: "TAR_BAD_ARCHIVE: Unrecognized archive format",
+    });
+
+    await unpackExtension(await request({ kind: "sha256", value: "0".repeat(64) }));
+
+    expect(activateInstalledBuildMock).not.toHaveBeenCalled();
+    expect(notifications()).toHaveLength(1);
+    expect(notifications()[0]).toMatchObject({ status: NotificationStatus.ERROR });
+    expect(textOf(notifications()[0].message)).toContain("has failed: TAR_BAD_ARCHIVE: Unrecognized archive format");
   });
 
   describe("without a checksum", () => {

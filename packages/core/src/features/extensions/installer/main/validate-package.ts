@@ -6,7 +6,7 @@
 
 import path from "node:path";
 import { listTarEntries, readFileFromTar } from "@freelensapp/utilities";
-import { manifestFilename, validateExtensionManifest } from "../../../../features/extensions/installer/common/manifest";
+import { manifestFilename, validateExtensionManifest } from "../common/manifest";
 
 import type { LensExtensionManifest } from "../../../../extensions/installed-extension";
 

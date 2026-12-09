@@ -8,10 +8,10 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { getInjectable } from "@ogre-tools/injectable";
 import writeFileInjectable from "../../../../common/fs/write-file.injectable";
-import tempDirectoryPathInjectable from "../../../../common/os/temp-directory-path.injectable";
 import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
+import extensionDownloadsDirectoryInjectable from "../../../../features/extensions/installer/common/extension-downloads-directory.injectable";
+import requestExtensionTarballManifestInjectable from "../../../../features/extensions/installer/renderer/request-tarball-manifest.injectable";
 import { getMessageFromError } from "../get-message-from-error/get-message-from-error";
-import { validatePackage } from "./validate-package";
 
 import type { LensExtensionId, LensExtensionManifest } from "../../../../extensions/installed-extension";
 import type { InstallChecksum } from "../../../../features/extensions/installer/common/checksums";
@@ -37,9 +37,10 @@ const createTempFilesAndValidateInjectable = getInjectable({
     const writeFile = di.inject(writeFileInjectable);
     const joinPaths = di.inject(joinPathsInjectable);
     const showErrorNotification = di.inject(showErrorNotificationInjectable);
-    const tempDirectoryPath = di.inject(tempDirectoryPathInjectable);
+    const extensionDownloadsDirectory = di.inject(extensionDownloadsDirectoryInjectable);
+    const requestExtensionTarballManifest = di.inject(requestExtensionTarballManifestInjectable);
 
-    const getTempExtensionPackagePath = (fileName: string) => joinPaths(tempDirectoryPath, "lens-extensions", fileName);
+    const getTempExtensionPackagePath = (fileName: string) => joinPaths(extensionDownloadsDirectory, fileName);
 
     return async ({ fileName, data, source, checksum }) => {
       // validate packages
@@ -47,7 +48,15 @@ const createTempFilesAndValidateInjectable = getInjectable({
 
       try {
         await writeFile(tempFile, data);
-        const manifest = await validatePackage(tempFile);
+
+        // Main reads the manifest: reading a tarball needs Node.
+        const result = await requestExtensionTarballManifest(tempFile);
+
+        if (!result.callWasSuccessful) {
+          throw new Error(result.error);
+        }
+
+        const manifest = result.response;
 
         return {
           fileName,

@@ -6,13 +6,37 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import handleReadExtensionTarballManifestInjectable from "./handle-read-tarball-manifest.injectable";
+import handleUnpackExtensionTarballInjectable from "./handle-unpack-tarball.injectable";
 import loadInstalledExtensionsStorageInjectable from "./load-storage.injectable";
+import readExtensionTarballManifestInjectable from "./read-tarball-manifest.injectable";
+import unpackExtensionTarballInjectable from "./unpack-tarball.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
+    di.register(handleReadExtensionTarballManifestInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(handleUnpackExtensionTarballInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(loadInstalledExtensionsStorageInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(readExtensionTarballManifestInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(unpackExtensionTarballInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
