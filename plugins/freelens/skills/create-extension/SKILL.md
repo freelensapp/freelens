@@ -104,7 +104,9 @@ the same kind.
   `.github/workflows/mise-lock-check.yaml`,
   `.github/workflows/cleanup-cache.yaml`,
   `.github/workflows/integration-tests.yaml` (removed with the integration
-  tests, "4. Verify").
+  tests, "4. Verify"), and `.github/workflows/test-report.yaml` with
+  `.github/scripts/test-report.mjs`, the report of the unit and integration
+  tests on a pull request ("Test Reports" in `AGENTS.md`).
 
 ### Keep, then adapt
 
@@ -216,7 +218,7 @@ repository first: without its environment and secret, it fails.
 | `.github/workflows/npm-version.yaml`                                                                                | On demand, and after a release that is not a prerelease: opens an "Automated npm version" pull request with the bumped version.                                                                                              | Environment `automated` with a `GH_TOKEN` secret that can push branches and open pull requests.                                                  |
 | `.github/workflows/tag.yaml`                                                                                        | When an "Automated npm version" pull request is merged, prerelease versions included: tags `main` with `v<version>`, which starts `release.yaml`.                                                                            | Environment `automated` with `GH_TOKEN`; a tag created with the default `GITHUB_TOKEN` starts no workflow.                                       |
 | `.github/workflows/npm-dedupe.yaml`, `.github/workflows/trunk-upgrade.yaml`, `.github/workflows/biome-migrate.yaml` | Scheduled maintenance: each opens a pull request when it changes something.                                                                                                                                                  | Environment `automated` with `GH_TOKEN`.                                                                                                         |
-| `.github/workflows/claude.yaml`, `.github/workflows/claude-task.yaml`                                               | Claude Code in CI, started from a comment that mentions the Claude handle, or on demand.                                                                                                                                     | The Claude GitHub App on the repository, a `CLAUDE_CODE_OAUTH_TOKEN` secret, and the "GitHub Actions (Claude Code Action) Rules" in `AGENTS.md`. |
+| `.github/workflows/claude.yaml`, `.github/workflows/claude-task.yaml`, `.github/claude/tool-log.sh`                 | Claude Code in CI, started from a comment that mentions the Claude handle, or on demand; the hook logs one line per tool call.                                                                                               | The Claude GitHub App on the repository, a `CLAUDE_CODE_OAUTH_TOKEN` secret, and the "GitHub Actions (Claude Code Action) Rules" in `AGENTS.md`. |
 
 ## 3. Write the extension's code
 
@@ -278,12 +280,13 @@ To run these checks through an agent attached to Freelens dev, follow
 
 The integration tests are a pattern of the template, not a contract of the
 extension API. Keep them, or remove them as a whole: `integration/`,
-`vitest.integration.config.ts`, `.github/workflows/integration-tests.yaml`, the
-`playwright` devDependency, the `test:integration` and
-`type:check:integration` scripts, and their entries in `knip.jsonc`. Kept, they
-are the preferred way to test the extension in Freelens: Freelens dev, which
-`pnpm dev` of a freelensapp/freelens checkout starts, driven with Playwright
-over CDP, and run with `pnpm test:integration` ("Workflows" in `AGENTS.md`).
+`vitest.integration.config.ts`, `.github/workflows/integration-tests.yaml` and
+its entry in `test-report.yaml`, the `playwright` devDependency, the
+`test:integration` and `type:check:integration` scripts, and their entries in
+`knip.jsonc`. Kept, they are the preferred way to test the extension in
+Freelens: Freelens dev, which `pnpm dev` of a freelensapp/freelens checkout
+starts, driven with Playwright over CDP, and run with `pnpm test:integration`
+("Workflows" in `AGENTS.md`).
 
 The CRD sessions add a kubectl pattern for custom resources, which is
 destructive: it deletes the CRD and every object of it on the cluster, and the
