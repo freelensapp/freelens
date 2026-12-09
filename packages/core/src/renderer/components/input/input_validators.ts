@@ -5,7 +5,9 @@
  */
 
 import { namedCaptures } from "@freelensapp/utilities";
-import fse from "fs-extra";
+import { getEnvironmentSpecificDiForExtensionApi } from "../../../extensions/extension-api-di";
+import { isExistingPath } from "../../../features/path-kind/common/channel";
+import requestPathKindInjectable from "../../../features/path-kind/renderer/request-path-kind.injectable";
 
 import type { SetRequired } from "@freelensapp/type-fest";
 import type { StrictReactNode } from "@freelensapp/utilities";
@@ -201,11 +203,18 @@ export const isExtensionNameInstall = inputValidator({
   validate: (value) => isExtensionNameInstallRegex.test(value),
 });
 
+/**
+ * Asks main whether something is at the path. It is a constant of the
+ * extension API, so it reaches main through the container of the renderer
+ * when it runs.
+ */
 export const isPath = asyncInputValidator({
   debounce: 100,
   condition: ({ type }) => type === "text",
   validate: async (value) => {
-    if (!(await fse.pathExists(value))) {
+    const requestPathKind = getEnvironmentSpecificDiForExtensionApi("renderer").inject(requestPathKindInjectable);
+
+    if (!isExistingPath(await requestPathKind(value))) {
       throw new Error(`"${value}" is not a valid file path`);
     }
   },

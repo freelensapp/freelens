@@ -27,7 +27,6 @@ import realPathInjectable from "./realpath.injectable";
 import removePathInjectable from "./remove.injectable";
 import statInjectable from "./stat.injectable";
 import unlinkInjectable from "./unlink.injectable";
-import validateDirectoryInjectable from "./validate-directory.injectable";
 import writeBufferSyncInjectable from "./write-buffer-sync.injectable";
 import writeFileInjectable from "./write-file.injectable";
 import writeFileSyncInjectable from "./write-file-sync.injectable";
@@ -139,11 +138,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(unlinkInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(validateDirectoryInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

@@ -5,10 +5,11 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import pathExistsInjectable from "../../../../common/fs/path-exists.injectable";
 import readFileInjectable from "../../../../common/fs/read-file.injectable";
 import getBasenameOfPathInjectable from "../../../../common/path/get-basename.injectable";
 import { parseChecksumSidecar } from "../../../../features/extensions/installer/common/checksums";
+import { isExistingPath } from "../../../../features/path-kind/common/channel";
+import requestPathKindInjectable from "../../../../features/path-kind/renderer/request-path-kind.injectable";
 import readFileNotifyInjectable from "../read-file-notify/read-file-notify.injectable";
 import attemptInstallInjectable from "./attempt-install.injectable";
 
@@ -34,7 +35,7 @@ const installFromFileInjectable = getInjectable({
     const attemptInstall = di.inject(attemptInstallInjectable);
     const readFileNotify = di.inject(readFileNotifyInjectable);
     const readFile = di.inject(readFileInjectable);
-    const pathExists = di.inject(pathExistsInjectable);
+    const requestPathKind = di.inject(requestPathKindInjectable);
     const getBasenameOfPath = di.inject(getBasenameOfPathInjectable);
     const logger = di.inject(loggerInjectionToken);
 
@@ -42,7 +43,7 @@ const installFromFileInjectable = getInjectable({
       const sidecarPath = `${filePath}${sidecarSuffix}`;
 
       try {
-        if (!(await pathExists(sidecarPath))) {
+        if (!isExistingPath(await requestPathKind(sidecarPath))) {
           return undefined;
         }
 

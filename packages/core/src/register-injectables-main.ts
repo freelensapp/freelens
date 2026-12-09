@@ -38,6 +38,7 @@ import { registerInjectables as registerFeaturesFeaturesInstallationIdMainInject
 import { registerInjectables as registerFeaturesFeaturesLicensesMainInjectables } from "./features/licenses/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesLicensesInjectables } from "./features/licenses/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesNodeDrainMainInjectables } from "./features/node-drain/main/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesPathKindMainInjectables } from "./features/path-kind/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesPathPickingDialogMainInjectables } from "./features/path-picking-dialog/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesPersistentStorageMainInjectables } from "./features/persistent-storage/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesPersistentStorageInjectables } from "./features/persistent-storage/register-injectables";
@@ -97,6 +98,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
   registerFeaturesFeaturesLicensesMainInjectables(di);
   registerFeaturesFeaturesLicensesInjectables(di);
   registerFeaturesFeaturesNodeDrainMainInjectables(di);
+  registerFeaturesFeaturesPathKindMainInjectables(di);
   registerFeaturesFeaturesPathPickingDialogMainInjectables(di);
   registerFeaturesFeaturesPersistentStorageMainInjectables(di);
   registerFeaturesFeaturesPersistentStorageInjectables(di);

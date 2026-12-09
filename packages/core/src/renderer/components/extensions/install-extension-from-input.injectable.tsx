@@ -7,7 +7,8 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { getInjectable } from "@ogre-tools/injectable";
-import statInjectable from "../../../common/fs/stat.injectable";
+import { isExistingPath } from "../../../features/path-kind/common/channel";
+import requestPathKindInjectable from "../../../features/path-kind/renderer/request-path-kind.injectable";
 import { InputValidators } from "../input";
 import installFromDirectoryInjectable from "./attempt-install/install-from-directory.injectable";
 import installFromFileInjectable from "./attempt-install/install-from-file.injectable";
@@ -58,7 +59,7 @@ const installExtensionFromInputInjectable = getInjectable({
     const installFromFile = di.inject(installFromFileInjectable);
     const installFromDirectory = di.inject(installFromDirectoryInjectable);
     const attemptInstallByInfo = di.inject(attemptInstallByInfoInjectable);
-    const stat = di.inject(statInjectable);
+    const requestPathKind = di.inject(requestPathKindInjectable);
     const showErrorNotification = di.inject(showErrorNotificationInjectable);
     const logger = di.inject(loggerInjectionToken);
 
@@ -68,10 +69,10 @@ const installExtensionFromInputInjectable = getInjectable({
           return await installFromUrl(input, options);
         }
 
-        const stats = await stat(input).catch(() => undefined);
+        const answer = await requestPathKind(input).catch(() => undefined);
 
-        if (stats) {
-          return await (stats.isDirectory() ? installFromDirectory(input) : installFromFile(input));
+        if (answer && isExistingPath(answer)) {
+          return await (answer.kind === "directory" ? installFromDirectory(input) : installFromFile(input));
         }
 
         const extNameCaptures = InputValidators.extensionNameInstallCaptures(input);

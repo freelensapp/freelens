@@ -9,12 +9,11 @@ import { waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
-import statInjectable from "../../../../common/fs/stat.injectable";
 import requestClusterKubeconfigContextsInjectable from "../../../../features/cluster/kubeconfig-contexts/renderer/request-cluster-kubeconfig-contexts.injectable";
+import requestPathKindInjectable from "../../../../features/path-kind/renderer/request-path-kind.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { renderFor } from "../../test-utils/renderFor";
 import { ClusterLocalTerminalSetting } from "../local-terminal-settings";
-import type { Stats } from "node:fs";
 
 import type { UserEvent } from "@testing-library/user-event";
 import type { Mock } from "vitest";
@@ -24,7 +23,7 @@ import type { DiRender } from "../../test-utils/renderFor";
 describe("ClusterLocalTerminalSettings", () => {
   let render: DiRender;
   let showErrorNotificationMock: Mock;
-  let statMock: Mock;
+  let requestPathKindMock: Mock;
   let requestClusterKubeconfigContextsMock: Mock;
   let user: UserEvent;
 
@@ -33,9 +32,9 @@ describe("ClusterLocalTerminalSettings", () => {
 
     showErrorNotificationMock = vi.fn();
 
-    statMock = vi.fn();
+    requestPathKindMock = vi.fn();
 
-    di.override(statInjectable, () => statMock);
+    di.override(requestPathKindInjectable, () => requestPathKindMock);
 
     di.override(showErrorNotificationInjectable, () => showErrorNotificationMock);
 
@@ -118,12 +117,10 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should save the new CWD if path is a directory", async () => {
-    statMock.mockImplementation(async (path) => {
+    requestPathKindMock.mockImplementation(async (path) => {
       expect(path).toBe("/foobar");
 
-      return {
-        isDirectory: () => true,
-      } as Stats;
+      return { kind: "directory" };
     });
 
     requestClusterKubeconfigContextsMock.mockImplementation(() => ({
@@ -148,13 +145,10 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should not save the new CWD if path is a file", async () => {
-    statMock.mockImplementation(async (path) => {
+    requestPathKindMock.mockImplementation(async (path) => {
       expect(path).toBe("/foobar");
 
-      return {
-        isDirectory: () => false,
-        isFile: () => true,
-      } as Stats;
+      return { kind: "file" };
     });
 
     requestClusterKubeconfigContextsMock.mockImplementation(() => ({
