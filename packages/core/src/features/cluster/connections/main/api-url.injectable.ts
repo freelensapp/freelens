@@ -7,7 +7,7 @@
 import { URL } from "node:url";
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import statInjectable from "../../../../common/fs/stat.injectable";
-import loadValidatedClusterConfigInjectable from "../../../../common/kube-helpers/load-validated-config-from-file.injectable";
+import loadValidatedClusterConfigInjectable from "../../../../main/kube-helpers/load-validated-config-from-file.injectable";
 
 import type { Cluster } from "../../../../common/cluster/cluster";
 

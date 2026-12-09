@@ -10,7 +10,6 @@ import * as yaml from "js-yaml";
 import { beforeEach, describe, expect, it, type MockedFunction, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { KubeConfig } from "@kubernetes/client-node";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
 import { Cluster } from "../../../common/cluster/cluster";
 import navigateToCatalogInjectable from "../../../common/front-end-routing/routes/catalog/navigate-to-catalog.injectable";
@@ -29,6 +28,7 @@ import {
   getApplicationBuilder,
 } from "../../../renderer/components/test-utils/get-application-builder";
 import { advanceFakeTime } from "../../../test-utils/use-fake-time";
+import requestClusterKubeconfigContextsInjectable from "../kubeconfig-contexts/renderer/request-cluster-kubeconfig-contexts.injectable";
 import clustersStateInjectable from "../storage/common/state.injectable";
 
 import type { ShowNotification } from "@freelensapp/notifications";
@@ -89,13 +89,12 @@ describe("Deleting a cluster", () => {
   let builder: ApplicationBuilder;
   let openDeleteClusterDialog: OpenDeleteClusterDialog;
   let rendered: RenderResult;
-  let config: KubeConfig;
+  let kubeconfigContents: string;
   let lockEvents: string[];
   let lockError: Error | undefined;
   let showErrorNotification: MockedFunction<ShowNotification>;
 
   beforeEach(async () => {
-    config = new KubeConfig();
     builder = getApplicationBuilder();
     lockEvents = [];
     lockError = undefined;
@@ -132,12 +131,27 @@ describe("Deleting a cluster", () => {
     rendered = await builder.render();
   });
 
+  // As the context menu of the catalog does: main reads the kubeconfig of the
+  // cluster, and the dialog gets what main answers.
+  const openDialogFor = async (cluster: Cluster) => {
+    await builder.mainDi.inject(writeFileInjectable)(cluster.kubeConfigPath.get(), kubeconfigContents);
+    builder.mainDi.inject(clustersStateInjectable).set(cluster.id, cluster);
+
+    const requestClusterKubeconfigContexts = builder.applicationWindow.only.di.inject(
+      requestClusterKubeconfigContextsInjectable,
+    );
+    const { error, ...config } = await requestClusterKubeconfigContexts(cluster.id);
+
+    expect(error).toBeUndefined();
+    act(() => openDeleteClusterDialog(config, cluster));
+  };
+
   describe("when the kubeconfig has multiple clusters", () => {
     let currentCluster: Cluster;
     let nonCurrentCluster: Cluster;
 
     beforeEach(() => {
-      config.loadFromString(multiClusterConfig);
+      kubeconfigContents = multiClusterConfig;
 
       currentCluster = new Cluster({
         id: "some-current-context-cluster",
@@ -160,7 +174,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened for the current cluster", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        act(() => openDeleteClusterDialog(config, currentCluster));
+        await openDialogFor(currentCluster);
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -181,7 +195,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened for not the current cluster", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        act(() => openDeleteClusterDialog(config, nonCurrentCluster));
+        await openDialogFor(nonCurrentCluster);
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -218,7 +232,7 @@ describe("Deleting a cluster", () => {
     let currentCluster: Cluster;
 
     beforeEach(() => {
-      config.loadFromString(singleClusterConfig);
+      kubeconfigContents = singleClusterConfig;
 
       const directoryForKubeConfigs = builder.applicationWindow.only.di.inject(directoryForKubeConfigsInjectable);
       const joinPaths = builder.applicationWindow.only.di.inject(joinPathsInjectable);
@@ -236,7 +250,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        act(() => openDeleteClusterDialog(config, currentCluster));
+        await openDialogFor(currentCluster);
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -255,7 +269,7 @@ describe("Deleting a cluster", () => {
     let currentCluster: Cluster;
 
     beforeEach(() => {
-      config.loadFromString(singleClusterConfig);
+      kubeconfigContents = singleClusterConfig;
 
       currentCluster = new Cluster({
         id: "some-cluster",
@@ -270,7 +284,7 @@ describe("Deleting a cluster", () => {
     describe("when the dialog is opened", () => {
       // TODO: replace with actual behaviour instead of technical use
       beforeEach(async () => {
-        act(() => openDeleteClusterDialog(config, currentCluster));
+        await openDialogFor(currentCluster);
         advanceFakeTime(1000);
         await rendered.findByTestId("delete-cluster-dialog");
       });
@@ -289,7 +303,7 @@ describe("Deleting a cluster", () => {
     let nonCurrentCluster: Cluster;
 
     beforeEach(async () => {
-      config.loadFromString(multiClusterConfig);
+      kubeconfigContents = multiClusterConfig;
 
       nonCurrentCluster = new Cluster({
         id: "some-non-current-context-cluster",
@@ -300,7 +314,7 @@ describe("Deleting a cluster", () => {
         kubeConfigPath: "./temp-kube-config",
       });
 
-      act(() => openDeleteClusterDialog(config, nonCurrentCluster));
+      await openDialogFor(nonCurrentCluster);
       advanceFakeTime(1000);
       await rendered.findByTestId("delete-cluster-dialog");
     });

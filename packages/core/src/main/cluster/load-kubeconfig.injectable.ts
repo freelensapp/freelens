@@ -7,9 +7,9 @@
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import loadConfigFromFileInjectable from "../kube-helpers/load-config-from-file.injectable";
 
+import type { Cluster } from "../../common/cluster/cluster";
 import type { KubeConfigData } from "../kube-config";
 import type { ConfigResult } from "../kube-helpers";
-import type { Cluster } from "./cluster";
 
 export interface LoadKubeconfig {
   (fullResult?: false): Promise<KubeConfigData>;

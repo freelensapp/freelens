@@ -8,12 +8,12 @@ import { isDefined } from "@freelensapp/utilities";
 import { newClusters, newContexts, newUsers } from "@kubernetes/client-node/dist/config_types.js";
 import Joi from "joi";
 import * as yaml from "js-yaml";
+import { defaultYamlDumpOptions } from "../common/yaml-dump-options";
 import { KubeConfigData } from "./kube-config";
 
 import type { PartialDeep } from "@freelensapp/type-fest";
 
 import type { Cluster, Context, User } from "@kubernetes/client-node";
-import type { DumpOptions } from "js-yaml";
 
 import type { KubeConfigOptions } from "./kube-config";
 
@@ -141,13 +141,6 @@ export function splitConfig(kubeConfig: KubeConfigData): SplitConfigEntry[] {
     };
   });
 }
-
-export const defaultYamlDumpOptions: DumpOptions = {
-  seqNoIndent: true,
-  noRefs: true,
-  quoteStyle: "double",
-  sortKeys: true,
-};
 
 /**
  * Pretty format the object as human readable yaml, such as would be on the filesystem

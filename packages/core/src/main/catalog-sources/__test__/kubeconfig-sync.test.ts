@@ -17,11 +17,11 @@ import pathExistsSyncInjectable from "../../../common/fs/path-exists-sync.inject
 import readJsonSyncInjectable from "../../../common/fs/read-json-sync.injectable";
 import statInjectable from "../../../common/fs/stat.injectable";
 import writeJsonSyncInjectable from "../../../common/fs/write-json-sync.injectable";
-import { loadFromOptions } from "../../../common/kube-helpers";
 import kubeconfigSyncsInjectable from "../../../features/user-preferences/common/kubeconfig-syncs.injectable";
 import userPreferenceDescriptorsInjectable from "../../../features/user-preferences/common/preference-descriptors.injectable";
 import watchInjectable from "../../fs/watch/watch.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
+import { loadFromOptions } from "../../kube-helpers";
 import kubeconfigManagerInjectable from "../../kubeconfig-manager/kubeconfig-manager.injectable";
 import computeKubeconfigDiffInjectable from "../kubeconfig-sync/compute-diff.injectable";
 import configToModelsInjectable from "../kubeconfig-sync/config-to-models.injectable";

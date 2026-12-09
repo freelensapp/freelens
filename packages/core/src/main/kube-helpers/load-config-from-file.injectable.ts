@@ -5,8 +5,8 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
+import resolveTildeInjectable from "../../common/path/resolve-tilde.injectable";
 import { loadConfigFromString } from "../kube-helpers";
-import resolveTildeInjectable from "../path/resolve-tilde.injectable";
 import readKubeconfigFileInjectable from "./read-kubeconfig-file.injectable";
 
 import type { ConfigResult } from "../kube-helpers";
