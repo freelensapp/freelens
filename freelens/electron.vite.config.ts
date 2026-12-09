@@ -30,7 +30,7 @@
 
 import { readFileSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
@@ -209,7 +209,153 @@ const electronApiNames = [
 
 const IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-function runtimeRequireExternalsPlugin() {
+// The npm packages of the renderer bundle that import a Node builtin.
+//
+// The type check and Biome's noNodejsModules look at our own files only, so an
+// npm package that needs Node reaches the renderer through one of our imports
+// unnoticed. Every builtin the renderer imports resolves to a virtual module of
+// runtimeRequireExternalsPlugin, so at the end of the production build the
+// importers of those modules that are left in the output, mapped to their
+// packages, are the packages that bring Node into the renderer. They are
+// compared with scripts/renderer-node-packages.jsonc, a list that may only
+// shrink, as the legacy lists of the type check do. The plugin of every
+// worker bundle reports here too, and the renderer's own plugin, whose bundle
+// is generated after its workers, checks them all.
+const rendererNodePackagesFile = resolve(root, "../scripts/renderer-node-packages.jsonc");
+
+type ModuleGraph = {
+  getModuleIds(): Iterable<string>;
+  getModuleInfo(id: string): { importers: readonly string[]; dynamicImporters: readonly string[] } | null;
+};
+type OutputBundle = Record<string, { type: string; modules?: Record<string, { renderedLength: number }> }>;
+
+// JSONC: drop comments outside strings, then trailing commas.
+function parseJsonc(text: string) {
+  const withoutComments = text.replace(
+    /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
+    (_match, string?: string) => string ?? "",
+  );
+
+  return JSON.parse(withoutComments.replace(/,(\s*[\]}])/g, "$1"));
+}
+
+// The package a module of node_modules belongs to, undefined for our own files.
+function packageOf(id: string) {
+  const path = id.replaceAll("\\", "/");
+  const at = path.lastIndexOf("/node_modules/");
+
+  if (at < 0) {
+    return undefined;
+  }
+
+  const [scope, name] = path.slice(at + "/node_modules/".length).split("/");
+
+  return scope.startsWith("@") ? `${scope}/${name}` : scope;
+}
+
+function rendererNodePackagesCheck() {
+  // Package name → importer chain of one of its builtin imports.
+  const found = new Map<string, string>();
+
+  return {
+    collect(graph: ModuleGraph, bundle: OutputBundle, isBuiltin: (id: string) => string | undefined) {
+      const rendered = new Set<string>();
+
+      for (const output of Object.values(bundle)) {
+        for (const [id, module] of Object.entries(output.modules ?? {})) {
+          if (module.renderedLength > 0) {
+            rendered.add(id);
+          }
+        }
+      }
+
+      const renderedImporters = (id: string) => {
+        const info = graph.getModuleInfo(id);
+
+        return [...(info?.importers ?? []), ...(info?.dynamicImporters ?? [])].filter((importer) =>
+          rendered.has(importer),
+        );
+      };
+
+      // The shortest chain of rendered importers from `id` up to a file of our
+      // own, as "own file → package → … → builtin".
+      const chainOf = (id: string, builtin: string) => {
+        const previous = new Map<string, string | undefined>([[id, undefined]]);
+        const queue = [id];
+        let own: string | undefined;
+
+        for (let next = queue.shift(); next !== undefined && !own; next = queue.shift()) {
+          for (const importer of renderedImporters(next)) {
+            if (previous.has(importer)) continue;
+            previous.set(importer, next);
+            if (!packageOf(importer)) {
+              own = importer;
+              break;
+            }
+            queue.push(importer);
+          }
+        }
+
+        const steps: string[] = [];
+
+        for (let step = own ?? id; step !== undefined; step = previous.get(step)) {
+          const name = packageOf(step) ?? relative(resolve(root, ".."), step).replaceAll("\\", "/");
+          if (steps.at(-1) !== name) steps.push(name);
+        }
+
+        return [...(own ? [] : ["(no file of our own)"]), ...steps, builtin].join(" → ");
+      };
+
+      for (const id of graph.getModuleIds()) {
+        const builtin = isBuiltin(id);
+
+        if (!builtin || !rendered.has(id)) continue;
+
+        for (const importer of renderedImporters(id)) {
+          const name = packageOf(importer);
+
+          if (name && !found.has(name)) {
+            found.set(name, chainOf(importer, builtin));
+          }
+        }
+      }
+    },
+    verify() {
+      const listed = new Set<string>(parseJsonc(readFileSync(rendererNodePackagesFile, "utf-8")));
+      const file = relative(resolve(root, ".."), rendererNodePackagesFile);
+      const problems: string[] = [];
+
+      const unlisted = [...found.keys()].filter((name) => !listed.has(name)).sort();
+      const stale = [...listed].filter((name) => !found.has(name)).sort();
+
+      if (unlisted.length > 0) {
+        problems.push(
+          `npm packages in the renderer bundle that import a Node builtin and are not on ${file}:`,
+          ...unlisted.map((name) => `  ${name}: ${found.get(name)}`),
+          "Move the work to main, or use something that does not need Node. Do not add the package to the list.",
+        );
+      }
+
+      if (stale.length > 0) {
+        problems.push(
+          `npm packages on ${file} that no longer import a Node builtin in the renderer bundle; remove them from the list:`,
+          ...stale.map((name) => `  ${name}`),
+        );
+      }
+
+      if (problems.length > 0) {
+        throw new Error(problems.join("\n"));
+      }
+    },
+  };
+}
+
+const rendererNodePackages = rendererNodePackagesCheck();
+
+// In the production build, "collect" adds the npm packages of the bundle that
+// import a builtin to rendererNodePackages, as the workers do; "verify" also
+// compares them with the list, in the renderer's own bundle, after its workers.
+function runtimeRequireExternalsPlugin(check?: "collect" | "verify") {
   const PREFIX = "\0freelens-runtime-external:";
   const namedExportsCache = new Map<string, string[]>();
 
@@ -304,6 +450,19 @@ function runtimeRequireExternalsPlugin() {
       }
 
       return { code: lines.join("\n"), moduleSideEffects: false };
+    },
+    generateBundle(this: ModuleGraph, _options: unknown, bundle: OutputBundle) {
+      if (!check || !isBuild || nodeEnv !== "production") return;
+
+      rendererNodePackages.collect(this, bundle, (id) => {
+        const spec = id.startsWith(PREFIX) ? id.slice(PREFIX.length) : undefined;
+
+        return spec && nodeBuiltins.has(spec) ? spec : undefined;
+      });
+
+      if (check === "verify") {
+        rendererNodePackages.verify();
+      }
     },
   };
 }
@@ -446,7 +605,7 @@ export default defineConfig({
       // react-refresh pass through Oxc on the lowered code.
       standardDecorators(),
       react(),
-      runtimeRequireExternalsPlugin(),
+      runtimeRequireExternalsPlugin("verify"),
       rendererBuildBasePlugin("/build/"),
       monacoModulesLeftOutPlugin(),
     ],
@@ -486,7 +645,7 @@ export default defineConfig({
       // in the Electron renderer, see #1718). Reapply the runtime-require
       // externals so a worker that pulls in a Node builtin gets the same shim.
       format: "es",
-      plugins: () => [runtimeRequireExternalsPlugin()],
+      plugins: () => [runtimeRequireExternalsPlugin("collect")],
     },
     build: {
       outDir: buildDir,
