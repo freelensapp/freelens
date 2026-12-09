@@ -22,7 +22,6 @@
   "safe-buffer",
   "stubborn-fs",
   "tar",
-  "tcp-port-used",
   "winston",
   "winston-transport"
 ]
