@@ -34,7 +34,6 @@
     "packages/core/src/common/fs/read-directory.injectable.ts",
     "packages/core/src/common/fs/read-file-buffer-sync.injectable.ts",
     "packages/core/src/common/fs/stat.injectable.ts",
-    "packages/core/src/common/fs/validate-directory.injectable.ts",
     "packages/core/src/common/fs/write-buffer-sync.injectable.ts",
     "packages/core/src/common/fs/write-file.injectable.ts",
     "packages/core/src/common/initializable-state/create.ts",

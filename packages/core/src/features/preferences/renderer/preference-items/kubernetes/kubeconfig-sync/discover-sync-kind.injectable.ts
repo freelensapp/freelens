@@ -6,7 +6,7 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import statInjectable from "../../../../../../common/fs/stat.injectable";
+import requestPathKindInjectable from "../../../../../path-kind/renderer/request-path-kind.injectable";
 
 export interface SyncKind {
   type: "file" | "folder" | "unknown";
@@ -17,23 +17,29 @@ export type DiscoverKubeconfigSyncKind = (path: string) => Promise<[string, Sync
 const discoverKubeconfigSyncKindInjectable = getInjectable({
   id: "discover-kubeconfig-sync-kind",
   instantiate: (di): DiscoverKubeconfigSyncKind => {
-    const stat = di.inject(statInjectable);
+    const requestPathKind = di.inject(requestPathKindInjectable);
     const logger = di.inject(loggerInjectionToken);
 
     return async (path) => {
       try {
-        // stat follows the stat(2) linux syscall spec, namely it follows symlinks
-        const stats = await stat(path);
+        // main follows symlinks, as the stat(2) linux syscall does
+        const answer = await requestPathKind(path);
 
-        if (stats.isFile()) {
+        if ("error" in answer) {
+          logger.warn(`[KUBECONFIG-SYNCS]: failed to stat entry: ${answer.error}`, { answer });
+
+          return [path, { type: "unknown" }];
+        }
+
+        if (answer.kind === "file") {
           return [path, { type: "file" }];
         }
 
-        if (stats.isDirectory()) {
+        if (answer.kind === "directory") {
           return [path, { type: "folder" }];
         }
 
-        logger.warn("[KUBECONFIG-SYNCS]: unknown stat entry", { stats });
+        logger.warn("[KUBECONFIG-SYNCS]: unknown stat entry", { answer });
 
         return [path, { type: "unknown" }];
       } catch (error) {
