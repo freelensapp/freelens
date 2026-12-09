@@ -10,7 +10,6 @@ import { showErrorNotificationInjectable, showSuccessNotificationInjectable } fr
 import { asyncFn } from "@freelensapp/test-utils";
 import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import directoryForLensLocalStorageInjectable from "../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
 import navigateToNamespacesInjectable from "../../../common/front-end-routing/routes/cluster/namespaces/navigate-to-namespaces.injectable";
 import readJsonFileInjectable from "../../../common/fs/read-json-file.injectable";
 import hostedClusterIdInjectable from "../../../renderer/cluster-frame-context/hosted-cluster-id.injectable";
@@ -20,6 +19,7 @@ import getRandomIdForEditResourceTabInjectable from "../../../renderer/component
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
 import apiKubeGetInjectable from "../../../renderer/k8s/api-kube-get.injectable";
 import apiKubePatchInjectable from "../../../renderer/k8s/api-kube-patch.injectable";
+import directoryForLensLocalStorageInjectable from "../../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 
 import type { BaseKubeJsonApiObjectMetadata, KubeJsonApiData, KubeObjectScope } from "@freelensapp/kube-object";
 import type { ShowNotification } from "@freelensapp/notifications";
@@ -45,9 +45,11 @@ describe("cluster/namespaces - edit namespace from new tab", () => {
 
     builder.setEnvironmentToClusterFrame();
 
-    builder.beforeWindowStart(({ windowDi }) => {
-      windowDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    builder.beforeApplicationStart(({ mainDi }) => {
+      mainDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    });
 
+    builder.beforeWindowStart(({ windowDi }) => {
       windowDi.override(hostedClusterIdInjectable, () => "some-cluster-id");
 
       showSuccessNotificationMock = vi.fn();

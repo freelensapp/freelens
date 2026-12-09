@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import { Node } from "@freelensapp/kube-object";
-import directoryForLensLocalStorageInjectable from "../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import { renderFor } from "../test-utils/renderFor";
@@ -24,7 +23,6 @@ describe("<NodeDetails />", () => {
   beforeEach(() => {
     const di = getDiForUnitTesting();
 
-    di.override(directoryForLensLocalStorageInjectable, () => "some-directory-for-lens-local-storage");
     di.override(subscribeStoresInjectable, () => () => () => {});
     di.override(loadPodsFromAllNamespacesInjectable, () => () => {});
     di.override(

@@ -6,12 +6,12 @@
 import { showSuccessNotificationInjectable } from "@freelensapp/notifications";
 import { asyncFn } from "@freelensapp/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import directoryForLensLocalStorageInjectable from "../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
 import execFileInjectable from "../../common/fs/exec-file.injectable";
 import { HelmChart } from "../../common/k8s-api/endpoints/helm-charts.api";
 import requestHelmChartsInjectable from "../../common/k8s-api/endpoints/helm-charts.api/request-charts.injectable";
 import helmBinaryPathInjectable from "../../main/helm/helm-binary-path.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
+import directoryForLensLocalStorageInjectable from "../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 import addHelmRepositoryInjectable from "./child-features/preferences/renderer/adding-of-public-helm-repository/select-helm-repository/add-helm-repository.injectable";
 import removeHelmRepositoryInjectable from "./child-features/preferences/renderer/remove-helm-repository.injectable";
 
@@ -64,8 +64,11 @@ describe("refreshing helm charts when helm repositories change", () => {
       mainDi.override(helmBinaryPathInjectable, () => "some-helm-binary-path");
     });
 
+    builder.beforeApplicationStart(({ mainDi }) => {
+      mainDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    });
+
     builder.beforeWindowStart(({ windowDi }) => {
-      windowDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
       windowDi.override(requestHelmChartsInjectable, () => requestHelmChartsMock);
       windowDi.override(showSuccessNotificationInjectable, () => vi.fn());
     });

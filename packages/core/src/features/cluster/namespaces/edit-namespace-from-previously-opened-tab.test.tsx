@@ -8,11 +8,11 @@ import { Namespace } from "@freelensapp/kube-object";
 import { asyncFn } from "@freelensapp/test-utils";
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import directoryForLensLocalStorageInjectable from "../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
 import writeJsonFileInjectable from "../../../common/fs/write-json-file.injectable";
 import { TabKind } from "../../../renderer/components/dock/dock/store";
 import requestKubeResourceInjectable from "../../../renderer/components/dock/edit-resource/edit-resource-model/request-kube-resource.injectable";
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
+import directoryForLensLocalStorageInjectable from "../../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 
 import type { AsyncFnMock } from "@freelensapp/test-utils";
 
@@ -32,9 +32,11 @@ describe("cluster/namespaces - edit namespaces from previously opened tab", () =
 
     requestKubeResourceMock = asyncFn();
 
-    builder.beforeWindowStart(({ windowDi }) => {
-      windowDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    builder.beforeApplicationStart(({ mainDi }) => {
+      mainDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    });
 
+    builder.beforeWindowStart(({ windowDi }) => {
       windowDi.override(requestKubeResourceInjectable, () => requestKubeResourceMock);
     });
 
