@@ -30,6 +30,16 @@ const getLogFunctionFor = (scenario: keyof Logger, namespace: string | undefined
     const winstonLogger = di.inject(winstonLoggerInjectable);
 
     return (message, ...data) => {
+      // winston runs the format of the logger, which serializes the data to
+      // JSON, before its transports filter the message by level. Skip a
+      // message that no transport would write, so that its data is never
+      // formatted. `isLevelEnabled` compares with the level of each transport,
+      // and with the level of the logger for a transport that has none, as
+      // the transports themselves do.
+      if (!winstonLogger.isLevelEnabled(scenario)) {
+        return;
+      }
+
       winstonLogger[scenario](`${prefix}${message}`, ...data);
     };
   };

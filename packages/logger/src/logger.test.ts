@@ -35,7 +35,7 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn() } as any;
+      const winstonLoggerStub = { [scenario]: vi.fn(), isLevelEnabled: () => true } as any;
 
       di.override(winstonLoggerInjectable, () => winstonLoggerStub);
 
@@ -51,7 +51,7 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn() } as any;
+      const winstonLoggerStub = { [scenario]: vi.fn(), isLevelEnabled: () => true } as any;
 
       di.override(winstonLoggerInjectable, () => winstonLoggerStub);
 
@@ -67,7 +67,7 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn() } as any;
+      const winstonLoggerStub = { [scenario]: vi.fn(), isLevelEnabled: () => true } as any;
 
       di.override(winstonLoggerInjectable, () => winstonLoggerStub);
 
@@ -98,7 +98,7 @@ describe("logger", () => {
 
       registerFeature(di, someFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn() } as any;
+      const winstonLoggerStub = { [scenario]: vi.fn(), isLevelEnabled: () => true } as any;
 
       di.override(winstonLoggerInjectable, () => winstonLoggerStub);
 
@@ -129,5 +129,148 @@ describe("logger", () => {
     logger.info("some-message", "some-data");
 
     expect(log).toHaveBeenCalled();
+  });
+
+  describe("given transports with levels", () => {
+    const setUp = (transportLevels: (string | undefined)[]) => {
+      const di = createContainer("irrelevant");
+
+      registerFeature(di, loggerFeature);
+
+      const logs = transportLevels.map((level, index) => {
+        const log = vi.fn().mockImplementation((data, next) => next());
+
+        di.register(
+          getInjectable({
+            id: `some-transport-${index}`,
+            instantiate: () => new TransportStream({ level, log }),
+            injectionToken: loggerTransportInjectionToken,
+          }),
+        );
+
+        return log;
+      });
+
+      return {
+        logger: di.inject(loggerInjectable),
+        winstonLogger: di.inject(winstonLoggerInjectable),
+        logs,
+      };
+    };
+
+    const getData = () => {
+      const toJSON = vi.fn(() => "some-serialized-data");
+
+      return { toJSON, data: { some: { toJSON } } };
+    };
+
+    // The transports write asynchronously once the logger has formatted the message.
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    it("when logging below the level of every transport, does not format the data, and calls no transport", async () => {
+      const { logger, logs } = setUp(["info", "warn"]);
+      const { toJSON, data } = getData();
+
+      logger.debug("some-message", data);
+      await flush();
+
+      expect(toJSON).not.toHaveBeenCalled();
+      expect(logs[0]).not.toHaveBeenCalled();
+      expect(logs[1]).not.toHaveBeenCalled();
+    });
+
+    it("when logging at the level of a transport, formats the data, and calls only that transport", async () => {
+      const { logger, logs } = setUp(["info", "debug"]);
+      const { toJSON, data } = getData();
+
+      logger.debug("some-message", data);
+      await flush();
+
+      expect(toJSON).toHaveBeenCalled();
+      expect(logs[0]).not.toHaveBeenCalled();
+      expect(logs[1]).toHaveBeenCalledWith(expect.objectContaining({ level: "debug" }), expect.any(Function));
+    });
+
+    it("when logging with a feature's log function below the level of every transport, does not format the data", async () => {
+      const di = createContainer("irrelevant");
+      const toJSON = vi.fn(() => "some-serialized-data");
+
+      const logDebugInFeature = getInjectable({
+        id: "some-functionality",
+        instantiate: (di) => di.inject(logDebugInjectionToken),
+      });
+
+      registerFeature(
+        di,
+        getFeature({
+          id: "some-feature",
+          register: (di) => {
+            di.register(logDebugInFeature);
+            di.register(
+              getInjectable({
+                id: "some-transport",
+                instantiate: () => new TransportStream({ level: "info", log: vi.fn() }),
+                injectionToken: loggerTransportInjectionToken,
+              }),
+            );
+          },
+          dependencies: [loggerFeature],
+        }),
+      );
+
+      di.inject(logDebugInFeature)("some-message", { some: { toJSON } });
+      await flush();
+
+      expect(toJSON).not.toHaveBeenCalled();
+    });
+
+    it("given a transport without a level, when logging below the level of the logger, calls no transport", async () => {
+      const { logger, logs } = setUp([undefined]);
+
+      logger.debug("some-message");
+      await flush();
+
+      expect(logs[0]).not.toHaveBeenCalled();
+    });
+
+    it("given a transport without a level, when logging at the level of the logger, calls the transport", async () => {
+      const { logger, logs } = setUp([undefined]);
+
+      logger.info("some-message");
+      await flush();
+
+      expect(logs[0]).toHaveBeenCalled();
+    });
+
+    it("given a transport without a level, when the level of the logger is lowered and logging at it, calls the transport", async () => {
+      const { logger, winstonLogger, logs } = setUp([undefined]);
+
+      winstonLogger.level = "debug";
+      logger.debug("some-message");
+      await flush();
+
+      expect(logs[0]).toHaveBeenCalledWith(expect.objectContaining({ level: "debug" }), expect.any(Function));
+    });
+
+    it("given a transport at silly, when logging silly, calls the transport", async () => {
+      const { logger, logs } = setUp(["debug", "silly"]);
+
+      logger.silly("some-message");
+      await flush();
+
+      expect(logs[0]).not.toHaveBeenCalled();
+      expect(logs[1]).toHaveBeenCalledWith(expect.objectContaining({ level: "silly" }), expect.any(Function));
+    });
+
+    it("given a transport removed, when logging at its level only, calls no transport", async () => {
+      const { logger, winstonLogger, logs } = setUp(["info", "debug"]);
+
+      winstonLogger.remove(winstonLogger.transports[1]);
+      logger.debug("some-message");
+      await flush();
+
+      expect(logs[0]).not.toHaveBeenCalled();
+      expect(logs[1]).not.toHaveBeenCalled();
+    });
   });
 });

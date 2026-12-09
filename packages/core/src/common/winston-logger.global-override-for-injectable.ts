@@ -19,6 +19,7 @@ export default getGlobalOverride(
       remove: noop,
       clear: noop,
       close: noop,
+      isLevelEnabled: (_level: string): boolean => true,
 
       warn: noop,
       debug: noop,
