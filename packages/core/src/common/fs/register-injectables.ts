@@ -11,7 +11,6 @@ import copyInjectable from "./copy.injectable";
 import createReadFileStreamInjectable from "./create-read-file-stream.injectable";
 import ensureDirInjectable from "./ensure-dir.injectable";
 import execFileInjectable from "./exec-file.injectable";
-import extractTarInjectable from "./extract-tar.injectable";
 import fsInjectable from "./fs.injectable";
 import lstatInjectable from "./lstat.injectable";
 import pathExistsInjectable from "./path-exists.injectable";
@@ -61,11 +60,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(execFileInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(extractTarInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

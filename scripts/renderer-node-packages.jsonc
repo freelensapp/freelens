@@ -21,7 +21,6 @@
   "readdirp",
   "safe-buffer",
   "stubborn-fs",
-  "tar",
   "winston",
   "winston-transport"
 ]

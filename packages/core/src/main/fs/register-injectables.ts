@@ -6,11 +6,17 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import extractTarInjectable from "./extract-tar.injectable";
 import lockFileInjectable from "./lock-file.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(extractTarInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(lockFileInjectable);
   } catch (e) {

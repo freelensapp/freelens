@@ -47,7 +47,6 @@ export * from "./src/result";
 export * from "./src/sha256";
 export * from "./src/sort-compare";
 export * from "./src/sort-function";
-export * from "./src/tar";
 export * from "./src/tuple";
 export * from "./src/type-narrowing";
 export * from "./src/typed-event-emitter";
