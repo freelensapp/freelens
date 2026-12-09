@@ -6,28 +6,28 @@
 
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import ensureDirInjectable from "../../common/fs/ensure-dir.injectable";
-import fsInjectable from "../../common/fs/fs.injectable";
-import pathExistsInjectable from "../../common/fs/path-exists.injectable";
-import pathExistsSyncInjectable from "../../common/fs/path-exists-sync.injectable";
-import readDirectoryInjectable from "../../common/fs/read-directory.injectable";
-import readJsonFileInjectable from "../../common/fs/read-json-file.injectable";
-import readJsonSyncInjectable from "../../common/fs/read-json-sync.injectable";
-import removePathInjectable from "../../common/fs/remove.injectable";
-import watchInjectable from "../../common/fs/watch/watch.injectable";
-import writeJsonSyncInjectable from "../../common/fs/write-json-sync.injectable";
-import extensionApiVersionInjectable from "../../common/vars/extension-api-version.injectable";
-import extensionCredentialsStoreInjectable from "../../features/extension-credentials/main/extension-credentials-store.injectable";
-import installedExtensionsStateInjectable from "../../features/extensions/installer/common/installed-extensions-state.injectable";
-import { getDiForUnitTesting } from "../../main/getDiForUnitTesting";
+import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
+import ensureDirInjectable from "../../../../common/fs/ensure-dir.injectable";
+import fsInjectable from "../../../../common/fs/fs.injectable";
+import pathExistsInjectable from "../../../../common/fs/path-exists.injectable";
+import pathExistsSyncInjectable from "../../../../common/fs/path-exists-sync.injectable";
+import readDirectoryInjectable from "../../../../common/fs/read-directory.injectable";
+import readJsonFileInjectable from "../../../../common/fs/read-json-file.injectable";
+import readJsonSyncInjectable from "../../../../common/fs/read-json-sync.injectable";
+import removePathInjectable from "../../../../common/fs/remove.injectable";
+import writeJsonSyncInjectable from "../../../../common/fs/write-json-sync.injectable";
+import extensionApiVersionInjectable from "../../../../common/vars/extension-api-version.injectable";
+import watchInjectable from "../../../../main/fs/watch/watch.injectable";
+import { getDiForUnitTesting } from "../../../../main/getDiForUnitTesting";
+import extensionCredentialsStoreInjectable from "../../../extension-credentials/main/extension-credentials-store.injectable";
+import installedExtensionsStateInjectable from "../../installer/common/installed-extensions-state.injectable";
 import extensionDiscoveryInjectable from "./extension-discovery.injectable";
 import type { Dirent } from "node:fs";
 
 import type { Mock } from "vitest";
 
-import type { ExtensionCredentialsStore } from "../../features/extension-credentials/main/extension-credentials-store";
-import type { InstalledExtensionEntry } from "../../features/extensions/installer/common/installed-extensions";
+import type { ExtensionCredentialsStore } from "../../../extension-credentials/main/extension-credentials-store";
+import type { InstalledExtensionEntry } from "../../installer/common/installed-extensions";
 import type { ExtensionDiscovery } from "./extension-discovery";
 
 const extensionsRoot = "/some-directory-for-user-data/extensions";

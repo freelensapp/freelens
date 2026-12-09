@@ -5,7 +5,7 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import { onQuitOfBackEndInjectionToken } from "../../main/start-main-application/runnable-tokens/phases";
+import { onQuitOfBackEndInjectionToken } from "../../../../main/start-main-application/runnable-tokens/phases";
 import extensionDiscoveryInjectable from "./extension-discovery.injectable";
 
 const stopWatchingExtensionsOnQuitInjectable = getInjectable({

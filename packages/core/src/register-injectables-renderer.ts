@@ -17,6 +17,7 @@ import { registerInjectables as registerFeaturesFeaturesClusterStorageRendererIn
 import { registerInjectables as registerFeaturesFeaturesDebugContainersRendererInjectables } from "./features/debug-containers/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionCredentialsInjectables } from "./features/extension-credentials/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionCredentialsRendererInjectables } from "./features/extension-credentials/renderer/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesExtensionsDiscoveryRendererInjectables } from "./features/extensions/discovery/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionsEnabledRendererInjectables } from "./features/extensions/enabled/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionsInstallerRendererInjectables } from "./features/extensions/installer/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionsLoaderRendererInjectables } from "./features/extensions/loader/renderer/register-injectables";
@@ -51,6 +52,7 @@ import { registerInjectables as registerFeaturesFeaturesThemeSystemTypeRendererI
 import { registerInjectables as registerFeaturesFeaturesTopBarExtensionApiRendererInjectables } from "./features/top-bar/extension-api/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesUserPreferencesInjectables } from "./features/user-preferences/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesUserPreferencesRendererInjectables } from "./features/user-preferences/renderer/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesUserResourceTemplatesRendererInjectables } from "./features/user-resource-templates/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesVarsBuildVersionRendererInjectables } from "./features/vars/build-version/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesVarsInjectables } from "./features/vars/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesWeblinksInjectables } from "./features/weblinks/register-injectables";
@@ -73,6 +75,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
   registerFeaturesFeaturesExtensionCredentialsRendererInjectables(di);
   registerFeaturesFeaturesExtensionCredentialsInjectables(di);
   registerFeaturesFeaturesExtensionsInjectables(di);
+  registerFeaturesFeaturesExtensionsDiscoveryRendererInjectables(di);
   registerFeaturesFeaturesExtensionsEnabledRendererInjectables(di);
   registerFeaturesFeaturesExtensionsInstallerRendererInjectables(di);
   registerFeaturesFeaturesExtensionsLoaderRendererInjectables(di);
@@ -106,6 +109,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
   registerFeaturesFeaturesTopBarExtensionApiRendererInjectables(di);
   registerFeaturesFeaturesUserPreferencesRendererInjectables(di);
   registerFeaturesFeaturesUserPreferencesInjectables(di);
+  registerFeaturesFeaturesUserResourceTemplatesRendererInjectables(di);
   registerFeaturesFeaturesVarsInjectables(di);
   registerFeaturesFeaturesVarsBuildVersionRendererInjectables(di);
   registerFeaturesFeaturesWeblinksRendererInjectables(di);

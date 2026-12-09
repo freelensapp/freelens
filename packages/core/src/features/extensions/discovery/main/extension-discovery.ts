@@ -6,37 +6,39 @@
 
 import { EventEmitter } from "node:events";
 import { isErrnoException } from "@freelensapp/utilities";
-import { ipcRenderer } from "electron";
 import { observable, reaction, when } from "mobx";
 import * as verkit from "verkit";
-import { broadcastMessage, ipcMainHandle, ipcRendererOn } from "../../common/ipc";
-import { extensionDiscoveryStateChannel } from "../../common/ipc/extension-handling";
-import { toJS } from "../../common/utils";
-import { managedDirectoryOf } from "../../features/extensions/installer/common/managed-directory";
-import { manifestFilename } from "../../features/extensions/installer/common/manifest";
-import { parseVersionDirectoryName } from "../../features/extensions/installer/common/version-directory";
-import { requestInitialExtensionDiscovery } from "../../renderer/ipc";
+import { broadcastMessage, ipcMainHandle } from "../../../../common/ipc";
+import { extensionDiscoveryStateChannel } from "../../../../common/ipc/extension-handling";
+import { toJS } from "../../../../common/utils";
+import { managedDirectoryOf } from "../../installer/common/managed-directory";
+import { manifestFilename } from "../../installer/common/manifest";
+import { parseVersionDirectoryName } from "../../installer/common/version-directory";
 
 import type { Logger } from "@freelensapp/logger";
 import type { TypedEventEmitter } from "@freelensapp/utilities";
 
 import type { ObservableMap } from "mobx";
 
-import type { EnsureDirectory } from "../../common/fs/ensure-dir.injectable";
-import type { PathExists } from "../../common/fs/path-exists.injectable";
-import type { ReadDirectory } from "../../common/fs/read-directory.injectable";
-import type { ReadJson } from "../../common/fs/read-json-file.injectable";
-import type { RemovePath } from "../../common/fs/remove.injectable";
-import type { Watch, Watcher } from "../../common/fs/watch/watch.injectable";
-import type { GetBasenameOfPath } from "../../common/path/get-basename.injectable";
-import type { JoinPaths } from "../../common/path/join-paths.injectable";
-import type { IsExtensionEnabled } from "../../features/extensions/enabled/common/is-enabled.injectable";
-import type { ForgetInstalledExtension } from "../../features/extensions/installer/common/forget-installed-extension.injectable";
-import type { InstalledExtensionEntry } from "../../features/extensions/installer/common/installed-extensions";
-import type { RecordInstalledExtension } from "../../features/extensions/installer/common/record-installed-extension.injectable";
-import type { SweepOrphanedExtensionBuilds } from "../../features/extensions/installer/common/sweep-orphaned-builds.injectable";
-import type { ExtensionLoader } from "../extension-loader";
-import type { InstalledExtension, LensExtensionId, LensExtensionManifest } from "../installed-extension";
+import type { EnsureDirectory } from "../../../../common/fs/ensure-dir.injectable";
+import type { PathExists } from "../../../../common/fs/path-exists.injectable";
+import type { ReadDirectory } from "../../../../common/fs/read-directory.injectable";
+import type { ReadJson } from "../../../../common/fs/read-json-file.injectable";
+import type { RemovePath } from "../../../../common/fs/remove.injectable";
+import type { GetBasenameOfPath } from "../../../../common/path/get-basename.injectable";
+import type { JoinPaths } from "../../../../common/path/join-paths.injectable";
+import type { ExtensionLoader } from "../../../../extensions/extension-loader";
+import type {
+  InstalledExtension,
+  LensExtensionId,
+  LensExtensionManifest,
+} from "../../../../extensions/installed-extension";
+import type { Watch, Watcher } from "../../../../main/fs/watch/watch.injectable";
+import type { IsExtensionEnabled } from "../../enabled/common/is-enabled.injectable";
+import type { ForgetInstalledExtension } from "../../installer/common/forget-installed-extension.injectable";
+import type { InstalledExtensionEntry } from "../../installer/common/installed-extensions";
+import type { RecordInstalledExtension } from "../../installer/common/record-installed-extension.injectable";
+import type { SweepOrphanedExtensionBuilds } from "../../installer/common/sweep-orphaned-builds.injectable";
 
 interface Dependencies {
   readonly extensionLoader: ExtensionLoader;
@@ -159,28 +161,12 @@ export class ExtensionDiscovery {
   }
 
   /**
-   * Initializes the class and setups the file watcher for added/removed local extensions.
+   * Answers the renderers asking whether the extensions are loaded, tells them
+   * when that changes, and rescans whenever the registry changes. The renderer
+   * has no discovery of its own: it keeps only whether the extensions are
+   * loaded, and asks main to uninstall one.
    */
   async init(): Promise<void> {
-    if (ipcRenderer) {
-      await this.initRenderer();
-    } else {
-      await this.initMain();
-    }
-  }
-
-  async initRenderer(): Promise<void> {
-    const onMessage = ({ isLoaded }: ExtensionDiscoveryChannelMessage) => {
-      this.isLoaded = isLoaded;
-    };
-
-    requestInitialExtensionDiscovery().then(onMessage);
-    ipcRendererOn(extensionDiscoveryStateChannel, (_event, message: ExtensionDiscoveryChannelMessage) => {
-      onMessage(message);
-    });
-  }
-
-  async initMain(): Promise<void> {
     ipcMainHandle(extensionDiscoveryStateChannel, () => this.toJSON());
 
     reaction(
