@@ -7,7 +7,7 @@
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import fsInjectable from "../../common/fs/fs.injectable";
-import getHashInjectable from "../../extensions/extension-loader/file-system-provisioner-store/get-hash.injectable";
+import getHashInjectable from "../../features/file-system-provisioner/main/get-hash.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 
 import type { ApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
@@ -50,6 +50,17 @@ describe("configurable directories for extension files", () => {
             },
           },
         },
+
+        rendererOptions: {
+          manifest: {
+            name: "irrelevant",
+            storeName: "some-specific-store-name",
+            version: "0",
+            engines: {
+              freelens: "0",
+            },
+          },
+        },
       };
 
       builder.extensions.enable(testExtensionOptions);
@@ -65,6 +76,20 @@ describe("configurable directories for extension files", () => {
       );
 
       expect(nonHashedExtensionDirectories).toContain("some-specific-store-name");
+    });
+
+    it("gives the window the folder that main creates for the store name", async () => {
+      const fs = builder.mainDi.inject(fsInjectable);
+      const extension = builder.extensions.get("some-extension");
+
+      const folderInWindow = await extension.applicationWindows.only.getExtensionFileFolder();
+
+      // The hash is overridden to keep its input, which is the store name and a salt
+      expect(folderInWindow).toMatch(
+        /^\/some-directory-for-app-data\/some-product-name\/extension_data\/some-specific-store-name\/[0-9a-f]+$/,
+      );
+      expect(await fs.pathExists(folderInWindow)).toBe(true);
+      expect(await extension.main.getExtensionFileFolder()).toBe(folderInWindow);
     });
   });
 
