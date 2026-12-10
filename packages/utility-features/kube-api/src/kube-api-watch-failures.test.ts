@@ -69,7 +69,7 @@ describe("KubeApi.watch() logging a failing watch", () => {
     respond = () => {
       throw new Error("no response set");
     };
-    fetchMock = vi.fn(async (url: string) => respond(url));
+    fetchMock = vi.fn<JsonApiFetch>(async (url) => respond(String(url)));
 
     const kubeJsonApi = new KubeJsonApi(
       { fetch: fetchMock, logger },
