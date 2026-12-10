@@ -11,7 +11,7 @@ import {
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import getConfigurationFileModelInjectable from "../../common/get-configuration-file-model/get-configuration-file-model.injectable";
+import getConfigurationFileModelInjectable from "../../main/get-configuration-file-model/get-configuration-file-model.injectable";
 import { getDiForUnitTesting } from "../../renderer/getDiForUnitTesting";
 import { BaseExtensionStore } from "../base-extension-store";
 import { Disposers } from "../lens-extension";
@@ -163,9 +163,6 @@ describe("an extension store in a frame", () => {
     listeners = new Map();
 
     di.override(directoryForUserDataInjectable, () => "/some-user-data");
-    di.override(getConfigurationFileModelInjectable, () => () => {
-      throw new Error("a frame must not open the file of an extension store");
-    });
 
     sendMessageToChannel = vi.fn();
     di.override(sendMessageToChannelInjectionToken, () => sendMessageToChannel);
@@ -191,6 +188,11 @@ describe("an extension store in a frame", () => {
   afterEach(() => {
     SomeStore.resetInstance();
     KafkaLikeStore.resetInstance();
+  });
+
+  it("has no conf in the frame to open a file with", () => {
+    // conf and the model of a file are registered in main only.
+    expect(di.hasRegistrations(getConfigurationFileModelInjectable)).toBe(false);
   });
 
   describe("when the store is loaded for an extension", () => {

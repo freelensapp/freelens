@@ -12,7 +12,7 @@ import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import weblinksStateInjectable from "../../weblinks/common/state.injectable";
 import weblinksPersistentStorageInjectable from "../../weblinks/common/storage.injectable";
 import { createCorePersistentStorageInjectionToken } from "../common/core-storage";
-import createPersistentStorageInjectable from "../common/create.injectable";
+import createPersistentStorageInjectable from "./create.injectable";
 import handleCorePersistentStorageStateInjectable from "./handle-core-storage-state.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";

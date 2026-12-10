@@ -6,15 +6,4 @@
 // the work that needs it to main, or use something that does not need Node.
 // When a listed package no longer imports a builtin in the renderer bundle,
 // the build fails until it is removed from the list.
-[
-  "@colors/colors",
-  "atomically",
-  "conf",
-  "env-paths",
-  "logform",
-  "readable-stream",
-  "safe-buffer",
-  "stubborn-fs",
-  "winston",
-  "winston-transport"
-]
+["@colors/colors", "logform", "readable-stream", "safe-buffer", "winston", "winston-transport"]

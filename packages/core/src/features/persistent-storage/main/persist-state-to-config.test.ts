@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import persistStateToConfigInjectable from "./persist-state-to-config.injectable";
 
-import type { PersistStateToConfig } from "../common/save-to-file";
+import type { PersistStateToConfig } from "./save-to-file";
 
 describe("persist-state-to-config in main", () => {
   let cwd: string;

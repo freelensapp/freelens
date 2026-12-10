@@ -18,8 +18,8 @@ import readExtensionStoreFileInjectable from "./read-extension-store-file.inject
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { Mock } from "vitest";
 
-import type { PersistentStorage } from "../common/create.injectable";
 import type { ExtensionPersistentStorageStateRequest } from "../common/extension-storage";
+import type { PersistentStorage } from "../common/storage";
 
 interface SomeModel {
   token: string;
