@@ -325,31 +325,46 @@ DOM _type_ names such as `HTMLElement` still resolve in the main program,
 because `@types/react` declares empty stand-ins for them; values such as
 `document` and `window` do not.
 
-### npm packages that need Node in the renderer
+### Node in the renderer bundle
 
-The type check and the Biome rule below look only at our own files. An npm
-package that needs Node passes both, and reaches the renderer through one of
-our imports. The production build of the renderer checks the packages instead.
+The type check and the Biome rule below look only at some of our own files:
+not at npm packages, not at the other workspace packages, and not at our files
+without a context segment in their path. Node reaches the renderer through
+those unnoticed, so the production build of the renderer checks the bundle
+itself.
 
 Every Node builtin the renderer imports resolves through
 `runtimeRequireExternalsPlugin` in `freelens/electron.vite.config.ts`. At the
 end of the build, the plugin takes the modules left in the bundle after tree
-shaking that import a builtin, maps those under `node_modules` to their
-package, and compares the packages with the list in
-`scripts/renderer-node-packages.jsonc`. The bundles of the workers of the
-renderer count too. **The list may only shrink**, as the legacy lists do: a
-package that is not on it fails the build, and so does a listed package that
-no longer imports a builtin, until it is removed from the list.
+shaking that import a builtin, the bundles of the workers of the renderer
+included, and checks them against two lists in `scripts/`:
 
-The error names each package with the chain of importers from the first file
-of our own, for example
-`…/request-remove-context.injectable.ts → proper-lockfile → signal-exit → assert`.
-The fix is in that file: move the work to main, or use something that does not
-need Node. Never add the package to the list.
+- `renderer-node-packages.jsonc`, the npm packages that may still import a
+  builtin. The plugin maps the importers under `node_modules` to their package
+  and compares the packages with the list. **The list may only shrink**, as
+  the legacy lists do: a package that is not on it fails the build, and so
+  does a listed package that no longer imports a builtin, until it is removed
+  from the list.
+- `renderer-forbidden-builtins.jsonc`, the builtins that no module of the
+  bundle may import at all, a file of our own, of another workspace package or
+  of an npm package. A builtin is named once, without `node:` and without a
+  subpath, and covers every spelling: `path` also forbids `node:path`,
+  `path/posix` and `path/win32`. **The list may only grow**: add a builtin once
+  the renderer no longer imports it, so that it cannot come back.
+
+The error names each package, or each module that imports a forbidden builtin,
+with the chain of importers from the first file of our own, for example
+`…/request-remove-context.injectable.ts → proper-lockfile → signal-exit → assert`,
+or the file alone when it imports the builtin itself. The fix is in that file:
+move the work to main, or use something that does not need Node. Never add a
+package to the first list or remove a builtin from the second.
 
 The check runs in `pnpm build`, not in `pnpm build:dev` or the development
 server. It counts a module that imports a builtin and is in the bundle, even
-when tree shaking removed the code of the module that uses the builtin.
+when tree shaking removed the code of the module that uses the builtin. A
+forbidden builtin counts even when nothing uses what it exports, as with a bare
+`import "node:path"`. An import whose bindings are all unused never reaches the
+bundler, because the TypeScript transform drops it.
 
 ### The editor
 

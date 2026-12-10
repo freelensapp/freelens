@@ -1,0 +1,13 @@
+// The Node builtins that no module of the renderer bundle may import, neither a
+// file of our own nor one of an npm package, in the bundles of the renderer's
+// workers too. Checked by the production build of the renderer in
+// freelens/electron.vite.config.ts. See "Node in the renderer bundle" in
+// AGENTS.md.
+//
+// Name each builtin without the `node:` prefix and without a subpath: "path"
+// also forbids `node:path`, `path/posix` and `path/win32`.
+//
+// This list may only grow. Add a builtin once nothing in the renderer imports
+// it any more. Never remove one to make the build pass: move the work that
+// needs it to main, or use something that does not need Node.
+["crypto", "path"]

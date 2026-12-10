@@ -5,6 +5,7 @@
     "build": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/renderer-forbidden-builtins.jsonc",
         "$TURBO_ROOT$/scripts/renderer-node-packages.jsonc",
         "$TURBO_ROOT$/scripts/vite-plugin-standard-decorators.mjs"
       ]
