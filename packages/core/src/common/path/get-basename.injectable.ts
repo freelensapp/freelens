@@ -4,15 +4,14 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import path from "node:path";
 import { getInjectable } from "@ogre-tools/injectable";
+import { pathImplementationInjectionToken } from "./path-implementation-injection-token";
 
 export type GetBasenameOfPath = (path: string) => string;
 
 const getBasenameOfPathInjectable = getInjectable({
   id: "get-basename-of-path",
-  instantiate: (): GetBasenameOfPath => path.basename,
-  causesSideEffects: true,
+  instantiate: (di): GetBasenameOfPath => di.inject(pathImplementationInjectionToken).basename,
 });
 
 export default getBasenameOfPathInjectable;

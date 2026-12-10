@@ -6,9 +6,9 @@
 import { getOrInsert } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import { computed } from "mobx";
-import getDirnameOfPathInjectable from "../../../common/path/get-dirname.injectable";
-import getRelativePathInjectable from "../../../common/path/get-relative-path.injectable";
 import parsePathInjectable from "../../../common/path/parse.injectable";
+import getDirnameOfPathInjectable from "../../../main/path/get-dirname.injectable";
+import getRelativePathInjectable from "../../../main/path/get-relative-path.injectable";
 import userResourceTemplateFilesInjectable from "./user-template-files.injectable";
 import userResourceTemplatesFolderInjectable from "./user-templates-folder.injectable";
 

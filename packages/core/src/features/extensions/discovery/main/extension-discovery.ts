@@ -21,7 +21,6 @@ import type { TypedEventEmitter } from "@freelensapp/utilities";
 import type { ObservableMap } from "mobx";
 
 import type { GetBasenameOfPath } from "../../../../common/path/get-basename.injectable";
-import type { GetRelativePath } from "../../../../common/path/get-relative-path.injectable";
 import type { JoinPaths } from "../../../../common/path/join-paths.injectable";
 import type { ExtensionLoader } from "../../../../extensions/extension-loader";
 import type {
@@ -35,6 +34,7 @@ import type { ReadDirectory } from "../../../../main/fs/read-directory.injectabl
 import type { ReadJson } from "../../../../main/fs/read-json-file.injectable";
 import type { RemovePath } from "../../../../main/fs/remove.injectable";
 import type { Watch, Watcher } from "../../../../main/fs/watch/watch.injectable";
+import type { GetRelativePath } from "../../../../main/path/get-relative-path.injectable";
 import type { IsExtensionEnabled } from "../../enabled/common/is-enabled.injectable";
 import type { InstalledExtensionEntry } from "../../installer/common/installed-extensions";
 import type { ForgetInstalledExtension } from "../../installer/main/forget-installed-extension.injectable";

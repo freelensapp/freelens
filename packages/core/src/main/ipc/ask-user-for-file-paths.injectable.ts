@@ -6,8 +6,8 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import homeDirectoryPathInjectable from "../../common/os/home-directory-path.injectable";
-import getDirnameOfPathInjectable from "../../common/path/get-dirname.injectable";
 import showOpenDialogInjectable from "../electron-app/features/show-open-dialog.injectable";
+import getDirnameOfPathInjectable from "../path/get-dirname.injectable";
 import showApplicationWindowInjectable from "../start-main-application/lens-window/show-application-window.injectable";
 
 import type { RequestChannelHandler } from "@freelensapp/messaging";

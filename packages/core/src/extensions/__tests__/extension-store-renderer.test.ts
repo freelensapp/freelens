@@ -11,6 +11,8 @@ import {
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
+import joinPathsInjectable from "../../common/path/join-paths.injectable";
+import platformInjectable from "../../common/vars/platform.injectable";
 import getConfigurationFileModelInjectable from "../../main/get-configuration-file-model/get-configuration-file-model.injectable";
 import { getDiForUnitTesting } from "../../renderer/getDiForUnitTesting";
 import { BaseExtensionStore } from "../base-extension-store";
@@ -114,12 +116,12 @@ interface FakeExtension {
  * The part of an extension a store reads: its name, version and store name,
  * and the disposers that run when it is disabled.
  */
-const createExtension = (): FakeExtension => {
+const createExtension = (storeName = "some-extension"): FakeExtension => {
   const disposers: (() => void)[] = [];
   const extension = {
     name: "some-extension",
     version: "1.2.3",
-    storeName: "some-extension",
+    storeName,
     [Disposers]: disposers,
   } as unknown as LensExtension;
 
@@ -350,6 +352,62 @@ describe("an extension store in a frame", () => {
       });
     });
   });
+
+  describe.each([
+    {
+      platform: "win32",
+      userData: "C:\\Users\\me\\AppData\\Roaming\\Freelens",
+      expected: "C:\\Users\\me\\AppData\\Roaming\\Freelens\\extension-store\\@scope\\name",
+    },
+    {
+      platform: "win32",
+      userData: "\\\\server\\profiles\\me\\AppData\\Roaming\\Freelens",
+      expected: "\\\\server\\profiles\\me\\AppData\\Roaming\\Freelens\\extension-store\\@scope\\name",
+    },
+    {
+      platform: "darwin",
+      userData: "/Users/me/Library/Application Support/Freelens",
+      expected: "/Users/me/Library/Application Support/Freelens/extension-store/@scope/name",
+    },
+    {
+      platform: "linux",
+      userData: "/home/me/.config/Freelens",
+      expected: "/home/me/.config/Freelens/extension-store/@scope/name",
+    },
+  ] as const)(
+    "on $platform, given the user data in $userData and a scoped store name",
+    ({ platform, userData, expected }) => {
+      class CwdStore extends SomeStore {
+        currentCwd() {
+          return this.cwd();
+        }
+      }
+
+      let store: CwdStore;
+
+      beforeEach(() => {
+        // The path functions of the platform, not the POSIX ones of the tests
+        di.unoverride(joinPathsInjectable);
+        di.override(platformInjectable, () => platform);
+        di.override(directoryForUserDataInjectable, () => userData);
+
+        store = CwdStore.createInstance<CwdStore>();
+        store.loadExtension(createExtension("@scope/name").extension);
+      });
+
+      afterEach(() => {
+        CwdStore.resetInstance();
+      });
+
+      it("cwd() gives the directory node:path of the platform gives", () => {
+        expect(store.currentCwd()).toBe(expected);
+      });
+
+      it("sends that directory to main", () => {
+        expect(requestFromChannelSync.mock.calls[0][1]).toMatchObject({ cwd: expected });
+      });
+    },
+  );
 
   describe("given a subclass that overrides cwd()", () => {
     class OtherDirectoryStore extends SomeStore {

@@ -8,7 +8,6 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import freelensProxyCertificateInjectable from "../../common/certificate/freelens-proxy-certificate.injectable";
-import getDirnameOfPathInjectable from "../../common/path/get-dirname.injectable";
 import joinPathsInjectable from "../../common/path/join-paths.injectable";
 import freelensK8sProxyManagerInjectable from "../cluster/freelens-k8s-proxy-manager.injectable";
 import freelensProxyClusterUrlInjectable from "../cluster/freelens-proxy-cluster-url.injectable";
@@ -18,6 +17,7 @@ import ensureDirInjectable from "../fs/ensure-dir.injectable";
 import pathExistsInjectable from "../fs/path-exists.injectable";
 import removePathInjectable from "../fs/remove.injectable";
 import writeFileInjectable from "../fs/write-file.injectable";
+import getDirnameOfPathInjectable from "../path/get-dirname.injectable";
 import getExecCredentialApiVersionInjectable from "./get-exec-credential-api-version.injectable";
 import { KubeconfigManager } from "./kubeconfig-manager";
 

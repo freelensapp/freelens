@@ -29,6 +29,7 @@ import { registerInjectables as registerKubectlInjectables } from "./kubectl/reg
 import { registerInjectables as registerLoggerInjectables } from "./logger/register-injectables";
 import { registerInjectables as registerMonacoInjectables } from "./monaco/register-injectables";
 import { registerInjectables as registerNavigationInjectables } from "./navigation/register-injectables";
+import { registerInjectables as registerPathInjectables } from "./path/register-injectables";
 import { registerInjectables as registerPortForwardInjectables } from "./port-forward/register-injectables";
 import { registerInjectables as registerProtocolHandlerInjectables } from "./protocol-handler/register-injectables";
 import { registerInjectables as registerRemoteHelpersInjectables } from "./remote-helpers/register-injectables";
@@ -161,6 +162,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerNavigationInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerPathInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }
