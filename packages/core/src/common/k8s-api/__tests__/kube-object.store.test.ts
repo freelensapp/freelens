@@ -14,7 +14,11 @@ import type { FetchRequestInit as RequestInit } from "@freelensapp/json-api";
 import type { KubeApi, KubeApiWatchOptions } from "@freelensapp/kube-api";
 import type { KubeJsonApiDataFor } from "@freelensapp/kube-object";
 
-import type { KubeObjectStoreLoadingParams, KubeObjectStoreOptions } from "../kube-object.store";
+import type {
+  KubeObjectStoreDependencies,
+  KubeObjectStoreLoadingParams,
+  KubeObjectStoreOptions,
+} from "../kube-object.store";
 import type { WatchReconnect } from "../watch-reconnect";
 
 class FakeKubeObjectStore extends KubeObjectStore<KubeObject> {
@@ -56,7 +60,11 @@ class FakeKubeObjectStore extends KubeObjectStore<KubeObject> {
 // the method that owns the `onLoadFailure` branches -- against a fake
 // `api.list()`, instead of bypassing it entirely.
 class RealLoadItemsKubeObjectStore extends KubeObjectStore<KubeObject> {
-  constructor(api: Partial<KubeApi<KubeObject>>, isLoadingAll: (namespaces: string[]) => boolean = () => true) {
+  constructor(
+    api: Partial<KubeApi<KubeObject>>,
+    isLoadingAll: (namespaces: string[]) => boolean = () => true,
+    context: Partial<KubeObjectStoreDependencies["context"]> = {},
+  ) {
     super(
       {
         context: {
@@ -65,6 +73,7 @@ class RealLoadItemsKubeObjectStore extends KubeObjectStore<KubeObject> {
           hasSelectedAll: false,
           isGlobalWatchEnabled: () => true,
           isLoadingAll,
+          ...context,
         },
         logger: {
           debug: noop,
@@ -932,6 +941,57 @@ describe("KubeObjectStore", () => {
         watchCallbacks[0](null, new Response(null, { status: 404 }));
 
         expect(watchReconnect.schedule).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("of a namespaced resource loaded from all namespaces", () => {
+      const createStore = (isGlobalWatchEnabled: boolean) => {
+        const resourceVersions = new Map<string, string>();
+        const watch = vi.fn((_opts: KubeApiWatchOptions<KubeObject, KubeJsonApiDataFor<KubeObject>>) => noop);
+        const store = new RealLoadItemsKubeObjectStore(
+          {
+            isNamespaced: true,
+            list: vi.fn(async () => {
+              resourceVersions.set("", "42");
+
+              return [];
+            }),
+            getResourceVersion: (namespace = "") => resourceVersions.get(namespace),
+            setResourceVersion: (namespace = "", newVersion: string) => {
+              resourceVersions.set(namespace, newVersion);
+            },
+            watch,
+          },
+          () => true,
+          {
+            allNamespaces: ["first", "second"],
+            isGlobalWatchEnabled: () => isGlobalWatchEnabled,
+          },
+        );
+
+        return { store, watch, resourceVersions };
+      };
+
+      it("watches all namespaces in one request when the cluster-wide watch is allowed", async () => {
+        const { store, watch } = createStore(true);
+
+        await store.loadAll({ namespaces: ["first", "second"] });
+        store.subscribe();
+
+        await vi.waitFor(() => expect(watch).toHaveBeenCalledTimes(1));
+        expect(watch.mock.calls[0][0].namespace).toBe("");
+      });
+
+      it("watches each namespace from the version of the list when the cluster-wide watch is not allowed", async () => {
+        const { store, watch, resourceVersions } = createStore(false);
+
+        await store.loadAll({ namespaces: ["first", "second"] });
+        store.subscribe();
+
+        await vi.waitFor(() => expect(watch).toHaveBeenCalledTimes(2));
+        expect(watch.mock.calls.map(([opts]) => opts.namespace)).toEqual(["first", "second"]);
+        expect(resourceVersions.get("first")).toBe("42");
+        expect(resourceVersions.get("second")).toBe("42");
       });
     });
   });
