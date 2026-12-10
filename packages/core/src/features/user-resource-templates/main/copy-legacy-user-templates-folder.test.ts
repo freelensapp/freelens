@@ -13,15 +13,18 @@ import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import copyLegacyUserResourceTemplatesFolderInjectable from "./copy-legacy-user-templates-folder.injectable";
 import userResourceTemplatesFolderInjectable from "./user-templates-folder.injectable";
 
+import type { LogFunction } from "@freelensapp/logger";
+
 import type { DiContainer } from "@ogre-tools/injectable";
+import type { Mock } from "vitest";
 
 const legacyFolder = "/some-home/.freelens/templates";
 const folder = "/some-user-data/templates";
 
 describe("the one-time copy of ~/.freelens/templates", () => {
   let di: DiContainer;
-  let logInfo: ReturnType<typeof vi.fn>;
-  let logWarning: ReturnType<typeof vi.fn>;
+  let logInfo: Mock<LogFunction>;
+  let logWarning: Mock<LogFunction>;
 
   const fs = () => di.inject(fsInjectable);
   const write = async (filePath: string, content: string) => {
@@ -37,8 +40,8 @@ describe("the one-time copy of ~/.freelens/templates", () => {
     di.override(homeDirectoryPathInjectable, () => "/some-home");
     di.override(directoryForUserDataInjectable, () => "/some-user-data");
 
-    logInfo = vi.fn();
-    logWarning = vi.fn();
+    logInfo = vi.fn<LogFunction>();
+    logWarning = vi.fn<LogFunction>();
     di.override(logInfoInjectionToken, () => logInfo);
     di.override(logWarningInjectionToken, () => logWarning);
   });
