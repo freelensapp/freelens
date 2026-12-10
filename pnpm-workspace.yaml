@@ -82,7 +82,7 @@ catalog:
   '@hapi/subtext': 8.1.5
   '@kubernetes/client-node': 2.0.2
   '@mui/material': 9.5.0
-  '@noble/hashes': 2.4.0
+  '@noble/hashes': 2.5.0
   '@quantco/pnpm-licenses': 2.4.2
   '@tailwindcss/postcss': 4.3.5
   '@xterm/addon-fit': 0.11.0
