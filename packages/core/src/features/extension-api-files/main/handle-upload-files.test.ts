@@ -3,13 +3,13 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { execFileSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import fse from "fs-extra";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import handleUploadFilesInjectable from "./handle-upload-files.injectable";
+import { canMakeNamedPipe, makeNamedPipe } from "./test-utils/named-pipe";
 
 const bytesOf = (text: string) => new TextEncoder().encode(text);
 
@@ -89,8 +89,8 @@ describe("the channel listener that writes the files a file picker uploads", () 
 
   // Writing to a named pipe would wait for a reader: without the check, this
   // test would not end.
-  it.skipIf(process.platform === "win32")("refuses to write into a named pipe of the same name", async () => {
-    execFileSync("mkfifo", [path.join(uploadDir, "pipe")]);
+  it.skipIf(!canMakeNamedPipe)("refuses to write into a named pipe of the same name", async () => {
+    makeNamedPipe(path.join(uploadDir, "pipe"));
 
     expect(await request({ directory: uploadDir, files: [{ name: "pipe", data: bytesOf("a") }] })).toEqual({
       callWasSuccessful: false,

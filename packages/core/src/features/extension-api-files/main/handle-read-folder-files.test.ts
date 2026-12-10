@@ -3,7 +3,6 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { execFileSync } from "node:child_process";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +10,7 @@ import fse from "fs-extra";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import handleReadFolderFilesInjectable from "./handle-read-folder-files.injectable";
+import { canMakeNamedPipe, makeNamedPipe } from "./test-utils/named-pipe";
 
 describe("the channel listener that reads the files of a folder for the resource stack", () => {
   let workDir: string;
@@ -77,9 +77,9 @@ describe("the channel listener that reads the files of a folder for the resource
 
   // Reading a named pipe would wait for a writer: without the check, this test
   // would not end.
-  it.skipIf(process.platform === "win32")("leaves out a named pipe in the folder without opening it", async () => {
+  it.skipIf(!canMakeNamedPipe)("leaves out a named pipe in the folder without opening it", async () => {
     await fse.writeFile(path.join(folder, "a.yaml"), "kind: A\n");
-    execFileSync("mkfifo", [path.join(folder, "pipe.yaml")]);
+    makeNamedPipe(path.join(folder, "pipe.yaml"));
 
     expect(await request(folder)).toEqual({ callWasSuccessful: true, response: [["a.yaml", "kind: A\n"]] });
   });
