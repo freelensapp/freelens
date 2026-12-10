@@ -1,0 +1,43 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+.sidebarSearch {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: calc(var(--margin) * 0.75);
+  min-width: 0;
+  margin: 0 calc(var(--padding) * 1.2) var(--padding);
+  padding: calc(var(--padding) / 2) var(--padding);
+  border: 1px solid var(--halfGray);
+  border-radius: var(--border-radius);
+  color: var(--textColorSecondary);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--sidebarLogoBackground);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--focus-color, var(--blue));
+  }
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shortcut {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  color: var(--textColorTertiary);
+}
