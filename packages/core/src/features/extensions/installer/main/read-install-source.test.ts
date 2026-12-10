@@ -54,12 +54,21 @@ describe("reading what the user installs from, in main", () => {
       expect(result.callWasSuccessful && Array.from(result.response.data)).toEqual(Array.from(tarballBytes));
     });
 
-    it("answers with the contents of the .sha256 sidecar beside it", async () => {
+    it("answers with the digest the .sha256 sidecar beside it gives, not its contents", async () => {
       await fse.writeFile(`${tarball}.sha256`, `${digest}  my-extension-0.1.0.tgz\n`);
 
-      expect(await readExtensionFile(tarball)).toMatchObject({
+      expect(await readExtensionFile(tarball)).toEqual({
         callWasSuccessful: true,
-        response: { sidecar: { contents: `${digest}  my-extension-0.1.0.tgz\n` } },
+        response: { data: expect.anything(), sidecar: { digest } },
+      });
+    });
+
+    it("answers with no digest for a sidecar about another file", async () => {
+      await fse.writeFile(`${tarball}.sha256`, `${digest}  some-other.tgz\n`);
+
+      expect(await readExtensionFile(tarball)).toEqual({
+        callWasSuccessful: true,
+        response: { data: expect.anything(), sidecar: {} },
       });
     });
 
@@ -84,7 +93,66 @@ describe("reading what the user installs from, in main", () => {
     });
 
     it("refuses a directory", async () => {
-      expect(await readExtensionFile(workDir)).toEqual({ callWasSuccessful: false, error: `${workDir} is not a file` });
+      const directory = path.join(workDir, "a-directory.tgz");
+
+      await fse.ensureDir(directory);
+
+      expect(await readExtensionFile(directory)).toEqual({
+        callWasSuccessful: false,
+        error: `${directory} is not a file`,
+      });
+    });
+
+    it.each(["/etc/passwd", "my-extension.tgz.txt", "my-extension.tar.gz.sha256"])(
+      "refuses %s, which is not an extension package, without reading it",
+      async (name) => {
+        const file = path.isAbsolute(name) ? name : path.join(workDir, name);
+
+        if (!path.isAbsolute(name)) {
+          await fse.writeFile(file, "secret");
+        }
+
+        expect(await readExtensionFile(file)).toEqual({
+          callWasSuccessful: false,
+          error: `${file} is not a .tar or .tgz file`,
+        });
+      },
+    );
+
+    it("accepts the suffix in any case", async () => {
+      const upper = path.join(workDir, "MY-EXTENSION.TGZ");
+
+      await fse.writeFile(upper, tarballBytes);
+
+      expect(await readExtensionFile(upper)).toMatchObject({ callWasSuccessful: true });
+    });
+
+    it.skipIf(process.platform === "win32")(
+      "refuses a link named as a package that points to another file",
+      async () => {
+        const secret = path.join(workDir, "secret.txt");
+        const link = path.join(workDir, "innocent.tgz");
+
+        await fse.writeFile(secret, "secret");
+        await fse.symlink(secret, link);
+
+        expect(await readExtensionFile(link)).toEqual({
+          callWasSuccessful: false,
+          error: `${link} is not a .tar or .tgz file`,
+        });
+      },
+    );
+
+    it.skipIf(process.platform === "win32")("does not read a sidecar that links to another file", async () => {
+      const secret = path.join(workDir, "secret.txt");
+
+      await fse.writeFile(secret, `${digest}  my-extension-0.1.0.tgz\n`);
+      await fse.symlink(secret, `${tarball}.sha256`);
+
+      expect(await readExtensionFile(tarball)).toEqual({
+        callWasSuccessful: true,
+        response: { data: expect.anything(), sidecar: { error: `${tarball}.sha256 is not a .sha256 file` } },
+      });
     });
 
     // A named pipe would block the read until something writes to it; a

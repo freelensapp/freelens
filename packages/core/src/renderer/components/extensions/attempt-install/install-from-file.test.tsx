@@ -52,10 +52,10 @@ describe("installFromFile", () => {
     });
   });
 
-  it("takes the checksum out of the sidecar main read beside the file", async () => {
+  it("takes the checksum main read out of the sidecar beside the file", async () => {
     requestExtensionFileMock.mockResolvedValue({
       callWasSuccessful: true,
-      response: { data, sidecar: { contents: `${digest}  my-extension-0.1.0.tgz\n` } },
+      response: { data, sidecar: { digest } },
     });
 
     await installFromFile(filePath);
@@ -66,7 +66,7 @@ describe("installFromFile", () => {
   });
 
   it.each([
-    ["a sidecar about another file", { contents: `${digest}  some-other.tgz\n` }],
+    ["a sidecar that says nothing about the file", {}],
     ["a sidecar main could not read", { error: "EACCES: permission denied" }],
   ])("installs without a checksum given %s", async (_name, sidecar) => {
     requestExtensionFileMock.mockResolvedValue({ callWasSuccessful: true, response: { data, sidecar } });

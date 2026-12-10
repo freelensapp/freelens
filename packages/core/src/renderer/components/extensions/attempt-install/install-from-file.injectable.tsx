@@ -7,10 +7,7 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { getInjectable } from "@ogre-tools/injectable";
 import getBasenameOfPathInjectable from "../../../../common/path/get-basename.injectable";
-import {
-  checksumSidecarSuffix,
-  parseChecksumSidecar,
-} from "../../../../features/extensions/installer/common/checksums";
+import { checksumSidecarSuffix } from "../../../../features/extensions/installer/common/checksums";
 import requestExtensionFileInjectable from "../../../../features/extensions/installer/renderer/request-extension-file.injectable";
 import attemptInstallInjectable from "./attempt-install.injectable";
 
@@ -54,7 +51,7 @@ const installFromFileInjectable = getInjectable({
         return undefined;
       }
 
-      const value = parseChecksumSidecar(sidecar.contents, getBasenameOfPath(filePath));
+      const value = sidecar.digest;
 
       if (!value) {
         logger.info(`[EXTENSION-INSTALL]: the checksum at ${sidecarPath} says nothing about ${filePath}`);

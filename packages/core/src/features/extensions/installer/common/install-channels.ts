@@ -10,10 +10,12 @@ import type { Result } from "@freelensapp/utilities";
 import type { LensExtensionManifest } from "../../../../extensions/installed-extension";
 
 /**
- * The `.sha256` sidecar beside a tarball: its contents, or why main could not
- * read it.
+ * The `.sha256` sidecar beside a tarball: the digest it gives for the tarball,
+ * which is absent when the sidecar says nothing about it, or why main could
+ * not read it. Main parses the sidecar, so that its contents never reach the
+ * renderer.
  */
-export type ExtensionFileSidecar = { contents: string } | { error: string };
+export type ExtensionFileSidecar = { digest?: string } | { error: string };
 
 export interface ExtensionFile {
   /**
