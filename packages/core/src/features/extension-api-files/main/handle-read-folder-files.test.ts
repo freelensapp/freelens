@@ -8,8 +8,8 @@ import path from "node:path";
 import fse from "fs-extra";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
+import { canMakeNamedPipe, makeNamedPipe } from "../../../test-utils/named-pipe";
 import handleReadFolderFilesInjectable from "./handle-read-folder-files.injectable";
-import { canMakeNamedPipe, makeNamedPipe } from "./test-utils/named-pipe";
 import { listenOnUnixSocket } from "./test-utils/unix-socket";
 
 describe("the channel listener that reads the files of a folder for the resource stack", () => {

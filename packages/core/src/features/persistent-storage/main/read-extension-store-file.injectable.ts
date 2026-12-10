@@ -25,6 +25,40 @@ export type ReadExtensionStoreFile = (file: ExtensionStoreFile) => object;
 
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
 
+// `O_NONBLOCK` keeps `open` from waiting for a writer when a named pipe is at
+// the path. Windows has no such flag, nor named pipes in a directory.
+const readWithoutBlocking = fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0);
+
+/**
+ * The bytes of the file at `filePath`, following symbolic links, or
+ * `undefined` when it is missing. Anything that is not a regular file is
+ * refused once it is open and before it is read: reading a named pipe or a
+ * device such as `/dev/zero` would not end, and the handler would stop main.
+ */
+const readRegularFile = (filePath: string): Buffer | undefined => {
+  let descriptor: number;
+
+  try {
+    descriptor = fs.openSync(filePath, readWithoutBlocking);
+  } catch (error) {
+    if (isMissing(error)) {
+      return undefined;
+    }
+
+    throw error;
+  }
+
+  try {
+    if (!fs.fstatSync(descriptor).isFile()) {
+      throw new Error(`The file of the extension store at ${filePath} is not a regular file`);
+    }
+
+    return fs.readFileSync(descriptor);
+  } finally {
+    fs.closeSync(descriptor);
+  }
+};
+
 /**
  * Reads the file of an extension store as `conf` would, without writing it:
  * no migrations, no version recorded, no file created when it is missing, and
@@ -34,6 +68,9 @@ const isMissing = (error: unknown) => (error as NodeJS.ErrnoException | undefine
  * version into its file. So `conf` opens a copy of the file in a directory of
  * its own, which is removed afterwards, and the file itself is only read. That
  * decrypts, validates and fills in the defaults exactly as the store does.
+ *
+ * Only a regular file is read; anything else at the path is refused without
+ * blocking, as a frame chooses the directory of its store.
  */
 const readExtensionStoreFileInjectable = getInjectable({
   id: "read-extension-store-file",
@@ -42,12 +79,10 @@ const readExtensionStoreFileInjectable = getInjectable({
       const directory = fs.mkdtempSync(path.join(os.tmpdir(), "freelens-extension-store-"));
 
       try {
-        try {
-          fs.copyFileSync(filePath, path.join(directory, path.basename(filePath)));
-        } catch (error) {
-          if (!isMissing(error)) {
-            throw error;
-          }
+        const content = readRegularFile(filePath);
+
+        if (content !== undefined) {
+          fs.writeFileSync(path.join(directory, path.basename(filePath)), content);
         }
 
         const config = new Conf<Record<string, unknown>>({

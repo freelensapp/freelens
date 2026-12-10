@@ -9,6 +9,7 @@ import Conf from "conf";
 import fse from "fs-extra";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
+import { canMakeNamedPipe, makeNamedPipe } from "../../../test-utils/named-pipe";
 import readExtensionStoreFileInjectable from "./read-extension-store-file.injectable";
 
 import type { ExtensionPersistentStorageReadOptions } from "../common/extension-storage";
@@ -163,6 +164,47 @@ describe("reading the file of an extension store without writing it", () => {
 
     it("reads the file of that extension", () => {
       expect(read({ fileExtension: "yaml" })).toEqual({ token: "from-yaml" });
+    });
+  });
+
+  describe("given something at the path that is not a regular file", () => {
+    beforeEach(async () => {
+      await fse.ensureDir(cwd);
+    });
+
+    // Reading a named pipe waits for a writer: without the check, this test
+    // would not end, and in the application main would stop.
+    it.skipIf(!canMakeNamedPipe)("refuses a named pipe without blocking", async () => {
+      makeNamedPipe(filePath);
+
+      expect(() => read()).toThrow(`The file of the extension store at ${filePath} is not a regular file`);
+      expect((await fse.stat(filePath)).isFIFO()).toBe(true);
+      expect(await temporaryCopies()).toEqual(copiesBefore);
+    });
+
+    it("refuses a directory", async () => {
+      await fse.ensureDir(filePath);
+
+      expect(() => read()).toThrow(`The file of the extension store at ${filePath} is not a regular file`);
+      expect(await fse.readdir(filePath)).toEqual([]);
+      expect(await temporaryCopies()).toEqual(copiesBefore);
+    });
+
+    // A device such as `/dev/zero` would be read without end.
+    it.skipIf(process.platform === "win32")("refuses a symbolic link to a device", async () => {
+      await fse.symlink("/dev/zero", filePath);
+
+      expect(() => read()).toThrow(`The file of the extension store at ${filePath} is not a regular file`);
+      expect(await temporaryCopies()).toEqual(copiesBefore);
+    });
+
+    it.skipIf(process.platform === "win32")("reads a regular file through a symbolic link", async () => {
+      const target = path.join(workDir, "elsewhere.json");
+
+      await fse.writeJson(target, { token: "through-link" });
+      await fse.symlink(target, filePath);
+
+      expect(read()).toEqual({ token: "through-link" });
     });
   });
 });
