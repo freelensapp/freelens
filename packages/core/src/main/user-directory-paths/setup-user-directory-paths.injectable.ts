@@ -28,7 +28,8 @@ const setupUserDirectoryPathsInjectable = getInjectable({
 
       di.inject(userDirectoryPathsStateInjectable).set({
         home,
-        // The directory for integration testing does not apply to it.
+        // The directory for integration testing does not apply to it: the integration tests need
+        // the real `~/.kube/config`, which has the context of their kind cluster.
         kube: joinPaths(homedir, ".kube"),
       });
 
