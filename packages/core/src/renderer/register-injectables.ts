@@ -37,6 +37,7 @@ import { registerInjectables as registerSearchStoreInjectables } from "./search-
 import { registerInjectables as registerStartFrameInjectables } from "./start-frame/register-injectables";
 import storesAndApisCanBeCreatedInjectable from "./stores-apis-can-be-created.injectable";
 import { registerInjectables as registerThemesInjectables } from "./themes/register-injectables";
+import { registerInjectables as registerUserDirectoryPathsInjectables } from "./user-directory-paths/register-injectables";
 import { registerInjectables as registerUtilsInjectables } from "./utils/register-injectables";
 import { registerInjectables as registerWindowInjectables } from "./window/register-injectables";
 
@@ -195,6 +196,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerThemesInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerUserDirectoryPathsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

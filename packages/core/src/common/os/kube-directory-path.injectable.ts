@@ -3,15 +3,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import path from "node:path";
 import { getInjectable } from "@ogre-tools/injectable";
-import userInfoInjectable from "../vars/user-info.injectable";
+import userDirectoryPathsStateInjectable from "./user-directory-paths-state.injectable";
 
 const kubeDirectoryPathInjectable = getInjectable({
   id: "kube-directory-path",
-  instantiate: (di) => {
-    return path.join(di.inject(userInfoInjectable).homedir, ".kube");
-  },
+  instantiate: (di) => di.inject(userDirectoryPathsStateInjectable).get().kube,
 });
 
 export default kubeDirectoryPathInjectable;
