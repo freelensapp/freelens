@@ -27,11 +27,13 @@ export interface FakeJsonFiles {
  * The JSON files of the in-memory disk, for the fake of `conf` in
  * `get-configuration-file-model.global-override-for-injectable.ts`.
  *
- * `conf` reads and writes the disk itself, in the renderer as well as in main,
- * so its fake needs the disk in both containers. The renderer has no `fs`, so
- * the fake reads the disk through this instead. In main it goes through `fs`,
- * so that a test that overrides `readJsonSync` or `writeJsonSync` there
- * overrides it for the fake of `conf` too.
+ * `conf` reads and writes the disk itself, in main, and in the renderer for
+ * the stores of extensions (`Common.Store.ExtensionStore`): the core stores of
+ * a frame get their state from main and open no file. So the fake needs the
+ * disk in both containers. The renderer has no `fs`, so the fake reads the
+ * disk through this instead. In main it goes through `fs`, so that a test that
+ * overrides `readJsonSync` or `writeJsonSync` there overrides it for the fake
+ * of `conf` too.
  */
 export const fakeJsonFilesInjectable = getInjectable({
   id: "fake-json-files-for-unit-testing",
@@ -43,8 +45,8 @@ export const fakeJsonFilesInjectable = getInjectable({
 /**
  * Creates one in-memory disk. `overrideInMain` puts it behind `fs` of a main
  * container, and `overrideInRenderer` behind the fake of `conf` of a renderer
- * container, so that the containers of a test that are set up with the same
- * disk see the same files.
+ * container, which only the stores of extensions use there, so that the
+ * containers of a test that are set up with the same disk see the same files.
  */
 export const getOverrideFsWithFakes = () => {
   const root = createFsFromVolume(Volume.fromJSON({}));
