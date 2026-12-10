@@ -5,7 +5,7 @@
 
 import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import homeDirectoryPathInjectable from "../../../common/os/home-directory-path.injectable";
+import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import { userResourceTemplatesUpdateChannel } from "../common/channels";
@@ -17,7 +17,7 @@ import type { Mock } from "vitest";
 
 import type { UserTemplatesFolderHandlers, WatchUserTemplatesFolder } from "./watch-user-templates-folder.injectable";
 
-const folder = "/some-home/.freelens/templates";
+const folder = "/some-user-data/templates";
 
 describe("user resource templates in the main process", () => {
   let di: DiContainer;
@@ -39,7 +39,7 @@ describe("user resource templates in the main process", () => {
 
   beforeEach(() => {
     di = getDiForUnitTesting();
-    di.override(homeDirectoryPathInjectable, () => "/some-home");
+    di.override(directoryForUserDataInjectable, () => "/some-user-data");
 
     watchFolder = vi.fn<WatchUserTemplatesFolder>((given) => {
       handlers = given;

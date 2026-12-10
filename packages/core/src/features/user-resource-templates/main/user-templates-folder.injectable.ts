@@ -4,17 +4,15 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import homeDirectoryPathInjectable from "../../../common/os/home-directory-path.injectable";
+import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
 
+/**
+ * `<userData>/templates`, the folder of the user's resource templates.
+ */
 const userResourceTemplatesFolderInjectable = getInjectable({
   id: "user-resource-templates-folder",
-  instantiate: (di) => {
-    const joinPaths = di.inject(joinPathsInjectable);
-    const homeDirectoryPath = di.inject(homeDirectoryPathInjectable);
-
-    return joinPaths(homeDirectoryPath, ".freelens", "templates");
-  },
+  instantiate: (di) => di.inject(joinPathsInjectable)(di.inject(directoryForUserDataInjectable), "templates"),
 });
 
 export default userResourceTemplatesFolderInjectable;
