@@ -4,7 +4,6 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { nextTick } from "node:process";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { enlistMessageChannelListenerInjectionToken, sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { disposer, isPromiseLike } from "@freelensapp/utilities";
@@ -15,7 +14,6 @@ import directoryForUserDataInjectable from "../../../common/app-paths/directory-
 import getConfigurationFileModelInjectable from "../../../common/get-configuration-file-model/get-configuration-file-model.injectable";
 import getBasenameOfPathInjectable from "../../../common/path/get-basename.injectable";
 import { persistentStorageIpcChannelPrefixesInjectionToken } from "./channel-prefix";
-import { shouldPersistentStorageDisableSyncInIpcListenerInjectionToken } from "./disable-sync";
 import { persistStateToConfigInjectionToken } from "./save-to-file";
 
 import type { MessageChannel } from "@freelensapp/messaging";
@@ -87,6 +85,12 @@ export interface PersistentStorageSyncOptions {
    * path of the file when not given, which is what an extension store gets.
    */
   readonly syncChannelName?: string;
+
+  /**
+   * Called with the path of the file once the state is loaded and the storage
+   * listens on its sync channel, on every load.
+   */
+  readonly onLoaded?: (filePath: string) => void;
 }
 
 export type CreatePersistentStorage = <T extends object>(
@@ -104,12 +108,11 @@ const createPersistentStorageInjectable = getInjectable({
     const ipcChannelPrefixes = di.inject(persistentStorageIpcChannelPrefixesInjectionToken);
     const persistStateToConfig = di.inject(persistStateToConfigInjectionToken);
     const enlistMessageChannelListener = di.inject(enlistMessageChannelListenerInjectionToken);
-    const shouldDisableSyncInListener = di.inject(shouldPersistentStorageDisableSyncInIpcListenerInjectionToken);
     const sendMessageToChannel = di.inject(sendMessageToChannelInjectionToken);
 
     return <T extends object>(
       rawParams: PersistentStorageParams<T>,
-      { syncChannelName }: PersistentStorageSyncOptions = {},
+      { syncChannelName, onLoaded }: PersistentStorageSyncOptions = {},
     ) => {
       const { fromStore, toJSON, syncOptions, migrations, defaults, cwd = directoryForUserData, ...params } = rawParams;
       const displayName = kebabCase(params.configName).toUpperCase();
@@ -146,7 +149,6 @@ const createPersistentStorageInjectable = getInjectable({
         logger.info(`[${displayName}]: LOADED from ${config.path}`);
 
         const syncDisposers = disposer();
-        let isStopped = false;
         const channelName = syncChannelName ?? config.path;
         const sendChannel: MessageChannel<T> = {
           id: `${ipcChannelPrefixes.remote}:${channelName}`,
@@ -156,50 +158,34 @@ const createPersistentStorageInjectable = getInjectable({
         };
         const name = getBasenameOfPath(config.path);
 
-        const disableSync = () => syncDisposers();
-        const enableSync = () => {
-          syncDisposers.push(
-            reaction(
-              () => toJSON(),
-              (model) => {
-                persistStateToConfig(config, model);
-                sendMessageToChannel(sendChannel, model);
-              },
-              syncOptions,
-            ),
-            enlistMessageChannelListener({
-              id: "persistent-storage-sync",
-              channel: receiveChannel,
-              handler: (model) => {
-                logger.silly(`[${displayName}]: syncing ${name}`, { model });
+        // Main applies what a frame sends and syncs it back to every frame, the
+        // sender included, which finds it equal and applies nothing.
+        syncDisposers.push(
+          reaction(
+            () => toJSON(),
+            (model) => {
+              persistStateToConfig(config, model);
+              sendMessageToChannel(sendChannel, model);
+            },
+            syncOptions,
+          ),
+          enlistMessageChannelListener({
+            id: "persistent-storage-sync",
+            channel: receiveChannel,
+            handler: (model) => {
+              logger.silly(`[${displayName}]: syncing ${name}`, { model });
 
-                if (shouldDisableSyncInListener) {
-                  disableSync();
-                }
+              // todo: use "resourceVersion" if merge required (to avoid equality checks => better performance)
+              if (!isEqual(toJSON(), model)) {
+                fromStore(model);
+              }
+            },
+          }),
+        );
 
-                // todo: use "resourceVersion" if merge required (to avoid equality checks => better performance)
-                if (!isEqual(toJSON(), model)) {
-                  fromStore(model);
-                }
+        stopCurrentSync = () => syncDisposers();
 
-                if (shouldDisableSyncInListener) {
-                  nextTick(() => {
-                    if (!isStopped) {
-                      enableSync();
-                    }
-                  });
-                }
-              },
-            }),
-          );
-        };
-
-        enableSync();
-
-        stopCurrentSync = () => {
-          isStopped = true;
-          disableSync();
-        };
+        onLoaded?.(config.path);
       };
 
       return {
