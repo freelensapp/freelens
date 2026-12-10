@@ -146,6 +146,43 @@ describe("activating a build the installer in the renderer asks for, in main", (
       await expectNothingChanged();
     });
 
+    it.each([
+      ["another version", { version: "3.0.0" }],
+      ["another digest", { digest: "deadbeef" }],
+      ["no version", { version: undefined }],
+      ["no digest", { digest: undefined }],
+    ])("a build directory whose name is not made of the entry, with %s", async (_name, change) => {
+      const request = { ...build("2.0.0", "abcdef01"), ...change };
+
+      expect(await activateRequestedBuild(request)).toEqual({
+        callWasSuccessful: false,
+        error: expect.stringMatching(/ is not the build directory of my-extension/),
+      });
+      await expectNothingChanged();
+    });
+
+    it("the build of another extension, recorded under the name of this one", async () => {
+      const otherBuild = path.join(extensionsRoot, "other-extension", "1.0.0-11111111");
+      const request = { ...build("1.0.0", "11111111"), path: otherBuild };
+
+      expect(await activateRequestedBuild(request)).toEqual({
+        callWasSuccessful: false,
+        error: `${otherBuild} is not the build directory of my-extension 1.0.0`,
+      });
+      await expectNothingChanged();
+    });
+
+    it("the build of this extension, recorded under the name of another one", async () => {
+      const request = { ...build("2.0.0", "abcdef01"), name: "other-extension" };
+
+      expect(await activateRequestedBuild(request)).toEqual({
+        callWasSuccessful: false,
+        error: `${request.path} is not the build directory of other-extension 2.0.0`,
+      });
+      expect(installedExtensions.has("other-extension")).toBe(false);
+      await expectNothingChanged();
+    });
+
     it("a build without a source, which only discovery records", async () => {
       const { source: _source, ...request } = build("2.0.0", "abcdef01");
 

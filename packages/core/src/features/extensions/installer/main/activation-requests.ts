@@ -4,7 +4,9 @@
  */
 
 import path from "node:path";
+import { sanitizeExtensionName } from "../../../../extensions/lens-extension";
 import { managedDirectoryOf } from "../common/managed-directory";
+import { versionDirectoryName } from "../common/version-directory";
 import { buildDirectoryOf } from "./tarball-requests";
 
 import type { InstalledExtensionEntry } from "../common/installed-extensions";
@@ -17,7 +19,9 @@ const nodePaths = { getRelativePath: path.relative, joinPaths: path.join };
  *
  * - a build the installer unpacked, from a registry, a URL or a file: its
  *   path is `<extensionsRoot>/<sanitized-name>/<version>-<digest>`, exactly
- *   as `buildDirectoryOf` gives it;
+ *   as `buildDirectoryOf` gives it, and made of the name, the version and the
+ *   digest of the entry, so that one extension cannot be recorded as the
+ *   build of another, nor make main remove the build of another;
  * - a directory the user registers in place: its path is the absolute path it
  *   is registered from, and is outside the extensions root, which holds only
  *   the builds the installer manages.
@@ -44,6 +48,19 @@ export function activationRefusalOf(extensionsRoot: string, entry: InstalledExte
 
   if (!source || buildDirectoryOf(extensionsRoot, entry.path) !== entry.path) {
     return `${entry.path} is not a build directory of an extension`;
+  }
+
+  const expectedPath =
+    entry.version && entry.digest
+      ? path.join(
+          path.resolve(extensionsRoot),
+          sanitizeExtensionName(entry.name),
+          versionDirectoryName(entry.version, entry.digest),
+        )
+      : undefined;
+
+  if (entry.path !== expectedPath) {
+    return `${entry.path} is not the build directory of ${entry.name} ${entry.version ?? ""}`.trimEnd();
   }
 
   return undefined;
