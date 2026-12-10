@@ -3,7 +3,6 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import fse from "fs-extra";
@@ -11,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import handleReadFolderFilesInjectable from "./handle-read-folder-files.injectable";
 import { canMakeNamedPipe, makeNamedPipe } from "./test-utils/named-pipe";
+import { listenOnUnixSocket } from "./test-utils/unix-socket";
 
 describe("the channel listener that reads the files of a folder for the resource stack", () => {
   let workDir: string;
@@ -84,10 +84,12 @@ describe("the channel listener that reads the files of a folder for the resource
     expect(await request(folder)).toEqual({ callWasSuccessful: true, response: [["a.yaml", "kind: A\n"]] });
   });
 
-  it.skipIf(process.platform === "win32")("leaves out a socket in the folder", async () => {
-    const server = net.createServer();
-
-    await new Promise<void>((resolve) => server.listen(path.join(folder, "socket.yaml"), resolve));
+  // A runner may not let the test listen on a socket, so it is skipped there
+  // rather than failed.
+  it.skipIf(process.platform === "win32")("leaves out a socket in the folder", async ({ skip }) => {
+    const server = await listenOnUnixSocket(path.join(folder, "socket.yaml")).catch((error: Error) =>
+      skip(`cannot listen on a Unix domain socket here: ${error.message}`),
+    );
 
     try {
       expect(await request(folder)).toEqual({ callWasSuccessful: true, response: [] });
