@@ -56,6 +56,8 @@
     "@dnd-kit/core": "catalog:",
     "@dnd-kit/sortable": "catalog:",
     "@dnd-kit/utilities": "catalog:",
+    "@emotion/react": "catalog:",
+    "@emotion/styled": "catalog:",
     "@freelensapp/animate": "workspace:^",
     "@freelensapp/application": "workspace:^",
     "@freelensapp/application-for-electron-main": "workspace:^",
