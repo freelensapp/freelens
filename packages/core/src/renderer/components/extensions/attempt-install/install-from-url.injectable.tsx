@@ -8,7 +8,10 @@ import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { getInjectable } from "@ogre-tools/injectable";
 import getBasenameOfPathInjectable from "../../../../common/path/get-basename.injectable";
 import extensionInstallationStateStoreInjectable from "../../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
-import { parseChecksumSidecar } from "../../../../features/extensions/installer/common/checksums";
+import {
+  checksumSidecarSuffix,
+  parseChecksumSidecar,
+} from "../../../../features/extensions/installer/common/checksums";
 import downloadBinaryViaChannelInjectable from "../../../fetch/download-binary-via-channel.injectable";
 import attemptInstallInjectable from "./attempt-install.injectable";
 
@@ -24,8 +27,6 @@ export interface InstallFromUrlOptions {
 }
 
 export type InstallFromUrl = (url: string, options?: InstallFromUrlOptions) => Promise<void>;
-
-const sidecarSuffix = ".sha256";
 
 /**
  * Install a tarball from an `http(s)` URL.
@@ -51,7 +52,7 @@ const installFromUrlInjectable = getInjectable({
     const downloadChecksum = async (url: string, fileName: string): Promise<InstallChecksum | undefined> => {
       const sidecarUrl = new URL(url);
 
-      sidecarUrl.pathname += sidecarSuffix;
+      sidecarUrl.pathname += checksumSidecarSuffix;
 
       const result = await downloadBinary(sidecarUrl.href, { timeout: 15_000 });
 

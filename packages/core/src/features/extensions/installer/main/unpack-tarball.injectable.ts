@@ -9,20 +9,21 @@ import { noop } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import fse from "fs-extra";
 import extractTarInjectable from "../../../../main/fs/extract-tar.injectable";
-import extensionDownloadsDirectoryInjectable from "../common/extension-downloads-directory.injectable";
 import extensionsRootInjectable from "../common/extensions-root.injectable";
+import extensionDownloadsDirectoryInjectable from "./extension-downloads-directory.injectable";
 import { buildDirectoryOf, downloadedTarballOf, messageOfError } from "./tarball-requests";
 
 import type { Result } from "@freelensapp/utilities";
 
-import type { UnpackExtensionTarballRequest } from "../common/tarball-channels";
+import type { UnpackExtensionTarballRequest } from "../common/install-channels";
 
 export type UnpackExtensionTarball = (request: UnpackExtensionTarballRequest) => Promise<Result<void, string>>;
 
 /**
- * Unpack a tarball the installer downloaded into a build directory under the
+ * Unpack a tarball the installer staged into a build directory under the
  * extensions root, replacing what the directory held, and refuse any other
- * file or destination.
+ * file or destination. The tarball is removed once unpacking ends, whether it
+ * succeeded or not: the installer never unpacks the same one twice.
  *
  * The tarball is extracted into a directory next to it first. A tarball packed
  * with a single top folder, as `npm pack` makes it with `package/`, gives
@@ -54,9 +55,12 @@ const unpackExtensionTarballInjectable = getInjectable({
       }
 
       const unpackingDirectory = `${tarballPath}-unpacked`;
+      let isStagedFile = false;
 
       try {
-        if (!(await fse.lstat(tarballPath)).isFile()) {
+        isStagedFile = (await fse.lstat(tarballPath)).isFile();
+
+        if (!isStagedFile) {
           return { callWasSuccessful: false, error: `${tarball} is not a file` };
         }
 
@@ -79,6 +83,10 @@ const unpackExtensionTarballInjectable = getInjectable({
         return { callWasSuccessful: false, error: messageOfError(error) };
       } finally {
         await fse.remove(unpackingDirectory).catch(noop);
+
+        if (isStagedFile) {
+          await fse.unlink(tarballPath).catch(noop);
+        }
       }
     };
   },

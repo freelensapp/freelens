@@ -26,6 +26,7 @@ import type { ReadDirectory } from "../../../../common/fs/read-directory.injecta
 import type { ReadJson } from "../../../../common/fs/read-json-file.injectable";
 import type { RemovePath } from "../../../../common/fs/remove.injectable";
 import type { GetBasenameOfPath } from "../../../../common/path/get-basename.injectable";
+import type { GetRelativePath } from "../../../../common/path/get-relative-path.injectable";
 import type { JoinPaths } from "../../../../common/path/join-paths.injectable";
 import type { ExtensionLoader } from "../../../../extensions/extension-loader";
 import type {
@@ -58,6 +59,7 @@ interface Dependencies {
   readDirectory: ReadDirectory;
   ensureDirectory: EnsureDirectory;
   joinPaths: JoinPaths;
+  getRelativePath: GetRelativePath;
   getBasenameOfPath: GetBasenameOfPath;
 }
 
@@ -499,7 +501,7 @@ export class ExtensionDiscovery {
 
     this.dependencies.forgetInstalledExtension(extension.id);
 
-    const managedDirectory = managedDirectoryOf(this.extensionsRoot, absolutePath);
+    const managedDirectory = managedDirectoryOf(this.extensionsRoot, absolutePath, this.dependencies);
 
     if (managedDirectory) {
       // fs.remove does nothing if the path doesn't exist anymore
@@ -579,7 +581,7 @@ export class ExtensionDiscovery {
     // The recorded external paths: development installs, which live wherever
     // their author keeps them.
     for (const entry of this.dependencies.installedExtensions.values()) {
-      if (managedDirectoryOf(this.extensionsRoot, entry.path)) {
+      if (managedDirectoryOf(this.extensionsRoot, entry.path, this.dependencies)) {
         continue;
       }
 

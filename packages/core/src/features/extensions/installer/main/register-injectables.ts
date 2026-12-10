@@ -6,17 +6,37 @@
  * This replaces the webpack-based auto-registration system.
  */
 
-import handleReadExtensionTarballManifestInjectable from "./handle-read-tarball-manifest.injectable";
+import extensionDownloadsDirectoryInjectable from "./extension-downloads-directory.injectable";
+import handleReadExtensionDirectoryManifestInjectable from "./handle-read-directory-manifest.injectable";
+import handleReadExtensionFileInjectable from "./handle-read-extension-file.injectable";
+import handleStageExtensionTarballInjectable from "./handle-stage-tarball.injectable";
 import handleUnpackExtensionTarballInjectable from "./handle-unpack-tarball.injectable";
 import loadInstalledExtensionsStorageInjectable from "./load-storage.injectable";
-import readExtensionTarballManifestInjectable from "./read-tarball-manifest.injectable";
+import readExtensionDirectoryManifestInjectable from "./read-directory-manifest.injectable";
+import readExtensionFileInjectable from "./read-extension-file.injectable";
+import stageExtensionTarballInjectable from "./stage-tarball.injectable";
 import unpackExtensionTarballInjectable from "./unpack-tarball.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
-    di.register(handleReadExtensionTarballManifestInjectable);
+    di.register(extensionDownloadsDirectoryInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(handleReadExtensionDirectoryManifestInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(handleReadExtensionFileInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(handleStageExtensionTarballInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
@@ -31,7 +51,17 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
-    di.register(readExtensionTarballManifestInjectable);
+    di.register(readExtensionDirectoryManifestInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(readExtensionFileInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(stageExtensionTarballInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

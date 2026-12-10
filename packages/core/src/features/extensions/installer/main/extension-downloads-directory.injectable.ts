@@ -8,13 +8,12 @@ import directoryForTempInjectable from "../../../../common/app-paths/directory-f
 import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 
 /**
- * The directory the installer writes a downloaded tarball into before it is
- * validated and unpacked.
+ * The directory main stages a tarball in before it is unpacked. Main picks the
+ * path of each tarball in it, and unpacks a tarball only from it.
  *
- * It is taken from the app paths, which the renderer gets from main, rather
- * than from `os.tmpdir()` of each process: main replaces its environment with
- * the one of the user's shell, so its `TMPDIR` may differ from the renderer's,
- * and main accepts a tarball only from this directory.
+ * It is taken from the app paths rather than from `os.tmpdir()`: main replaces
+ * its environment with the one of the user's shell, so its `TMPDIR` may change
+ * while the application runs.
  */
 const extensionDownloadsDirectoryInjectable = getInjectable({
   id: "extension-downloads-directory",

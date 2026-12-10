@@ -12,6 +12,7 @@ import readDirectoryInjectable from "../../../../common/fs/read-directory.inject
 import readJsonFileInjectable from "../../../../common/fs/read-json-file.injectable";
 import removePathInjectable from "../../../../common/fs/remove.injectable";
 import getBasenameOfPathInjectable from "../../../../common/path/get-basename.injectable";
+import getRelativePathInjectable from "../../../../common/path/get-relative-path.injectable";
 import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import isCompatibleExtensionInjectable from "../../../../extensions/extension-discovery/is-compatible-extension/is-compatible-extension.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
@@ -51,6 +52,7 @@ const extensionDiscoveryInjectable = getInjectable({
       readDirectory: di.inject(readDirectoryInjectable),
       getBasenameOfPath: di.inject(getBasenameOfPathInjectable),
       joinPaths: di.inject(joinPathsInjectable),
+      getRelativePath: di.inject(getRelativePathInjectable),
     }),
 });
 
