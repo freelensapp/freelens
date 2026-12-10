@@ -1,6 +1,6 @@
 // The npm packages of the renderer bundle that import a Node builtin, checked
 // by the production build of the renderer in freelens/electron.vite.config.ts.
-// See "Runtime Environments in Type-Checking" in AGENTS.md.
+// See "Node in the renderer bundle" in AGENTS.md.
 //
 // This list may only shrink. Never add a package to make the build pass: move
 // the work that needs it to main, or use something that does not need Node.
