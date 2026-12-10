@@ -5,7 +5,7 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import { action } from "mobx";
-import installedExtensionsStateInjectable from "./installed-extensions-state.injectable";
+import installedExtensionsStateInjectable from "../common/installed-extensions-state.injectable";
 
 export type ForgetInstalledExtension = (name: string) => void;
 

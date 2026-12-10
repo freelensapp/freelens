@@ -6,7 +6,11 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import activateInstalledBuildInjectable from "./activate-installed-build.injectable";
+import activateRequestedBuildInjectable from "./activate-requested-build.injectable";
 import extensionDownloadsDirectoryInjectable from "./extension-downloads-directory.injectable";
+import forgetInstalledExtensionInjectable from "./forget-installed-extension.injectable";
+import handleActivateInstalledBuildInjectable from "./handle-activate-installed-build.injectable";
 import handleReadExtensionDirectoryManifestInjectable from "./handle-read-directory-manifest.injectable";
 import handleReadExtensionFileInjectable from "./handle-read-extension-file.injectable";
 import handleStageExtensionTarballInjectable from "./handle-stage-tarball.injectable";
@@ -14,14 +18,36 @@ import handleUnpackExtensionTarballInjectable from "./handle-unpack-tarball.inje
 import loadInstalledExtensionsStorageInjectable from "./load-storage.injectable";
 import readExtensionDirectoryManifestInjectable from "./read-directory-manifest.injectable";
 import readExtensionFileInjectable from "./read-extension-file.injectable";
+import recordInstalledExtensionInjectable from "./record-installed-extension.injectable";
 import stageExtensionTarballInjectable from "./stage-tarball.injectable";
+import sweepOrphanedExtensionBuildsInjectable from "./sweep-orphaned-builds.injectable";
 import unpackExtensionTarballInjectable from "./unpack-tarball.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
+    di.register(activateInstalledBuildInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(activateRequestedBuildInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(extensionDownloadsDirectoryInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(forgetInstalledExtensionInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(handleActivateInstalledBuildInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
@@ -61,7 +87,17 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(recordInstalledExtensionInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(stageExtensionTarballInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(sweepOrphanedExtensionBuildsInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

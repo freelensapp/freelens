@@ -8,12 +8,12 @@ import { getInjectable } from "@ogre-tools/injectable";
 import removePathInjectable from "../../../../common/fs/remove.injectable";
 import getRelativePathInjectable from "../../../../common/path/get-relative-path.injectable";
 import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
-import extensionsRootInjectable from "./extensions-root.injectable";
-import installedExtensionsStateInjectable from "./installed-extensions-state.injectable";
-import { managedDirectoryOf } from "./managed-directory";
+import extensionsRootInjectable from "../common/extensions-root.injectable";
+import installedExtensionsStateInjectable from "../common/installed-extensions-state.injectable";
+import { managedDirectoryOf } from "../common/managed-directory";
 import recordInstalledExtensionInjectable from "./record-installed-extension.injectable";
 
-import type { InstalledExtensionEntry } from "./installed-extensions";
+import type { InstalledExtensionEntry } from "../common/installed-extensions";
 
 export type ActivateInstalledBuild = (entry: InstalledExtensionEntry) => Promise<void>;
 

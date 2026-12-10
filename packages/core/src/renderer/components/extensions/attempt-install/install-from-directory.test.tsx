@@ -8,7 +8,7 @@ import { computed, observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
-import activateInstalledBuildInjectable from "../../../../features/extensions/installer/common/activate-installed-build.injectable";
+import requestActivateInstalledBuildInjectable from "../../../../features/extensions/installer/renderer/request-activate-installed-build.injectable";
 import requestExtensionDirectoryManifestInjectable from "../../../../features/extensions/installer/renderer/request-directory-manifest.injectable";
 import { textOf } from "../../../../test-utils/text-of";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
@@ -88,8 +88,10 @@ describe("installFromDirectory", () => {
       // What removes the directory of the managed build it replaces.
       events.push("activate");
       runInAction(() => installed.set(directoryInstall(false)));
+
+      return { callWasSuccessful: true };
     });
-    di.override(activateInstalledBuildInjectable, () => activateInstalledBuildMock);
+    di.override(requestActivateInstalledBuildInjectable, () => activateInstalledBuildMock);
     di.override(
       extensionLoaderInjectable,
       () =>
@@ -217,7 +219,10 @@ describe("installFromDirectory", () => {
     });
 
     it("says that replacing it has failed, and that it stays disabled", async () => {
-      activateInstalledBuildMock.mockRejectedValue(new Error("the directory cannot be recorded"));
+      activateInstalledBuildMock.mockResolvedValue({
+        callWasSuccessful: false,
+        error: "the directory cannot be recorded",
+      });
 
       const installing = installFromDirectory(directory);
 

@@ -9,8 +9,8 @@ import { getInjectable } from "@ogre-tools/injectable";
 import readDirectoryInjectable from "../../../../common/fs/read-directory.injectable";
 import removePathInjectable from "../../../../common/fs/remove.injectable";
 import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
-import extensionsRootInjectable from "./extensions-root.injectable";
-import { parseVersionDirectoryName } from "./version-directory";
+import extensionsRootInjectable from "../common/extensions-root.injectable";
+import { parseVersionDirectoryName } from "../common/version-directory";
 
 export type SweepOrphanedExtensionBuilds = (pathsToKeep: Iterable<string>) => Promise<void>;
 

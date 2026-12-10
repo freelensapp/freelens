@@ -8,13 +8,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import removePathInjectable from "../../../../common/fs/remove.injectable";
 import { getDiForUnitTesting } from "../../../../main/getDiForUnitTesting";
+import installedExtensionsStateInjectable from "../common/installed-extensions-state.injectable";
 import activateInstalledBuildInjectable from "./activate-installed-build.injectable";
-import installedExtensionsStateInjectable from "./installed-extensions-state.injectable";
 
 import type { Mock } from "vitest";
 
+import type { InstalledExtensionEntry } from "../common/installed-extensions";
 import type { ActivateInstalledBuild } from "./activate-installed-build.injectable";
-import type { InstalledExtensionEntry } from "./installed-extensions";
 
 const extensionsRoot = "/some-directory-for-user-data/extensions";
 
