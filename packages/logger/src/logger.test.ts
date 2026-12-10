@@ -8,8 +8,8 @@ import { registerFeature } from "@freelensapp/feature-core";
 import { getFeature } from "@freelensapp/feature-core/src/feature";
 import { createContainer, getInjectable } from "@ogre-tools/injectable";
 import { describe, expect, it, vi } from "vitest";
-import TransportStream from "winston-transport";
 import { loggerFeature } from "./feature";
+import { logBackendInjectionToken } from "./log-backend";
 import {
   logDebugInjectionToken,
   logErrorInjectionToken,
@@ -19,8 +19,24 @@ import {
   logWarningInjectionToken,
 } from "./logger.injectable";
 import { prefixedLoggerInjectable } from "./prefixed-logger.injectable";
-import { loggerTransportInjectionToken } from "./transports";
-import { winstonLoggerInjectable } from "./winston-logger.injectable";
+
+import type { DiContainer } from "@ogre-tools/injectable";
+
+import type { LogBackend, LogLevel } from "./log-backend";
+
+const registerBackend = (di: DiContainer, isLevelEnabled: (level: LogLevel) => boolean = () => true) => {
+  const backend = { isLevelEnabled: vi.fn(isLevelEnabled), log: vi.fn() } satisfies LogBackend;
+
+  di.register(
+    getInjectable({
+      id: "some-log-backend",
+      instantiate: () => backend,
+      injectionToken: logBackendInjectionToken,
+    }),
+  );
+
+  return backend;
+};
 
 describe("logger", () => {
   [
@@ -35,15 +51,13 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn(), isLevelEnabled: () => true } as any;
-
-      di.override(winstonLoggerInjectable, () => winstonLoggerStub);
+      const backend = registerBackend(di);
 
       const logScenario = di.inject(injectionToken);
 
       logScenario("some-message", "some-data");
 
-      expect(winstonLoggerStub[scenario]).toHaveBeenCalledWith("some-message", "some-data");
+      expect(backend.log).toHaveBeenCalledWith(scenario, "some-message", ["some-data"]);
     });
 
     it(`given not inside a Feature, when logging "${scenario}" using legacy logger, does so without a prefix`, () => {
@@ -51,15 +65,13 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn(), isLevelEnabled: () => true } as any;
-
-      di.override(winstonLoggerInjectable, () => winstonLoggerStub);
+      const backend = registerBackend(di);
 
       const logger = di.inject(loggerInjectable);
 
       logger[scenario]("some-message", "some-data");
 
-      expect(winstonLoggerStub[scenario]).toHaveBeenCalledWith("some-message", "some-data");
+      expect(backend.log).toHaveBeenCalledWith(scenario, "some-message", ["some-data"]);
     });
 
     it(`given not inside a Feature, when logging "${scenario}" using legacy prefixed logger, does so without a feature prefix`, () => {
@@ -67,15 +79,13 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn(), isLevelEnabled: () => true } as any;
-
-      di.override(winstonLoggerInjectable, () => winstonLoggerStub);
+      const backend = registerBackend(di);
 
       const logger = di.inject(prefixedLoggerInjectable, "A-PREFIX");
 
       logger[scenario]("some-message", "some-data");
 
-      expect(winstonLoggerStub[scenario]).toHaveBeenCalledWith("[A-PREFIX]: some-message", "some-data");
+      expect(backend.log).toHaveBeenCalledWith(scenario, "[A-PREFIX]: some-message", ["some-data"]);
     });
 
     it(`given inside a Feature, when logging "${scenario}", does so with Feature's id as prefix without trailing '-feature' to avoid redundancy`, () => {
@@ -98,179 +108,51 @@ describe("logger", () => {
 
       registerFeature(di, someFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn(), isLevelEnabled: () => true } as any;
-
-      di.override(winstonLoggerInjectable, () => winstonLoggerStub);
+      const backend = registerBackend(di);
 
       const logScenario = di.inject(logScenarioInFeature);
 
       logScenario("some-message", "some-data");
 
-      expect(winstonLoggerStub[scenario]).toHaveBeenCalledWith("[SOME]: some-message", "some-data");
+      expect(backend.log).toHaveBeenCalledWith(scenario, "[SOME]: some-message", ["some-data"]);
     });
   });
 
-  it("given a single transport, when logging, does not throw, and does call the transport", () => {
+  it("given the backend does not write a level, when logging at it, does not call the backend and does not touch the data", () => {
     const di = createContainer("irrelevant");
-    const log = vi.fn().mockImplementation((data, next) => next());
 
     registerFeature(di, loggerFeature);
 
-    di.register(
-      getInjectable({
-        id: "some-transport",
-        instantiate: () => new TransportStream({ log }),
-        injectionToken: loggerTransportInjectionToken,
-      }),
-    );
+    const backend = registerBackend(di, (level) => level !== "debug");
+    const toJSON = vi.fn(() => "some-serialized-data");
 
-    const logger = di.inject(loggerInjectable);
+    di.inject(logDebugInjectionToken)("some-message", { some: { toJSON } });
+    di.inject(loggerInjectable).debug("some-message", { some: { toJSON } });
 
-    logger.info("some-message", "some-data");
-
-    expect(log).toHaveBeenCalled();
+    expect(backend.isLevelEnabled).toHaveBeenCalledWith("debug");
+    expect(backend.log).not.toHaveBeenCalled();
+    expect(toJSON).not.toHaveBeenCalled();
   });
 
-  describe("given transports with levels", () => {
-    const setUp = (transportLevels: (string | undefined)[]) => {
-      const di = createContainer("irrelevant");
+  it("given the backend writes a level, when logging at it, passes the data as given", () => {
+    const di = createContainer("irrelevant");
 
-      registerFeature(di, loggerFeature);
+    registerFeature(di, loggerFeature);
 
-      const logs = transportLevels.map((level, index) => {
-        const log = vi.fn().mockImplementation((data, next) => next());
+    const backend = registerBackend(di);
+    const error = new Error("some-error");
 
-        di.register(
-          getInjectable({
-            id: `some-transport-${index}`,
-            instantiate: () => new TransportStream({ level, log }),
-            injectionToken: loggerTransportInjectionToken,
-          }),
-        );
+    di.inject(loggerInjectable).error("some-message", error, 42, null);
 
-        return log;
-      });
+    expect(backend.log).toHaveBeenCalledWith("error", "some-message", [error, 42, null]);
+    expect(backend.log.mock.calls[0][2][0]).toBe(error);
+  });
 
-      return {
-        logger: di.inject(loggerInjectable),
-        winstonLogger: di.inject(winstonLoggerInjectable),
-        logs,
-      };
-    };
+  it("registers no backend of its own", () => {
+    const di = createContainer("irrelevant");
 
-    const getData = () => {
-      const toJSON = vi.fn(() => "some-serialized-data");
+    registerFeature(di, loggerFeature);
 
-      return { toJSON, data: { some: { toJSON } } };
-    };
-
-    // The transports write asynchronously once the logger has formatted the message.
-    const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-    it("when logging below the level of every transport, does not format the data, and calls no transport", async () => {
-      const { logger, logs } = setUp(["info", "warn"]);
-      const { toJSON, data } = getData();
-
-      logger.debug("some-message", data);
-      await flush();
-
-      expect(toJSON).not.toHaveBeenCalled();
-      expect(logs[0]).not.toHaveBeenCalled();
-      expect(logs[1]).not.toHaveBeenCalled();
-    });
-
-    it("when logging at the level of a transport, formats the data, and calls only that transport", async () => {
-      const { logger, logs } = setUp(["info", "debug"]);
-      const { toJSON, data } = getData();
-
-      logger.debug("some-message", data);
-      await flush();
-
-      expect(toJSON).toHaveBeenCalled();
-      expect(logs[0]).not.toHaveBeenCalled();
-      expect(logs[1]).toHaveBeenCalledWith(expect.objectContaining({ level: "debug" }), expect.any(Function));
-    });
-
-    it("when logging with a feature's log function below the level of every transport, does not format the data", async () => {
-      const di = createContainer("irrelevant");
-      const toJSON = vi.fn(() => "some-serialized-data");
-
-      const logDebugInFeature = getInjectable({
-        id: "some-functionality",
-        instantiate: (di) => di.inject(logDebugInjectionToken),
-      });
-
-      registerFeature(
-        di,
-        getFeature({
-          id: "some-feature",
-          register: (di) => {
-            di.register(logDebugInFeature);
-            di.register(
-              getInjectable({
-                id: "some-transport",
-                instantiate: () => new TransportStream({ level: "info", log: vi.fn() }),
-                injectionToken: loggerTransportInjectionToken,
-              }),
-            );
-          },
-          dependencies: [loggerFeature],
-        }),
-      );
-
-      di.inject(logDebugInFeature)("some-message", { some: { toJSON } });
-      await flush();
-
-      expect(toJSON).not.toHaveBeenCalled();
-    });
-
-    it("given a transport without a level, when logging below the level of the logger, calls no transport", async () => {
-      const { logger, logs } = setUp([undefined]);
-
-      logger.debug("some-message");
-      await flush();
-
-      expect(logs[0]).not.toHaveBeenCalled();
-    });
-
-    it("given a transport without a level, when logging at the level of the logger, calls the transport", async () => {
-      const { logger, logs } = setUp([undefined]);
-
-      logger.info("some-message");
-      await flush();
-
-      expect(logs[0]).toHaveBeenCalled();
-    });
-
-    it("given a transport without a level, when the level of the logger is lowered and logging at it, calls the transport", async () => {
-      const { logger, winstonLogger, logs } = setUp([undefined]);
-
-      winstonLogger.level = "debug";
-      logger.debug("some-message");
-      await flush();
-
-      expect(logs[0]).toHaveBeenCalledWith(expect.objectContaining({ level: "debug" }), expect.any(Function));
-    });
-
-    it("given a transport at silly, when logging silly, calls the transport", async () => {
-      const { logger, logs } = setUp(["debug", "silly"]);
-
-      logger.silly("some-message");
-      await flush();
-
-      expect(logs[0]).not.toHaveBeenCalled();
-      expect(logs[1]).toHaveBeenCalledWith(expect.objectContaining({ level: "silly" }), expect.any(Function));
-    });
-
-    it("given a transport removed, when logging at its level only, calls no transport", async () => {
-      const { logger, winstonLogger, logs } = setUp(["info", "debug"]);
-
-      winstonLogger.remove(winstonLogger.transports[1]);
-      logger.debug("some-message");
-      await flush();
-
-      expect(logs[0]).not.toHaveBeenCalled();
-      expect(logs[1]).not.toHaveBeenCalled();
-    });
+    expect(di.injectMany(logBackendInjectionToken)).toEqual([]);
   });
 });

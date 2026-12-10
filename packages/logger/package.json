@@ -25,14 +25,12 @@
   "dependencies": {
     "@freelensapp/feature-core": "workspace:^",
     "@ogre-tools/injectable": "catalog:",
-    "es-toolkit": "catalog:",
-    "winston": "catalog:"
+    "es-toolkit": "catalog:"
   },
   "devDependencies": {
     "@freelensapp/typescript": "workspace:^",
     "jsdom": "catalog:",
-    "vitest": "catalog:",
-    "winston-transport": "catalog:"
+    "vitest": "catalog:"
   },
   "publishConfig": {
     "access": "public",

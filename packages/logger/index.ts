@@ -5,6 +5,7 @@
  */
 
 export { loggerFeature } from "./src/feature";
+export { logBackendInjectionToken } from "./src/log-backend";
 /** @deprecated Use specific injectionToken, eg. logErrorInjectionToken */
 export {
   logDebugInjectionToken,
@@ -17,7 +18,6 @@ export {
 /** @deprecated Use specific injectionToken, eg. logErrorInjectionToken */
 export { prefixedLoggerInjectable } from "./src/prefixed-logger.injectable";
 export { registerInjectables as registerLoggerInjectables } from "./src/register-injectables";
-export { loggerTransportInjectionToken } from "./src/transports";
-export { winstonLoggerInjectable } from "./src/winston-logger.injectable";
 
+export type { LogBackend, LogLevel } from "./src/log-backend";
 export type { LogFunction, Logger } from "./src/logger.injectable";

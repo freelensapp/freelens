@@ -281,7 +281,6 @@
         "**/packages/core/src/common/vars/user-info.injectable.ts",
         "**/packages/core/src/features/hotbar/storage/common/remove.injectable.ts",
         "**/packages/core/src/features/namespace-filtering/renderer/storage.injectable.ts",
-        "**/packages/core/src/features/population-of-logs-to-a-file/renderer/ipc-transport.ts",
         "**/packages/core/src/renderer/api/request-cluster-shell-token.injectable.ts",
         "**/packages/core/src/renderer/api/terminal-api.ts",
         "**/packages/core/src/renderer/bootstrap.tsx",
@@ -342,7 +341,6 @@
         "**/packages/core/src/renderer/components/workloads-statefulsets/store.injectable.ts",
         "**/packages/core/src/renderer/frames/cluster-frame/init-cluster-frame/init-cluster-frame.injectable.ts",
         "**/packages/core/src/renderer/k8s/api-kube.injectable.ts",
-        "**/packages/core/src/renderer/logger/browser-console-transport.ts",
         "**/packages/core/src/renderer/protocol-handler/bind-protocol-add-route-handlers/bind-protocol-add-route-handlers.tsx",
         "**/packages/core/src/renderer/utils/storage-helper.ts",
         "**/packages/core/src/renderer/utils/sync-box/provide-initial-values-for-sync-boxes.injectable.ts"
