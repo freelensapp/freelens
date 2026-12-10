@@ -265,12 +265,9 @@
       // scripts/type-check-environments.mjs fails when an entry here is not on
       // that list, so this list shrinks with it and may never grow.
       "includes": [
-        "**/packages/core/src/common/app-paths/directory-for-user-data/directory-for-user-data.injectable.ts",
         "**/packages/core/src/common/certificate/ca-certificates.injectable.ts",
         "**/packages/core/src/common/initializable-state/create.ts",
         "**/packages/core/src/common/k8s-api/kube-object.store.ts",
-        "**/packages/core/src/common/os/home-directory-path.injectable.ts",
-        "**/packages/core/src/common/os/kube-directory-path.injectable.ts",
         "**/packages/core/src/common/path/get-absolute-path.injectable.ts",
         "**/packages/core/src/common/path/get-basename.injectable.ts",
         "**/packages/core/src/common/path/get-dirname.injectable.ts",

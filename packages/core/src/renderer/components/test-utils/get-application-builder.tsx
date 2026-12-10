@@ -26,7 +26,7 @@ import { vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
 import { navigateToRouteInjectionToken } from "../../../common/front-end-routing/navigate-to-route-injection-token";
 import navigateToHelmChartsInjectable from "../../../common/front-end-routing/routes/cluster/helm/charts/navigate-to-helm-charts.injectable";
-import kubeDirectoryPathInjectable from "../../../common/os/kube-directory-path.injectable";
+import userDirectoryPathsStateInjectable from "../../../common/os/user-directory-paths-state.injectable";
 import { formatKubeApiResource } from "../../../common/rbac";
 import { findComposite } from "../../../common/utils/composite/find-composite/find-composite";
 import { getCompositePaths } from "../../../common/utils/composite/get-composite-paths/get-composite-paths";
@@ -212,9 +212,11 @@ export const getApplicationBuilder = () => {
   // Set up ~/.kube as existing as a folder
   {
     const { ensureDirSync } = mainDi.inject(fsInjectable);
-    const kubeDirectoryPath = mainDi.inject(kubeDirectoryPathInjectable);
+    // From the state rather than kube-directory-path, so that main's own injectable is instantiated only
+    // after main has set the state at start, which a test may change by overriding user-info.
+    const { kube } = mainDi.inject(userDirectoryPathsStateInjectable).get();
 
-    ensureDirSync(kubeDirectoryPath);
+    ensureDirSync(kube);
   }
 
   let environment = environments.application;
