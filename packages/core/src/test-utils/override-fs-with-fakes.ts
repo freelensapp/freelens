@@ -65,12 +65,9 @@ export const getOverrideFsWithFakes = () => {
       lstat: root.promises.lstat as any,
       rm: root.promises.rm,
       access: root.promises.access,
-      copy: async (src, dest, opts) =>
-        root.promises.cp(src, dest, {
-          recursive: true,
-          force: opts?.overwrite ?? true,
-          errorOnExist: opts?.errorOnExist ?? false,
-        }),
+      copy: async (src, dest) => {
+        throw new Error(`Tried to copy '${src}' to '${dest}'. Copying is not yet supported`);
+      },
       ensureDir: async (path, opts) => ensureDirSync(path, opts),
       ensureDirSync,
       createReadStream: root.createReadStream as any,

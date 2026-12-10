@@ -6,8 +6,6 @@
 import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import homeDirectoryPathInjectable from "../../../common/os/home-directory-path.injectable";
-import fsInjectable from "../../../main/fs/fs.injectable";
 import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import { userResourceTemplatesUpdateChannel } from "../common/channels";
@@ -41,7 +39,6 @@ describe("user resource templates in the main process", () => {
 
   beforeEach(() => {
     di = getDiForUnitTesting();
-    di.override(homeDirectoryPathInjectable, () => "/some-home");
     di.override(directoryForUserDataInjectable, () => "/some-user-data");
 
     watchFolder = vi.fn<WatchUserTemplatesFolder>((given) => {
@@ -59,38 +56,21 @@ describe("user resource templates in the main process", () => {
     expect(watchFolder).not.toHaveBeenCalled();
   });
 
-  it("starts watching the folder when a frame asks for the templates, and answers with none yet", async () => {
+  it("starts watching the folder when a frame asks for the templates, and answers with none yet", () => {
     expect(requestInitial()).toEqual([]);
-    await vi.waitFor(() => expect(watchFolder).toHaveBeenCalledTimes(1));
+    expect(watchFolder).toHaveBeenCalledTimes(1);
   });
 
-  it("watches the folder once whichever frames ask", async () => {
+  it("watches the folder once whichever frames ask", () => {
     requestInitial();
     requestInitial();
-    await vi.waitFor(() => expect(watchFolder).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 10));
 
     expect(watchFolder).toHaveBeenCalledTimes(1);
   });
 
-  it("copies the templates of ~/.freelens/templates before watching the folder", async () => {
-    let copiedWhenWatched: boolean | undefined;
-
-    await writeFile("/some-home/.freelens/templates/team/pod.yaml", "kind: Pod\n");
-    watchFolder.mockImplementation(() => {
-      copiedWhenWatched = di.inject(fsInjectable).pathExistsSync(`${folder}/team/pod.yaml`);
-    });
-
-    requestInitial();
-
-    await vi.waitFor(() => expect(watchFolder).toHaveBeenCalledTimes(1));
-    expect(copiedWhenWatched).toBe(true);
-  });
-
   describe("when watching", () => {
-    beforeEach(async () => {
+    beforeEach(() => {
       requestInitial();
-      await vi.waitFor(() => expect(watchFolder).toHaveBeenCalled());
     });
 
     it("sends a template added directly in the folder as ungrouped, labelled with its name", async () => {

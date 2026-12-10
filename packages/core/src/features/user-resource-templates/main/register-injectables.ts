@@ -6,10 +6,8 @@
  * This replaces the webpack-based auto-registration system.
  */
 
-import copyLegacyUserResourceTemplatesFolderInjectable from "./copy-legacy-user-templates-folder.injectable";
 import groupedUserResourceTemplatesInjectable from "./grouped-user-templates.injectable";
 import initialUserResourceTemplatesListenerInjectable from "./handle-initial.injectable";
-import legacyUserResourceTemplatesFolderInjectable from "./legacy-user-templates-folder.injectable";
 import startUserResourceTemplatesInjectable from "./start-user-templates.injectable";
 import userResourceTemplateFilesInjectable from "./user-template-files.injectable";
 import userResourceTemplatesFolderInjectable from "./user-templates-folder.injectable";
@@ -19,22 +17,12 @@ import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
-    di.register(copyLegacyUserResourceTemplatesFolderInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
     di.register(groupedUserResourceTemplatesInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
   try {
     di.register(initialUserResourceTemplatesListenerInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(legacyUserResourceTemplatesFolderInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
