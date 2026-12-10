@@ -19,6 +19,7 @@ import { isDefined, noop, WrappedAbortController } from "@freelensapp/utilities"
 import { matches, merge } from "es-toolkit/compat";
 import { observable } from "mobx";
 import { createKubeApiURL, parseKubeApi } from "./kube-api-parse";
+import { getWatchFailures } from "./watch-failures";
 
 import type { QueryParams, FetchRequestInit as RequestInit, FetchResponse as Response } from "@freelensapp/json-api";
 import type {
@@ -899,9 +900,50 @@ export class KubeApi<
     const abortController = new WrappedAbortController(opts?.abortController);
     const watchUrl = this.getWatchUrl(namespace);
 
+    // A watch that keeps failing is retried with a new `watchId` by whoever
+    // watches, so its failures are told apart by namespace, not by `watchId`.
+    const failures = getWatchFailures(this);
+    const failuresKey = namespace ?? "";
+    // Set when the watch aborts its own request to start it again, which does
+    // not stop the watch.
+    let restarting = false;
+    let working = false;
+
+    const logFailure = (log: LogFunction, failure: string, message: string, ...data: unknown[]) => {
+      if (failures.failed(failuresKey, failure)) {
+        log(message, ...data);
+      } else {
+        this.dependencies.logDebug(`${message} (repeated)`, ...data);
+      }
+    };
+
+    // The watch works again once it delivers an event or its stream ends
+    // without an error. An accepted request alone does not count: a stream
+    // that breaks right after it would log a recovery and a new failure on
+    // every retry.
+    const logWorking = () => {
+      if (working) {
+        return;
+      }
+
+      working = true;
+
+      const repeats = failures.recovered(failuresKey);
+
+      if (repeats !== undefined) {
+        this.dependencies.logInfo(`watch (${watchId}) recovered ${watchUrl}`, {
+          repeatedFailuresLoggedAtDebug: repeats,
+        });
+      }
+    };
+
     abortController.signal.addEventListener("abort", () => {
       this.dependencies.logDebug(`watch (${watchId}) aborted ${watchUrl}`);
       clearTimeout(timedRetry);
+
+      if (!restarting) {
+        failures.stopped(failuresKey);
+      }
     });
 
     const requestParams = timeout ? { query: { timeoutSeconds: timeout } } : {};
@@ -917,9 +959,14 @@ export class KubeApi<
         let requestRetried = false;
 
         if (!response.ok) {
-          this.dependencies.logWarn(`watch (${watchId}) error response ${watchUrl}`, {
-            status: response.status,
-          });
+          logFailure(
+            this.dependencies.logWarn,
+            `error response ${response.status}`,
+            `watch (${watchId}) error response ${watchUrl}`,
+            {
+              status: response.status,
+            },
+          );
 
           return callback(null, response);
         }
@@ -937,6 +984,7 @@ export class KubeApi<
               }
 
               // Close current request
+              restarting = true;
               abortController.abort();
 
               this.dependencies.logDebug(`Watch timeout set, but not retried, retrying now`);
@@ -955,7 +1003,7 @@ export class KubeApi<
         const body = response.body;
 
         if (!body) {
-          this.dependencies.logWarn(`watch (${watchId}) did not return a body`);
+          logFailure(this.dependencies.logWarn, "no body", `watch (${watchId}) did not return a body`);
           requestRetried = true;
 
           clearTimeout(timedRetry);
@@ -995,6 +1043,7 @@ export class KubeApi<
               return callback(null, new KubeStatus(event.object));
             }
 
+            logWorking();
             this.modifyWatchEvent(event);
             callback(event, null);
           } catch (ignore) {
@@ -1041,10 +1090,19 @@ export class KubeApi<
               emitLine(buffered);
             }
 
+            if (!abortController.signal.aborted && !errorReceived) {
+              logWorking();
+            }
+
             retryWhenStreamEnds("end");
           } catch (error) {
             if (!abortController.signal.aborted) {
-              this.dependencies.logWarn(`watch (${watchId}) stream error ${watchUrl}`, error);
+              logFailure(
+                this.dependencies.logWarn,
+                "stream error",
+                `watch (${watchId}) stream error ${watchUrl}`,
+                error,
+              );
             }
 
             retryWhenStreamEnds("error");
@@ -1053,7 +1111,7 @@ export class KubeApi<
       })
       .catch((error: unknown) => {
         if (!abortController.signal.aborted) {
-          this.dependencies.logError(`watch (${watchId}) threw ${watchUrl}`, error);
+          logFailure(this.dependencies.logError, "threw", `watch (${watchId}) threw ${watchUrl}`, error);
         }
         callback(null, error as Record<string, unknown>);
       });
