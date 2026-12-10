@@ -7,7 +7,7 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import { observable } from "mobx";
 
-import type { LensExtensionId } from "../../installed-extension";
+import type { LensExtensionId } from "../../../extensions/installed-extension";
 
 export const registeredExtensionsInjectable = getInjectable({
   id: "registered-extensions",

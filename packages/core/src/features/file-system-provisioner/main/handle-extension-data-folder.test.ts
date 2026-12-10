@@ -5,13 +5,13 @@
 
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { registeredExtensionsInjectable } from "../../../extensions/extension-loader/file-system-provisioner-store/registered-extensions.injectable";
 import ensureDirInjectable from "../../../main/fs/ensure-dir.injectable";
 import pathExistsInjectable from "../../../main/fs/path-exists.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import directoryForExtensionDataInjectable from "./directory-for-extension-data.injectable";
 import ensureHashedDirectoryForExtensionInjectable from "./ensure-hashed-directory-for-extension.injectable";
 import handleExtensionDataFolderInjectable from "./handle-extension-data-folder.injectable";
+import { registeredExtensionsInjectable } from "./registered-extensions.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 

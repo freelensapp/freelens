@@ -6,17 +6,11 @@
  * This replaces the webpack-based auto-registration system.
  */
 
-import initFileSystemProvisionerStoreInjectable from "./init-store.injectable";
 import requestExtensionDataFolderInjectable from "./request-extension-data-folder.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
-  try {
-    di.register(initFileSystemProvisionerStoreInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
   try {
     di.register(requestExtensionDataFolderInjectable);
   } catch (e) {
