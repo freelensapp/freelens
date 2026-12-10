@@ -62,10 +62,34 @@ export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
     return map;
   }
 
+  // The uid of a node event's object is the node's name, its uid or empty,
+  // depending on the Kubernetes version and the reporter, so node events are
+  // matched by their object's name.
+  @computed get nodeEventsByName(): Map<string, KubeEvent[]> {
+    const map = new Map<string, KubeEvent[]>();
+
+    for (const evt of this.items) {
+      if (evt.involvedObject.kind !== "Node") {
+        continue;
+      }
+
+      const { name } = evt.involvedObject;
+      let bucket = map.get(name);
+
+      if (!bucket) {
+        bucket = [];
+        map.set(name, bucket);
+      }
+
+      bucket.push(evt);
+    }
+
+    return map;
+  }
+
   getEventsByObject(obj: KubeObject): KubeEvent[] {
     if (obj.kind == "Node") {
-      // Node events are stored with involvedObject.uid equal to the node name
-      return (this.eventsByObjectId.get(obj.getName()) ?? []).filter((evt) => evt.involvedObject.kind == "Node");
+      return this.nodeEventsByName.get(obj.getName()) ?? [];
     }
 
     return this.eventsByObjectId.get(obj.getId()) ?? [];
