@@ -19,7 +19,6 @@ import { chunk, noop } from "es-toolkit";
 import { runInAction } from "mobx";
 import dependencyInjectionContainerInjectable from "../common/dependency-injection/dependency-injection-container.injectable";
 import { setDiForExtensionApi } from "../extensions/extension-api-di";
-import { getOverrideFsWithFakes } from "../test-utils/override-fs-with-fakes";
 import hostedClusterIdInjectable from "./cluster-frame-context/hosted-cluster-id.injectable";
 import terminalSpawningPoolInjectable from "./components/dock/terminal/terminal-spawning-pool.injectable";
 import startTopbarStateSyncInjectable from "./components/layout/top-bar/start-state-sync.injectable";
@@ -105,8 +104,6 @@ export const getDiForUnitTesting = () => {
 
   di.override(requestAnimationFrameInjectable, () => (callback) => callback());
   di.override(watchHistoryStateInjectable, () => () => () => {});
-
-  getOverrideFsWithFakes().overrideInRenderer(di);
 
   return di;
 };

@@ -207,7 +207,7 @@ export const getApplicationBuilder = () => {
 
   const overrideFsWithFakes = getOverrideFsWithFakes();
 
-  overrideFsWithFakes.overrideInMain(mainDi);
+  overrideFsWithFakes(mainDi);
 
   // Set up ~/.kube as existing as a folder
   {
@@ -246,8 +246,6 @@ export const getApplicationBuilder = () => {
     const windowDi = getRendererDi();
 
     messageBridgeFake.involve(windowDi);
-
-    overrideFsWithFakes.overrideInRenderer(windowDi);
 
     runInAction(() => {
       registerFeature(windowDi, applicationFeature);

@@ -281,7 +281,6 @@
         "**/packages/core/src/common/vars/user-info.injectable.ts",
         "**/packages/core/src/features/hotbar/storage/common/remove.injectable.ts",
         "**/packages/core/src/features/namespace-filtering/renderer/storage.injectable.ts",
-        "**/packages/core/src/features/persistent-storage/common/create.injectable.ts",
         "**/packages/core/src/features/population-of-logs-to-a-file/renderer/ipc-transport.ts",
         "**/packages/core/src/renderer/api/request-cluster-shell-token.injectable.ts",
         "**/packages/core/src/renderer/api/terminal-api.ts",

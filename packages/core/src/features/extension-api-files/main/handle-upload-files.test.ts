@@ -8,8 +8,8 @@ import path from "node:path";
 import fse from "fs-extra";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
+import { canMakeNamedPipe, makeNamedPipe } from "../../../test-utils/named-pipe";
 import handleUploadFilesInjectable from "./handle-upload-files.injectable";
-import { canMakeNamedPipe, makeNamedPipe } from "./test-utils/named-pipe";
 
 const bytesOf = (text: string) => new TextEncoder().encode(text);
 

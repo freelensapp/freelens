@@ -6,7 +6,9 @@
 import {
   enlistMessageChannelListenerStubInjectable,
   enlistRequestChannelListenerStubInjectable,
+  enlistSyncRequestChannelListenerStubInjectable,
   requestFromChannelStubInjectable,
+  requestFromChannelSyncStubInjectable,
   sendMessageToChannelStubInjectable,
 } from "./test-doubles.injectable";
 
@@ -30,5 +32,13 @@ export function registerInjectables(di: DiContainerForInjection): void {
 
   try {
     di.register(sendMessageToChannelStubInjectable);
+  } catch (e) {}
+
+  try {
+    di.register(enlistSyncRequestChannelListenerStubInjectable);
+  } catch (e) {}
+
+  try {
+    di.register(requestFromChannelSyncStubInjectable);
   } catch (e) {}
 }
