@@ -5,7 +5,7 @@
 
 import { requestFromChannelInjectionToken } from "@freelensapp/messaging";
 import { getInjectable } from "@ogre-tools/injectable";
-import { unpackExtensionTarballChannel } from "../common/tarball-channels";
+import { unpackExtensionTarballChannel } from "../common/install-channels";
 
 import type { ChannelRequester } from "@freelensapp/messaging";
 

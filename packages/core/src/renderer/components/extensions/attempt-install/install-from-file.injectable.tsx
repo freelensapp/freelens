@@ -4,20 +4,20 @@
  */
 
 import { loggerInjectionToken } from "@freelensapp/logger";
+import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { getInjectable } from "@ogre-tools/injectable";
-import readFileInjectable from "../../../../common/fs/read-file.injectable";
 import getBasenameOfPathInjectable from "../../../../common/path/get-basename.injectable";
-import { parseChecksumSidecar } from "../../../../features/extensions/installer/common/checksums";
-import { isExistingPath } from "../../../../features/path-kind/common/channel";
-import requestPathKindInjectable from "../../../../features/path-kind/renderer/request-path-kind.injectable";
-import readFileNotifyInjectable from "../read-file-notify/read-file-notify.injectable";
+import {
+  checksumSidecarSuffix,
+  parseChecksumSidecar,
+} from "../../../../features/extensions/installer/common/checksums";
+import requestExtensionFileInjectable from "../../../../features/extensions/installer/renderer/request-extension-file.injectable";
 import attemptInstallInjectable from "./attempt-install.injectable";
 
 import type { InstallChecksum } from "../../../../features/extensions/installer/common/checksums";
+import type { ExtensionFileSidecar } from "../../../../features/extensions/installer/common/install-channels";
 
 export type InstallFromFile = (filePath: string) => Promise<void>;
-
-const sidecarSuffix = ".sha256";
 
 /**
  * Install a tarball already on the filesystem, from the install field, the file
@@ -27,52 +27,59 @@ const sidecarSuffix = ".sha256";
  * sidecar beside the tarball, and its absence installs the extension disabled
  * rather than refusing it. That is the common case for an author installing
  * their own build, who enables it by hand, or registers the directory instead.
+ *
+ * Main reads the tarball and the sidecar, as reading a file needs Node. The
+ * bytes come back here, where they are verified against the checksum.
  */
 const installFromFileInjectable = getInjectable({
   id: "install-from-file",
 
   instantiate: (di): InstallFromFile => {
     const attemptInstall = di.inject(attemptInstallInjectable);
-    const readFileNotify = di.inject(readFileNotifyInjectable);
-    const readFile = di.inject(readFileInjectable);
-    const requestPathKind = di.inject(requestPathKindInjectable);
+    const requestExtensionFile = di.inject(requestExtensionFileInjectable);
     const getBasenameOfPath = di.inject(getBasenameOfPathInjectable);
+    const showErrorNotification = di.inject(showErrorNotificationInjectable);
     const logger = di.inject(loggerInjectionToken);
 
-    const readChecksum = async (filePath: string): Promise<InstallChecksum | undefined> => {
-      const sidecarPath = `${filePath}${sidecarSuffix}`;
+    const checksumOf = (filePath: string, sidecar: ExtensionFileSidecar | undefined): InstallChecksum | undefined => {
+      if (!sidecar) {
+        return undefined;
+      }
 
-      try {
-        if (!isExistingPath(await requestPathKind(sidecarPath))) {
-          return undefined;
-        }
+      const sidecarPath = `${filePath}${checksumSidecarSuffix}`;
 
-        const value = parseChecksumSidecar(await readFile(sidecarPath), getBasenameOfPath(filePath));
-
-        if (!value) {
-          logger.info(`[EXTENSION-INSTALL]: the checksum at ${sidecarPath} says nothing about ${filePath}`);
-        }
-
-        return value ? { kind: "sha256", value } : undefined;
-      } catch (error) {
-        logger.info(`[EXTENSION-INSTALL]: cannot read the checksum at ${sidecarPath}: ${error}`);
+      if ("error" in sidecar) {
+        logger.info(`[EXTENSION-INSTALL]: cannot read the checksum at ${sidecarPath}: ${sidecar.error}`);
 
         return undefined;
       }
+
+      const value = parseChecksumSidecar(sidecar.contents, getBasenameOfPath(filePath));
+
+      if (!value) {
+        logger.info(`[EXTENSION-INSTALL]: the checksum at ${sidecarPath} says nothing about ${filePath}`);
+      }
+
+      return value ? { kind: "sha256", value } : undefined;
     };
 
     return async (filePath) => {
-      const data = await readFileNotify(filePath);
+      const read = await requestExtensionFile(filePath);
 
-      if (!data) {
+      if (!read.callWasSuccessful) {
+        logger.info(`[EXTENSION-INSTALL]: preloading ${filePath} has failed: ${read.error}`);
+        showErrorNotification(`Error while reading "${filePath}": ${read.error}`);
+
         return;
       }
+
+      const { data, sidecar } = read.response;
 
       return attemptInstall({
         fileName: getBasenameOfPath(filePath),
         data,
         source: { kind: "file", path: filePath },
-        checksum: await readChecksum(filePath),
+        checksum: checksumOf(filePath, sidecar),
       });
     };
   },

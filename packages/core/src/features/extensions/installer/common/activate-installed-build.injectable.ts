@@ -6,6 +6,8 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import removePathInjectable from "../../../../common/fs/remove.injectable";
+import getRelativePathInjectable from "../../../../common/path/get-relative-path.injectable";
+import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import extensionsRootInjectable from "./extensions-root.injectable";
 import installedExtensionsStateInjectable from "./installed-extensions-state.injectable";
 import { managedDirectoryOf } from "./managed-directory";
@@ -36,6 +38,10 @@ const activateInstalledBuildInjectable = getInjectable({
     const recordInstalledExtension = di.inject(recordInstalledExtensionInjectable);
     const removePath = di.inject(removePathInjectable);
     const logger = di.inject(loggerInjectionToken);
+    const paths = {
+      getRelativePath: di.inject(getRelativePathInjectable),
+      joinPaths: di.inject(joinPathsInjectable),
+    };
 
     return async (entry) => {
       const supersededPath = installedExtensions.get(entry.name)?.path;
@@ -46,7 +52,7 @@ const activateInstalledBuildInjectable = getInjectable({
         return;
       }
 
-      if (!managedDirectoryOf(extensionsRoot, supersededPath)) {
+      if (!managedDirectoryOf(extensionsRoot, supersededPath, paths)) {
         logger.info(
           `[EXTENSION-INSTALL]: ${entry.name} was registered from ${supersededPath}, which is left where it is`,
         );

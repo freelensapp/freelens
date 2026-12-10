@@ -4,7 +4,7 @@
  */
 
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
-import { unpackExtensionTarballChannel } from "../common/tarball-channels";
+import { unpackExtensionTarballChannel } from "../common/install-channels";
 import unpackExtensionTarballInjectable from "./unpack-tarball.injectable";
 
 const handleUnpackExtensionTarballInjectable = getRequestChannelListenerInjectable({

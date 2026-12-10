@@ -3,8 +3,6 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { createHash } from "node:crypto";
-
 /**
  * How much of the tarball digest goes into the install path. Eight hex
  * characters are enough because the digest only has to distinguish builds of
@@ -12,9 +10,18 @@ import { createHash } from "node:crypto";
  */
 export const shortDigestLength = 8;
 
-const supportedAlgorithms = ["sha1", "sha256", "sha384", "sha512"] as const;
+/**
+ * The algorithms of a Subresource Integrity string we can check, with the name
+ * Web Crypto knows each by.
+ */
+const webCryptoNames = {
+  sha1: "SHA-1",
+  sha256: "SHA-256",
+  sha384: "SHA-384",
+  sha512: "SHA-512",
+} as const;
 
-export type SupportedAlgorithm = (typeof supportedAlgorithms)[number];
+export type SupportedAlgorithm = keyof typeof webCryptoNames;
 
 export interface ChecksumMismatch {
   algorithm: string;
@@ -23,11 +30,29 @@ export interface ChecksumMismatch {
 }
 
 /**
+ * The digest of the bytes, with Web Crypto rather than `node:crypto`, so that
+ * the renderer, which holds the bytes of a download, computes it without Node.
+ */
+async function digestOf(algorithm: SupportedAlgorithm, data: Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(
+    await globalThis.crypto.subtle.digest(webCryptoNames[algorithm], data as Uint8Array<ArrayBuffer>),
+  );
+}
+
+function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function toBase64(bytes: Uint8Array): string {
+  return globalThis.btoa(String.fromCharCode(...bytes));
+}
+
+/**
  * The identity of an installed build: sha256 over the archive bytes, not over
  * the extracted tree, whose hash depends on extraction order and filesystem.
  */
-export function computeTarballDigest(data: Uint8Array): string {
-  return createHash("sha256").update(data).digest("hex");
+export async function computeTarballDigest(data: Uint8Array): Promise<string> {
+  return toHex(await digestOf("sha256", data));
 }
 
 export function shortenDigest(digest: string): string {
@@ -35,18 +60,21 @@ export function shortenDigest(digest: string): string {
 }
 
 function isSupportedAlgorithm(algorithm: string): algorithm is SupportedAlgorithm {
-  return (supportedAlgorithms as readonly string[]).includes(algorithm);
+  return Object.hasOwn(webCryptoNames, algorithm);
 }
 
 /**
  * Verify a tarball against a Subresource Integrity string of the form npm
  * records in `dist.integrity`, e.g. `sha512-<base64>`.
  *
- * Returns `undefined` when the data matches, and the mismatch otherwise.
- * Throws only when the string is not something we know how to check, which is
+ * Resolves to `undefined` when the data matches, and to the mismatch otherwise.
+ * Rejects only when the string is not something we know how to check, which is
  * a different failure: an unverifiable download rather than a corrupt one.
  */
-export function verifySubresourceIntegrity(data: Uint8Array, integrity: string): ChecksumMismatch | undefined {
+export async function verifySubresourceIntegrity(
+  data: Uint8Array,
+  integrity: string,
+): Promise<ChecksumMismatch | undefined> {
   const separatorIndex = integrity.indexOf("-");
 
   if (separatorIndex < 0) {
@@ -60,7 +88,7 @@ export function verifySubresourceIntegrity(data: Uint8Array, integrity: string):
     throw new Error(`unsupported integrity algorithm "${algorithm}"`);
   }
 
-  const actual = createHash(algorithm).update(data).digest("base64");
+  const actual = toBase64(await digestOf(algorithm, data));
 
   return actual === expected ? undefined : { algorithm, expected, actual };
 }
@@ -69,8 +97,8 @@ export function verifySubresourceIntegrity(data: Uint8Array, integrity: string):
  * Verify a tarball against a hex sha256 digest, as carried by a `.tgz.sha256`
  * sidecar.
  */
-export function verifySha256(data: Uint8Array, expected: string): ChecksumMismatch | undefined {
-  const actual = computeTarballDigest(data);
+export async function verifySha256(data: Uint8Array, expected: string): Promise<ChecksumMismatch | undefined> {
+  const actual = await computeTarballDigest(data);
   const wanted = expected.toLowerCase();
 
   return actual === wanted ? undefined : { algorithm: "sha256", expected: wanted, actual };
@@ -92,11 +120,20 @@ export type InstallChecksum =
   | { kind: "integrity"; value: string }
   | { kind: "sha256"; value: string; provenance?: boolean };
 
-export function verifyInstallChecksum(data: Uint8Array, checksum: InstallChecksum): ChecksumMismatch | undefined {
+export function verifyInstallChecksum(
+  data: Uint8Array,
+  checksum: InstallChecksum,
+): Promise<ChecksumMismatch | undefined> {
   return checksum.kind === "integrity"
     ? verifySubresourceIntegrity(data, checksum.value)
     : verifySha256(data, checksum.value);
 }
+
+/**
+ * What a checksum sidecar adds to the name of the tarball it is about, by URL
+ * or beside a file: `my-extension-0.1.0.tgz.sha256`.
+ */
+export const checksumSidecarSuffix = ".sha256";
 
 const sidecarLinePattern = /^(?<digest>[0-9a-f]{64})(?:[ \t]+\*?(?<name>\S.*?))?$/i;
 

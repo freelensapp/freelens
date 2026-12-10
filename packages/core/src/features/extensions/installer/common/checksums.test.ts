@@ -18,57 +18,69 @@ const sha512Base64 = createHash("sha512").update(data).digest("base64");
 const plainData = new Uint8Array(data);
 
 describe("computeTarballDigest", () => {
-  it("is the sha256 of the archive bytes", () => {
-    expect(computeTarballDigest(data)).toBe(sha256);
+  it("is the sha256 of the archive bytes", async () => {
+    expect(await computeTarballDigest(data)).toBe(sha256);
   });
 
-  it("is the same for a plain Uint8Array", () => {
-    expect(computeTarballDigest(plainData)).toBe(sha256);
+  it("is the sha256 of the viewed bytes only, for a view into a larger buffer", async () => {
+    const larger = new Uint8Array(data.length + 8);
+
+    larger.set(data, 4);
+
+    expect(await computeTarballDigest(larger.subarray(4, 4 + data.length))).toBe(sha256);
+  });
+
+  it("is the same for a plain Uint8Array", async () => {
+    expect(await computeTarballDigest(plainData)).toBe(sha256);
   });
 });
 
 describe("verifySubresourceIntegrity", () => {
-  it("returns nothing when the data matches", () => {
-    expect(verifySubresourceIntegrity(data, `sha512-${sha512Base64}`)).toBeUndefined();
+  it("is not fooled by an algorithm name inherited from Object", async () => {
+    await expect(verifySubresourceIntegrity(data, "constructor-abc")).rejects.toThrow(/unsupported/);
   });
 
-  it("returns nothing when a plain Uint8Array matches", () => {
-    expect(verifySubresourceIntegrity(plainData, `sha512-${sha512Base64}`)).toBeUndefined();
+  it("returns nothing when the data matches", async () => {
+    expect(await verifySubresourceIntegrity(data, `sha512-${sha512Base64}`)).toBeUndefined();
   });
 
-  it.each(["sha256", "sha384"])("checks %s, which the marketplace accepts besides sha512", (algorithm) => {
+  it("returns nothing when a plain Uint8Array matches", async () => {
+    expect(await verifySubresourceIntegrity(plainData, `sha512-${sha512Base64}`)).toBeUndefined();
+  });
+
+  it.each(["sha256", "sha384"])("checks %s, which the marketplace accepts besides sha512", async (algorithm) => {
     const integrity = `${algorithm}-${createHash(algorithm).update(data).digest("base64")}`;
 
-    expect(verifySubresourceIntegrity(data, integrity)).toBeUndefined();
+    expect(await verifySubresourceIntegrity(data, integrity)).toBeUndefined();
   });
 
-  it("returns the mismatch when the data does not match", () => {
-    expect(verifySubresourceIntegrity(Buffer.from("something else"), `sha512-${sha512Base64}`)).toMatchObject({
+  it("returns the mismatch when the data does not match", async () => {
+    expect(await verifySubresourceIntegrity(Buffer.from("something else"), `sha512-${sha512Base64}`)).toMatchObject({
       algorithm: "sha512",
       expected: sha512Base64,
     });
   });
 
-  it("throws when the string carries no algorithm", () => {
-    expect(() => verifySubresourceIntegrity(data, "sha512")).toThrow(/malformed/);
+  it("rejects when the string carries no algorithm", async () => {
+    await expect(verifySubresourceIntegrity(data, "sha512")).rejects.toThrow(/malformed/);
   });
 
-  it("throws for an algorithm it cannot check, which is unverifiable rather than corrupt", () => {
-    expect(() => verifySubresourceIntegrity(data, "sha3-abc")).toThrow(/unsupported/);
+  it("rejects for an algorithm it cannot check, which is unverifiable rather than corrupt", async () => {
+    await expect(verifySubresourceIntegrity(data, "sha3-abc")).rejects.toThrow(/unsupported/);
   });
 });
 
 describe("verifySha256", () => {
-  it("accepts a digest in either case", () => {
-    expect(verifySha256(data, sha256.toUpperCase())).toBeUndefined();
+  it("accepts a digest in either case", async () => {
+    expect(await verifySha256(data, sha256.toUpperCase())).toBeUndefined();
   });
 
-  it("accepts a plain Uint8Array which matches", () => {
-    expect(verifySha256(plainData, sha256)).toBeUndefined();
+  it("accepts a plain Uint8Array which matches", async () => {
+    expect(await verifySha256(plainData, sha256)).toBeUndefined();
   });
 
-  it("returns the mismatch when the data does not match", () => {
-    expect(verifySha256(Buffer.from("something else"), sha256)).toMatchObject({
+  it("returns the mismatch when the data does not match", async () => {
+    expect(await verifySha256(Buffer.from("something else"), sha256)).toMatchObject({
       algorithm: "sha256",
       expected: sha256,
     });

@@ -24,6 +24,22 @@ export function downloadedTarballOf(downloadsDirectory: string, tarball: string)
 }
 
 /**
+ * The path to stage a tarball the renderer names by `fileName` at, when the
+ * name is a plain file name; `undefined` for anything else, such as a name
+ * with a directory in it, or one that climbs out.
+ *
+ * Main picks the path itself, so that the channel cannot be used to write a
+ * file anywhere but directly in the downloads directory.
+ */
+export function stagedTarballOf(downloadsDirectory: string, fileName: string): string | undefined {
+  if (!fileName || fileName === "." || fileName === ".." || /[\\/\0]/.test(fileName)) {
+    return undefined;
+  }
+
+  return downloadedTarballOf(downloadsDirectory, path.join(path.resolve(downloadsDirectory), fileName));
+}
+
+/**
  * The build directory the renderer names, resolved, when it is
  * `<extensionsRoot>/<sanitized-name>/<version>-<digest>`; `undefined` for any
  * other path.

@@ -7,9 +7,9 @@ import { showErrorNotificationInjectable, showInfoNotificationInjectable } from 
 import { computed, observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import readJsonFileInjectable from "../../../../common/fs/read-json-file.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
 import activateInstalledBuildInjectable from "../../../../features/extensions/installer/common/activate-installed-build.injectable";
+import requestExtensionDirectoryManifestInjectable from "../../../../features/extensions/installer/renderer/request-directory-manifest.injectable";
 import { textOf } from "../../../../test-utils/text-of";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import confirmInjectable from "../../confirm-dialog/confirm.injectable";
@@ -61,6 +61,7 @@ describe("installFromDirectory", () => {
   let showErrorNotificationMock: Mock;
   let setIsEnabledMock: Mock;
   let activateInstalledBuildMock: Mock;
+  let requestExtensionDirectoryManifestMock: Mock;
   // What happened, in order, across the loader and the installer.
   let events: string[];
   let finishTearingDown: () => void;
@@ -78,7 +79,8 @@ describe("installFromDirectory", () => {
     });
 
     di.override(directoryForUserDataInjectable, () => "/some-directory-for-user-data");
-    di.override(readJsonFileInjectable, () => async () => manifest);
+    requestExtensionDirectoryManifestMock = vi.fn(async () => ({ callWasSuccessful: true, response: manifest }));
+    di.override(requestExtensionDirectoryManifestInjectable, () => requestExtensionDirectoryManifestMock);
     di.override(confirmInjectable, () => confirmMock);
     di.override(showInfoNotificationInjectable, () => showInfoNotificationMock);
     di.override(showErrorNotificationInjectable, () => showErrorNotificationMock);
@@ -113,6 +115,32 @@ describe("installFromDirectory", () => {
     );
 
     installFromDirectory = di.inject(installFromDirectoryInjectable);
+  });
+
+  describe("when the directory is not an extension", () => {
+    beforeEach(() => {
+      requestExtensionDirectoryManifestMock.mockResolvedValue({
+        callWasSuccessful: false,
+        error: 'package.json must specify "freelens" in "engines" field',
+      });
+    });
+
+    it("asks main for the manifest of the directory", async () => {
+      await installFromDirectory(directory);
+
+      expect(requestExtensionDirectoryManifestMock).toHaveBeenCalledWith(directory);
+    });
+
+    it("says why, with the reason main reports, and registers nothing", async () => {
+      await installFromDirectory(directory);
+
+      expect(showErrorNotificationMock).toHaveBeenCalledTimes(1);
+      expect(textOf(showErrorNotificationMock.mock.calls[0][0])).toBe(
+        `${directory} is not an extension: package.json must specify "freelens" in "engines" field`,
+      );
+      expect(confirmMock).not.toHaveBeenCalled();
+      expect(activateInstalledBuildMock).not.toHaveBeenCalled();
+    });
   });
 
   describe("when it is not installed yet", () => {

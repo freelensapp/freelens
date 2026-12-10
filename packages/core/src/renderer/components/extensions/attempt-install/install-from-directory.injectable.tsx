@@ -7,14 +7,12 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { showErrorNotificationInjectable, showInfoNotificationInjectable } from "@freelensapp/notifications";
 import { getInjectable } from "@ogre-tools/injectable";
 import { when } from "mobx";
-import readJsonFileInjectable from "../../../../common/fs/read-json-file.injectable";
-import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import { ExtensionInstallationState } from "../../../../extensions/extension-installation-state-store/extension-installation-state-store";
 import extensionInstallationStateStoreInjectable from "../../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
 import { extensionDisplayName } from "../../../../extensions/lens-extension";
 import activateInstalledBuildInjectable from "../../../../features/extensions/installer/common/activate-installed-build.injectable";
-import { manifestFilename, validateExtensionManifest } from "../../../../features/extensions/installer/common/manifest";
+import requestExtensionDirectoryManifestInjectable from "../../../../features/extensions/installer/renderer/request-directory-manifest.injectable";
 import confirmInjectable from "../../confirm-dialog/confirm.injectable";
 import { getMessageFromError } from "../get-message-from-error/get-message-from-error";
 import { disabledForReinstallNote, installFailureSubject } from "./disabled-for-reinstall";
@@ -36,8 +34,7 @@ const installFromDirectoryInjectable = getInjectable({
     const extensionLoader = di.inject(extensionLoaderInjectable);
     const activateInstalledBuild = di.inject(activateInstalledBuildInjectable);
     const installStateStore = di.inject(extensionInstallationStateStoreInjectable);
-    const readJsonFile = di.inject(readJsonFileInjectable);
-    const joinPaths = di.inject(joinPathsInjectable);
+    const requestExtensionDirectoryManifest = di.inject(requestExtensionDirectoryManifestInjectable);
     const confirm = di.inject(confirmInjectable);
     const showInfoNotification = di.inject(showInfoNotificationInjectable);
     const showErrorNotification = di.inject(showErrorNotificationInjectable);
@@ -47,15 +44,14 @@ const installFromDirectoryInjectable = getInjectable({
       const dispose = installStateStore.startPreInstall();
 
       try {
-        const manifestPath = joinPaths(directory, manifestFilename);
-        let manifest;
+        // Main reads and validates `package.json` of the directory: reading a
+        // file needs Node.
+        const read = await requestExtensionDirectoryManifest(directory);
 
-        try {
-          manifest = validateExtensionManifest(await readJsonFile(manifestPath));
-        } catch (error) {
-          const message = getMessageFromError(error);
+        if (!read.callWasSuccessful) {
+          const message = read.error;
 
-          logger.info(`[EXTENSION-INSTALL]: ${directory} is not an extension: ${message}`, { error });
+          logger.info(`[EXTENSION-INSTALL]: ${directory} is not an extension: ${message}`);
           showErrorNotification(
             <p>
               <em>{directory}</em>
@@ -67,6 +63,7 @@ const installFromDirectoryInjectable = getInjectable({
           return;
         }
 
+        const manifest = read.response;
         const id = manifest.name;
         const displayName = extensionDisplayName(manifest.name, manifest.version);
         const currentState = installStateStore.getInstallationState(id);

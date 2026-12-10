@@ -7,7 +7,6 @@
  */
 
 import activateInstalledBuildInjectable from "./activate-installed-build.injectable";
-import extensionDownloadsDirectoryInjectable from "./extension-downloads-directory.injectable";
 import extensionsRootInjectable from "./extensions-root.injectable";
 import forgetInstalledExtensionInjectable from "./forget-installed-extension.injectable";
 import installedExtensionsStateInjectable from "./installed-extensions-state.injectable";
@@ -20,11 +19,6 @@ import type { DiContainerForInjection } from "@ogre-tools/injectable";
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
     di.register(activateInstalledBuildInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(extensionDownloadsDirectoryInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

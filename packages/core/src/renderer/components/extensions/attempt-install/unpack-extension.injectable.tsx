@@ -4,17 +4,15 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import path from "node:path";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import {
   showErrorNotificationInjectable,
   showInfoNotificationInjectable,
   showSuccessNotificationInjectable,
 } from "@freelensapp/notifications";
-import { noop } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
-import fse from "fs-extra";
 import { when } from "mobx";
+import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import extensionInstallationStateStoreInjectable from "../../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
 import { extensionDisplayName, sanitizeExtensionName } from "../../../../extensions/lens-extension";
@@ -96,6 +94,7 @@ const unpackExtensionInjectable = getInjectable({
   instantiate: (di): UnpackExtension => {
     const extensionLoader = di.inject(extensionLoaderInjectable);
     const extensionsRoot = di.inject(extensionsRootInjectable);
+    const joinPaths = di.inject(joinPathsInjectable);
     const activateInstalledBuild = di.inject(activateInstalledBuildInjectable);
     const extensionInstallationStateStore = di.inject(extensionInstallationStateStoreInjectable);
     const requestUnpackExtensionTarball = di.inject(requestUnpackExtensionTarballInjectable);
@@ -142,17 +141,22 @@ const unpackExtensionInjectable = getInjectable({
       // it is whether there was one.
       const verified = Boolean(checksum);
       const provenance = checksum?.kind === "sha256" && checksum.provenance === true;
-      // The identity of this build: over the archive bytes, not over the
-      // extracted tree, whose hash depends on extraction order and filesystem.
-      const digest = computeTarballDigest(data);
-      const buildFolder = path.join(extensionsRoot, sanitizeExtensionName(name), versionDirectoryName(version, digest));
-
-      logger.info(`Unpacking extension ${displayName}`, { fileName, tempFile, buildFolder });
 
       try {
+        // The identity of this build: over the archive bytes, not over the
+        // extracted tree, whose hash depends on extraction order and filesystem.
+        const digest = await computeTarballDigest(data);
+        const buildFolder = joinPaths(
+          extensionsRoot,
+          sanitizeExtensionName(name),
+          versionDirectoryName(version, digest),
+        );
+
+        logger.info(`Unpacking extension ${displayName}`, { fileName, tempFile, buildFolder });
+
         // Main unpacks the tarball: extracting it needs Node. It replaces what
         // the build folder held, as reinstalling the identical tarball lands on
-        // the same path.
+        // the same path, and removes the tarball once it is done.
         const unpacked = await requestUnpackExtensionTarball({ tarball: tempFile, destination: buildFolder });
 
         if (!unpacked.callWasSuccessful) {
@@ -209,9 +213,6 @@ const unpackExtensionInjectable = getInjectable({
       } finally {
         // Remove install state once finished
         extensionInstallationStateStore.clearInstalling(id);
-
-        // clean up
-        fse.unlink(tempFile).catch(noop);
       }
     };
   },
