@@ -120,7 +120,7 @@ catalog:
   react-select: 5.10.2
   react-window: 2.5.3
   rfc6902: 5.5.0
-  safe-stable-stringify: 2.4.3
+  safe-stable-stringify: 3.0.1
   selfsigned: 5.5.0
   sharp: 0.35.5
   sigstore: 5.0.1
