@@ -6,9 +6,9 @@
 
 import { getOrInsert } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
-import ensureDirInjectable from "../../../common/fs/ensure-dir.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
 import { registeredExtensionsInjectable } from "../../../extensions/extension-loader/file-system-provisioner-store/registered-extensions.injectable";
+import ensureDirInjectable from "../../../main/fs/ensure-dir.injectable";
 import randomBytesInjectable from "../../../main/utils/random-bytes.injectable";
 import directoryForExtensionDataInjectable from "./directory-for-extension-data.injectable";
 import getHashInjectable from "./get-hash.injectable";

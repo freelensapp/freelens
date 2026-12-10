@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { Cluster } from "../../common/cluster/cluster";
-import writeBufferSyncInjectable from "../../common/fs/write-buffer-sync.injectable";
+import writeBufferSyncInjectable from "../fs/write-buffer-sync.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
 import loadConfigFromFileInjectable from "./load-config-from-file.injectable";
 import loadValidatedClusterConfigInjectable from "./load-validated-config-from-file.injectable";

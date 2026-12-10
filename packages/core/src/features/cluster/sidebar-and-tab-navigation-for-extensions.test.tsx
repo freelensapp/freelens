@@ -10,16 +10,15 @@ import { act, fireEvent } from "@testing-library/react";
 import { computed, observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import { navigateToRouteInjectionToken } from "../../common/front-end-routing/navigate-to-route-injection-token";
-import pathExistsInjectable from "../../common/fs/path-exists.injectable";
-import readJsonFileInjectable from "../../common/fs/read-json-file.injectable";
-import writeJsonFileInjectable from "../../common/fs/write-json-file.injectable";
+import pathExistsInjectable from "../../main/fs/path-exists.injectable";
+import readJsonFileInjectable from "../../main/fs/read-json-file.injectable";
+import writeJsonFileInjectable from "../../main/fs/write-json-file.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 import routesInjectable from "../../renderer/routes/routes.injectable";
 import storageSaveDelayInjectable from "../../renderer/utils/create-storage/storage-save-delay.injectable";
 import { advanceFakeTime, testUsingFakeTime } from "../../test-utils/use-fake-time";
 import directoryForLensLocalStorageInjectable from "../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 
-import type { DiContainer } from "@ogre-tools/injectable";
 import type { RenderResult } from "@testing-library/react";
 import type { IObservableValue } from "mobx";
 
@@ -170,7 +169,7 @@ describe("cluster - sidebar and tab navigation for extensions", () => {
     describe("given state for expanded sidebar items already exists, when rendered", () => {
       beforeEach(async () => {
         applicationBuilder.beforeWindowStart(async ({ windowDi }) => {
-          const writeJsonFileFake = windowDi.inject(writeJsonFileInjectable);
+          const writeJsonFileFake = applicationBuilder.mainDi.inject(writeJsonFileInjectable);
 
           await writeJsonFileFake("/some-directory-for-lens-local-storage/some-cluster-id.json", {
             sidebar: {
@@ -203,7 +202,7 @@ describe("cluster - sidebar and tab navigation for extensions", () => {
     describe("given state for expanded unknown sidebar items already exists, when rendered", () => {
       beforeEach(async () => {
         applicationBuilder.beforeWindowStart(async ({ windowDi }) => {
-          const writeJsonFileFake = windowDi.inject(writeJsonFileInjectable);
+          const writeJsonFileFake = applicationBuilder.mainDi.inject(writeJsonFileInjectable);
 
           await writeJsonFileFake("/some-directory-for-lens-local-storage/some-cluster-id.json", {
             sidebar: {
@@ -230,7 +229,7 @@ describe("cluster - sidebar and tab navigation for extensions", () => {
     describe("given empty state for expanded sidebar items already exists, when rendered", () => {
       beforeEach(async () => {
         applicationBuilder.beforeWindowStart(async ({ windowDi }) => {
-          const writeJsonFileFake = windowDi.inject(writeJsonFileInjectable);
+          const writeJsonFileFake = applicationBuilder.mainDi.inject(writeJsonFileInjectable);
 
           await writeJsonFileFake("/some-directory-for-lens-local-storage/some-cluster-id.json", {
             someThingButSidebar: {},
@@ -252,12 +251,8 @@ describe("cluster - sidebar and tab navigation for extensions", () => {
     });
 
     describe("given no initially persisted state for sidebar items, when rendered", () => {
-      let windowDi: DiContainer;
-
       beforeEach(async () => {
         rendered = await applicationBuilder.render();
-
-        windowDi = applicationBuilder.applicationWindow.only.di;
       });
 
       it("renders", () => {
@@ -363,7 +358,7 @@ describe("cluster - sidebar and tab navigation for extensions", () => {
           it("when not enough time passes, does not store state for expanded sidebar items to file system yet", async () => {
             advanceFakeTime(250 - 1);
 
-            const pathExistsFake = windowDi.inject(pathExistsInjectable);
+            const pathExistsFake = applicationBuilder.mainDi.inject(pathExistsInjectable);
 
             const actual = await pathExistsFake("/some-directory-for-lens-local-storage/some-cluster-id.json");
 
@@ -373,7 +368,7 @@ describe("cluster - sidebar and tab navigation for extensions", () => {
           it("when enough time passes, stores state for expanded and order sidebar items to file system", async () => {
             advanceFakeTime(250);
 
-            const readJsonFileFake = windowDi.inject(readJsonFileInjectable);
+            const readJsonFileFake = applicationBuilder.mainDi.inject(readJsonFileInjectable);
 
             await flushPromises(); // Needed because of several async calls
 

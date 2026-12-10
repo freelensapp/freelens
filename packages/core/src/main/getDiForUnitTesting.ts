@@ -104,7 +104,7 @@ export function getDiForUnitTesting() {
 
   overrideRunnablesHavingSideEffects(di);
   overrideElectronFeatures(di);
-  getOverrideFsWithFakes()(di);
+  getOverrideFsWithFakes().overrideInMain(di);
 
   di.override(broadcastMessageInjectable, () => (channel) => {
     throw new Error(`Tried to broadcast message to channel "${channel}" over IPC without explicit override.`);

@@ -5,9 +5,9 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import removePathInjectable from "../../../../common/fs/remove.injectable";
 import getRelativePathInjectable from "../../../../common/path/get-relative-path.injectable";
 import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
+import removePathInjectable from "../../../../main/fs/remove.injectable";
 import extensionsRootInjectable from "../common/extensions-root.injectable";
 import installedExtensionsStateInjectable from "../common/installed-extensions-state.injectable";
 import { managedDirectoryOf } from "../common/managed-directory";

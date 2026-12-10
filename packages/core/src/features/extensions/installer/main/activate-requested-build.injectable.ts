@@ -5,7 +5,7 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import statInjectable from "../../../../common/fs/stat.injectable";
+import statInjectable from "../../../../main/fs/stat.injectable";
 import extensionsRootInjectable from "../common/extensions-root.injectable";
 import { installedExtensionEntryModel } from "../common/installed-extensions";
 import activateInstalledBuildInjectable from "./activate-installed-build.injectable";

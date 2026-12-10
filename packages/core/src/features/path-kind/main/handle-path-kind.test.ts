@@ -4,9 +4,9 @@
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
-import ensureDirInjectable from "../../../common/fs/ensure-dir.injectable";
-import statInjectable from "../../../common/fs/stat.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
+import ensureDirInjectable from "../../../main/fs/ensure-dir.injectable";
+import statInjectable from "../../../main/fs/stat.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import { isExistingPath } from "../common/channel";
 import handlePathKindInjectable from "./handle-path-kind.injectable";

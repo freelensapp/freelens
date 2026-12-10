@@ -6,9 +6,9 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import { ipcMain } from "electron";
-import readFileInjectable from "../../../../../../common/fs/read-file.injectable";
 import joinPathsInjectable from "../../../../../../common/path/join-paths.injectable";
 import staticFilesDirectoryInjectable from "../../../../../../common/vars/static-files-directory.injectable";
+import readFileInjectable from "../../../../../../main/fs/read-file.injectable";
 import createElectronWindowInjectable from "../../../../../../main/start-main-application/lens-window/application-window/create-electron-window.injectable";
 
 export type ShowLicensesWindow = () => Promise<void>;

@@ -9,8 +9,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mock, mockDeep } from "vitest-mock-extended";
 import directoryForTempInjectable from "../../common/app-paths/directory-for-temp/directory-for-temp.injectable";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import ensureDirInjectable from "../../common/fs/ensure-dir.injectable";
-import writeJsonSyncInjectable from "../../common/fs/write-json-sync.injectable";
 import broadcastMessageInjectable from "../../common/ipc/broadcast-message.injectable";
 import getBasenameOfPathInjectable from "../../common/path/get-basename.injectable";
 import normalizedPlatformInjectable from "../../common/vars/normalized-platform.injectable";
@@ -18,6 +16,8 @@ import addClusterInjectable from "../../features/cluster/storage/common/add.inje
 import spawnInjectable from "../child-process/spawn.injectable";
 import createFreelensK8sProxyInjectable from "../freelens-k8s-proxy/create-freelens-k8s-proxy.injectable";
 import waitUntilPortIsUsedInjectable from "../freelens-k8s-proxy/wait-until-port-is-used/wait-until-port-is-used.injectable";
+import ensureDirInjectable from "../fs/ensure-dir.injectable";
+import writeJsonSyncInjectable from "../fs/write-json-sync.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
 import kubectlBinaryNameInjectable from "../kubectl/binary-name.injectable";
 import { Kubectl } from "../kubectl/kubectl";

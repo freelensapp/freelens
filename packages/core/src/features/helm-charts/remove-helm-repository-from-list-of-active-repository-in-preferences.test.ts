@@ -8,7 +8,7 @@ import asyncFn from "@async-fn/vitest";
 import { flushPromises } from "@freelensapp/test-utils";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
+import execFileInjectable from "../../main/fs/exec-file.injectable";
 import helmBinaryPathInjectable from "../../main/helm/helm-binary-path.injectable";
 import getActiveHelmRepositoriesInjectable from "../../main/helm/repositories/get-active-helm-repositories/get-active-helm-repositories.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
@@ -19,8 +19,8 @@ import type { AsyncResult } from "@freelensapp/utilities";
 import type { AsyncFnMock } from "@async-fn/vitest";
 import type { RenderResult } from "@testing-library/react";
 
-import type { ExecFile } from "../../common/fs/exec-file.injectable";
 import type { HelmRepo } from "../../common/helm/helm-repo";
+import type { ExecFile } from "../../main/fs/exec-file.injectable";
 import type { ApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 
 describe("remove helm repository from list of active repositories in preferences", () => {

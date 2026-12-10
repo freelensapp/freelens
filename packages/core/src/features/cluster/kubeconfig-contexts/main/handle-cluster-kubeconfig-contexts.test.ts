@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
-import writeFileInjectable from "../../../../common/fs/write-file.injectable";
+import writeFileInjectable from "../../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../../main/getDiForUnitTesting";
 import clustersStateInjectable from "../../storage/common/state.injectable";
 import handleClusterKubeconfigContextsInjectable from "./handle-cluster-kubeconfig-contexts.injectable";

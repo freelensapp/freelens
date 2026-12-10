@@ -5,9 +5,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
-import readJsonFileInjectable from "../../../common/fs/read-json-file.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
-import writeJsonFileInjectable from "../../../common/fs/write-json-file.injectable";
+import readJsonFileInjectable from "../../../main/fs/read-json-file.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
+import writeJsonFileInjectable from "../../../main/fs/write-json-file.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import clustersStateInjectable from "../../cluster/storage/common/state.injectable";
 import directoryForLensLocalStorageInjectable from "./directory-for-lens-local-storage.injectable";

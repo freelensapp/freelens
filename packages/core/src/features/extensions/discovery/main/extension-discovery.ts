@@ -20,11 +20,6 @@ import type { TypedEventEmitter } from "@freelensapp/utilities";
 
 import type { ObservableMap } from "mobx";
 
-import type { EnsureDirectory } from "../../../../common/fs/ensure-dir.injectable";
-import type { PathExists } from "../../../../common/fs/path-exists.injectable";
-import type { ReadDirectory } from "../../../../common/fs/read-directory.injectable";
-import type { ReadJson } from "../../../../common/fs/read-json-file.injectable";
-import type { RemovePath } from "../../../../common/fs/remove.injectable";
 import type { GetBasenameOfPath } from "../../../../common/path/get-basename.injectable";
 import type { GetRelativePath } from "../../../../common/path/get-relative-path.injectable";
 import type { JoinPaths } from "../../../../common/path/join-paths.injectable";
@@ -34,6 +29,11 @@ import type {
   LensExtensionId,
   LensExtensionManifest,
 } from "../../../../extensions/installed-extension";
+import type { EnsureDirectory } from "../../../../main/fs/ensure-dir.injectable";
+import type { PathExists } from "../../../../main/fs/path-exists.injectable";
+import type { ReadDirectory } from "../../../../main/fs/read-directory.injectable";
+import type { ReadJson } from "../../../../main/fs/read-json-file.injectable";
+import type { RemovePath } from "../../../../main/fs/remove.injectable";
 import type { Watch, Watcher } from "../../../../main/fs/watch/watch.injectable";
 import type { IsExtensionEnabled } from "../../enabled/common/is-enabled.injectable";
 import type { InstalledExtensionEntry } from "../../installer/common/installed-extensions";

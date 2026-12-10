@@ -8,7 +8,7 @@ import { ShellSession } from "../../../main/shell-session/shell-session";
 import type * as pty from "node-pty";
 
 import type { Cluster } from "../../../common/cluster/cluster";
-import type { ExecFile } from "../../../common/fs/exec-file.injectable";
+import type { ExecFile } from "../../../main/fs/exec-file.injectable";
 import type { Kubectl } from "../../../main/kubectl/kubectl";
 import type { ShellSessionArgs, ShellSessionDependencies } from "../../../main/shell-session/shell-session";
 import type { PodTerminalTarget } from "../common/pod-terminal";

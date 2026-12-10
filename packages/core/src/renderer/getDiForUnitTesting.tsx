@@ -106,7 +106,7 @@ export const getDiForUnitTesting = () => {
   di.override(requestAnimationFrameInjectable, () => (callback) => callback());
   di.override(watchHistoryStateInjectable, () => () => () => {});
 
-  getOverrideFsWithFakes()(di);
+  getOverrideFsWithFakes().overrideInRenderer(di);
 
   return di;
 };

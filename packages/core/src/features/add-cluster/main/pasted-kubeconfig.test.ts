@@ -5,10 +5,10 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
-import readDirectoryInjectable from "../../../common/fs/read-directory.injectable";
-import readFileInjectable from "../../../common/fs/read-file.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
+import readDirectoryInjectable from "../../../main/fs/read-directory.injectable";
+import readFileInjectable from "../../../main/fs/read-file.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import handleAddPastedKubeconfigInjectable from "./handle-add-pasted-kubeconfig.injectable";
 import handleParsePastedKubeconfigInjectable from "./handle-parse-pasted-kubeconfig.injectable";

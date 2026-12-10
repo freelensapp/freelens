@@ -6,7 +6,7 @@
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
 import * as uuid from "uuid";
 import getCustomKubeConfigFilePathInjectable from "../../../common/app-paths/get-custom-kube-config-directory/get-custom-kube-config-directory.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { addPastedKubeconfigChannel } from "../common/channels";
 
 const handleAddPastedKubeconfigInjectable = getRequestChannelListenerInjectable({

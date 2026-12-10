@@ -6,8 +6,8 @@
 
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
-import fsInjectable from "../../common/fs/fs.injectable";
 import getHashInjectable from "../../features/file-system-provisioner/main/get-hash.injectable";
+import fsInjectable from "../../main/fs/fs.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 
 import type { ApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";

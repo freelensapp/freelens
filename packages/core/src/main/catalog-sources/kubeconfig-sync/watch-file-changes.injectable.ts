@@ -9,7 +9,7 @@ import { inspect } from "node:util";
 import { getOrInsertWith, isErrnoException, iter } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import { computed, observable } from "mobx";
-import statInjectable from "../../../common/fs/stat.injectable";
+import statInjectable from "../../fs/stat.injectable";
 import watchInjectable from "../../fs/watch/watch.injectable";
 import diffChangedKubeconfigInjectable from "./diff-changed-kubeconfig.injectable";
 import kubeconfigSyncLoggerInjectable from "./logger.injectable";

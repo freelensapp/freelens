@@ -267,7 +267,6 @@
       "includes": [
         "**/packages/core/src/common/app-paths/directory-for-user-data/directory-for-user-data.injectable.ts",
         "**/packages/core/src/common/certificate/ca-certificates.injectable.ts",
-        "**/packages/core/src/common/fs/exec-file.injectable.ts",
         "**/packages/core/src/common/initializable-state/create.ts",
         "**/packages/core/src/common/k8s-api/kube-object.store.ts",
         "**/packages/core/src/common/os/home-directory-path.injectable.ts",

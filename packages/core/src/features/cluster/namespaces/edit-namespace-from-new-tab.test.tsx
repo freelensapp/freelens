@@ -11,7 +11,7 @@ import { asyncFn } from "@freelensapp/test-utils";
 import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import navigateToNamespacesInjectable from "../../../common/front-end-routing/routes/cluster/namespaces/navigate-to-namespaces.injectable";
-import readJsonFileInjectable from "../../../common/fs/read-json-file.injectable";
+import readJsonFileInjectable from "../../../main/fs/read-json-file.injectable";
 import hostedClusterIdInjectable from "../../../renderer/cluster-frame-context/hosted-cluster-id.injectable";
 import dockStoreInjectable from "../../../renderer/components/dock/dock/store.injectable";
 import createEditResourceTabInjectable from "../../../renderer/components/dock/edit-resource/edit-resource-tab.injectable";
@@ -502,7 +502,7 @@ metadata:
               });
 
               it("stores the changed configuration, without the configuration of the cluster", async () => {
-                const readJsonFile = windowDi.inject(readJsonFileInjectable);
+                const readJsonFile = builder.mainDi.inject(readJsonFileInjectable);
 
                 const actual = (await readJsonFile(
                   "/some-directory-for-lens-local-storage/some-cluster-id.json",

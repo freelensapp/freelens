@@ -4,7 +4,7 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import readFileBufferInjectable from "../../common/fs/read-file-buffer.injectable";
+import readFileBufferInjectable from "../fs/read-file-buffer.injectable";
 
 export type ReadKubeconfigFile = (filePath: string) => Promise<string>;
 

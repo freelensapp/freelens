@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { getDiForUnitTesting } from "../../main/getDiForUnitTesting";
+import { getDiForUnitTesting } from "../getDiForUnitTesting";
 import fsInjectable from "./fs.injectable";
 import writeJsonFileInjectable from "./write-json-file.injectable";
 

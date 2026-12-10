@@ -4,8 +4,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { getInjectable } from "@ogre-tools/injectable";
 import { createFsFromVolume, Volume } from "memfs";
-import fsInjectable from "../common/fs/fs.injectable";
+import { runInAction } from "mobx";
+import fsInjectable from "../main/fs/fs.injectable";
+import readJsonSyncInjectable from "../main/fs/read-json-sync.injectable";
+import writeJsonSyncInjectable from "../main/fs/write-json-sync.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 import type {
@@ -14,6 +18,34 @@ import type {
   writeJsonSync as writeJsonSyncImpl,
 } from "fs-extra";
 
+export interface FakeJsonFiles {
+  readJsonSync: typeof readJsonSyncImpl;
+  writeJsonSync: typeof writeJsonSyncImpl;
+}
+
+/**
+ * The JSON files of the in-memory disk, for the fake of `conf` in
+ * `get-configuration-file-model.global-override-for-injectable.ts`.
+ *
+ * `conf` reads and writes the disk itself, in the renderer as well as in main,
+ * so its fake needs the disk in both containers. The renderer has no `fs`, so
+ * the fake reads the disk through this instead. In main it goes through `fs`,
+ * so that a test that overrides `readJsonSync` or `writeJsonSync` there
+ * overrides it for the fake of `conf` too.
+ */
+export const fakeJsonFilesInjectable = getInjectable({
+  id: "fake-json-files-for-unit-testing",
+  instantiate: (): FakeJsonFiles => {
+    throw new Error("The fake JSON files are set up by getOverrideFsWithFakes()");
+  },
+});
+
+/**
+ * Creates one in-memory disk. `overrideInMain` puts it behind `fs` of a main
+ * container, and `overrideInRenderer` behind the fake of `conf` of a renderer
+ * container, so that the containers of a test that are set up with the same
+ * disk see the same files.
+ */
 export const getOverrideFsWithFakes = () => {
   const root = createFsFromVolume(Volume.fromJSON({}));
 
@@ -44,7 +76,24 @@ export const getOverrideFsWithFakes = () => {
     root.mkdirSync(path, { mode, recursive: true });
   }) as typeof ensureDirSyncImpl;
 
-  return (di: DiContainer) => {
+  const registerFakeJsonFiles = (di: DiContainer) => {
+    if (!di.hasRegistrations(fakeJsonFilesInjectable)) {
+      runInAction(() => di.register(fakeJsonFilesInjectable));
+    }
+  };
+
+  const overrideInRenderer = (di: DiContainer) => {
+    registerFakeJsonFiles(di);
+    di.override(fakeJsonFilesInjectable, () => ({ readJsonSync, writeJsonSync }));
+  };
+
+  const overrideInMain = (di: DiContainer) => {
+    registerFakeJsonFiles(di);
+    di.override(fakeJsonFilesInjectable, (di) => ({
+      readJsonSync: di.inject(readJsonSyncInjectable),
+      writeJsonSync: di.inject(writeJsonSyncInjectable),
+    }));
+
     di.override(fsInjectable, () => ({
       pathExists: async (path) => root.existsSync(path),
       pathExistsSync: root.existsSync,
@@ -72,5 +121,10 @@ export const getOverrideFsWithFakes = () => {
       realpath: root.promises.realpath as any,
       chmod: root.promises.chmod as any,
     }));
+  };
+
+  return {
+    overrideInMain,
+    overrideInRenderer,
   };
 };

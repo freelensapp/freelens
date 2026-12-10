@@ -13,11 +13,11 @@ import "@testing-library/jest-dom/vitest";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
 import { Cluster } from "../../../common/cluster/cluster";
 import navigateToCatalogInjectable from "../../../common/front-end-routing/routes/catalog/navigate-to-catalog.injectable";
-import readFileInjectable from "../../../common/fs/read-file.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
 import normalizedPlatformInjectable from "../../../common/vars/normalized-platform.injectable";
 import lockFileInjectable from "../../../main/fs/lock-file.injectable";
+import readFileInjectable from "../../../main/fs/read-file.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import kubectlBinaryNameInjectable from "../../../main/kubectl/binary-name.injectable";
 import kubectlDownloadingNormalizedArchInjectable from "../../../main/kubectl/normalized-arch.injectable";
 import openDeleteClusterDialogInjectable, {

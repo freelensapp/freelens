@@ -9,7 +9,7 @@ import { ResourceApplier } from "./resource-applier";
 
 import type { Logger } from "@freelensapp/logger";
 
-import type { ExecFile } from "../../common/fs/exec-file.injectable";
+import type { ExecFile } from "../fs/exec-file.injectable";
 import type { KubeconfigManager } from "../kubeconfig-manager/kubeconfig-manager";
 import type { Kubectl } from "../kubectl/kubectl";
 

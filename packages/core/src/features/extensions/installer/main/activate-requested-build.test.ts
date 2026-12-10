@@ -5,16 +5,16 @@
 
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import ensureDirInjectable from "../../../../common/fs/ensure-dir.injectable";
-import pathExistsInjectable from "../../../../common/fs/path-exists.injectable";
-import writeFileInjectable from "../../../../common/fs/write-file.injectable";
+import ensureDirInjectable from "../../../../main/fs/ensure-dir.injectable";
+import pathExistsInjectable from "../../../../main/fs/path-exists.injectable";
+import writeFileInjectable from "../../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../../main/getDiForUnitTesting";
 import extensionsRootInjectable from "../common/extensions-root.injectable";
 import installedExtensionsStateInjectable from "../common/installed-extensions-state.injectable";
 import activateRequestedBuildInjectable from "./activate-requested-build.injectable";
 
-import type { PathExists } from "../../../../common/fs/path-exists.injectable";
-import type { WriteFile } from "../../../../common/fs/write-file.injectable";
+import type { PathExists } from "../../../../main/fs/path-exists.injectable";
+import type { WriteFile } from "../../../../main/fs/write-file.injectable";
 import type { InstalledExtensionEntry } from "../common/installed-extensions";
 import type { ActivateRequestedBuild } from "./activate-requested-build.injectable";
 
