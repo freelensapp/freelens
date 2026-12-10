@@ -5,7 +5,7 @@
 
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
 import { isErrnoException } from "@freelensapp/utilities";
-import statInjectable from "../../../common/fs/stat.injectable";
+import statInjectable from "../../../main/fs/stat.injectable";
 import { pathKindChannel } from "../common/channel";
 import type { Stats } from "node:fs";
 

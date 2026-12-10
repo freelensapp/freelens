@@ -14,7 +14,6 @@ import { observable, runInAction, when } from "mobx";
 import directoryForDownloadsInjectable from "../../../../common/app-paths/directory-for-downloads/directory-for-downloads.injectable";
 import directoryForTempInjectable from "../../../../common/app-paths/directory-for-temp/directory-for-temp.injectable";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import removePathInjectable from "../../../../common/fs/remove.injectable";
 import extensionInstallationStateStoreInjectable from "../../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
 import extensionsAreLoadedInjectable from "../../../../features/extensions/discovery/renderer/extensions-are-loaded.injectable";
@@ -31,7 +30,6 @@ import requestMarketplaceExtensionsInjectable from "../marketplace-extensions/re
 
 import type { DiContainer } from "@ogre-tools/injectable";
 
-import type { RemovePath } from "../../../../common/fs/remove.injectable";
 import type { ExtensionInstallationStateStore } from "../../../../extensions/extension-installation-state-store/extension-installation-state-store";
 import type { ExtensionLoader } from "../../../../extensions/extension-loader";
 import type { RequestUninstallExtension } from "../../../../features/extensions/discovery/renderer/request-uninstall-extension.injectable";
@@ -65,7 +63,6 @@ describe("Extensions", () => {
   let installExtensionFromInput: MockedFunction<InstallExtensionFromInput>;
   let extensionInstallationStateStore: ExtensionInstallationStateStore;
   let render: DiRender;
-  let deleteFileMock: MockedFunction<RemovePath>;
   let downloadBinary: MockedFunction<DownloadBinary>;
   let di: DiContainer;
   let marketplaceExtensions: MarketplaceExtension[];
@@ -88,9 +85,6 @@ describe("Extensions", () => {
 
       marketplaceExtensions = [marketplaceMockExtension()];
       di.override(requestMarketplaceExtensionsInjectable, () => async () => marketplaceExtensions);
-
-      deleteFileMock = vi.fn();
-      di.override(removePathInjectable, () => deleteFileMock);
 
       downloadBinary = vi.fn().mockImplementation((url) => {
         throw new Error(`Unexpected call to downloadJson for url=${url}`);
@@ -162,7 +156,6 @@ describe("Extensions", () => {
     const resolveInstall = observable.box(false);
     const url = "https://test.extensionurl/package.tgz";
 
-    deleteFileMock.mockReturnValue(Promise.resolve());
     installExtensionFromInput.mockImplementation(async (input) => {
       expect(input).toBe("https://test.extensionurl/package.tgz");
 

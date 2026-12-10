@@ -8,7 +8,7 @@ import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { isErrnoException } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import { reaction, runInAction } from "mobx";
-import readFileInjectable from "../../../common/fs/read-file.injectable";
+import readFileInjectable from "../../../main/fs/read-file.injectable";
 import { userResourceTemplatesUpdateChannel } from "../common/channels";
 import groupedUserResourceTemplatesInjectable from "./grouped-user-templates.injectable";
 import { hasCorrectExtension } from "./has-correct-extension";

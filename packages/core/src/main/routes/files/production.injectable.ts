@@ -7,10 +7,10 @@
 import path from "node:path";
 import { prefixedLoggerInjectable } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import readFileBufferInjectable from "../../../common/fs/read-file-buffer.injectable";
 import isLogicalChildPathInjectable from "../../../common/path/is-logical-child-path.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
 import staticFilesDirectoryInjectable from "../../../common/vars/static-files-directory.injectable";
+import readFileBufferInjectable from "../../fs/read-file-buffer.injectable";
 import { contentTypes } from "../../router/router-content-types";
 
 import type { LensApiRequest } from "../../router/route";

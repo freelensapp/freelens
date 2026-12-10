@@ -15,7 +15,6 @@ import clusterFramesInjectable from "./cluster-frames.injectable";
 import { registerInjectables as registerDependencyInjectionInjectables } from "./dependency-injection/register-injectables";
 import { registerInjectables as registerFetchInjectables } from "./fetch/register-injectables";
 import { registerInjectables as registerFrontEndRoutingInjectables } from "./front-end-routing/register-injectables";
-import { registerInjectables as registerFsInjectables } from "./fs/register-injectables";
 import { registerInjectables as registerGetConfigurationFileModelInjectables } from "./get-configuration-file-model/register-injectables";
 import { registerInjectables as registerIpcInjectables } from "./ipc/register-injectables";
 import { registerInjectables as registerK8sInjectables } from "./k8s/register-injectables";
@@ -76,11 +75,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerFrontEndRoutingInjectables(di);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    registerFsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

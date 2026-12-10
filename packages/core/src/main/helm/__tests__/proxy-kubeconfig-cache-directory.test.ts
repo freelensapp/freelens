@@ -6,10 +6,10 @@
 import { computed } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
-import execFileInjectable from "../../../common/fs/exec-file.injectable";
-import removePathInjectable from "../../../common/fs/remove.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import freelensProxyTokenInjectable from "../../freelens-proxy/freelens-proxy-token.injectable";
+import execFileInjectable from "../../fs/exec-file.injectable";
+import removePathInjectable from "../../fs/remove.injectable";
+import writeFileInjectable from "../../fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import kubeconfigManagerInjectable from "../../kubeconfig-manager/kubeconfig-manager.injectable";
 import deleteHelmReleaseInjectable from "../delete-helm-release.injectable";
@@ -25,7 +25,7 @@ import rollbackHelmReleaseInjectable from "../rollback-helm-release.injectable";
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { Mock } from "vitest";
 
-import type { ExecFile } from "../../../common/fs/exec-file.injectable";
+import type { ExecFile } from "../../fs/exec-file.injectable";
 import type { KubeconfigManager, ProxyKubeconfigPaths } from "../../kubeconfig-manager/kubeconfig-manager";
 import type { ExecHelm } from "../exec-helm/exec-helm.injectable";
 

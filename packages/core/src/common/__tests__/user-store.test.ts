@@ -9,11 +9,11 @@ import resetThemeInjectable from "../../features/user-preferences/common/reset-t
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
 import userPreferencesPersistentStorageInjectable from "../../features/user-preferences/common/storage.injectable";
 import releaseChannelInjectable from "../../features/vars/common/release-channel.injectable";
+import readJsonSyncInjectable from "../../main/fs/read-json-sync.injectable";
+import writeFileInjectable from "../../main/fs/write-file.injectable";
+import writeJsonSyncInjectable from "../../main/fs/write-json-sync.injectable";
 import { getDiForUnitTesting } from "../../main/getDiForUnitTesting";
 import directoryForUserDataInjectable from "../app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import readJsonSyncInjectable from "../fs/read-json-sync.injectable";
-import writeFileInjectable from "../fs/write-file.injectable";
-import writeJsonSyncInjectable from "../fs/write-json-sync.injectable";
 import { defaultThemePreference, defaultThemeVariantPreference } from "../vars";
 
 import type { DiContainer } from "@ogre-tools/injectable";

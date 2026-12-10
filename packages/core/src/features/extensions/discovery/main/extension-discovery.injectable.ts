@@ -6,16 +6,16 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import ensureDirInjectable from "../../../../common/fs/ensure-dir.injectable";
-import pathExistsInjectable from "../../../../common/fs/path-exists.injectable";
-import readDirectoryInjectable from "../../../../common/fs/read-directory.injectable";
-import readJsonFileInjectable from "../../../../common/fs/read-json-file.injectable";
-import removePathInjectable from "../../../../common/fs/remove.injectable";
 import getBasenameOfPathInjectable from "../../../../common/path/get-basename.injectable";
 import getRelativePathInjectable from "../../../../common/path/get-relative-path.injectable";
 import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import isCompatibleExtensionInjectable from "../../../../extensions/extension-discovery/is-compatible-extension/is-compatible-extension.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
+import ensureDirInjectable from "../../../../main/fs/ensure-dir.injectable";
+import pathExistsInjectable from "../../../../main/fs/path-exists.injectable";
+import readDirectoryInjectable from "../../../../main/fs/read-directory.injectable";
+import readJsonFileInjectable from "../../../../main/fs/read-json-file.injectable";
+import removePathInjectable from "../../../../main/fs/remove.injectable";
 import watchInjectable from "../../../../main/fs/watch/watch.injectable";
 import { extensionCredentialsBackendInjectionToken } from "../../../extension-credentials/common/extension-credentials-backend-injection-token";
 import isExtensionEnabledInjectable from "../../enabled/common/is-enabled.injectable";

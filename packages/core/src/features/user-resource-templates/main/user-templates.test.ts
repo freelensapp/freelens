@@ -5,8 +5,8 @@
 
 import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import homeDirectoryPathInjectable from "../../../common/os/home-directory-path.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import { userResourceTemplatesUpdateChannel } from "../common/channels";
 import initialUserResourceTemplatesListenerInjectable from "./handle-initial.injectable";

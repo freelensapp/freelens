@@ -12,14 +12,14 @@ import type { PartialDeep } from "@freelensapp/type-fest";
 
 import type { SelfSignedCert } from "../../common/certificate/certificate";
 import type { Cluster } from "../../common/cluster/cluster";
-import type { EnsureDirectory } from "../../common/fs/ensure-dir.injectable";
-import type { PathExists } from "../../common/fs/path-exists.injectable";
-import type { RemovePath } from "../../common/fs/remove.injectable";
-import type { WriteFile } from "../../common/fs/write-file.injectable";
 import type { GetDirnameOfPath } from "../../common/path/get-dirname.injectable";
 import type { JoinPaths } from "../../common/path/join-paths.injectable";
 import type { FreelensK8sProxyManager } from "../cluster/freelens-k8s-proxy-manager.injectable";
 import type { LoadKubeconfig } from "../cluster/load-kubeconfig.injectable";
+import type { EnsureDirectory } from "../fs/ensure-dir.injectable";
+import type { PathExists } from "../fs/path-exists.injectable";
+import type { RemovePath } from "../fs/remove.injectable";
+import type { WriteFile } from "../fs/write-file.injectable";
 import type { KubeConfigData } from "../kube-config";
 import type { ExecCredentialApiVersion } from "./get-exec-credential-api-version.injectable";
 

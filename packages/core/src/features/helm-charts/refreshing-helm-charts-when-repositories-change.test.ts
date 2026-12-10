@@ -6,9 +6,9 @@
 import { showSuccessNotificationInjectable } from "@freelensapp/notifications";
 import { asyncFn } from "@freelensapp/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
 import { HelmChart } from "../../common/k8s-api/endpoints/helm-charts.api";
 import requestHelmChartsInjectable from "../../common/k8s-api/endpoints/helm-charts.api/request-charts.injectable";
+import execFileInjectable from "../../main/fs/exec-file.injectable";
 import helmBinaryPathInjectable from "../../main/helm/helm-binary-path.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 import directoryForLensLocalStorageInjectable from "../frame-local-storage/main/directory-for-lens-local-storage.injectable";
@@ -19,9 +19,9 @@ import type { AsyncFnMock } from "@freelensapp/test-utils";
 
 import type { RenderResult } from "@testing-library/react";
 
-import type { ExecFile } from "../../common/fs/exec-file.injectable";
 import type { HelmRepo } from "../../common/helm/helm-repo";
 import type { RequestHelmCharts } from "../../common/k8s-api/endpoints/helm-charts.api/request-charts.injectable";
+import type { ExecFile } from "../../main/fs/exec-file.injectable";
 import type { ApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 
 const createChart = (name: string, repo: string) =>

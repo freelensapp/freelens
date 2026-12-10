@@ -20,13 +20,13 @@ import {
 
 import type { Logger } from "@freelensapp/logger";
 
-import type { ExecFile, ExecFileError } from "../../common/fs/exec-file.injectable";
-import type { Unlink } from "../../common/fs/unlink.injectable";
 import type { GetBasenameOfPath } from "../../common/path/get-basename.injectable";
 import type { GetDirnameOfPath } from "../../common/path/get-dirname.injectable";
 import type { JoinPaths } from "../../common/path/join-paths.injectable";
 import type { NormalizedPlatform } from "../../common/vars/normalized-platform.injectable";
 import type { DownloadBinary, DownloadProgress } from "../fetch/download-binary.injectable";
+import type { ExecFile, ExecFileError } from "../fs/exec-file.injectable";
+import type { Unlink } from "../fs/unlink.injectable";
 import type { GetKubectlChecksum } from "./kubectl-checksums.injectable";
 
 const initScriptVersionString = "# freelens-initscript v4";

@@ -7,8 +7,6 @@
 import { asyncFn, flushPromises } from "@freelensapp/test-utils";
 import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import readJsonFileInjectable from "../../../common/fs/read-json-file.injectable";
-import writeJsonFileInjectable from "../../../common/fs/write-json-file.injectable";
 import { HelmChart } from "../../../common/k8s-api/endpoints/helm-charts.api";
 import requestHelmChartsInjectable from "../../../common/k8s-api/endpoints/helm-charts.api/request-charts.injectable";
 import requestHelmChartReadmeInjectable from "../../../common/k8s-api/endpoints/helm-charts.api/request-readme.injectable";
@@ -16,6 +14,8 @@ import requestHelmChartValuesInjectable from "../../../common/k8s-api/endpoints/
 import requestHelmChartVersionsInjectable from "../../../common/k8s-api/endpoints/helm-charts.api/request-versions.injectable";
 import requestHelmReleaseConfigurationInjectable from "../../../common/k8s-api/endpoints/helm-releases.api/request-configuration.injectable";
 import requestCreateHelmReleaseInjectable from "../../../common/k8s-api/endpoints/helm-releases.api/request-create.injectable";
+import readJsonFileInjectable from "../../../main/fs/read-json-file.injectable";
+import writeJsonFileInjectable from "../../../main/fs/write-json-file.injectable";
 import listClusterHelmReleasesInjectable from "../../../main/helm/helm-service/list-helm-releases.injectable";
 import dockStoreInjectable from "../../../renderer/components/dock/dock/store.injectable";
 import getRandomInstallChartTabIdInjectable from "../../../renderer/components/dock/install-chart/get-random-install-chart-tab-id.injectable";
@@ -102,7 +102,7 @@ describe("installing helm chart from new tab", () => {
 
       windowDi = builder.applicationWindow.only.di;
 
-      const writeJsonFile = windowDi.inject(writeJsonFileInjectable);
+      const writeJsonFile = builder.mainDi.inject(writeJsonFileInjectable);
 
       await writeJsonFile("/some-directory-for-lens-local-storage/some-cluster-id.json", {
         dock: {
@@ -640,7 +640,7 @@ describe("installing helm chart from new tab", () => {
               });
 
               it("stores the selected version", async () => {
-                const readJsonFile = windowDi.inject(readJsonFileInjectable);
+                const readJsonFile = builder.mainDi.inject(readJsonFileInjectable);
 
                 const actual = (await readJsonFile(
                   "/some-directory-for-lens-local-storage/some-cluster-id.json",
@@ -711,7 +711,7 @@ describe("installing helm chart from new tab", () => {
               });
 
               it("stores the selected namespace", async () => {
-                const readJsonFile = windowDi.inject(readJsonFileInjectable);
+                const readJsonFile = builder.mainDi.inject(readJsonFileInjectable);
 
                 const actual = (await readJsonFile(
                   "/some-directory-for-lens-local-storage/some-cluster-id.json",
@@ -810,7 +810,7 @@ describe("installing helm chart from new tab", () => {
             });
 
             it("stores the changed configuration", async () => {
-              const readJsonFile = windowDi.inject(readJsonFileInjectable);
+              const readJsonFile = builder.mainDi.inject(readJsonFileInjectable);
 
               const actual = (await readJsonFile("/some-directory-for-lens-local-storage/some-cluster-id.json")) as any;
 
@@ -865,7 +865,7 @@ describe("installing helm chart from new tab", () => {
             });
 
             it("stores the changed custom name", async () => {
-              const readJsonFile = windowDi.inject(readJsonFileInjectable);
+              const readJsonFile = builder.mainDi.inject(readJsonFileInjectable);
 
               const actual = (await readJsonFile("/some-directory-for-lens-local-storage/some-cluster-id.json")) as any;
 

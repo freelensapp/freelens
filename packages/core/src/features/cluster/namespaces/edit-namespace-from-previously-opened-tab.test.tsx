@@ -8,7 +8,7 @@ import { Namespace } from "@freelensapp/kube-object";
 import { asyncFn } from "@freelensapp/test-utils";
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import writeJsonFileInjectable from "../../../common/fs/write-json-file.injectable";
+import writeJsonFileInjectable from "../../../main/fs/write-json-file.injectable";
 import { TabKind } from "../../../renderer/components/dock/dock/store";
 import requestKubeResourceInjectable from "../../../renderer/components/dock/edit-resource/edit-resource-model/request-kube-resource.injectable";
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
@@ -53,7 +53,7 @@ describe("cluster/namespaces - edit namespaces from previously opened tab", () =
 
     beforeEach(async () => {
       builder.beforeWindowStart(async ({ windowDi }) => {
-        const writeJsonFile = windowDi.inject(writeJsonFileInjectable);
+        const writeJsonFile = builder.mainDi.inject(writeJsonFileInjectable);
 
         await writeJsonFile("/some-directory-for-lens-local-storage/some-cluster-id.json", {
           dock: {

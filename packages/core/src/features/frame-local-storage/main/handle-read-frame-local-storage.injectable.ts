@@ -5,7 +5,7 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
-import readJsonFileInjectable from "../../../common/fs/read-json-file.injectable";
+import readJsonFileInjectable from "../../../main/fs/read-json-file.injectable";
 import { readFrameLocalStorageChannel } from "../common/channels";
 import withFrameLocalStorageFileLockInjectable from "./lock-frame-local-storage-file.injectable";
 import { frameLocalStorageLogPrefix } from "./log-prefix";

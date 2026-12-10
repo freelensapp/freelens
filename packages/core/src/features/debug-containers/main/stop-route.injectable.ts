@@ -4,9 +4,9 @@
  */
 
 import Joi from "joi";
-import execFileInjectable from "../../../common/fs/exec-file.injectable";
 import { apiPrefix } from "../../../common/vars";
 import withFreelensProxyCredentialEnvInjectable from "../../../main/freelens-proxy/with-freelens-proxy-credential-env.injectable";
+import execFileInjectable from "../../../main/fs/exec-file.injectable";
 import kubeconfigManagerInjectable from "../../../main/kubeconfig-manager/kubeconfig-manager.injectable";
 import createKubectlInjectable from "../../../main/kubectl/create-kubectl.injectable";
 import { payloadValidatedClusterRoute } from "../../../main/router/route";

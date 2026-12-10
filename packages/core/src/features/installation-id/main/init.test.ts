@@ -5,8 +5,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import readFileInjectable from "../../../common/fs/read-file.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
+import readFileInjectable from "../../../main/fs/read-file.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import { installationIdInitializable } from "../common/token";
 import { installationIdInitializationInjectable } from "./init.injectable";
