@@ -10,6 +10,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import { reaction, runInAction } from "mobx";
 import readFileInjectable from "../../../main/fs/read-file.injectable";
 import { userResourceTemplatesUpdateChannel } from "../common/channels";
+import copyLegacyUserResourceTemplatesFolderInjectable from "./copy-legacy-user-templates-folder.injectable";
 import groupedUserResourceTemplatesInjectable from "./grouped-user-templates.injectable";
 import { hasCorrectExtension } from "./has-correct-extension";
 import userResourceTemplateFilesInjectable from "./user-template-files.injectable";
@@ -20,6 +21,9 @@ export type StartUserResourceTemplates = () => void;
 /**
  * Starts reading the templates folder, and sending the grouped templates to all frames whenever they
  * change. Only the first call does anything.
+ *
+ * The folder is watched only after the one-time copy of `~/.freelens/templates` has settled, so that
+ * the watcher finds the copied folder complete rather than racing the copy.
  */
 const startUserResourceTemplatesInjectable = getInjectable({
   id: "start-user-resource-templates",
@@ -29,6 +33,7 @@ const startUserResourceTemplatesInjectable = getInjectable({
     const readFile = di.inject(readFileInjectable);
     const sendMessageToChannel = di.inject(sendMessageToChannelInjectionToken);
     const watchFolder = di.inject(watchUserResourceTemplatesFolderInjectable);
+    const copyLegacyFolder = di.inject(copyLegacyUserResourceTemplatesFolderInjectable);
     const logger = di.inject(prefixedLoggerInjectable, "USER-CREATE-RESOURCE-TEMPLATES");
 
     let started = false;
@@ -67,10 +72,12 @@ const startUserResourceTemplatesInjectable = getInjectable({
         (templates) => sendMessageToChannel(userResourceTemplatesUpdateChannel, templates),
       );
 
-      watchFolder({
-        onAddOrChange: (filePath) => void onAddOrChange(filePath),
-        onUnlink,
-      });
+      void copyLegacyFolder().then(() =>
+        watchFolder({
+          onAddOrChange: (filePath) => void onAddOrChange(filePath),
+          onUnlink,
+        }),
+      );
     };
   },
 });

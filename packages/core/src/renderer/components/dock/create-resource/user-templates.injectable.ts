@@ -12,7 +12,7 @@ import { initialUserResourceTemplatesChannel } from "../../../../features/user-r
 import userResourceTemplatesStateInjectable from "../../../../features/user-resource-templates/renderer/user-templates-state.injectable";
 
 /**
- * The templates of `~/.freelens/templates`, which the main process waits for, watches and reads.
+ * The templates of `<userData>/templates`, which the main process waits for, watches and reads.
  * The first injection asks main for them, which starts the watching there; every change after that
  * comes as a message.
  */
