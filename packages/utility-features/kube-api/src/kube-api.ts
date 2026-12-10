@@ -354,6 +354,11 @@ export interface KubeApiDependencies {
   readonly maybeKubeApi: KubeJsonApi | undefined;
 }
 
+interface WatchFailureState {
+  signature: string;
+  suppressed: number;
+}
+
 export class KubeApi<
   Object extends KubeObject = KubeObject,
   Data extends KubeJsonApiDataFor<Object> = KubeJsonApiDataFor<Object>,
@@ -379,6 +384,8 @@ export class KubeApi<
   protected readonly request: KubeJsonApi;
 
   protected readonly resourceVersions = new Map<string, string>();
+
+  private readonly watchFailureStates = new Map<string, WatchFailureState>();
 
   protected readonly watchDisposer: Disposer | undefined;
 
@@ -883,9 +890,55 @@ export class KubeApi<
     });
   }
 
+  private getWatchFailureStateKey(namespace: string | undefined) {
+    return this.isNamespaced ? (namespace ?? "default") : "";
+  }
+
+  private logWatchFailure(
+    level: "warn" | "error",
+    namespace: string | undefined,
+    signature: string,
+    message: string,
+    ...details: unknown[]
+  ) {
+    const stateKey = this.getWatchFailureStateKey(namespace);
+    const state = this.watchFailureStates.get(stateKey);
+    const repeated = state?.signature === signature;
+    const log = repeated
+      ? this.dependencies.logDebug
+      : level === "warn"
+        ? this.dependencies.logWarn
+        : this.dependencies.logError;
+
+    log(message, ...details);
+
+    if (repeated && state) {
+      state.suppressed += 1;
+    } else {
+      // A changed failure is warned again, but the recovery report still counts
+      // every repeat of the uninterrupted failing watch.
+      this.watchFailureStates.set(stateKey, { signature, suppressed: state?.suppressed ?? 0 });
+    }
+  }
+
+  private reportWatchRecovery(namespace: string | undefined, watchId: string, watchUrl: string) {
+    const stateKey = this.getWatchFailureStateKey(namespace);
+    const state = this.watchFailureStates.get(stateKey);
+
+    if (!state) {
+      return;
+    }
+
+    this.watchFailureStates.delete(stateKey);
+    this.dependencies.logInfo(
+      `watch (${watchId}) recovered ${watchUrl}; repeated failures left out at warn: ${state.suppressed}`,
+    );
+  }
+
   watch(opts?: KubeApiWatchOptions<Object, Data>): Disposer {
     let errorReceived = false;
     let timedRetry: NodeJS.Timeout;
+    let abortedForRetry = false;
     const {
       namespace,
       callback = noop as KubeApiWatchCallback<Data>,
@@ -902,6 +955,10 @@ export class KubeApi<
     abortController.signal.addEventListener("abort", () => {
       this.dependencies.logDebug(`watch (${watchId}) aborted ${watchUrl}`);
       clearTimeout(timedRetry);
+
+      if (!abortedForRetry) {
+        this.watchFailureStates.delete(this.getWatchFailureStateKey(namespace));
+      }
     });
 
     const requestParams = timeout ? { query: { timeoutSeconds: timeout } } : {};
@@ -917,9 +974,13 @@ export class KubeApi<
         let requestRetried = false;
 
         if (!response.ok) {
-          this.dependencies.logWarn(`watch (${watchId}) error response ${watchUrl}`, {
-            status: response.status,
-          });
+          this.logWatchFailure(
+            "warn",
+            namespace,
+            `error-response:${response.status}`,
+            `watch (${watchId}) error response ${watchUrl}`,
+            { status: response.status },
+          );
 
           return callback(null, response);
         }
@@ -937,6 +998,7 @@ export class KubeApi<
               }
 
               // Close current request
+              abortedForRetry = true;
               abortController.abort();
 
               this.dependencies.logDebug(`Watch timeout set, but not retried, retrying now`);
@@ -955,7 +1017,7 @@ export class KubeApi<
         const body = response.body;
 
         if (!body) {
-          this.dependencies.logWarn(`watch (${watchId}) did not return a body`);
+          this.logWatchFailure("warn", namespace, "missing-body", `watch (${watchId}) did not return a body`);
           requestRetried = true;
 
           clearTimeout(timedRetry);
@@ -996,6 +1058,7 @@ export class KubeApi<
             }
 
             this.modifyWatchEvent(event);
+            this.reportWatchRecovery(namespace, watchId, watchUrl);
             callback(event, null);
           } catch (ignore) {
             // ignore parse errors
@@ -1041,10 +1104,17 @@ export class KubeApi<
               emitLine(buffered);
             }
 
+            this.reportWatchRecovery(namespace, watchId, watchUrl);
             retryWhenStreamEnds("end");
           } catch (error) {
             if (!abortController.signal.aborted) {
-              this.dependencies.logWarn(`watch (${watchId}) stream error ${watchUrl}`, error);
+              this.logWatchFailure(
+                "warn",
+                namespace,
+                "stream-error",
+                `watch (${watchId}) stream error ${watchUrl}`,
+                error,
+              );
             }
 
             retryWhenStreamEnds("error");
@@ -1053,7 +1123,7 @@ export class KubeApi<
       })
       .catch((error: unknown) => {
         if (!abortController.signal.aborted) {
-          this.dependencies.logError(`watch (${watchId}) threw ${watchUrl}`, error);
+          this.logWatchFailure("error", namespace, "threw", `watch (${watchId}) threw ${watchUrl}`, error);
         }
         callback(null, error as Record<string, unknown>);
       });
