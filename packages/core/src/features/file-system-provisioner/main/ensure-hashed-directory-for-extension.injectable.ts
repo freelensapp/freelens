@@ -8,10 +8,10 @@ import { getOrInsert } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import ensureDirInjectable from "../../../common/fs/ensure-dir.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
-import randomBytesInjectable from "../../../common/utils/random-bytes.injectable";
+import { registeredExtensionsInjectable } from "../../../extensions/extension-loader/file-system-provisioner-store/registered-extensions.injectable";
+import randomBytesInjectable from "../../../main/utils/random-bytes.injectable";
 import directoryForExtensionDataInjectable from "./directory-for-extension-data.injectable";
 import getHashInjectable from "./get-hash.injectable";
-import { registeredExtensionsInjectable } from "./registered-extensions.injectable";
 
 export type EnsureHashedDirectoryForExtension = (extensionName: string) => Promise<string>;
 
