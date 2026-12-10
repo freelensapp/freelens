@@ -5,7 +5,7 @@
  */
 
 import path from "node:path";
-import { iter } from "./iter";
+import { iter } from "@freelensapp/utilities";
 
 /**
  * Join all entires with a PATH env var delimited string together
