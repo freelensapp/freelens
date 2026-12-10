@@ -100,7 +100,6 @@
     "packages/core/src/renderer/components/dock/terminal/terminal.ts",
     "packages/core/src/renderer/components/dock/terminal/view.tsx",
     "packages/core/src/renderer/components/events/store.injectable.ts",
-    "packages/core/src/renderer/components/file-picker/file-picker.tsx",
     "packages/core/src/renderer/components/helm-charts/helm-chart-details.tsx",
     "packages/core/src/renderer/components/helm-releases/release-details/release-details-model/release-details-model.injectable.tsx",
     "packages/core/src/renderer/components/helm-releases/releases.injectable.ts",
