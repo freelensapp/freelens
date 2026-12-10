@@ -6,14 +6,9 @@
  * This replaces the webpack-based auto-registration system.
  */
 
-import getAbsolutePathInjectable from "./get-absolute-path.injectable";
 import getBasenameOfPathInjectable from "./get-basename.injectable";
-import getDirnameOfPathInjectable from "./get-dirname.injectable";
-import getRelativePathInjectable from "./get-relative-path.injectable";
-import isLogicalChildPathInjectable from "./is-logical-child-path.injectable";
 import joinPathsInjectable from "./join-paths.injectable";
 import parsePathInjectable from "./parse.injectable";
-import resolvePathInjectable from "./resolve-path.injectable";
 import resolveTildeInjectable from "./resolve-tilde.injectable";
 import fileSystemSeparatorInjectable from "./separator.injectable";
 
@@ -26,27 +21,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
-    di.register(getAbsolutePathInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
     di.register(getBasenameOfPathInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(getDirnameOfPathInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(getRelativePathInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(isLogicalChildPathInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
@@ -57,11 +32,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(parsePathInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(resolvePathInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

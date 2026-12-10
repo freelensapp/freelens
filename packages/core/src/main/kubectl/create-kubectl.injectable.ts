@@ -8,7 +8,6 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import directoryForKubectlBinariesInjectable from "../../common/app-paths/directory-for-kubectl-binaries/directory-for-kubectl-binaries.injectable";
 import getBasenameOfPathInjectable from "../../common/path/get-basename.injectable";
-import getDirnameOfPathInjectable from "../../common/path/get-dirname.injectable";
 import joinPathsInjectable from "../../common/path/join-paths.injectable";
 import bundledKubectlVersionInjectable from "../../common/vars/bundled-kubectl-version.injectable";
 import normalizedPlatformInjectable from "../../common/vars/normalized-platform.injectable";
@@ -16,6 +15,7 @@ import userPreferencesStateInjectable from "../../features/user-preferences/comm
 import downloadBinaryInjectable from "../fetch/download-binary.injectable";
 import execFileInjectable from "../fs/exec-file.injectable";
 import unlinkInjectable from "../fs/unlink.injectable";
+import getDirnameOfPathInjectable from "../path/get-dirname.injectable";
 import kubectlBinaryNameInjectable from "./binary-name.injectable";
 import bundledKubectlBinaryPathInjectable from "./bundled-binary-path.injectable";
 import { Kubectl } from "./kubectl";

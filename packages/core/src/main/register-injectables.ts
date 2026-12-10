@@ -35,6 +35,7 @@ import { registerInjectables as registerKubectlInjectables } from "./kubectl/reg
 import { registerInjectables as registerLoggerInjectables } from "./logger/register-injectables";
 import { registerInjectables as registerNavigateToRouteInjectables } from "./navigate-to-route/register-injectables";
 import { registerInjectables as registerNavigateToUrlInjectables } from "./navigate-to-url/register-injectables";
+import { registerInjectables as registerPathInjectables } from "./path/register-injectables";
 import { registerInjectables as registerPrometheusInjectables } from "./prometheus/register-injectables";
 import { registerInjectables as registerProtocolHandlerInjectables } from "./protocol-handler/register-injectables";
 import { registerInjectables as registerResourceApplierInjectables } from "./resource-applier/register-injectables";
@@ -200,6 +201,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerNavigateToUrlInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerPathInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

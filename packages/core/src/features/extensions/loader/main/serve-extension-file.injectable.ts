@@ -6,11 +6,11 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import getBasenameOfPathInjectable from "../../../../common/path/get-basename.injectable";
-import isLogicalChildPathInjectable from "../../../../common/path/is-logical-child-path.injectable";
 import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import { sanitizeExtensionName } from "../../../../extensions/lens-extension";
 import readFileBufferInjectable from "../../../../main/fs/read-file-buffer.injectable";
 import realPathInjectable from "../../../../main/fs/realpath.injectable";
+import isLogicalChildPathInjectable from "../../../../main/path/is-logical-child-path.injectable";
 import installedExtensionsStateInjectable from "../../installer/common/installed-extensions-state.injectable";
 import { parseVersionDirectoryName } from "../../installer/common/version-directory";
 import { isDevelopmentBuildSegment } from "../common/build-segment";

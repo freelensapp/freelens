@@ -5,7 +5,7 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import getDirnameOfPathInjectable from "../../common/path/get-dirname.injectable";
+import getDirnameOfPathInjectable from "../path/get-dirname.injectable";
 import fsInjectable from "./fs.injectable";
 
 export type WriteBufferSync = (filePath: string, contents: Buffer) => void;
