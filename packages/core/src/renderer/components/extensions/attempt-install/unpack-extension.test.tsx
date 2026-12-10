@@ -10,8 +10,8 @@ import fse from "fs-extra";
 import { computed } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
-import activateInstalledBuildInjectable from "../../../../features/extensions/installer/common/activate-installed-build.injectable";
 import extensionsRootInjectable from "../../../../features/extensions/installer/common/extensions-root.injectable";
+import requestActivateInstalledBuildInjectable from "../../../../features/extensions/installer/renderer/request-activate-installed-build.injectable";
 import requestUnpackExtensionTarballInjectable from "../../../../features/extensions/installer/renderer/request-unpack-tarball.injectable";
 import { textOf } from "../../../../test-utils/text-of";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
@@ -66,8 +66,8 @@ describe("unpackExtension", () => {
       return { callWasSuccessful: true };
     });
     di.override(requestUnpackExtensionTarballInjectable, () => requestUnpackExtensionTarballMock);
-    activateInstalledBuildMock = vi.fn(async () => {});
-    di.override(activateInstalledBuildInjectable, () => activateInstalledBuildMock);
+    activateInstalledBuildMock = vi.fn(async () => ({ callWasSuccessful: true }));
+    di.override(requestActivateInstalledBuildInjectable, () => activateInstalledBuildMock);
     comesUpEnabled = false;
     setIsEnabledMock = vi.fn(async () => {});
     di.override(
@@ -139,6 +139,22 @@ describe("unpackExtension", () => {
     expect(notifications()).toHaveLength(1);
     expect(notifications()[0]).toMatchObject({ status: NotificationStatus.ERROR });
     expect(textOf(notifications()[0].message)).toContain("has failed: TAR_BAD_ARCHIVE: Unrecognized archive format");
+  });
+
+  it("shows the error main reports when it does not activate the build, and enables nothing", async () => {
+    activateInstalledBuildMock.mockResolvedValue({
+      callWasSuccessful: false,
+      error: "/somewhere is not a build directory of an extension",
+    });
+
+    await unpackExtension(await request({ kind: "sha256", value: "0".repeat(64) }));
+
+    expect(setIsEnabledMock).not.toHaveBeenCalled();
+    expect(notifications()).toHaveLength(1);
+    expect(notifications()[0]).toMatchObject({ status: NotificationStatus.ERROR });
+    expect(textOf(notifications()[0].message)).toContain(
+      "has failed: /somewhere is not a build directory of an extension",
+    );
   });
 
   describe("without a checksum", () => {

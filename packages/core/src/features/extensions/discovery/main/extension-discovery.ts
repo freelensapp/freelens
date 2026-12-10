@@ -36,10 +36,10 @@ import type {
 } from "../../../../extensions/installed-extension";
 import type { Watch, Watcher } from "../../../../main/fs/watch/watch.injectable";
 import type { IsExtensionEnabled } from "../../enabled/common/is-enabled.injectable";
-import type { ForgetInstalledExtension } from "../../installer/common/forget-installed-extension.injectable";
 import type { InstalledExtensionEntry } from "../../installer/common/installed-extensions";
-import type { RecordInstalledExtension } from "../../installer/common/record-installed-extension.injectable";
-import type { SweepOrphanedExtensionBuilds } from "../../installer/common/sweep-orphaned-builds.injectable";
+import type { ForgetInstalledExtension } from "../../installer/main/forget-installed-extension.injectable";
+import type { RecordInstalledExtension } from "../../installer/main/record-installed-extension.injectable";
+import type { SweepOrphanedExtensionBuilds } from "../../installer/main/sweep-orphaned-builds.injectable";
 
 interface Dependencies {
   readonly extensionLoader: ExtensionLoader;

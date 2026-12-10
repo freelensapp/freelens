@@ -16,10 +16,10 @@ import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import extensionInstallationStateStoreInjectable from "../../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
 import { extensionDisplayName, sanitizeExtensionName } from "../../../../extensions/lens-extension";
-import activateInstalledBuildInjectable from "../../../../features/extensions/installer/common/activate-installed-build.injectable";
 import { computeTarballDigest, shortenDigest } from "../../../../features/extensions/installer/common/checksums";
 import extensionsRootInjectable from "../../../../features/extensions/installer/common/extensions-root.injectable";
 import { versionDirectoryName } from "../../../../features/extensions/installer/common/version-directory";
+import requestActivateInstalledBuildInjectable from "../../../../features/extensions/installer/renderer/request-activate-installed-build.injectable";
 import requestUnpackExtensionTarballInjectable from "../../../../features/extensions/installer/renderer/request-unpack-tarball.injectable";
 import { getMessageFromError } from "../get-message-from-error/get-message-from-error";
 import { disabledForReinstallNote, installFailureSubject } from "./disabled-for-reinstall";
@@ -95,7 +95,7 @@ const unpackExtensionInjectable = getInjectable({
     const extensionLoader = di.inject(extensionLoaderInjectable);
     const extensionsRoot = di.inject(extensionsRootInjectable);
     const joinPaths = di.inject(joinPathsInjectable);
-    const activateInstalledBuild = di.inject(activateInstalledBuildInjectable);
+    const requestActivateInstalledBuild = di.inject(requestActivateInstalledBuildInjectable);
     const extensionInstallationStateStore = di.inject(extensionInstallationStateStoreInjectable);
     const requestUnpackExtensionTarball = di.inject(requestUnpackExtensionTarballInjectable);
     const logger = di.inject(loggerInjectionToken);
@@ -163,7 +163,8 @@ const unpackExtensionInjectable = getInjectable({
           throw new Error(unpacked.error);
         }
 
-        await activateInstalledBuild({
+        // Main records the build and removes the one it replaces.
+        const activated = await requestActivateInstalledBuild({
           name,
           path: buildFolder,
           version,
@@ -172,6 +173,10 @@ const unpackExtensionInjectable = getInjectable({
           verified,
           ...(provenance ? { provenance } : {}),
         });
+
+        if (!activated.callWasSuccessful) {
+          throw new Error(activated.error);
+        }
 
         // wait for the loader has actually install it
         await when(() => extensionLoader.userExtensions.get().has(id), { timeout: 10000 })

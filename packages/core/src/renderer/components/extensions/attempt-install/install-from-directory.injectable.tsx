@@ -11,7 +11,7 @@ import { ExtensionInstallationState } from "../../../../extensions/extension-ins
 import extensionInstallationStateStoreInjectable from "../../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
 import { extensionDisplayName } from "../../../../extensions/lens-extension";
-import activateInstalledBuildInjectable from "../../../../features/extensions/installer/common/activate-installed-build.injectable";
+import requestActivateInstalledBuildInjectable from "../../../../features/extensions/installer/renderer/request-activate-installed-build.injectable";
 import requestExtensionDirectoryManifestInjectable from "../../../../features/extensions/installer/renderer/request-directory-manifest.injectable";
 import confirmInjectable from "../../confirm-dialog/confirm.injectable";
 import { getMessageFromError } from "../get-message-from-error/get-message-from-error";
@@ -32,7 +32,7 @@ const installFromDirectoryInjectable = getInjectable({
 
   instantiate: (di): InstallFromDirectory => {
     const extensionLoader = di.inject(extensionLoaderInjectable);
-    const activateInstalledBuild = di.inject(activateInstalledBuildInjectable);
+    const requestActivateInstalledBuild = di.inject(requestActivateInstalledBuildInjectable);
     const installStateStore = di.inject(extensionInstallationStateStoreInjectable);
     const requestExtensionDirectoryManifest = di.inject(requestExtensionDirectoryManifestInjectable);
     const confirm = di.inject(confirmInjectable);
@@ -158,9 +158,8 @@ const installFromDirectoryInjectable = getInjectable({
 
         try {
           // The build which ran has to be gone from both processes before
-          // `activateInstalledBuild` records this directory in its place,
-          // which removes the directory of a managed build. See
-          // `attemptInstall`.
+          // main records this directory in its place, which removes the
+          // directory of a managed build. See `attemptInstall`.
           if (installedNow) {
             if (disabledVersion) {
               await extensionLoader.setIsEnabled(id, false);
@@ -169,12 +168,16 @@ const installFromDirectoryInjectable = getInjectable({
             await extensionLoader.whenTornDown(id);
           }
 
-          await activateInstalledBuild({
+          const activated = await requestActivateInstalledBuild({
             name: id,
             path: directory,
             source: { kind: "directory", path: directory },
             verified: false,
           });
+
+          if (!activated.callWasSuccessful) {
+            throw new Error(activated.error);
+          }
 
           await when(() => extensionLoader.userExtensions.get().has(id), { timeout: 10_000 });
 

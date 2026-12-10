@@ -8,6 +8,7 @@ import { getRequestChannel } from "@freelensapp/messaging";
 import type { Result } from "@freelensapp/utilities";
 
 import type { LensExtensionManifest } from "../../../../extensions/installed-extension";
+import type { InstalledExtensionEntry } from "./installed-extensions";
 
 /**
  * The `.sha256` sidecar beside a tarball: the digest it gives for the tarball,
@@ -102,4 +103,15 @@ export interface UnpackExtensionTarballRequest {
  */
 export const unpackExtensionTarballChannel = getRequestChannel<UnpackExtensionTarballRequest, Result<void, string>>(
   "unpack-extension-tarball",
+);
+
+/**
+ * Make an installed build the live one: record it in the registry of
+ * installed extensions, and remove the build it replaces when that build is
+ * one of the extensions root. The request is the entry to record, either a
+ * build directory the installer unpacked, or a directory the user registers
+ * in place. A failure is the message to show to the user.
+ */
+export const activateInstalledBuildChannel = getRequestChannel<InstalledExtensionEntry, Result<void, string>>(
+  "activate-installed-build",
 );

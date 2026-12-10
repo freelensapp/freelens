@@ -20,10 +20,10 @@ import watchInjectable from "../../../../main/fs/watch/watch.injectable";
 import { extensionCredentialsBackendInjectionToken } from "../../../extension-credentials/common/extension-credentials-backend-injection-token";
 import isExtensionEnabledInjectable from "../../enabled/common/is-enabled.injectable";
 import extensionsRootInjectable from "../../installer/common/extensions-root.injectable";
-import forgetInstalledExtensionInjectable from "../../installer/common/forget-installed-extension.injectable";
 import installedExtensionsStateInjectable from "../../installer/common/installed-extensions-state.injectable";
-import recordInstalledExtensionInjectable from "../../installer/common/record-installed-extension.injectable";
-import sweepOrphanedExtensionBuildsInjectable from "../../installer/common/sweep-orphaned-builds.injectable";
+import forgetInstalledExtensionInjectable from "../../installer/main/forget-installed-extension.injectable";
+import recordInstalledExtensionInjectable from "../../installer/main/record-installed-extension.injectable";
+import sweepOrphanedExtensionBuildsInjectable from "../../installer/main/sweep-orphaned-builds.injectable";
 import { ExtensionDiscovery } from "./extension-discovery";
 
 const extensionDiscoveryInjectable = getInjectable({
