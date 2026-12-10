@@ -47,7 +47,7 @@
     "dev": "turbo run dev --parallel --",
     "fmt": "pnpm trunk fmt",
     "knip": "pnpm dlx knip@6.55.0 --dependencies --no-gitignore --no-config-hints",
-    "knip:check": "pnpm \"/^knip:(development|production)\\$/\"",
+    "knip:check": "pnpm knip:development && pnpm knip:production",
     "knip:development": "pnpm knip --files",
     "knip:production": "pnpm knip --production --strict",
     "lint": "pnpm trunk check",
