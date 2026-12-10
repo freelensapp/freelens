@@ -4,14 +4,14 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { loggerTransportInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import { BrowserConsoleTransport } from "./browser-console-transport";
+import { writeToBrowserConsole } from "./browser-console-transport";
+import { rendererLogSinkInjectionToken } from "./log-sink-injection-token";
 
 const browserLoggerTransportInjectable = getInjectable({
   id: "browser-logger-transport",
-  instantiate: () => new BrowserConsoleTransport(),
-  injectionToken: loggerTransportInjectionToken,
+  instantiate: () => ({ write: writeToBrowserConsole }),
+  injectionToken: rendererLogSinkInjectionToken,
 });
 
 export default browserLoggerTransportInjectable;

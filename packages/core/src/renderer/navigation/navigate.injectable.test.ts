@@ -3,40 +3,30 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { winstonLoggerInjectable } from "@freelensapp/logger";
+import { logWarningInjectionToken } from "@freelensapp/logger";
 import { observableHistoryInjectionToken } from "@freelensapp/routing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
 import navigateInjectable from "./navigate.injectable";
 
+import type { LogFunction } from "@freelensapp/logger";
 import type { ObservableHistory, To } from "@freelensapp/routing";
 
-import type winston from "winston";
+import type { Mock } from "vitest";
 
 import type { Navigate } from "./navigate.injectable";
 
 describe("navigate", () => {
   let navigate: Navigate;
   let observableHistory: ObservableHistory<unknown>;
-  let warn: ReturnType<typeof vi.fn>;
+  let warn: Mock<LogFunction>;
 
   beforeEach(() => {
     const di = getDiForUnitTesting();
 
-    warn = vi.fn();
+    warn = vi.fn<LogFunction>();
 
-    di.override(
-      winstonLoggerInjectable,
-      () =>
-        ({
-          warn,
-          debug: vi.fn(),
-          error: vi.fn(),
-          info: vi.fn(),
-          silly: vi.fn(),
-          isLevelEnabled: () => true,
-        }) as unknown as winston.Logger,
-    );
+    di.override(logWarningInjectionToken, () => warn);
 
     navigate = di.inject(navigateInjectable);
     observableHistory = di.inject(observableHistoryInjectionToken);

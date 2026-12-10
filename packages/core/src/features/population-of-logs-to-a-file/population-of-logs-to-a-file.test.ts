@@ -4,14 +4,16 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { winstonLoggerInjectable } from "@freelensapp/logger";
+import { logDebugInjectionToken, logWarningInjectionToken } from "@freelensapp/logger";
 import { noop } from "@freelensapp/utilities";
 import { runInAction } from "mobx";
 import { MESSAGE } from "triple-beam";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import windowLocationInjectable from "../../common/k8s-api/window-location.injectable";
+import { formatLogTimestamp } from "../../common/logger/format-log-line";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 import browserLoggerTransportInjectable from "../../renderer/logger/browser-transport.injectable";
+import rendererLogBackendInjectable from "../../renderer/logger/renderer-log-backend.injectable";
 import createIpcFileLoggerTransportInjectable from "./main/create-ipc-file-transport.injectable";
 import closeRendererLogFileInjectable from "./renderer/close-renderer-log-file.injectable";
 
@@ -50,9 +52,9 @@ describe("Population of logs to a file", () => {
     });
 
     builder.beforeWindowStart(({ windowDi }) => {
-      windowDi.unoverride(winstonLoggerInjectable);
+      windowDi.unoverride(rendererLogBackendInjectable);
 
-      // Now that we have the actual winston logger in use, let's not be noisy and deregister console transport
+      // Now that the actual backend is in use, let's not be noisy and deregister the console sink
       runInAction(() => {
         windowDi.deregister(browserLoggerTransportInjectable);
       });
@@ -66,10 +68,23 @@ describe("Population of logs to a file", () => {
 
     await builder.render();
     windowDi = builder.applicationWindow.only.di;
-    const winstonLogger = windowDi.inject(winstonLoggerInjectable);
+    logWarningInRenderer = windowDi.inject(logWarningInjectionToken);
 
-    logWarningInRenderer = winstonLogger.warn;
+    // Only what the test itself logs
+    frameSpecificWinstonLogInMainMock.mockClear();
   }
+
+  const freezeTime = () => {
+    const now = new Date("2026-12-10T13:05:03.123Z");
+
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+
+    return now;
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   describe("given in root frame", () => {
     beforeEach(async () => {
@@ -80,15 +95,37 @@ describe("Population of logs to a file", () => {
     });
 
     it("when logging a warning in renderer, writes to frame specific Winston log", async () => {
+      const loggedAt = freezeTime();
+
       logWarningInRenderer("some-warning");
       expect(frameSpecificWinstonLogInMainMock).toHaveBeenCalledWith(
         {
           level: "warn",
           message: "some-warning",
-          [MESSAGE]: "warn: some-warning",
+          [MESSAGE]: `${formatLogTimestamp(loggedAt)} warn: some-warning`,
         },
         expect.any(Function),
       );
+    });
+
+    it("when logging several lines in renderer, writes them in the order of the calls, with the placeholders replaced and the data in JSON", () => {
+      const loggedAt = freezeTime();
+
+      logWarningInRenderer("first");
+      logWarningInRenderer("second %s", "line", { some: "data" });
+      logWarningInRenderer("third", 42);
+
+      expect(frameSpecificWinstonLogInMainMock.mock.calls.map(([entry]) => entry[MESSAGE])).toEqual([
+        `${formatLogTimestamp(loggedAt)} warn: first`,
+        `${formatLogTimestamp(loggedAt)} warn: second line {"some":"data"}`,
+        `${formatLogTimestamp(loggedAt)} warn: third 42`,
+      ]);
+    });
+
+    it("when logging below info in renderer, writes nothing to the file", () => {
+      windowDi.inject(logDebugInjectionToken)("some-debug");
+
+      expect(frameSpecificWinstonLogInMainMock).not.toHaveBeenCalled();
     });
 
     it("when closing the renderer frame, closes specific log transport in main", () => {
@@ -112,12 +149,14 @@ describe("Population of logs to a file", () => {
     });
 
     it("when logging a warning in renderer, writes to frame specific Winston log", async () => {
+      const loggedAt = freezeTime();
+
       logWarningInRenderer("some-warning");
       expect(frameSpecificWinstonLogInMainMock).toHaveBeenCalledWith(
         {
           level: "warn",
           message: "some-warning",
-          [MESSAGE]: "warn: some-warning",
+          [MESSAGE]: `${formatLogTimestamp(loggedAt)} warn: some-warning`,
         },
         expect.any(Function),
       );

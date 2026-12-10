@@ -4,48 +4,55 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { winstonLoggerInjectable } from "@freelensapp/logger";
+import { logInfoInjectionToken } from "@freelensapp/logger";
 import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../renderer/getDiForUnitTesting";
+import rendererLogBackendInjectable from "../../../renderer/logger/renderer-log-backend.injectable";
 import closeRendererLogFileInjectable from "./close-renderer-log-file.injectable";
-import ipcLogTransportInjectable from "./ipc-transport.injectable";
 import rendererLogFileIdInjectable from "./renderer-log-file-id.injectable";
 
-import type { SendMessageToChannel } from "@freelensapp/messaging";
-
 import type { DiContainer } from "@ogre-tools/injectable";
-import type winston from "winston";
-
-import type IpcLogTransport from "./ipc-transport";
+import type { Mock } from "vitest";
 
 describe("close renderer file logging", () => {
   let di: DiContainer;
-  let sendIpcMock: SendMessageToChannel;
-  let winstonMock: winston.Logger;
-  let ipcTransportMock: IpcLogTransport;
+  let sendIpcMock: Mock;
 
   beforeEach(() => {
     di = getDiForUnitTesting();
     sendIpcMock = vi.fn();
-    winstonMock = {
-      remove: vi.fn(),
-    } as any as winston.Logger;
-    ipcTransportMock = { name: "ipc-renderer-transport" } as IpcLogTransport;
 
-    di.override(winstonLoggerInjectable, () => winstonMock);
+    di.unoverride(rendererLogBackendInjectable);
     di.override(sendMessageToChannelInjectionToken, () => sendIpcMock);
     di.override(rendererLogFileIdInjectable, () => "some-log-id");
-    di.override(ipcLogTransportInjectable, () => ipcTransportMock);
+    vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
-  it("removes the transport to prevent further logging to closed file", () => {
-    const closeLog = di.inject(closeRendererLogFileInjectable);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
+  it("sends the close message once, and nothing to the closed file after it", () => {
+    const closeLog = di.inject(closeRendererLogFileInjectable);
+    const logInfo = di.inject(logInfoInjectionToken);
+
+    logInfo("before closing");
+    closeLog();
+    logInfo("after closing");
     closeLog();
 
-    expect(winstonMock.remove).toHaveBeenCalledWith({
-      name: "ipc-renderer-transport",
-    });
+    expect(sendIpcMock.mock.calls.map(([channel]) => channel.id)).toEqual([
+      "ipc-file-logger-channel",
+      "close-ipc-file-logger-channel",
+    ]);
+    expect(sendIpcMock).toHaveBeenLastCalledWith({ id: "close-ipc-file-logger-channel" }, "some-log-id");
+  });
+
+  it("keeps logging to the console after closing", () => {
+    di.inject(closeRendererLogFileInjectable)();
+    di.inject(logInfoInjectionToken)("after closing");
+
+    expect(console.info).toHaveBeenCalledWith("after closing");
   });
 });

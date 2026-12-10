@@ -468,6 +468,9 @@ catalogs:
     rolldown-plugin-dts:
       specifier: 0.28.8
       version: 0.28.8
+    safe-stable-stringify:
+      specifier: 2.4.3
+      version: 2.4.3
     sass-embedded:
       specifier: 1.108.2
       version: 1.108.2
@@ -1188,6 +1191,9 @@ importers:
       rfc6902:
         specifier: 'catalog:'
         version: 5.5.0
+      safe-stable-stringify:
+        specifier: 'catalog:'
+        version: 2.4.3
       selfsigned:
         specifier: 'catalog:'
         version: 5.5.0
@@ -1218,9 +1224,6 @@ importers:
       winston:
         specifier: 'catalog:'
         version: 3.19.0
-      winston-transport:
-        specifier: 'catalog:'
-        version: 4.9.0
       ws:
         specifier: 'catalog:'
         version: 8.23.0
@@ -1330,6 +1333,9 @@ importers:
       vitest-mock-extended:
         specifier: 'catalog:'
         version: 6.0.1(typescript@7.0.2)(vitest@5.1.1)
+      winston-transport:
+        specifier: 'catalog:'
+        version: 4.9.0
 
   packages/ensure-binaries:
     dependencies:
@@ -1579,9 +1585,6 @@ importers:
       es-toolkit:
         specifier: 'catalog:'
         version: 1.53.2
-      winston:
-        specifier: 'catalog:'
-        version: 3.19.0
     devDependencies:
       '@freelensapp/typescript':
         specifier: workspace:^
@@ -1592,9 +1595,6 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@types/node@24.19.2)(@vitest/coverage-v8@5.1.1)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(less@4.2.2(supports-color@8.1.1))(sass-embedded@1.108.2)(sass@1.108.2)(stylus@0.62.0(supports-color@8.1.1))(terser@5.39.0)(yaml@2.9.1))
-      winston-transport:
-        specifier: 'catalog:'
-        version: 4.9.0
 
   packages/metrics:
     dependencies:

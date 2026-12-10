@@ -4,11 +4,11 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { loggerTransportInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import { format, transports } from "winston";
 import { ConsoleFormat } from "./console-format";
 import logLevelInjectable from "./level.injectable";
+import { loggerTransportInjectionToken } from "./transport-injection-token";
 
 const consoleLoggerTransportInjectable = getInjectable({
   id: "console-logger-transport",
