@@ -15,12 +15,12 @@ import type { DiContainer } from "@ogre-tools/injectable";
 import type { IObservableValue } from "mobx";
 
 import type { WriteJsonSync } from "../../main/fs/write-json-sync.injectable";
-import type { PersistentStorage } from "../persistent-storage/common/create.injectable";
+import type { CorePersistentStorage } from "../persistent-storage/common/core-storage";
 import type { FavoritesStorageState } from "./common/storage.injectable";
 
 describe("Favorites storage technical tests", () => {
   let di: DiContainer;
-  let favoritesPersistentStorage: PersistentStorage;
+  let favoritesPersistentStorage: CorePersistentStorage;
   let favoritesState: IObservableValue<FavoritesStorageState>;
   let writeJsonSync: WriteJsonSync;
 

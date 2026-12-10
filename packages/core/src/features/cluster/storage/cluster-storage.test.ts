@@ -29,7 +29,7 @@ import type { Cluster } from "../../../common/cluster/cluster";
 import type { ReadFileSync } from "../../../main/fs/read-file-sync.injectable";
 import type { WriteFileSync } from "../../../main/fs/write-file-sync.injectable";
 import type { WriteJsonSync } from "../../../main/fs/write-json-sync.injectable";
-import type { PersistentStorage } from "../../persistent-storage/common/create.injectable";
+import type { CorePersistentStorage } from "../../persistent-storage/common/core-storage";
 import type { AddCluster } from "./common/add.injectable";
 import type { GetClusterById } from "./common/get-by-id.injectable";
 
@@ -61,7 +61,7 @@ users:
 
 describe("cluster storage technical tests", () => {
   let di: DiContainer;
-  let clustersPersistentStorage: PersistentStorage;
+  let clustersPersistentStorage: CorePersistentStorage;
   let writeJsonSync: WriteJsonSync;
   let writeFileSync: WriteFileSync;
   let readFileSync: ReadFileSync;

@@ -9,7 +9,7 @@ import * as verkit from "verkit";
 
 import type { InjectionToken } from "@ogre-tools/injectable";
 
-import type { MigrationDeclaration } from "../common/migrations.injectable";
+import type { MigrationDeclaration } from "./migrations.injectable";
 
 /**
  * NOTE: not all stores can use this computed version, namely if any migration uses a range for

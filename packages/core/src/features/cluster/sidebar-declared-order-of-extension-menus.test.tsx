@@ -7,8 +7,6 @@ import { sidebarItemsInjectable } from "@freelensapp/cluster-sidebar";
 import { act } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
-import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import writeJsonSyncInjectable from "../../main/fs/write-json-sync.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 import directoryForLensLocalStorageInjectable from "../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 import userPreferencesStateInjectable from "../user-preferences/common/state.injectable";
@@ -115,11 +113,12 @@ describe("cluster - the declared order of the sidebar menus of an extension", ()
 
   describe("given a profile with a saved position of the block of the extension, when rendered", () => {
     beforeEach(async () => {
+      // The window gets the preferences from main, which has loaded its file by then
       applicationBuilder.beforeWindowStart(() => {
-        const directoryForUserData = applicationBuilder.mainDi.inject(directoryForUserDataInjectable);
+        const mainUserPreferences = applicationBuilder.mainDi.inject(userPreferencesStateInjectable);
 
-        applicationBuilder.mainDi.inject(writeJsonSyncInjectable)(`${directoryForUserData}/lens-user-store.json`, {
-          preferences: { clusterPageMenuOrder: { [extensionKey]: 15 } },
+        runInAction(() => {
+          mainUserPreferences.clusterPageMenuOrder = { [extensionKey]: 15 };
         });
       });
 

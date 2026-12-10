@@ -14,7 +14,7 @@ const loadEnabledExtensionsStorageInjectable = getInjectable({
     run: () => {
       const storage = di.inject(enabledExtensionsPersistentStorageInjectable);
 
-      storage.loadAndStartSyncing();
+      return storage.loadAndStartSyncing();
     },
   }),
   injectionToken: beforeApplicationIsLoadingInjectionToken,

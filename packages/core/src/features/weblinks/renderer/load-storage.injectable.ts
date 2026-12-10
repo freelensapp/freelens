@@ -14,7 +14,7 @@ const loadWeblinkStorageInjectable = getInjectable({
     run: () => {
       const storage = di.inject(weblinksPersistentStorageInjectable);
 
-      storage.loadAndStartSyncing();
+      return storage.loadAndStartSyncing();
     },
   }),
   injectionToken: beforeFrameStartsSecondInjectionToken,

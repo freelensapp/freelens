@@ -81,7 +81,18 @@ export interface PersistentStorageParams<T extends object = any>
   toJSON(): T;
 }
 
-export type CreatePersistentStorage = <T extends object>(params: PersistentStorageParams<T>) => PersistentStorage;
+export interface PersistentStorageSyncOptions {
+  /**
+   * The name the sync channels of the storage carry after their prefix. The
+   * path of the file when not given, which is what an extension store gets.
+   */
+  readonly syncChannelName?: string;
+}
+
+export type CreatePersistentStorage = <T extends object>(
+  params: PersistentStorageParams<T>,
+  syncOptions?: PersistentStorageSyncOptions,
+) => PersistentStorage;
 
 const createPersistentStorageInjectable = getInjectable({
   id: "create-persistent-storage",
@@ -96,7 +107,10 @@ const createPersistentStorageInjectable = getInjectable({
     const shouldDisableSyncInListener = di.inject(shouldPersistentStorageDisableSyncInIpcListenerInjectionToken);
     const sendMessageToChannel = di.inject(sendMessageToChannelInjectionToken);
 
-    return <T extends object>(rawParams: PersistentStorageParams<T>) => {
+    return <T extends object>(
+      rawParams: PersistentStorageParams<T>,
+      { syncChannelName }: PersistentStorageSyncOptions = {},
+    ) => {
       const { fromStore, toJSON, syncOptions, migrations, defaults, cwd = directoryForUserData, ...params } = rawParams;
       const displayName = kebabCase(params.configName).toUpperCase();
       let stopCurrentSync: (() => void) | undefined;
@@ -133,11 +147,12 @@ const createPersistentStorageInjectable = getInjectable({
 
         const syncDisposers = disposer();
         let isStopped = false;
+        const channelName = syncChannelName ?? config.path;
         const sendChannel: MessageChannel<T> = {
-          id: `${ipcChannelPrefixes.remote}:${config.path}`,
+          id: `${ipcChannelPrefixes.remote}:${channelName}`,
         };
         const receiveChannel: MessageChannel<T> = {
-          id: `${ipcChannelPrefixes.local}:${config.path}`,
+          id: `${ipcChannelPrefixes.local}:${channelName}`,
         };
         const name = getBasenameOfPath(config.path);
 
