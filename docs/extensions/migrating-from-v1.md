@@ -1504,6 +1504,54 @@ If you were subclassing a built-in store, extend `KubeObjectStore` over your own
 the three replacements covers, open an issue: adding a symbol back to the API is
 cheap, removing one is not, so this can return in a 2.x release.
 
+### Loading and watching a host store
+
+`KubeWatchApi.subscribeStores` is an internal host dependency and is not part of
+the extension API. An extension that reads a host store should drive the store
+through its public loading and subscription methods instead:
+
+```ts
+const onLoadFailure = (error: Error) => {
+  console.error("Failed to load Kubernetes objects", error);
+};
+
+// `loadAll()` performs a list request even when `isLoaded` is already true.
+// Call it when your view mounts or when the namespace selection changes.
+await podsStore.loadAll({ onLoadFailure });
+
+// If your extension also owns a watch, pass the same failure handler here.
+const unsubscribe = podsStore.subscribe({ onLoadFailure });
+// Later, when the view unmounts:
+unsubscribe();
+```
+
+Use `reloadAll({ force: true })` instead if you specifically want the
+already-loaded guard; plain `reloadAll()` returns without loading when
+`isLoaded` is true. `loadAll()` defaults to the current namespace selection and
+accepts an explicit `namespaces` array when your view uses a different scope.
+
+The store keeps `isLoaded` true after its first successful load, and the host
+does not reload every store for every extension mount. Do not infer the loaded
+namespace set from `isLoaded`; request the namespaces your view needs.
+
+For the namespace filter, use `namespaceStore.onContextChange()` to follow
+selection changes. The `contextNamespaces`, `selectedNames`, and
+`allowedNamespaces` properties on `namespaceStore` are deprecated because they
+do not include every source of cluster or context namespace configuration.
+Pass the namespaces supplied by the reaction to `loadAll()`:
+
+```ts
+const unsubscribeFromNamespaces = namespaceStore.onContextChange(
+  (namespaces) => {
+    void podsStore.loadAll({ namespaces, onLoadFailure });
+  },
+  { fireImmediately: true },
+);
+```
+
+Keep the disposer returned by `onContextChange` and the one returned by
+`subscribe()`, and call them when your extension view stops using the store.
+
 ### `NamespaceSelectBadgeNonInjected` is gone with them
 
 `Renderer.Component` used to re-export the whole
