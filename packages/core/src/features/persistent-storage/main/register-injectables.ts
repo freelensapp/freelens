@@ -6,10 +6,12 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import corePersistentStoragesInjectable from "./core-storages.injectable";
+import createCorePersistentStorageInjectable from "./create-core.injectable";
 import shouldBaseStoreDisableSyncInIpcListenerInjectable from "./disable-sync-in-ipc-listener.injectable";
+import handleCorePersistentStorageStateInjectable from "./handle-core-storage-state.injectable";
 import baseStoreIpcChannelPrefixInjectable from "./ipc-channel-prefix.injectable";
 import persistStateToConfigInjectable from "./persist-state-to-config.injectable";
-import storageMigrationVersionInjectable from "./storage-migration-version.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
@@ -20,17 +22,27 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(corePersistentStoragesInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(createCorePersistentStorageInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(handleCorePersistentStorageStateInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(persistStateToConfigInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
   try {
     di.register(shouldBaseStoreDisableSyncInIpcListenerInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(storageMigrationVersionInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

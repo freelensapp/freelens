@@ -6,6 +6,7 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import createCorePersistentStorageInjectable from "./create-core.injectable";
 import shouldBaseStoreDisableSyncInIpcListenerInjectable from "./disable-sync-in-ipc-listener.injectable";
 import baseStoreIpcChannelPrefixInjectable from "./ipc-channel-prefix.injectable";
 import persistStateToConfigInjectable from "./persist-state-to-config.injectable";
@@ -15,6 +16,11 @@ import type { DiContainerForInjection } from "@ogre-tools/injectable";
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
     di.register(baseStoreIpcChannelPrefixInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(createCorePersistentStorageInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
