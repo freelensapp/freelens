@@ -10,7 +10,7 @@ import {
 } from "@freelensapp/messaging";
 import { action, observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import getConfigurationFileModelInjectable from "../../../common/get-configuration-file-model/get-configuration-file-model.injectable";
+import getConfigurationFileModelInjectable from "../../../main/get-configuration-file-model/get-configuration-file-model.injectable";
 import { getDiForUnitTesting } from "../../../renderer/getDiForUnitTesting";
 import { createCorePersistentStorageInjectionToken } from "../common/core-storage";
 
@@ -70,15 +70,17 @@ describe("a core store in a frame", () => {
     });
     di.override(sendMessageToChannelInjectionToken, () => sendMessageToChannel as any);
     di.override(requestFromChannelInjectionToken, () => requestFromChannel as any);
-    di.override(getConfigurationFileModelInjectable, () => () => {
-      throw new Error("a core store must not open its file in a frame");
-    });
 
     storage = di.inject(createCorePersistentStorageInjectionToken)<SomeModel>({
       configName: "some-store",
       fromStore,
       toJSON: () => ({ value: state.value }),
     });
+  });
+
+  it("has no conf in the frame to open a file with", () => {
+    // conf and the model of a file are registered in main only.
+    expect(getDiForUnitTesting().hasRegistrations(getConfigurationFileModelInjectable)).toBe(false);
   });
 
   describe("when loading", () => {

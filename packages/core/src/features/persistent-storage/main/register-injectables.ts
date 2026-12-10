@@ -7,6 +7,7 @@
  */
 
 import corePersistentStoragesInjectable from "./core-storages.injectable";
+import createPersistentStorageInjectable from "./create.injectable";
 import createCorePersistentStorageInjectable from "./create-core.injectable";
 import createExtensionPersistentStorageInjectable from "./create-extension.injectable";
 import extensionPersistentStoragesInjectable from "./extension-storages.injectable";
@@ -36,6 +37,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(createExtensionPersistentStorageInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(createPersistentStorageInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

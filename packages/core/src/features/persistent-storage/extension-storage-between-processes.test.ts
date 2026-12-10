@@ -19,8 +19,8 @@ import type { MessageBridgeFake } from "@freelensapp/messaging-fake-bridge";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 
-import type { PersistentStorage } from "./common/create.injectable";
 import type { ExtensionPersistentStorageParams } from "./common/extension-storage";
+import type { PersistentStorage } from "./common/storage";
 
 interface SomeModel {
   token: string;

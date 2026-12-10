@@ -8,8 +8,8 @@ import {
   createCorePersistentStorageInjectionToken,
   getCorePersistentStorageSyncChannelName,
 } from "../common/core-storage";
-import createPersistentStorageInjectable from "../common/create.injectable";
 import corePersistentStoragesInjectable from "./core-storages.injectable";
+import createPersistentStorageInjectable from "./create.injectable";
 
 import type { CreateCorePersistentStorage } from "../common/core-storage";
 

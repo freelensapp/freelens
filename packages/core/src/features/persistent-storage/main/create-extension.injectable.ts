@@ -8,8 +8,8 @@ import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { getInjectable } from "@ogre-tools/injectable";
 import { toJS } from "mobx";
 import { persistentStorageIpcChannelPrefixesInjectionToken } from "../common/channel-prefix";
-import createPersistentStorageInjectable from "../common/create.injectable";
 import { createExtensionPersistentStorageInjectionToken } from "../common/extension-storage";
+import createPersistentStorageInjectable from "./create.injectable";
 import extensionPersistentStoragesInjectable from "./extension-storages.injectable";
 
 import type { CreateExtensionPersistentStorage } from "../common/extension-storage";

@@ -8,7 +8,7 @@ import { getInjectionToken } from "@ogre-tools/injectable";
 
 import type { Result } from "@freelensapp/utilities";
 
-import type { PersistentStorage, PersistentStorageParams } from "./create.injectable";
+import type { PersistentStorage, PersistentStorageParams } from "./storage";
 
 /**
  * The storage of `Common.Store.ExtensionStore`. Its file is where the store

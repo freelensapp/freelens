@@ -13,8 +13,8 @@ import { Disposers } from "./lens-extension";
 
 import type Conf from "conf";
 
-import type { PersistentStorage } from "../features/persistent-storage/common/create.injectable";
 import type { Migrations } from "../features/persistent-storage/common/migrations.injectable";
+import type { PersistentStorage } from "../features/persistent-storage/common/storage";
 import type { PersistentStorageParams } from "./common-api/stores";
 import type { LensExtension } from "./lens-extension";
 
