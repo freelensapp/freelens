@@ -783,6 +783,43 @@ swatch shows.
 `packages/core/src/extensions/__tests__/extension-api-generic-components.test.tsx`
 covers the components as an extension reaches them.
 
+### The resource stack and the file picker take a path of the extension's
+
+Two members of the API read or write files at a path the extension names:
+the resource stack of `K8sApi.createResourceStack(cluster, name)` and
+`Renderer.Component.FilePicker` with `uploadDir`. The path may be anywhere the
+user can reach, such as a folder the extension ships or one it wrote; it is not
+held to a directory of the host. Main reads and writes the files in both
+processes, so neither needs Node in the renderer.
+
+- **`kubectlApplyFolder(folderPath, templateContext?, extraArgs?)`** and
+  **`kubectlDeleteFolder`** read the regular files directly in `folderPath`,
+  following symbolic links, as UTF-8 text, in the order the directory lists
+  them. Anything else in the folder, a directory, a named pipe, a socket or a
+  device, is left out, and a symbolic link that points nowhere fails the call.
+  The folder is an absolute path of an existing directory: from `Renderer`, a
+  relative one is refused; from `Main`, it resolves against the working
+  directory of main. A file whose name ends in `.hb` is rendered with
+  Handlebars in the process of the caller, so `templateContext` may hold any
+  value. Every resource gets the labels `app.kubernetes.io/name` (the `name`
+  of the stack), `app.kubernetes.io/managed-by` and
+  `app.kubernetes.io/created-by: resource-stack`, and kubectl selects them by
+  the first unless `extraArgs` has `-l` or `--label`.
+- **`FilePicker` with `uploadDir`** writes each picked file directly into
+  `uploadDir` under its own name, replacing a regular file of that name, and
+  calls `handler` with the paths, in the order of the files. `uploadDir` is an
+  absolute path of an existing directory, which the picker does not create. A
+  name that is empty, `.`, `..` or has a `/` or `\` in it is refused, and so is
+  a name whose path is not a regular file, so that every file the picker writes
+  is a regular file directly in `uploadDir`. The names a file dialog gives are
+  plain names. Without `uploadDir`, the picker hands the `File` objects to
+  `handler` and writes nothing.
+
+**Failure mode.** Both stack methods reject with the error of reading the
+folder, including a folder that is refused. The picker calls no `handler` when
+a file cannot be written, and shows the error on its icon; the files written
+before the failing one stay.
+
 ---
 
 ## C6. Registration and the extension instance
