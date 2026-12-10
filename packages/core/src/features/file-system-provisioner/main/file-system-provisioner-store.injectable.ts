@@ -8,7 +8,7 @@ import { object } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import { action } from "mobx";
 import storeMigrationVersionInjectable from "../../../common/vars/store-migration-version.injectable";
-import createPersistentStorageInjectable from "../../../features/persistent-storage/common/create.injectable";
+import createPersistentStorageInjectable from "../../persistent-storage/common/create.injectable";
 import { registeredExtensionsInjectable } from "./registered-extensions.injectable";
 
 const fileSystemProvisionerStoreInjectable = getInjectable({
