@@ -198,7 +198,6 @@ class NonInjectedPortForwardDialog extends Component<PortForwardDialogProps & De
         isOpen={isOpen}
         className={cssNames("PortForwardDialog", className)}
         onOpen={data && (() => this.onOpen(data))}
-        onClose={data?.onClose}
         close={this.props.model.close}
       >
         {data && this.renderContents(data)}
