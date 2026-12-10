@@ -125,7 +125,7 @@ catalog:
   safe-stable-stringify: 2.4.3
   selfsigned: 5.5.0
   sharp: 0.35.5
-  sigstore: 5.0.1
+  sigstore: 5.0.2
   spdx-license-list: 6.12.0
   tar: 8.1.6
   tar-stream: 3.2.2
