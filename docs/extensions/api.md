@@ -877,9 +877,11 @@ In main, `conf` applies its own rules.
 
 **Failure mode.** In main, `loadExtension()` throws the error of `conf`. In a
 frame, it throws an `Error` with the message of main when main refuses the
-request or cannot read the file: a request that breaks the rules above, a file
-that is not JSON while `clearInvalidConfig` is off, or a key that does not
-decrypt it. The store then has the state it had before the call, and does not
+request or cannot read the file: a request that breaks the rules above,
+something at the path of the file that is not a regular file (a directory, a
+named pipe, a device), a file that is not JSON while `clearInvalidConfig` is
+off, or a key that does not decrypt it. Main refuses what is not a regular file
+without reading it, so a named pipe does not block it. The store then has the state it had before the call, and does not
 sync.
 
 ---
