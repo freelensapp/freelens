@@ -8,7 +8,6 @@ import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../renderer/getDiForUnitTesting";
 import ipcLogTransportInjectable from "./ipc-transport.injectable";
-import rendererLogFileIdInjectable from "./renderer-log-file-id.injectable";
 
 import type { Mock } from "vitest";
 
@@ -27,22 +26,18 @@ describe("renderer log sink through ipc", () => {
     const di = getDiForUnitTesting();
 
     di.override(sendMessageToChannelInjectionToken, () => sendIpcMock);
-    di.override(rendererLogFileIdInjectable, () => "some-log-id");
     sink = di.inject(ipcLogTransportInjectable);
   });
 
-  it("sends the line the frame built, starting with the time of the log call", () => {
+  it("sends the line the frame built, starting with the time of the log call, and no file name", () => {
     sink.write({ time, level: "info", message: "some %s text", data: ["log", { a: 1 }] });
 
     expect(sendIpcMock).toHaveBeenCalledWith(
       { id: "ipc-file-logger-channel" },
       {
-        entry: {
-          level: "info",
-          message: "some log text",
-          internalMessage: '2026-12-10T13:05:03.123+00:00 info: some log text {"a":1}',
-        },
-        fileId: "some-log-id",
+        level: "info",
+        message: "some log text",
+        internalMessage: '2026-12-10T13:05:03.123+00:00 info: some log text {"a":1}',
       },
     );
   });
@@ -52,7 +47,7 @@ describe("renderer log sink through ipc", () => {
     sink.write({ time, level: "warn", message: "second", data: [] });
     sink.write({ time, level: "error", message: "third", data: [] });
 
-    expect(sendIpcMock.mock.calls.map(([, { entry }]) => entry.message)).toEqual(["first", "second", "third"]);
+    expect(sendIpcMock.mock.calls.map(([, entry]) => entry.message)).toEqual(["first", "second", "third"]);
   });
 
   it("when closed, sends the close message once, and nothing after it", () => {
@@ -60,6 +55,6 @@ describe("renderer log sink through ipc", () => {
     sink.write({ time, level: "info", message: "irrelevant", data: [] });
     sink.close();
 
-    expect(sendIpcMock.mock.calls).toEqual([[{ id: "close-ipc-file-logger-channel" }, "some-log-id"]]);
+    expect(sendIpcMock.mock.calls).toEqual([[{ id: "close-ipc-file-logger-channel" }]]);
   });
 });

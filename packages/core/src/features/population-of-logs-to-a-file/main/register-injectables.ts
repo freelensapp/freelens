@@ -8,8 +8,11 @@
 
 import closeIpcFileLoggingListenerInjectable from "./close-ipc-logging-listener.injectable";
 import createIpcFileLoggerTransportInjectable from "./create-ipc-file-transport.injectable";
+import frameLogFilesInjectable from "./frame-log-files.injectable";
 import ipcFileLoggerInjectable from "./ipc-file-logger.injectable";
 import ipcFileLoggingListenerInjectable from "./ipc-logging-listener.injectable";
+import isRootFrameInjectable from "./is-root-frame.injectable";
+import logFileIdOfSenderInjectable from "./log-file-id-of-sender.injectable";
 import stopIpcLoggingInjectable from "./stop-ipc-logging.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -26,12 +29,27 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(frameLogFilesInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(ipcFileLoggerInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
   try {
     di.register(ipcFileLoggingListenerInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(isRootFrameInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(logFileIdOfSenderInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

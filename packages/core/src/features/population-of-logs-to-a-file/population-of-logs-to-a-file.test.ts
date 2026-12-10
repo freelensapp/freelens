@@ -9,12 +9,13 @@ import { noop } from "@freelensapp/utilities";
 import { runInAction } from "mobx";
 import { MESSAGE } from "triple-beam";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import windowLocationInjectable from "../../common/k8s-api/window-location.injectable";
+import clusterFramesInjectable from "../../common/cluster-frames.injectable";
 import { formatLogTimestamp } from "../../common/logger/format-log-line";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 import browserLoggerTransportInjectable from "../../renderer/logger/browser-transport.injectable";
 import rendererLogBackendInjectable from "../../renderer/logger/renderer-log-backend.injectable";
 import createIpcFileLoggerTransportInjectable from "./main/create-ipc-file-transport.injectable";
+import isRootFrameInjectable from "./main/is-root-frame.injectable";
 import closeRendererLogFileInjectable from "./renderer/close-renderer-log-file.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
@@ -41,6 +42,18 @@ describe("Population of logs to a file", () => {
     frameSpecificCloseLogInMainMock = vi.fn();
 
     builder.beforeApplicationStart(({ mainDi }) => {
+      // The fake message bridge sends every message from this frame
+      const sender = { frameId: 42, processId: 42 };
+
+      mainDi.override(isRootFrameInjectable, () => (frame) => !isClusterFrame && frame.frameId === sender.frameId);
+
+      if (isClusterFrame) {
+        // What the cluster frame tells main when it starts
+        runInAction(() => {
+          mainDi.inject(clusterFramesInjectable).set("some-cluster-id", sender);
+        });
+      }
+
       mainDi.override(
         createIpcFileLoggerTransportInjectable,
         () => (fileId: string) =>
@@ -58,12 +71,6 @@ describe("Population of logs to a file", () => {
       runInAction(() => {
         windowDi.deregister(browserLoggerTransportInjectable);
       });
-
-      if (isClusterFrame) {
-        windowDi.override(windowLocationInjectable, () => ({
-          host: "some-cluster.localhost:irrelevant",
-        }));
-      }
     });
 
     await builder.render();
@@ -143,9 +150,16 @@ describe("Population of logs to a file", () => {
   describe("given in cluster frame", () => {
     beforeEach(async () => {
       await setUpTestApplication({
-        testFileId: "renderer-cluster-some-cluster-frame",
+        testFileId: "renderer-cluster-some-cluster-id-frame",
         isClusterFrame: true,
       });
+    });
+
+    it("when closing the cluster frame, closes its log transport in main", () => {
+      logWarningInRenderer("irrelevant");
+      windowDi.inject(closeRendererLogFileInjectable)();
+
+      expect(frameSpecificCloseLogInMainMock).toHaveBeenCalled();
     });
 
     it("when logging a warning in renderer, writes to frame specific Winston log", async () => {

@@ -8,7 +8,6 @@ import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { getInjectable } from "@ogre-tools/injectable";
 import { runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import rendererLogFileIdInjectable from "../../features/population-of-logs-to-a-file/renderer/renderer-log-file-id.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
 import browserLoggerTransportInjectable from "./browser-transport.injectable";
 import { rendererLogSinkInjectionToken } from "./log-sink-injection-token";
@@ -29,7 +28,6 @@ describe("the log backend of a frame", () => {
     di = getDiForUnitTesting();
     di.unoverride(rendererLogBackendInjectable);
     di.override(sendMessageToChannelInjectionToken, () => vi.fn());
-    di.override(rendererLogFileIdInjectable, () => "some-log-id");
     vi.spyOn(console, "info").mockImplementation(() => {});
     entries = [];
 
