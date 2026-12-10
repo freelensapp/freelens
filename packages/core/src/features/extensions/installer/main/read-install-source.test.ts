@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { execFileSync } from "node:child_process";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { isUint8Array } from "node:util/types";
@@ -87,12 +87,23 @@ describe("reading what the user installs from, in main", () => {
       expect(await readExtensionFile(workDir)).toEqual({ callWasSuccessful: false, error: `${workDir} is not a file` });
     });
 
-    it.skipIf(process.platform === "win32")("refuses a named pipe rather than waiting on it", async () => {
-      const pipe = path.join(workDir, "a-pipe.tgz");
+    // A named pipe would block the read until something writes to it; a
+    // socket, which Node can make without a binary, is refused by the same
+    // check of what is at the path.
+    it.skipIf(process.platform === "win32")("refuses what is not a regular file before opening it", async () => {
+      const socketPath = path.join(workDir, "a-socket.tgz");
+      const server = net.createServer();
 
-      execFileSync("mkfifo", [pipe]);
+      await new Promise<void>((resolve) => server.listen(socketPath, resolve));
 
-      expect(await readExtensionFile(pipe)).toEqual({ callWasSuccessful: false, error: `${pipe} is not a file` });
+      try {
+        expect(await readExtensionFile(socketPath)).toEqual({
+          callWasSuccessful: false,
+          error: `${socketPath} is not a file`,
+        });
+      } finally {
+        await new Promise((resolve) => server.close(resolve));
+      }
     });
 
     it("refuses a path that is not a string", async () => {
