@@ -139,7 +139,7 @@ describe("the channel listener that answers the state of a core store", () => {
 
     it("answers only once main has loaded it, with the loaded state", async () => {
       const onAnswer = vi.fn();
-      const answer = request("lens-weblink-store").then(onAnswer);
+      const answer = Promise.resolve(request("lens-weblink-store")).then(onAnswer);
 
       await Promise.resolve();
       expect(onAnswer).not.toHaveBeenCalled();
