@@ -50,7 +50,6 @@
     "packages/core/src/common/vars/process-arch.injectable.ts",
     "packages/core/src/common/vars/user-info.injectable.ts",
     "packages/core/src/extensions/extension-loader/extension-loader.ts",
-    "packages/core/src/extensions/ipc/ipc-registrar.ts",
     "packages/core/src/features/extensions/loader/renderer/require-deprecation-warning.ts",
     "packages/core/src/features/hotbar/storage/common/remove.injectable.ts",
     "packages/core/src/features/namespace-filtering/renderer/storage.injectable.ts",
