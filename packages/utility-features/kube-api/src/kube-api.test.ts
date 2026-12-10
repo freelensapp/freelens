@@ -1000,6 +1000,308 @@ describe("KubeApi", () => {
         });
       });
     });
+
+    describe("logging repeated watch failures", () => {
+      type WatchOutcome = number | "success";
+
+      const settleWatch = async () => {
+        for (let index = 0; index < 5; index++) {
+          await flushPromises();
+        }
+      };
+
+      const createLoggingApi = (fetch: JsonApiFetch) => {
+        const logDebug = vi.fn();
+        const logError = vi.fn();
+        const logInfo = vi.fn();
+        const logWarn = vi.fn();
+        const jsonApi = new KubeJsonApi(
+          {
+            fetch,
+            logger: {
+              debug: logDebug,
+              error: logError,
+              info: logInfo,
+              silly: vi.fn(),
+              warn: logWarn,
+            },
+          },
+          {
+            apiBase: "/api-kube",
+            serverAddress: "http://127.0.0.1:9999",
+          },
+        );
+        const loggingApi = new PodApi({
+          logDebug,
+          logError,
+          logInfo,
+          logWarn,
+          maybeKubeApi: jsonApi,
+        });
+
+        return { api: loggingApi, logDebug, logError, logInfo, logWarn };
+      };
+
+      const createQueuedWatchFixture = (outcomes: WatchOutcome[]) => {
+        const streams: MockResponseStream[] = [];
+        const fetchMock = vi.fn(async (url: string) => {
+          const outcome = outcomes.shift();
+
+          if (outcome === undefined) {
+            throw new Error("unexpected watch request");
+          }
+
+          if (outcome === "success") {
+            const body = new MockResponseStream();
+
+            streams.push(body);
+
+            return createMockResponseFromStream(url, body);
+          }
+
+          return createMockResponseFromString(url, "{}", outcome);
+        });
+
+        return {
+          fetchMock,
+          streams,
+          ...createLoggingApi(fetchMock as unknown as JsonApiFetch),
+        };
+      };
+
+      const startRetryingWatch = (
+        api: PodApi,
+        outcomes: WatchOutcome[],
+        abortController: AbortController,
+        namespace = "synthetic",
+      ) => {
+        const callback: MockedFunction<KubeApiWatchCallback> = vi.fn();
+        const start = () => {
+          api.watch({ namespace, abortController, callback, timeout: 0 });
+        };
+
+        callback.mockImplementation((_data, error) => {
+          if (error && outcomes.length > 0 && !abortController.signal.aborted) {
+            start();
+          }
+        });
+        start();
+
+        return callback;
+      };
+
+      const failureLogs = (log: ReturnType<typeof vi.fn>, text: string) =>
+        log.mock.calls.filter(([message]) => String(message).includes(text));
+
+      const flushFakeTimers = async () => {
+        for (let index = 0; index < 5; index++) {
+          await vi.advanceTimersByTimeAsync(0);
+        }
+      };
+
+      it("logs the first repeated error response at warn and later repeats at debug without changing callbacks", async () => {
+        const outcomes: WatchOutcome[] = [500, 500, 500];
+        const { api, fetchMock, logDebug, logWarn } = createQueuedWatchFixture(outcomes);
+        const abortController = new AbortController();
+        const callback = startRetryingWatch(api, outcomes, abortController);
+
+        await settleWatch();
+        abortController.abort();
+
+        expect(logWarn).toHaveBeenCalledTimes(1);
+        expect(logWarn).toHaveBeenCalledWith(expect.stringContaining("error response"), { status: 500 });
+        expect(failureLogs(logDebug, "error response")).toHaveLength(2);
+        expect(callback).toHaveBeenCalledTimes(3);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+      });
+
+      it("reports recovery once with the suppressed count and resets after it", async () => {
+        const outcomes: WatchOutcome[] = [500, 500, 500, "success"];
+        const { api, logInfo, logWarn, streams } = createQueuedWatchFixture(outcomes);
+        const abortController = new AbortController();
+
+        startRetryingWatch(api, outcomes, abortController);
+        await settleWatch();
+        streams[0].push(
+          `${JSON.stringify({
+            type: "ADDED",
+            object: {
+              apiVersion: "v1",
+              kind: "Pod",
+              metadata: { name: "recovered", namespace: "synthetic", resourceVersion: "1", uid: "recovered" },
+            },
+          })}\n`,
+        );
+        await settleWatch();
+
+        expect(logWarn).toHaveBeenCalledTimes(1);
+        expect(logInfo).toHaveBeenCalledTimes(1);
+        expect(String(logInfo.mock.calls[0][0])).toContain("recovered");
+        expect(String(logInfo.mock.calls[0][0])).toContain("repeated failures left out at warn: 2");
+
+        outcomes.push(500);
+        api.watch({ namespace: "synthetic", abortController, timeout: 0 });
+        await settleWatch();
+        abortController.abort();
+
+        expect(logWarn).toHaveBeenCalledTimes(2);
+      });
+
+      it("logs a changed status at warn again while counting every suppressed repeat", async () => {
+        const outcomes: WatchOutcome[] = [500, 500, 403, 403, "success"];
+        const { api, logDebug, logInfo, logWarn, streams } = createQueuedWatchFixture(outcomes);
+        const abortController = new AbortController();
+
+        startRetryingWatch(api, outcomes, abortController);
+        await settleWatch();
+        streams[0].push(
+          `${JSON.stringify({
+            type: "ADDED",
+            object: {
+              apiVersion: "v1",
+              kind: "Pod",
+              metadata: { name: "recovered", namespace: "synthetic", resourceVersion: "1", uid: "recovered" },
+            },
+          })}\n`,
+        );
+        await settleWatch();
+        abortController.abort();
+
+        expect(logWarn.mock.calls.map(([, details]) => details)).toEqual([{ status: 500 }, { status: 403 }]);
+        expect(failureLogs(logDebug, "error response")).toHaveLength(2);
+        expect(String(logInfo.mock.calls[0][0])).toContain("repeated failures left out at warn: 2");
+      });
+
+      it("tracks failures of separate namespaces separately", async () => {
+        const fetchMock = vi.fn(async (url: string) => createMockResponseFromString(url, "{}", 500));
+        const { api, logDebug, logWarn } = createLoggingApi(fetchMock as unknown as JsonApiFetch);
+        const abortController = new AbortController();
+
+        api.watch({ namespace: "first", abortController, timeout: 0 });
+        api.watch({ namespace: "second", abortController, timeout: 0 });
+        await settleWatch();
+        api.watch({ namespace: "first", abortController, timeout: 0 });
+        api.watch({ namespace: "second", abortController, timeout: 0 });
+        await settleWatch();
+        abortController.abort();
+
+        expect(logWarn).toHaveBeenCalledTimes(2);
+        expect(
+          failureLogs(logDebug, "error response").filter(([message]) => String(message).includes("namespaces/first")),
+        ).toHaveLength(1);
+        expect(
+          failureLogs(logDebug, "error response").filter(([message]) => String(message).includes("namespaces/second")),
+        ).toHaveLength(1);
+      });
+
+      it("drops the failure state when the watch stops", async () => {
+        const outcomes: WatchOutcome[] = [500, 500];
+        const { api, logWarn } = createQueuedWatchFixture(outcomes);
+        const firstController = new AbortController();
+
+        api.watch({ namespace: "synthetic", abortController: firstController, timeout: 0 });
+        await settleWatch();
+        firstController.abort();
+
+        const secondController = new AbortController();
+
+        api.watch({ namespace: "synthetic", abortController: secondController, timeout: 0 });
+        await settleWatch();
+        secondController.abort();
+
+        expect(logWarn).toHaveBeenCalledTimes(2);
+      });
+
+      it("logs a repeated missing body at debug and keeps the timed retry", async () => {
+        vi.useFakeTimers();
+
+        try {
+          const fetchMock = vi.fn(async (url: string) => createMockResponseFromString(url, "{}", 200));
+          const { api, logDebug, logWarn } = createLoggingApi(fetchMock as unknown as JsonApiFetch);
+          const abortController = new AbortController();
+
+          api.watch({ namespace: "synthetic", abortController, timeout: 0 });
+          await flushFakeTimers();
+
+          expect(logWarn).toHaveBeenCalledTimes(1);
+
+          await vi.advanceTimersByTimeAsync(1000);
+          await flushFakeTimers();
+          abortController.abort();
+
+          expect(fetchMock).toHaveBeenCalledTimes(2);
+          expect(failureLogs(logDebug, "did not return a body")).toHaveLength(1);
+          expect(logWarn).toHaveBeenCalledTimes(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("logs a repeated stream error at debug and keeps the timed retry", async () => {
+        vi.useFakeTimers();
+
+        try {
+          const streams: MockResponseStream[] = [];
+          const fetchMock = vi.fn(async (url: string) => {
+            const body = new MockResponseStream();
+
+            streams.push(body);
+
+            return createMockResponseFromStream(url, body);
+          });
+          const { api, logDebug, logWarn } = createLoggingApi(fetchMock as unknown as JsonApiFetch);
+          const abortController = new AbortController();
+
+          api.watch({ namespace: "synthetic", abortController, timeout: 0 });
+          await flushFakeTimers();
+          streams[0].destroy();
+          await flushFakeTimers();
+
+          expect(logWarn).toHaveBeenCalledTimes(1);
+
+          await vi.advanceTimersByTimeAsync(1000);
+          await flushFakeTimers();
+          streams[1].destroy();
+          await flushFakeTimers();
+          abortController.abort();
+
+          expect(fetchMock).toHaveBeenCalledTimes(2);
+          expect(failureLogs(logDebug, "stream error")).toHaveLength(1);
+          expect(logWarn).toHaveBeenCalledTimes(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("keeps a thrown request failure at error first and logs its repeat at debug", async () => {
+        const error = new Error("connect failed");
+        const fetchMock = vi.fn(async () => {
+          throw error;
+        });
+        const { api, logDebug, logError } = createLoggingApi(fetchMock as unknown as JsonApiFetch);
+        const abortController = new AbortController();
+        const callback: MockedFunction<KubeApiWatchCallback> = vi.fn();
+        let attempts = 0;
+        const start = () => {
+          attempts += 1;
+          api.watch({ namespace: "synthetic", abortController, callback, timeout: 0 });
+        };
+
+        callback.mockImplementation(() => {
+          if (attempts === 1) {
+            start();
+          }
+        });
+        start();
+        await settleWatch();
+        abortController.abort();
+
+        expect(logError).toHaveBeenCalledTimes(1);
+        expect(logError).toHaveBeenCalledWith(expect.stringContaining("threw"), error);
+        expect(failureLogs(logDebug, "threw")).toHaveLength(1);
+        expect(callback).toHaveBeenCalledTimes(2);
+      });
+    });
   });
 
   describe("creating pods", () => {
