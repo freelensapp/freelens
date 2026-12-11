@@ -1,5 +1,5 @@
 [tools]
-cosign = "3.1.4"
+cosign = "3.1.6"
 node = "24.23.0"
 pnpm = "12.28.0"
 yq = "4.54.3"
