@@ -633,7 +633,7 @@ describe("KubeObjectStore", () => {
       );
       store["updateFromEventsBuffer"]();
 
-      expect(store.bufferSize).toBeUndefined();
+      expect(store.bufferSize).toBe(Number.POSITIVE_INFINITY);
       expect(store.items).toHaveLength(60_001);
       expect(store.items[0].getId()).toBe("item-00000");
       expect(store.items[30_000].getResourceVersion()).toBe("2");
