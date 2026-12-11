@@ -30,6 +30,7 @@ const eventsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToEventsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "events", group: "" },
       orderNumber: getClusterPageMenuOrder(id, sidebarMenuItemIds[id]),
     };
   },

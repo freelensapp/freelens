@@ -23,6 +23,7 @@ const leasesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToLeasesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "leases", group: "coordination.k8s.io" },
       orderNumber: 80,
     };
   },

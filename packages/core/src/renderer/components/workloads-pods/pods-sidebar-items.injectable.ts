@@ -23,6 +23,7 @@ const podsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToPodsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "pods", group: "" },
       orderNumber: 20,
     };
   },
