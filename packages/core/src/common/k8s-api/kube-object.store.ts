@@ -83,6 +83,13 @@ export interface StatusProvider<K> {
 
 export interface KubeObjectStoreOptions {
   limit?: number;
+
+  /**
+   * The most items a watch event leaves in the store. When an event takes the
+   * store over it, the items at the start of the store's order are dropped
+   * and those the event added are kept. Without it the store keeps every item
+   * it loaded and every item a watch event adds.
+   */
   bufferSize?: number;
 }
 
@@ -133,7 +140,7 @@ export class KubeObjectStore<
   D extends KubeJsonApiDataFor<K> = KubeApiDataFrom<K, A>,
 > extends ItemStore<K> {
   public readonly limit: number | undefined;
-  public readonly bufferSize: number;
+  public readonly bufferSize: number | undefined;
 
   private readonly loadedNamespaces = observable.box<string[]>();
   private readonly watchingController = new AbortController();
@@ -152,7 +159,7 @@ export class KubeObjectStore<
   ) {
     super();
     this.limit = opts?.limit;
-    this.bufferSize = opts?.bufferSize ?? 50_000;
+    this.bufferSize = opts?.bufferSize;
 
     autoBind(this);
     this.bindWatchEventsUpdater();
@@ -739,7 +746,8 @@ export class KubeObjectStore<
     }
 
     if (changed) {
-      const retained = items.filter((item): item is K => item !== undefined).slice(-this.bufferSize);
+      const present = items.filter((item): item is K => item !== undefined);
+      const retained = this.bufferSize === undefined ? present : present.slice(-this.bufferSize);
 
       this.items.replace(needsSort ? this.sortItems(retained) : retained);
     }

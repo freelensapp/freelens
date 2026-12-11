@@ -614,13 +614,30 @@ describe("KubeObjectStore", () => {
       expect(itemsChanged).not.toHaveBeenCalled();
     });
 
-    it("caps the list before sorting", () => {
+    it("caps the list before sorting when created with a bufferSize", () => {
       store = new FakeKubeObjectStore(() => [], { objectConstructor: KubeObject }, { bufferSize: 2 });
       store.items.replace(["b", "c"].map((uid) => new KubeObject(data(uid))));
       store["eventsBuffer"].push({ type: "ADDED", object: data("a") });
       store["updateFromEventsBuffer"]();
 
       expect(store.items.map((item) => item.getId())).toEqual(["a", "c"]);
+    });
+
+    it("keeps every loaded item when created without a bufferSize", () => {
+      const uids = Array.from({ length: 60_000 }, (_, index) => `item-${String(index).padStart(5, "0")}`);
+
+      store.items.replace(uids.map((uid) => new KubeObject(data(uid))));
+      store["eventsBuffer"].push(
+        { type: "MODIFIED", object: data(uids[30_000], "2") },
+        { type: "ADDED", object: data("item-60000") },
+      );
+      store["updateFromEventsBuffer"]();
+
+      expect(store.bufferSize).toBeUndefined();
+      expect(store.items).toHaveLength(60_001);
+      expect(store.items[0].getId()).toBe("item-00000");
+      expect(store.items[30_000].getResourceVersion()).toBe("2");
+      expect(store.items[60_000].getId()).toBe("item-60000");
     });
 
     it("handles deletion, reinsertion and repeated updates of a uid in one batch", () => {
