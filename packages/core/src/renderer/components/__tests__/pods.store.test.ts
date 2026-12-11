@@ -437,6 +437,26 @@ describe("Pod Store tests", () => {
         expect(warn).toHaveBeenCalledWith("loadKubeMetrics failed", forbidden);
       });
 
+      it("keeps the pod metrics of a namespace with more items than a call takes as arguments", async () => {
+        // As in KubeObjectStore.loadItems: push(...items) throws a RangeError from a few hundred
+        // thousand items under Vitest. One shared object keeps the list cheap to build.
+        const count = 1_000_000;
+        const big = new Array<PodMetrics>(count).fill(createPodMetrics("big", "foobar"));
+
+        podMetricsApi.list.mockImplementation(async ({ namespace } = {}) => {
+          if (!namespace) {
+            throw forbidden;
+          }
+
+          return namespace === "big" ? big : [createPodMetrics(namespace, "foobar")];
+        });
+        contextNamespaces = ["big", "team-a"];
+
+        await podStore.loadKubeMetrics();
+
+        expect(podStore.kubeMetrics).toHaveLength(count + 1);
+      });
+
       it("refreshes them at most one request a second", async () => {
         contextNamespaces = Array.from({ length: 25 }, (_, i) => `team-${i}`);
 

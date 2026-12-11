@@ -292,7 +292,11 @@ export class KubeObjectStore<
     for (const result of results) {
       switch (result.status) {
         case "fulfilled":
-          res.push(...(result.value ?? []));
+          // Not push(...items): spreading passes every item as an argument, and a namespace with
+          // more than about 125,000 objects of a kind exceeds what a call takes.
+          for (const item of result.value ?? []) {
+            res.push(item);
+          }
           break;
 
         case "rejected":
