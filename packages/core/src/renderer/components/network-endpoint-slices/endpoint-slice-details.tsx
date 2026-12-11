@@ -99,13 +99,19 @@ class NonInjectedEndpointSliceDetails extends React.Component<EndpointSliceDetai
                         )}
                       </TableCell>
                       <TableCell className="conditions">
-                        {endpoint.conditions?.ready && (
+                        {endpoint.conditions?.ready === true && (
                           <Badge key="ready" label="Ready" tooltip="Ready" className="ready" />
                         )}
-                        {endpoint.conditions?.serving && (
+                        {endpoint.conditions?.ready === false && (
+                          <Badge key="notReady" label="Not Ready" tooltip="Not Ready" className="notReady" />
+                        )}
+                        {endpoint.conditions?.serving === true && (
                           <Badge key="serving" label="Serving" tooltip="Serving" className="serving" />
                         )}
-                        {endpoint.conditions?.terminating && (
+                        {endpoint.conditions?.serving === false && (
+                          <Badge key="notServing" label="Not Serving" tooltip="Not Serving" className="notServing" />
+                        )}
+                        {endpoint.conditions?.terminating === true && (
                           <Badge key="terminating" label="Terminating" tooltip="Terminating" className="terminating" />
                         )}
                       </TableCell>

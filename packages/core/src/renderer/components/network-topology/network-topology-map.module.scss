@@ -1,0 +1,58 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+.map {
+  padding: var(--padding, 8px);
+  overflow-x: auto;
+
+  svg {
+    min-width: 640px;
+  }
+
+  rect {
+    fill: var(--contentColor);
+    stroke: var(--textColorAccent);
+  }
+
+  // Verdicts are also written as text inside every node; these strokes
+  // only reinforce them and never carry the meaning alone.
+  .ok {
+    stroke: var(--colorOk, var(--textColorAccent));
+  }
+
+  .warning {
+    stroke: var(--colorWarning, var(--textColorAccent));
+    stroke-dasharray: 6 3;
+  }
+
+  .error {
+    stroke: var(--colorError, var(--textColorAccent));
+    stroke-width: 2;
+  }
+
+  .unknown {
+    stroke-dasharray: 2 3;
+  }
+
+  .edge {
+    stroke: var(--textColorAccent);
+  }
+
+  .edgeDashed {
+    stroke: var(--textColorAccent);
+    stroke-dasharray: 4 4;
+  }
+
+  .nodeTitle {
+    fill: var(--textColorPrimary);
+    font-size: 13px;
+    font-weight: bold;
+  }
+
+  .nodeDetail {
+    fill: var(--textColorPrimary);
+    font-size: 11px;
+  }
+}

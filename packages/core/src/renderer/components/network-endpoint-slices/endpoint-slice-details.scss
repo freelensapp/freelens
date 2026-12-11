@@ -25,8 +25,20 @@
       margin: math.div($margin, 2);
     }
 
+    .notReady {
+      background-color: #c62828;
+      color: #ffffff;
+      margin: math.div($margin, 2);
+    }
+
     .serving {
       background-color: #068dbf;
+      color: #ffffff;
+      margin: math.div($margin, 2);
+    }
+
+    .notServing {
+      background-color: #ef6c00;
       color: #ffffff;
       margin: math.div($margin, 2);
     }

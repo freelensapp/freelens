@@ -1,0 +1,23 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+.toggle {
+  display: inline-flex;
+  gap: 2px;
+
+  button {
+    padding: 2px 10px;
+    color: var(--textColorPrimary);
+    background: transparent;
+    border: 1px solid var(--borderColor, var(--textColorAccent));
+    cursor: pointer;
+  }
+
+  .active {
+    font-weight: bold;
+    text-decoration: underline;
+    background: var(--contentColor);
+  }
+}

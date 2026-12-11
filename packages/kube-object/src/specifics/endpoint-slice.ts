@@ -47,6 +47,32 @@ export class EndpointSlice extends KubeObject<NamespaceScopedMetadata, void, voi
     return this.ports?.map((port) => `${port.port}/${port.protocol ?? "TCP"}`).join(", ") ?? "";
   }
 
+  getEndpointCounts(): { total: number; ready: number; serving: number; terminating: number; notReady: number } {
+    const counts = { total: 0, ready: 0, serving: 0, terminating: 0, notReady: 0 };
+
+    for (const endpoint of this.endpoints ?? []) {
+      counts.total += 1;
+
+      if (endpoint.conditions?.ready === true) {
+        counts.ready += 1;
+      } else if (endpoint.conditions?.ready === false) {
+        // `ready: false` is an explicit statement, not missing data, so it
+        // must stay visible instead of reading as "no information".
+        counts.notReady += 1;
+      }
+
+      if (endpoint.conditions?.serving === true) {
+        counts.serving += 1;
+      }
+
+      if (endpoint.conditions?.terminating === true) {
+        counts.terminating += 1;
+      }
+    }
+
+    return counts;
+  }
+
   getEndpointsString(): string {
     return (
       this.endpoints

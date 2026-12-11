@@ -44,6 +44,7 @@ class NonInjectedServiceDetailsEndpointSlices extends React.Component<
             <TableCell className="name">Name</TableCell>
             <TableCell className="addressType">Type</TableCell>
             <TableCell className="endpoints">Ports</TableCell>
+            <TableCell className="ready">Ready</TableCell>
             <TableCell className="endpoints">Endpoints</TableCell>
           </TableHead>
           {endpointSlices.map((endpointSlice) => (
@@ -58,6 +59,9 @@ class NonInjectedServiceDetailsEndpointSlices extends React.Component<
               <TableCell className="addressType">{endpointSlice.addressType}</TableCell>
               <TableCell className="ports">
                 <WithTooltip>{endpointSlice.getPortsString()}</WithTooltip>
+              </TableCell>
+              <TableCell className="ready">
+                {`${endpointSlice.getEndpointCounts().ready}/${endpointSlice.getEndpointCounts().total} ready`}
               </TableCell>
               <TableCell className="endpoints">
                 <WithTooltip>{endpointSlice.getEndpointsString()}</WithTooltip>

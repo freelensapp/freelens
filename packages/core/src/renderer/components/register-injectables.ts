@@ -60,6 +60,7 @@ import { registerInjectables as registerNetworkIngressesInjectables } from "./ne
 import { registerInjectables as registerNetworkPoliciesInjectables } from "./network-policies/register-injectables";
 import { registerInjectables as registerNetworkPortForwardsInjectables } from "./network-port-forwards/register-injectables";
 import { registerInjectables as registerNetworkServicesInjectables } from "./network-services/register-injectables";
+import { registerInjectables as registerNetworkTopologyInjectables } from "./network-topology/register-injectables";
 import { registerInjectables as registerNodePodMenuInjectables } from "./node-pod-menu/register-injectables";
 import { registerInjectables as registerNodesInjectables } from "./nodes/register-injectables";
 import { registerInjectables as registerPodSecurityPoliciesInjectables } from "./pod-security-policies/register-injectables";
@@ -353,6 +354,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerNetworkServicesInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerNetworkTopologyInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }
