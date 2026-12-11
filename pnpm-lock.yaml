@@ -412,8 +412,8 @@ catalogs:
       specifier: 2.7.0
       version: 2.7.0
     marked:
-      specifier: 18.2.1
-      version: 18.2.1
+      specifier: 18.4.1
+      version: 18.4.1
     memfs:
       specifier: 4.80.1
       version: 4.80.1
@@ -1166,7 +1166,7 @@ importers:
         version: 5.5.1
       marked:
         specifier: 'catalog:'
-        version: 18.2.1
+        version: 18.4.1
       mobx:
         specifier: 'catalog:'
         version: 7.1.7
@@ -5877,8 +5877,8 @@ packages:
     engines: {node: '>= 18'}
     hasBin: true
 
-  marked@18.2.1:
-    resolution: {integrity: sha512-ii4bxCTCqqwpT86XZWgJNs+ZnAIZksmLGYMViWA7PDIXYIeNo1x6cDdX3JOip9NM/cI6p8z57FxliACboTruMA==}
+  marked@18.4.1:
+    resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -10359,7 +10359,7 @@ snapshots:
 
   marked@14.0.0: {}
 
-  marked@18.2.1: {}
+  marked@18.4.1: {}
 
   matcher@3.0.0:
     dependencies:
