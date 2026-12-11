@@ -10,25 +10,28 @@
 
 input=$(cat)
 
-line=$(jq -r '
-  def one_line: tostring | gsub("\\s+"; " ") | .[0:300];
-  def relative: ltrimstr(($ENV.GITHUB_WORKSPACE // "") + "/");
-  .tool_name as $tool | (.tool_input // {}) as $in |
-  ( if $tool == "Bash" then $in.command
-    elif ($in | has("file_path")) then $in.file_path | relative
-    elif ($in | has("notebook_path")) then $in.notebook_path | relative
-    elif $tool == "Grep" then "\($in.pattern) \($in.path // "" | relative)"
-    elif $tool == "Glob" then $in.pattern
-    elif $tool == "Task" then $in.description
-    elif $tool == "WebFetch" then $in.url
-    elif $tool == "WebSearch" then $in.query
-    elif $tool == "TodoWrite" then ([$in.todos[]? | select(.status == "in_progress") | .content] | first // "")
-    else ""
-    end // "" | one_line) as $what |
-  ($in.description // "" | one_line | .[0:120]) as $description |
-  [ (if $description != "" and $description != $what then "# \($description)" else empty end),
-    "▶ \($tool)" + (if $what != "" then ": \($what)" else "" end)
-  ] | join("\n")
+# \Q...\E quotes the working directory for the regular expression; an empty
+# one would make the pattern a bare "/" and strip every slash.
+line=$(yq -p json -o json -r '
+  .tool_name as $tool | (.tool_input // {}) as $in | (.cwd // "") as $cwd |
+  (
+    (
+      if $tool == "Bash" then $in.command
+      elif $in | has("file_path") then $in.file_path
+      elif $in | has("notebook_path") then $in.notebook_path
+      elif $tool == "Grep" or $tool == "Glob" then $in.pattern + " " + ($in.path // "")
+      elif $tool == "Agent" or $tool == "Task" then $in.description
+      elif $tool == "WebFetch" then $in.url
+      elif $tool == "WebSearch" then $in.query
+      elif $tool == "TodoWrite" then [$in.todos[]? | select(.status == "in_progress") | .content] | .[0]
+      else ""
+      end
+    ) // "" | sub("\s+"; " ") | sub(" $"; "")
+    | (if $cwd != "" then sub("\Q" + $cwd + "/\E"; "") else . end) | .[0:300]
+  ) as $what |
+  (($in.description // "") | sub("\s+"; " ") | .[0:120]) as $description |
+  (if $description != "" and $description != $what then "# " + $description + "\n" else "" end) +
+  if $tool == "Bash" then "$ " + $what else "→ " + $tool + (if $what != "" then ": " + $what else "" end) end
 ' <<<"$input" 2>/dev/null) || exit 0
 
 # The nearest ancestor that is the script of a step of the runner, or the

@@ -648,6 +648,21 @@ describe("KubeObjectStore", () => {
       expect(store.items.map((item) => item.getId())).toEqual(["a", "c"]);
     });
 
+    it("keeps every loaded item of a list longer than 50,000 when a watch event arrives", async () => {
+      const count = 60_000;
+      const loaded = Array.from({ length: count }, (_, index) => new KubeObject(data(`uid-${index}`)));
+
+      store = new FakeKubeObjectStore(() => loaded, { objectConstructor: KubeObject });
+      await store.loadAll();
+      expect(store.items).toHaveLength(count);
+
+      store["eventsBuffer"].push({ type: "ADDED", object: data("added") });
+      store["updateFromEventsBuffer"]();
+
+      expect(store.items).toHaveLength(count + 1);
+      expect(store.items.some((item) => item.getId() === "uid-0")).toBe(true);
+    });
+
     it("handles deletion, reinsertion and repeated updates of a uid in one batch", () => {
       store["eventsBuffer"].push(
         { type: "DELETED", object: data("b") },
