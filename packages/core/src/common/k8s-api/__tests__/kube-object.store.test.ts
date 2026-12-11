@@ -486,6 +486,31 @@ describe("KubeObjectStore", () => {
     expect(onLoadFailure.mock.calls[0][0].message).toContain("Failed to load");
   });
 
+  it("loads a namespace with more objects than a call takes as arguments", async () => {
+    // Spreading a list into push() throws a RangeError from about 125,000 items in Node, and from
+    // a few hundred thousand under Vitest, whose stack is larger. One shared object keeps the list
+    // cheap to build.
+    const count = 1_000_000;
+    const shared = new KubeObject({
+      apiVersion: "v1",
+      kind: "Pod",
+      metadata: { name: "pod", namespace: "big", uid: "uid", resourceVersion: "1", selfLink: "/pod" },
+    });
+    const big = new Array<KubeObject>(count).fill(shared);
+    const small = new KubeObject({
+      apiVersion: "v1",
+      kind: "Pod",
+      metadata: { name: "small", namespace: "small", uid: "small", resourceVersion: "1", selfLink: "/small" },
+    });
+    const list = vi.fn(async ({ namespace }: { namespace?: string }) => (namespace === "big" ? big : [small]));
+    const store = new RealLoadItemsKubeObjectStore({ isNamespaced: true, list }, () => false);
+
+    await store.loadAll({ namespaces: ["big", "small"] });
+
+    expect(store.items).toHaveLength(count + 1);
+    expect(store.isLoaded).toBe(true);
+  });
+
   describe("updateFromEventsBuffer", () => {
     const data = (uid: string, resourceVersion = "1", name = uid): KubeJsonApiDataFor<KubeObject> => ({
       apiVersion: "v1",
