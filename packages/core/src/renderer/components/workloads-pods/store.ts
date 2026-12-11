@@ -164,7 +164,11 @@ export class PodStore extends KubeObjectStore<Pod, PodApi> {
     for (const result of results) {
       switch (result.status) {
         case "fulfilled":
-          metrics.push(...(result.value ?? []));
+          // Not push(...items), as in KubeObjectStore.loadItems: a namespace with more than about
+          // 125,000 pods exceeds the arguments a call takes.
+          for (const item of result.value ?? []) {
+            metrics.push(item);
+          }
           break;
 
         case "rejected":
