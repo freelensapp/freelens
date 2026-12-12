@@ -1,0 +1,1 @@
+{ "v": 1, "type": "event", "id": "s-1", "channel": "catalog-entities", "payload": [{ "metadata": { "uid": "abc" } }] }

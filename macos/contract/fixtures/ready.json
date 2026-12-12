@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "type": "ready",
+  "protocolVersion": 1,
+  "sidecarVersion": "2.0.0",
+  "capabilities": ["request", "message", "subscribe"]
+}

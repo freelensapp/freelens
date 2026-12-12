@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "type": "request",
+  "id": "r-1",
+  "channel": "remove-cluster-context-from-kubeconfig",
+  "payload": { "kubeConfigPath": "/Users/test/.kube/config" }
+}

@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "type": "response",
+  "id": "r-2",
+  "ok": false,
+  "error": { "code": "channel-not-found", "message": "No handler for channel", "details": { "channel": "unknown" } }
+}
