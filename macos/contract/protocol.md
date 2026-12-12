@@ -31,19 +31,19 @@ The Swift app starts the sidecar with an inherited pipe on file descriptor 3. Th
 
 Each frame is one WebSocket text message with one JSON object. Each frame has `v` (integer, 1) and `type`. A frame has at most 16 MiB. Unknown fields are ignored. An unknown `type`, or a frame sent in the wrong direction (for example `ready` from the app), gets an `error` frame with code `unknown-frame`.
 
-| Type           | Direction      | Fields                                                              |
-| -------------- | -------------- | ------------------------------------------------------------------- |
-| `hello`        | app to sidecar | `clientName`, `clientVersion`, `protocolVersion`                    |
-| `ready`        | sidecar to app | `protocolVersion`, `sidecarVersion`, `capabilities`                 |
-| `request`      | app to sidecar | `id`, `channel`, `payload`                                          |
-| `response`     | sidecar to app | `id`, `ok`, then `payload` when `ok` is true, or `error` when false |
-| `message`      | app to sidecar | `channel`, `payload` (no answer)                                    |
-| `subscribe`    | app to sidecar | `id`, `channel`                                                     |
-| `subscribed`   | sidecar to app | `id`                                                                |
-| `unsubscribe`  | app to sidecar | `id`                                                                |
-| `event`        | sidecar to app | `id` (the subscription), `channel`, `payload`                       |
-| `ping`, `pong` | both           | `nonce`. The receiver answers `pong` with the same nonce.           |
-| `error`        | sidecar to app | `error`, for a frame that has no `id` to answer                     |
+| Type           | Direction      | Fields                                                                                                                                                                               |
+| -------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `hello`        | app to sidecar | `clientName`, `clientVersion`, `protocolVersion`                                                                                                                                     |
+| `ready`        | sidecar to app | `protocolVersion`, `sidecarVersion`, `capabilities`                                                                                                                                  |
+| `request`      | app to sidecar | `id`, `channel`, `payload`                                                                                                                                                           |
+| `response`     | sidecar to app | `id`, `ok`, then `payload` when `ok` is true, or `error` when false                                                                                                                  |
+| `message`      | app to sidecar | `channel`, `payload` (no answer)                                                                                                                                                     |
+| `subscribe`    | app to sidecar | `id`, `channel`                                                                                                                                                                      |
+| `subscribed`   | sidecar to app | `id`                                                                                                                                                                                 |
+| `unsubscribe`  | app to sidecar | `id`                                                                                                                                                                                 |
+| `event`        | sidecar to app | `id` (the subscription), `channel`, `payload`                                                                                                                                        |
+| `ping`, `pong` | both           | `nonce`. The receiver answers `pong` with the same nonce.                                                                                                                            |
+| `error`        | sidecar to app | `id` (optional) and `error`. With `id`, it answers a failed `subscribe` (for example `channel-not-found`, `duplicate-id`). Without `id`, it answers a frame that has no usable `id`. |
 
 Messages from the sidecar to the app (for example connection updates and protocol routes) use subscriptions: the app sends `subscribe` with the name of the message channel, and the sidecar sends each message on that channel as one `event` frame with the `id` of the subscription. The `message` frame never goes from the sidecar to the app.
 
