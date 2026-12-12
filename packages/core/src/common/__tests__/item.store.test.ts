@@ -45,6 +45,20 @@ describe("ItemStore", () => {
     store.items.replace([new Item("a", 4), new Item("b", 3), new Item("c", 2), new Item("d", 1)]);
   });
 
+  it("picks the selected items in their order", () => {
+    store.select(store.items[2]);
+    store.select(store.items[0]);
+
+    expect(store.pickOnlySelected(store.items).map((item) => item.getId())).toEqual(["a", "c"]);
+  });
+
+  it("picks no items without reading their ids while nothing is selected", () => {
+    const getId = vi.spyOn(store.items[0], "getId");
+
+    expect(store.pickOnlySelected(store.items)).toEqual([]);
+    expect(getId).not.toHaveBeenCalled();
+  });
+
   it("sorts by the declared sorting", () => {
     store.items.replace(store["sortItems"]([new Item("a", 1), new Item("b", 2)]));
 
