@@ -1,0 +1,390 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00000000000000000000101 /* SidecarClient in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000201 /* SidecarClient */; };
+		A00000000000000000000102 /* KubeKit in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000202 /* KubeKit */; };
+		A00000000000000000000103 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000203 /* DesignSystem */; };
+		A00000000000000000000104 /* AppFeatures in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000204 /* AppFeatures */; };
+		A00000000000000000000105 /* ExtensionBridge in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000205 /* ExtensionBridge */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A00000000000000000000601 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000A01 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000401;
+			remoteInfo = Freelens;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A00000000000000000000301 /* Freelens.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Freelens.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000302 /* FreelensAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FreelensAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000303 /* FreelensKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FreelensKit; path = Packages/FreelensKit; sourceTree = "<group>"; };
+		A00000000000000000000304 /* bundle-sidecar.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "bundle-sidecar.sh"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A00000000000000000000311 /* FreelensApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FreelensApp;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000312 /* FreelensAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FreelensAppTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A00000000000000000000411 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00000000000000000000101 /* SidecarClient in Frameworks */,
+				A00000000000000000000102 /* KubeKit in Frameworks */,
+				A00000000000000000000103 /* DesignSystem in Frameworks */,
+				A00000000000000000000104 /* AppFeatures in Frameworks */,
+				A00000000000000000000105 /* ExtensionBridge in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000412 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000501 = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000311 /* FreelensApp */,
+				A00000000000000000000312 /* FreelensAppTests */,
+				A00000000000000000000303 /* FreelensKit */,
+				A00000000000000000000304 /* bundle-sidecar.sh */,
+				A00000000000000000000502 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000502 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000301 /* Freelens.app */,
+				A00000000000000000000302 /* FreelensAppTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00000000000000000000401 /* Freelens */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000801 /* Build configuration list for PBXNativeTarget "Freelens" */;
+			buildPhases = (
+				A00000000000000000000421 /* Sources */,
+				A00000000000000000000411 /* Frameworks */,
+				A00000000000000000000422 /* Resources */,
+				A00000000000000000000431 /* Bundle sidecar */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000311 /* FreelensApp */,
+			);
+			name = Freelens;
+			packageProductDependencies = (
+				A00000000000000000000201 /* SidecarClient */,
+				A00000000000000000000202 /* KubeKit */,
+				A00000000000000000000203 /* DesignSystem */,
+				A00000000000000000000204 /* AppFeatures */,
+				A00000000000000000000205 /* ExtensionBridge */,
+			);
+			productName = Freelens;
+			productReference = A00000000000000000000301 /* Freelens.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000402 /* FreelensAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000802 /* Build configuration list for PBXNativeTarget "FreelensAppTests" */;
+			buildPhases = (
+				A00000000000000000000423 /* Sources */,
+				A00000000000000000000412 /* Frameworks */,
+				A00000000000000000000424 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000602 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000312 /* FreelensAppTests */,
+			);
+			name = FreelensAppTests;
+			packageProductDependencies = (
+			);
+			productName = FreelensAppTests;
+			productReference = A00000000000000000000302 /* FreelensAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000A01 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					A00000000000000000000401 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					A00000000000000000000402 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = A00000000000000000000401;
+					};
+				};
+			};
+			buildConfigurationList = A00000000000000000000803 /* Build configuration list for PBXProject "Freelens" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A00000000000000000000501;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A00000000000000000000901 /* XCLocalSwiftPackageReference "Packages/FreelensKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000502 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000401 /* Freelens */,
+				A00000000000000000000402 /* FreelensAppTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A00000000000000000000422 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000424 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A00000000000000000000431 /* Bundle sidecar */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle sidecar";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/scripts/bundle-sidecar.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000421 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000423 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A00000000000000000000602 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000401 /* Freelens */;
+			targetProxy = A00000000000000000000601 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000701 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A00000000000000000000702 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		A00000000000000000000711 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "-";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Freelens;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) Freelens Authors.";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.freelens.macos;
+				PRODUCT_NAME = Freelens;
+			};
+			name = Debug;
+		};
+		A00000000000000000000712 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "-";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Freelens;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) Freelens Authors.";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.freelens.macos;
+				PRODUCT_NAME = Freelens;
+			};
+			name = Release;
+		};
+		A00000000000000000000721 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.freelens.macos.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Freelens.app/Contents/MacOS/Freelens";
+			};
+			name = Debug;
+		};
+		A00000000000000000000722 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.freelens.macos.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Freelens.app/Contents/MacOS/Freelens";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000801 /* Build configuration list for PBXNativeTarget "Freelens" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000711 /* Debug */,
+				A00000000000000000000712 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000802 /* Build configuration list for PBXNativeTarget "FreelensAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000721 /* Debug */,
+				A00000000000000000000722 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000803 /* Build configuration list for PBXProject "Freelens" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000701 /* Debug */,
+				A00000000000000000000702 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A00000000000000000000901 /* XCLocalSwiftPackageReference "Packages/FreelensKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/FreelensKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A00000000000000000000201 /* SidecarClient */ = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000901 /* XCLocalSwiftPackageReference "Packages/FreelensKit" */; productName = SidecarClient; };
+		A00000000000000000000202 /* KubeKit */ = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000901 /* XCLocalSwiftPackageReference "Packages/FreelensKit" */; productName = KubeKit; };
+		A00000000000000000000203 /* DesignSystem */ = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000901 /* XCLocalSwiftPackageReference "Packages/FreelensKit" */; productName = DesignSystem; };
+		A00000000000000000000204 /* AppFeatures */ = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000901 /* XCLocalSwiftPackageReference "Packages/FreelensKit" */; productName = AppFeatures; };
+		A00000000000000000000205 /* ExtensionBridge */ = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000901 /* XCLocalSwiftPackageReference "Packages/FreelensKit" */; productName = ExtensionBridge; };
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A00000000000000000000A01 /* Project object */;
+}
