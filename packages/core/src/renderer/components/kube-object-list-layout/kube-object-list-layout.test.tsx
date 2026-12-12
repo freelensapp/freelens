@@ -7,8 +7,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DiContainer } from "@ogre-tools/injectable";
+import type { Mock } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
+import { Pod } from "@freelensapp/kube-object";
 import { podListLayoutColumnInjectionToken } from "@freelensapp/list-layout";
 import { act } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
@@ -22,6 +24,7 @@ import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import watchReconnectInjectable from "../../k8s/watch-reconnect/watch-reconnect.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import storesAndApisCanBeCreatedInjectable from "../../stores-apis-can-be-created.injectable";
+import searchUrlPageParamInjectable from "../input/search-url-page-param.injectable";
 import kubeSelectedUrlParamInjectable from "../kube-detail-params/kube-selected-url.injectable";
 import toggleKubeDetailsPaneInjectable from "../kube-detail-params/toggle-details.injectable";
 import { renderFor } from "../test-utils/renderFor";
@@ -121,6 +124,134 @@ describe("kube-object-list-layout", () => {
         );
 
         expect(result.getByPlaceholderText("Search My Custom Items...")).toBeInTheDocument();
+      });
+    });
+
+    it("does not filter the items again when another parameter of the URL changes", () => {
+      const search = observable.box("?kube-details=path");
+      const filterItems = vi.fn((pods: Pod[]) => pods);
+
+      di.override(kubeSelectedUrlParamInjectable, () => ({
+        get: () => new URLSearchParams(search.get()).get("kube-details"),
+      }));
+      render(
+        <KubeObjectListLayout
+          className="Pods"
+          store={podStore}
+          renderHeaderTitle="Pods"
+          renderTableContents={(pod) => [pod.getName()]}
+          filterItems={[filterItems]}
+        />,
+      );
+      filterItems.mockClear();
+
+      act(() => runInAction(() => search.set("?kube-details=path&search=nginx")));
+
+      expect(filterItems).not.toHaveBeenCalled();
+    });
+
+    it("highlights the object of the kube-details parameter, as the store replaces or removes it", () => {
+      const search = observable.box("");
+      const makePod = (name: string, uid: string) =>
+        new Pod({
+          apiVersion: "v1",
+          kind: "Pod",
+          metadata: { name, namespace: "default", uid, resourceVersion: "1", selfLink: `/pods/${name}` },
+        });
+
+      di.override(kubeSelectedUrlParamInjectable, () => ({
+        get: () => new URLSearchParams(search.get()).get("kube-details") ?? "",
+      }));
+      runInAction(() => podStore.items.replace([makePod("a", "uid-a"), makePod("b", "uid-b")]));
+      const result = render(
+        <KubeObjectListLayout
+          className="Pods"
+          store={podStore}
+          items={podStore.items}
+          isReady
+          virtual={false}
+          renderHeaderTitle="Pods"
+          renderTableContents={(pod) => [<span key="pod" data-testid="pod">{`${pod.getName()} ${pod.getId()}`}</span>]}
+        />,
+      );
+      const highlighted = () =>
+        result.container.querySelector(".TableRow.selected [data-testid=pod]")?.textContent ?? null;
+
+      expect(highlighted()).toBe(null);
+
+      act(() => runInAction(() => search.set("?kube-details=/pods/a")));
+      expect(highlighted()).toBe("a uid-a");
+
+      act(() => runInAction(() => search.set("?kube-details=/pods/b&search=b")));
+      expect(highlighted()).toBe("b uid-b");
+
+      act(() => runInAction(() => podStore.items.replace([makePod("a", "uid-a"), makePod("b", "uid-b2")])));
+      expect(highlighted()).toBe("b uid-b2");
+
+      act(() => runInAction(() => podStore.items.replace([makePod("a", "uid-a")])));
+      expect(highlighted()).toBe(null);
+    });
+
+    describe("given the real URL parameters and a search filter", () => {
+      const pods = Array.from(
+        { length: 10 },
+        (_, index) =>
+          new Pod({
+            apiVersion: "v1",
+            kind: "Pod",
+            metadata: {
+              name: index % 3 === 0 ? `worker-${index}` : `web-${index}`,
+              namespace: "default",
+              uid: `uid-${index}`,
+              resourceVersion: "1",
+              selfLink: `/pods/pod-${index}`,
+            },
+          }),
+      );
+      let searchFilter: Mock<(pod: Pod) => string>;
+      let result: RenderResult;
+
+      beforeEach(() => {
+        di.unoverride(kubeSelectedUrlParamInjectable);
+        runInAction(() => podStore.items.replace(pods));
+        searchFilter = vi.fn((pod: Pod) => pod.getName());
+        result = render(
+          <KubeObjectListLayout
+            className="Pods"
+            store={podStore}
+            items={podStore.items}
+            isReady
+            virtual={false}
+            renderHeaderTitle="Pods"
+            searchFilters={[searchFilter]}
+            renderTableContents={(pod) => [
+              <span key="pod" data-testid="pod">
+                {pod.getName()}
+              </span>,
+            ]}
+          />,
+        );
+      });
+
+      const shownPods = () => result.queryAllByTestId("pod").map((cell) => cell.textContent);
+
+      it("filters each object once per search", () => {
+        searchFilter.mockClear();
+
+        act(() => di.inject(searchUrlPageParamInjectable).set("worker"));
+
+        expect(searchFilter).toHaveBeenCalledTimes(pods.length);
+        expect(shownPods()).toEqual(["worker-0", "worker-3", "worker-6", "worker-9"]);
+      });
+
+      it("filters each object once per change in the store, while a search is active", () => {
+        act(() => di.inject(searchUrlPageParamInjectable).set("worker"));
+        searchFilter.mockClear();
+
+        act(() => runInAction(() => podStore.items.replace(pods.slice(1))));
+
+        expect(searchFilter).toHaveBeenCalledTimes(pods.length - 1);
+        expect(shownPods()).toEqual(["worker-3", "worker-6", "worker-9"]);
       });
     });
 
