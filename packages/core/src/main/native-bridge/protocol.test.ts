@@ -11,7 +11,9 @@ import { decodeFrame, decodePipeHandshake, encodeFrame, FrameDecodeError } from 
 const fixtureDirectory = join(__dirname, "../../../../../macos/contract/fixtures");
 const read = (name: string) => readFileSync(join(fixtureDirectory, name), "utf8");
 
-const frameFixtures = readdirSync(fixtureDirectory).filter((name) => name !== "handshake-pipe.json");
+const frameFixtures = readdirSync(fixtureDirectory).filter(
+  (name) => name.endsWith(".json") && name !== "handshake-pipe.json",
+);
 
 describe("native bridge protocol fixtures", () => {
   it.each(frameFixtures)("decodes %s and encodes it back unchanged", (name) => {
@@ -42,9 +44,9 @@ describe("native bridge protocol fixtures", () => {
   });
 
   it("rejects an error frame with a non-string id", () => {
-    expect(() =>
-      decodeFrame('{"v":1,"type":"error","id":1,"error":{"code":"bad-frame","message":"x"}}'),
-    ).toThrow(FrameDecodeError);
+    expect(() => decodeFrame('{"v":1,"type":"error","id":1,"error":{"code":"bad-frame","message":"x"}}')).toThrow(
+      FrameDecodeError,
+    );
   });
 
   it("decodes the pipe handshake", () => {
@@ -64,6 +66,20 @@ describe("native bridge protocol errors", () => {
   ])("rejects %s", (_name, text, code) => {
     expect(() => decodeFrame(text)).toThrow(expect.objectContaining({ code }));
     expect(() => decodeFrame(text)).toThrow(FrameDecodeError);
+  });
+
+  it.each([
+    ["a short control token", (h: any) => (h.control.token = "dGVzdC1jb250cm9sLXRva2Vu")],
+    ["an empty control token", (h: any) => (h.control.token = "")],
+    ["port 0", (h: any) => (h.control.port = 0)],
+    ["a negative port", (h: any) => (h.proxy.port = -1)],
+    ["a port above 65535", (h: any) => (h.proxy.port = 65536)],
+  ])("rejects a handshake with %s", (_name, change) => {
+    const handshake = JSON.parse(read("handshake-pipe.json"));
+
+    change(handshake);
+
+    expect(() => decodePipeHandshake(JSON.stringify(handshake))).toThrow(FrameDecodeError);
   });
 
   it("rejects a handshake with a non-loopback host", () => {

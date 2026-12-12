@@ -163,6 +163,16 @@ function int(frame: Obj, key: string): number {
   return value;
 }
 
+function port(frame: Obj, key: string): number {
+  const value = int(frame, key);
+
+  if (value < 1 || value > 65535) {
+    throw new FrameDecodeError("bad-frame", `Field "${key}" must be a port from 1 to 65535`);
+  }
+
+  return value;
+}
+
 function decodeError(value: unknown): ProtocolError {
   if (!isObject(value)) {
     throw new FrameDecodeError("bad-frame", 'Field "error" must be an object');
@@ -277,14 +287,17 @@ export function decodePipeHandshake(text: string): PipeHandshake {
     throw new FrameDecodeError("bad-frame", "Control host must be 127.0.0.1");
   }
 
-  int(control, "port");
-  str(control, "token");
+  port(control, "port");
+
+  if (!/^[A-Za-z0-9_-]{43,}$/.test(str(control, "token"))) {
+    throw new FrameDecodeError("bad-frame", "Control token must be at least 43 base64url characters");
+  }
 
   if (!isObject(proxy)) {
     throw new FrameDecodeError("bad-frame", 'Field "proxy" must be an object');
   }
 
-  int(proxy, "port");
+  port(proxy, "port");
   str(proxy, "token");
 
   if (!/^[0-9a-f]{64}$/.test(str(proxy, "certificateSha256"))) {

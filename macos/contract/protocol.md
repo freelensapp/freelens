@@ -11,25 +11,25 @@ Version 1. The Swift app and the sidecar (the headless Electron main process) us
 
 The Swift app starts the sidecar with an inherited pipe on file descriptor 3. The sidecar writes one line of JSON (`handshake-pipe.json`), then closes the pipe. The sidecar never puts the tokens in argv, in the environment, or in a log.
 
-| Field                           | Meaning                                                                      |
-| ------------------------------- | ---------------------------------------------------------------------------- |
-| `type`                          | Always `sidecar-ready`.                                                      |
-| `protocolVersion`               | Integer. The app refuses a version it does not know.                         |
-| `control.host`                  | Always `127.0.0.1`.                                                          |
-| `control.port`, `control.token` | The control channel port and a random token of at least 32 bytes, base64url. |
-| `proxy.port`, `proxy.token`     | The freelens-proxy port and its bearer token.                                |
-| `proxy.certificateSha256`       | Hex SHA-256 of the DER proxy certificate. The app pins it.                   |
+| Field                           | Meaning                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                          | Always `sidecar-ready`.                                                                                                                     |
+| `protocolVersion`               | Integer. The app refuses a version it does not know.                                                                                        |
+| `control.host`                  | Always `127.0.0.1`.                                                                                                                         |
+| `control.port`, `control.token` | The control channel port and a random token of at least 32 bytes, base64url without padding (at least 43 characters). Ports are 1 to 65535. |
+| `proxy.port`, `proxy.token`     | The freelens-proxy port and its bearer token.                                                                                               |
+| `proxy.certificateSha256`       | Lowercase hex SHA-256 of the DER proxy certificate. The app pins it.                                                                        |
 
 ## Connection and authentication
 
 1. The app opens `ws://127.0.0.1:<port>/` with the header `Authorization: Bearer <control.token>`.
 2. The sidecar compares the token in constant time. It answers a missing or wrong token with HTTP 401 and does not upgrade. It refuses a connection from an address that is not loopback with HTTP 403.
-3. The app sends `hello`. The sidecar answers `ready`. Before `ready`, the sidecar closes the socket with code 4400 for any other frame.
+3. The app sends `hello`. The sidecar answers `ready`. Before `ready`, the sidecar closes the socket with code 4400 for any other frame. After `ready`, an invalid frame gets an `error` frame and the socket stays open.
 4. One client at a time. A second authenticated connection closes the first with code 4409.
 
 ## Frames
 
-Each frame is one WebSocket text message with one JSON object. Each frame has `v` (integer, 1) and `type`. A frame has at most 16 MiB. Unknown fields are ignored. An unknown `type` gets an `error` frame with code `unknown-frame`.
+Each frame is one WebSocket text message with one JSON object. Each frame has `v` (integer, 1) and `type`. A frame has at most 16 MiB. Unknown fields are ignored. An unknown `type`, or a frame sent in the wrong direction (for example `ready` from the app), gets an `error` frame with code `unknown-frame`.
 
 | Type           | Direction      | Fields                                                              |
 | -------------- | -------------- | ------------------------------------------------------------------- |
@@ -65,13 +65,13 @@ An error has `code` (string), `message` (string, safe to show) and optional `det
 
 ## Close codes
 
-| Code | Meaning                                                   |
-| ---- | --------------------------------------------------------- |
-| 1000 | Normal close.                                             |
-| 4400 | A frame was sent before `hello`, or the frame is invalid. |
-| 4401 | Version not supported.                                    |
-| 4409 | Replaced by a newer connection.                           |
-| 4500 | The sidecar is stopping.                                  |
+| Code | Meaning                                                                            |
+| ---- | ---------------------------------------------------------------------------------- |
+| 1000 | Normal close.                                                                      |
+| 4400 | A frame other than `hello` was sent before `ready`, or the first frame is invalid. |
+| 4401 | Version not supported.                                                             |
+| 4409 | Replaced by a newer connection.                                                    |
+| 4500 | The sidecar is stopping.                                                           |
 
 ## Versioning
 

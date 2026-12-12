@@ -1,7 +1,7 @@
 {
   "type": "sidecar-ready",
   "protocolVersion": 1,
-  "control": { "host": "127.0.0.1", "port": 49152, "token": "dGVzdC1jb250cm9sLXRva2Vu" },
+  "control": { "host": "127.0.0.1", "port": 49152, "token": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ" },
   "proxy": {
     "port": 49153,
     "token": "dGVzdC1wcm94eS10b2tlbg",
