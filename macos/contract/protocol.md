@@ -47,7 +47,7 @@ Each frame is one WebSocket text message with one JSON object. Each frame has `v
 
 Messages from the sidecar to the app (for example connection updates and protocol routes) use subscriptions: the app sends `subscribe` with the name of the message channel, and the sidecar sends each message on that channel as one `event` frame with the `id` of the subscription. The `message` frame never goes from the sidecar to the app.
 
-`channel` is the name of an existing request channel or message channel. `payload` is any JSON value. `id` is a string chosen by the app, unique among the open requests and subscriptions of the connection. The sidecar answers each `request` with exactly one `response`, in any order.
+`channel` is the name of an existing request channel or message channel. `payload` is any JSON value. `id` is a string chosen by the app, unique among the open requests and subscriptions of the connection. The sidecar answers each `request` with exactly one `response`, in any order. The sidecar answers each `subscribe` with either `subscribed` or `error` with the same `id`.
 
 ## Errors
 
