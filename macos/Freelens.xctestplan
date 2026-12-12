@@ -1,0 +1,25 @@
+{
+  "configurations": [
+    {
+      "id": "A0000000-0000-0000-0000-000000000001",
+      "name": "Default",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {},
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Freelens.xcodeproj",
+        "identifier": "A00000000000000000000402",
+        "name": "FreelensAppTests"
+      }
+    },
+    { "target": { "containerPath": "container:Packages/FreelensKit", "identifier": "SidecarClientTests", "name": "SidecarClientTests" } },
+    { "target": { "containerPath": "container:Packages/FreelensKit", "identifier": "KubeKitTests", "name": "KubeKitTests" } },
+    { "target": { "containerPath": "container:Packages/FreelensKit", "identifier": "DesignSystemTests", "name": "DesignSystemTests" } },
+    { "target": { "containerPath": "container:Packages/FreelensKit", "identifier": "AppFeaturesTests", "name": "AppFeaturesTests" } },
+    { "target": { "containerPath": "container:Packages/FreelensKit", "identifier": "ExtensionBridgeTests", "name": "ExtensionBridgeTests" } }
+  ],
+  "version": 1
+}
