@@ -41,6 +41,12 @@ describe("native bridge protocol fixtures", () => {
     );
   });
 
+  it("rejects an error frame with a non-string id", () => {
+    expect(() =>
+      decodeFrame('{"v":1,"type":"error","id":1,"error":{"code":"bad-frame","message":"x"}}'),
+    ).toThrow(FrameDecodeError);
+  });
+
   it("decodes the pipe handshake", () => {
     expect(decodePipeHandshake(read("handshake-pipe.json")).control.host).toBe("127.0.0.1");
   });

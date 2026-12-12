@@ -95,6 +95,8 @@ export interface PongFrame extends FrameBase<"pong"> {
 }
 
 export interface ErrorFrame extends FrameBase<"error"> {
+  /** Set when the frame answers a failed `subscribe`. */
+  id?: string;
   error: ProtocolError;
 }
 
@@ -235,6 +237,9 @@ export function decodeFrame(text: string): Frame {
       str(parsed, "nonce");
       break;
     case "error":
+      if ("id" in parsed) {
+        str(parsed, "id");
+      }
       decodeError(parsed.error);
       break;
     default:
