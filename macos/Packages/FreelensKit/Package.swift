@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 /**
  * Copyright (c) Freelens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
@@ -8,7 +8,7 @@ import PackageDescription
 
 let package = Package(
   name: "FreelensKit",
-  platforms: [.macOS(.v26)],
+  platforms: [.macOS(.v27)],
   products: [
     .library(name: "SidecarClient", targets: ["SidecarClient"]),
     .library(name: "KubeKit", targets: ["KubeKit"]),
