@@ -47,6 +47,7 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
         state.accentColorLight = descriptors.accentColorLight.fromStore(preferences.accentColorLight);
         state.overviewStyle = descriptors.overviewStyle.fromStore(preferences.overviewStyle);
         state.zoom = descriptors.zoom.fromStore(preferences.zoom);
+        state.customTableColumns = descriptors.customTableColumns.fromStore(preferences.customTableColumns);
         state.downloadBinariesPath = descriptors.downloadBinariesPath.fromStore(preferences.downloadBinariesPath);
         state.downloadKubectlBinaries = descriptors.downloadKubectlBinaries.fromStore(
           preferences.downloadKubectlBinaries,
@@ -86,6 +87,7 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
             accentColorLight: descriptors.accentColorLight.toStore(state.accentColorLight),
             overviewStyle: descriptors.overviewStyle.toStore(state.overviewStyle),
             zoom: descriptors.zoom.toStore(state.zoom),
+            customTableColumns: descriptors.customTableColumns.toStore(state.customTableColumns),
             downloadBinariesPath: descriptors.downloadBinariesPath.toStore(state.downloadBinariesPath),
             downloadKubectlBinaries: descriptors.downloadKubectlBinaries.toStore(state.downloadKubectlBinaries),
             downloadMirror: descriptors.downloadMirror.toStore(state.downloadMirror),

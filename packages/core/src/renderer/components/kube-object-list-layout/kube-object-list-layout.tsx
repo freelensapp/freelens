@@ -15,6 +15,9 @@ import { sortBy } from "es-toolkit/compat";
 import { observable, reaction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import { resolveCustomColumnPriorities } from "../../../features/custom-table-columns/common/resolve-custom-column-priorities";
+import openCustomColumnDialogInjectable from "../../../features/custom-table-columns/renderer/custom-column-dialog/open.injectable";
+import customListLayoutColumnsInjectable from "../../../features/custom-table-columns/renderer/custom-list-layout-columns.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import watchReconnectInjectable from "../../k8s/watch-reconnect/watch-reconnect.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
@@ -23,15 +26,23 @@ import { ItemListLayout } from "../item-object-list/list-layout";
 import kubeSelectedUrlParamInjectable from "../kube-detail-params/kube-selected-url.injectable";
 import toggleKubeDetailsPaneInjectable from "../kube-detail-params/toggle-details.injectable";
 import { KubeObjectMenu } from "../kube-object-menu";
-import { MenuControls } from "../menu";
+import { MenuControls, MenuItem } from "../menu";
 import { NamespaceSelectFilter } from "../namespaces/namespace-select-filter";
 
 import type { KubeApi } from "@freelensapp/kube-api";
 import type { KubeJsonApiDataFor, KubeObject } from "@freelensapp/kube-object";
-import type { GeneralKubeObjectListLayoutColumn, SpecificKubeListLayoutColumn } from "@freelensapp/list-layout";
+import type {
+  GeneralKubeObjectListLayoutColumn,
+  SpecificKubeListLayoutColumn,
+  TableCellProps,
+} from "@freelensapp/list-layout";
 import type { Disposer } from "@freelensapp/utilities";
 
+import type { IComputedValue } from "mobx";
+
 import type { WatchReconnect } from "../../../common/k8s-api/watch-reconnect";
+import type { OpenCustomColumnDialog } from "../../../features/custom-table-columns/renderer/custom-column-dialog/open.injectable";
+import type { CustomKubeObjectListLayoutColumn } from "../../../features/custom-table-columns/renderer/custom-list-layout-columns.injectable";
 import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
 import type { SubscribableStore, SubscribeStores } from "../../kube-watch-api/kube-watch-api";
 import type { PageParam } from "../../navigation/page-param";
@@ -69,12 +80,38 @@ interface Dependencies {
   kubeSelectedUrlParam: PageParam<string>;
   toggleKubeDetailsPane: ToggleKubeDetailsPane;
   generalColumns: GeneralKubeObjectListLayoutColumn[];
+  customColumns: IComputedValue<CustomKubeObjectListLayoutColumn[]>;
+  openCustomColumnDialog: OpenCustomColumnDialog;
   watchReconnect: WatchReconnect;
 }
 
-const matchesApiFor = (api: SubscribableStore["api"]) => (column: GeneralKubeObjectListLayoutColumn) =>
-  column.kind === api.kind &&
-  (isString(api.apiVersionWithGroup) ? [column.apiVersion].flat().includes(api.apiVersionWithGroup) : true);
+const matchesApiFor =
+  (api: SubscribableStore["api"]) => (column: Pick<GeneralKubeObjectListLayoutColumn, "kind" | "apiVersion">) =>
+    column.kind === api.kind &&
+    (isString(api.apiVersionWithGroup) ? [column.apiVersion].flat().includes(api.apiVersionWithGroup) : true);
+
+/**
+ * The priority of every column of this list that a custom column may be anchored to, both the ones
+ * passed as plain headers and the ones contributed as column definitions.
+ */
+const getColumnPriorities = (
+  headers: { priority: number; header: TableCellProps | undefined | null }[],
+  columns: { id: string; priority: number }[],
+) => {
+  const priorities = new Map<string, number>();
+
+  for (const { priority, header } of headers) {
+    if (header?.id) {
+      priorities.set(header.id, priority);
+    }
+  }
+
+  for (const { id, priority } of columns) {
+    priorities.set(id, priority);
+  }
+
+  return priorities;
+};
 
 // Takes the state as an argument: it is rendered from within the derivation of
 // ItemListLayout, where mobx-react forbids reading this.props.
@@ -200,13 +237,23 @@ class NonInjectedKubeObjectListLayout<
       renderTableHeader,
       columns,
       generalColumns,
+      customColumns,
+      openCustomColumnDialog,
       sortingCallbacks = {},
       customizeTableRowProps,
       watchReconnect,
       ...layoutProps
     } = this.props;
     const resourceName = this.props.resourceName || ResourceNames[ResourceKindMap[store.api.kind]] || store.api.kind;
-    const targetColumns = [...(columns ?? []), ...generalColumns.filter(matchesApiFor(store.api))];
+    const headerColumns = (renderTableHeader || []).map((header, index) => ({ priority: 20 - index, header }));
+    const definedColumns = [...(columns ?? []), ...generalColumns.filter(matchesApiFor(store.api))];
+    const targetColumns = [
+      ...definedColumns,
+      ...resolveCustomColumnPriorities(
+        getColumnPriorities(headerColumns, definedColumns),
+        customColumns.get().filter(matchesApiFor(store.api)),
+      ),
+    ];
 
     void dependentStores;
 
@@ -216,10 +263,33 @@ class NonInjectedKubeObjectListLayout<
       }
     });
 
-    const headers = sortBy(
-      [...(renderTableHeader || []).map((header, index) => ({ priority: 20 - index, header })), ...targetColumns],
-      (v) => -v.priority,
-    ).map((col) => col.header);
+    const headers = sortBy([...headerColumns, ...targetColumns], (v) => -v.priority).map((col) => col.header);
+    const { apiVersionWithGroup } = store.api;
+    // A column is defined for a kind and an api version, so without one there is nothing to offer.
+    const renderColumnMenuFooter = isString(apiVersionWithGroup)
+      ? () => (
+          <MenuItem
+            data-testid="add-custom-column-menu-item"
+            onClick={() =>
+              openCustomColumnDialog({
+                kind: store.api.kind,
+                apiVersion: apiVersionWithGroup,
+                anchors: headers
+                  .filter(isDefined)
+                  .filter((header): header is typeof header & { id: string } => isString(header.id))
+                  .map((header) => ({
+                    id: header.id,
+                    title: isString(header.title) ? header.title : header.id,
+                  })),
+                getPreviewItems: () => items ?? store.contextItems,
+              })
+            }
+          >
+            <Icon material="add" small />
+            <span>Add column...</span>
+          </MenuItem>
+        )
+      : undefined;
 
     const getTableRowCustomizations = (item: K) => {
       const id = `menu-actions-for-kube-object-menu-for-${item.getId()}`;
@@ -311,6 +381,7 @@ class NonInjectedKubeObjectListLayout<
         }
         spinnerTestId="kube-object-list-layout-spinner"
         {...layoutProps}
+        renderColumnMenuFooter={layoutProps.renderColumnMenuFooter ?? renderColumnMenuFooter}
         customizeTableRowProps={getTableRowCustomizations}
       />
     );
@@ -332,6 +403,8 @@ export const KubeObjectListLayout = withInjectables<
     kubeSelectedUrlParam: di.inject(kubeSelectedUrlParamInjectable),
     toggleKubeDetailsPane: di.inject(toggleKubeDetailsPaneInjectable),
     generalColumns: di.injectMany(kubeObjectListLayoutColumnInjectionToken),
+    customColumns: di.inject(customListLayoutColumnsInjectable),
+    openCustomColumnDialog: di.inject(openCustomColumnDialogInjectable),
     watchReconnect: di.inject(watchReconnectInjectable),
   }),
 }) as <K extends KubeObject, A extends KubeApi<K, D>, D extends KubeJsonApiDataFor<K> = KubeJsonApiDataFor<K>>(

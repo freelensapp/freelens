@@ -16,6 +16,8 @@ import { registerInjectables as registerFeaturesFeaturesClusterKubeconfigContext
 import { registerInjectables as registerFeaturesFeaturesClusterInjectables } from "./features/cluster/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterStateSyncRendererInjectables } from "./features/cluster/state-sync/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterStorageRendererInjectables } from "./features/cluster/storage/renderer/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesCustomTableColumnsInjectables } from "./features/custom-table-columns/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesCustomTableColumnsRendererInjectables } from "./features/custom-table-columns/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesDebugContainersRendererInjectables } from "./features/debug-containers/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionApiFilesRendererInjectables } from "./features/extension-api-files/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesExtensionCredentialsInjectables } from "./features/extension-credentials/register-injectables";
@@ -77,6 +79,8 @@ export function registerInjectables(di: DiContainerForInjection): void {
   registerFeaturesFeaturesClusterKubeconfigContextsRendererInjectables(di);
   registerFeaturesFeaturesClusterStateSyncRendererInjectables(di);
   registerFeaturesFeaturesClusterStorageRendererInjectables(di);
+  registerFeaturesFeaturesCustomTableColumnsRendererInjectables(di);
+  registerFeaturesFeaturesCustomTableColumnsInjectables(di);
   registerFeaturesFeaturesDebugContainersRendererInjectables(di);
   registerFeaturesFeaturesExtensionApiFilesRendererInjectables(di);
   registerFeaturesFeaturesExtensionCredentialsRendererInjectables(di);
