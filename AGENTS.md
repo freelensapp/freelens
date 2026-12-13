@@ -718,6 +718,11 @@ bundle is written, and the renderer fails to parse it at runtime, which only
 the integration tests notice. So the catalog never runs ahead of vite, and no
 `overrides` entry forces the catalog's rolldown on vite.
 
+electron-vite pins a minor of rolldown of its own, which can lag behind the
+one vite pins. It calls rolldown only to bundle `electron.vite.config.ts`, so
+the `electron-vite>rolldown` entry of `overrides` keeps it on the catalog's
+rolldown, the one vite builds with, whatever minor electron-vite pins.
+
 `rolldown.dts.config.mjs` checks it: the `rolldown-follows-vite` plugin fails
 the declaration bundle when the rolldown that vite or electron-vite resolves is
 not the one it runs on. After a bump inside the minor that vite pins,
