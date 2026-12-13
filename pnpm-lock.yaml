@@ -352,8 +352,8 @@ catalogs:
       specifier: 16.0.0
       version: 16.0.0
     cronstrue:
-      specifier: 3.43.0
-      version: 3.43.0
+      specifier: 3.68.0
+      version: 3.68.0
     dompurify:
       specifier: 3.5.1
       version: 3.5.1
@@ -1134,7 +1134,7 @@ importers:
         version: 16.0.0
       cronstrue:
         specifier: 'catalog:'
-        version: 3.43.0
+        version: 3.68.0
       dompurify:
         specifier: 'catalog:'
         version: 3.5.1
@@ -4972,8 +4972,8 @@ packages:
     resolution: {integrity: sha512-AdmX6xUzdNASswsFtmwSt7Vj8po9IuqXm0UXz7QKPuEUmPB4XyjGfaAr2PSuELMwkRMVH1EpIkX5bTZGRB3eCA==}
     engines: {node: '>=10'}
 
-  cronstrue@3.43.0:
-    resolution: {integrity: sha512-VLCgQYlnbRJv76ZJesXhlqNvUU58rPxscLqWf1OavLJXwkir3ouJ4GTSHLtZ+MHXv8d5TxxLppzrThtz2Np63w==}
+  cronstrue@3.68.0:
+    resolution: {integrity: sha512-mXJX7U/+jedqeDYbMgVouTf6Xlj/tHXWG0626X+82CXrIzmYwyEdT6GIYSQduFk0g6OecYJT1uVYzx7Mlk09Hg==}
     hasBin: true
 
   cross-dirname@0.1.0:
@@ -9372,7 +9372,7 @@ snapshots:
       path-type: 4.0.0
       yaml: 1.10.2
 
-  cronstrue@3.43.0: {}
+  cronstrue@3.68.0: {}
 
   cross-dirname@0.1.0:
     optional: true
