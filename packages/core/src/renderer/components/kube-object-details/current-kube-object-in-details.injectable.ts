@@ -12,9 +12,7 @@ import kubeDetailsUrlParamInjectable from "../kube-detail-params/kube-details-ur
 import type { KubeObject } from "@freelensapp/kube-object";
 
 export type CurrentKubeObject =
-  | undefined
-  | { object: KubeObject; error?: undefined }
-  | { object?: undefined; error: string };
+  undefined | { object: KubeObject; error?: undefined } | { object?: undefined; error: string };
 
 const currentKubeObjectInDetailsInjectable = getInjectable({
   id: "current-kube-object-in-details",

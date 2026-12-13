@@ -73,14 +73,7 @@ vi.mock("@kubernetes/client-node", async (importOriginal) => ({
  */
 describe("technical unit tests for node shell sessions", () => {
   type Stage =
-    | "proxy"
-    | "kubectl"
-    | "proxy-kubeconfig"
-    | "node"
-    | "pod-creation"
-    | "pod-wait"
-    | "shell-environment"
-    | "cwd";
+    "proxy" | "kubectl" | "proxy-kubeconfig" | "node" | "pod-creation" | "pod-wait" | "shell-environment" | "cwd";
 
   let di: DiContainer;
   let spawnPtyMock: MockedFunction<SpawnPty>;

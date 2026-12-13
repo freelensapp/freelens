@@ -81,14 +81,7 @@ export interface JsonApiConfig {
 }
 
 export type QueryParam =
-  | string
-  | number
-  | boolean
-  | null
-  | undefined
-  | readonly string[]
-  | readonly number[]
-  | readonly boolean[];
+  string | number | boolean | null | undefined | readonly string[] | readonly number[] | readonly boolean[];
 export type QueryParams = Partial<Record<string, QueryParam | undefined>>;
 
 /**
