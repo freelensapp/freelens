@@ -199,7 +199,7 @@ exports[`entity running technical tests > when navigated to catalog > renders 1`
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"
@@ -1053,7 +1053,7 @@ exports[`entity running technical tests > when navigated to catalog > when detai
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"

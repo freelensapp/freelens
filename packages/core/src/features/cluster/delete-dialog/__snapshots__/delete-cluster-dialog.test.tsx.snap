@@ -199,7 +199,7 @@ exports[`Deleting a cluster > when an internal kubeconfig cluster is used > when
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"
@@ -977,7 +977,7 @@ exports[`Deleting a cluster > when the kubeconfig has multiple clusters > when t
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"
@@ -1788,7 +1788,7 @@ exports[`Deleting a cluster > when the kubeconfig has multiple clusters > when t
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"
@@ -2680,7 +2680,7 @@ exports[`Deleting a cluster > when the kubeconfig has multiple clusters > when t
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"
@@ -3572,7 +3572,7 @@ exports[`Deleting a cluster > when the kubeconfig has only one cluster > when th
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"
