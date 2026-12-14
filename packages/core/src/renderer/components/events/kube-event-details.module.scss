@@ -4,27 +4,36 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-@use "../vars" as *;
-
 .KubeEventDetails {
-  .event {
-    margin-bottom: $margin * 4;
+  position: relative;
+}
 
-    &:last-child {
-      margin-bottom: 0;
-    }
+.message {
+  flex: 4 0 0;
+  min-width: 0;
 
-    .title {
-      margin-top: $margin * 2;
-      margin-bottom: $margin;
-      font-weight: bold;
-      word-break: break-word;
-
-      &.warning {
-        color: var(--colorError);
-      }
-    }
+  &.warning {
+    color: var(--colorError);
   }
+}
+
+.source {
+  flex: 1.5 0 0;
+  min-width: 0;
+}
+
+.count {
+  flex: 0.4 0 0;
+  justify-content: flex-end;
+}
+
+.age {
+  flex: 0.5 0 0;
+  min-width: 0;
+}
+
+.subObject {
+  opacity: 0.8;
 }
 
 .empty {
