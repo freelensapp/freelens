@@ -133,3 +133,58 @@ describe("EventStore.getEventsByObject", () => {
     expect(eventNames(store.getEventsByObject(pod))).toEqual(["pod-event"]);
   });
 });
+
+describe("EventStore.getWarnings", () => {
+  let store: EventStore;
+
+  beforeEach(() => {
+    store = new EventStore(dependencies, { objectConstructor: KubeEvent } as Partial<KubeEventApi> as KubeEventApi);
+  });
+
+  function createWarning(name: string, involvedObject: Partial<ObjectReference>, lastTimestamp: string): KubeEvent {
+    const event = createEvent(name, involvedObject);
+
+    event.type = "Warning";
+    event.lastTimestamp = lastTimestamp;
+
+    return event;
+  }
+
+  const warningNames = () =>
+    store
+      .getWarnings()
+      .map((event) => event.getName())
+      .sort();
+
+  it("gives for each object the warning last seen, not the one created last", () => {
+    const deployment = { kind: "Deployment", name: "app", namespace: "default", uid: "app-uid" };
+
+    // The store keeps the event created last first.
+    store.items.replace([
+      createWarning("created-last", deployment, "2026-11-24T10:10:00Z"),
+      createWarning("seen-last", deployment, "2026-11-24T10:30:00Z"),
+    ]);
+
+    expect(warningNames()).toEqual(["seen-last"]);
+  });
+
+  it("takes the warnings of one Node together, whatever their uid holds", () => {
+    store.items.replace([
+      createWarning("uid-is-name", { kind: "Node", name: "node-1", uid: "node-1" }, "2026-11-24T10:00:00Z"),
+      createWarning("real-uid", { kind: "Node", name: "node-1", uid: "node-1-real-uid" }, "2026-11-24T10:20:00Z"),
+      createWarning("no-uid", { kind: "Node", name: "node-1" }, "2026-11-24T10:10:00Z"),
+    ]);
+
+    expect(warningNames()).toEqual(["real-uid"]);
+  });
+
+  it("keeps apart the objects of warnings without a uid", () => {
+    store.items.replace([
+      createWarning("node-2", { kind: "Node", name: "node-2" }, "2026-11-24T10:00:00Z"),
+      createWarning("node-3", { kind: "Node", name: "node-3" }, "2026-11-24T10:00:00Z"),
+      createWarning("service", { kind: "Service", name: "svc", namespace: "default" }, "2026-11-24T10:00:00Z"),
+    ]);
+
+    expect(warningNames()).toEqual(["node-2", "node-3", "service"]);
+  });
+});
