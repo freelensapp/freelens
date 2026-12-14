@@ -10,14 +10,14 @@
   .TableCell {
     &.reason {
       flex-grow: 1.2;
-    }
-
-    &.message {
-      flex-grow: 3;
 
       &.warning {
         color: var(--colorError);
       }
+    }
+
+    &.message {
+      flex-grow: 3;
     }
 
     &.object {

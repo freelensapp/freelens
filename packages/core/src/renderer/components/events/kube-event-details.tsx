@@ -101,7 +101,7 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
             {event.reason}
           </WithTooltip>
         </TableCell>
-        <TableCell className={cssNames(styles.message, { [styles.warning]: event.isWarning() })}>
+        <TableCell className={styles.message}>
           <WithTooltip
             expandable={false}
             tooltip={renderMessageTooltip(event)}

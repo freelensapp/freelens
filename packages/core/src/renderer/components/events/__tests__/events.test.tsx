@@ -179,6 +179,17 @@ describe("<Events />", () => {
     expect(getReasonHead()).toHaveTextContent(/^Reason/);
   });
 
+  it("shows the reason of a Warning event in red, and its message as any other", () => {
+    const rows = [...result.baseElement.querySelectorAll(".TableRow")];
+    const cellOf = (row: Element, column: string) => row.querySelector(`.TableCell.${column}`) as HTMLElement;
+    const [scheduled, , backOff] = rows;
+
+    expect(cellOf(backOff, "reason")).toHaveClass("warning");
+    expect(cellOf(backOff, "message")).not.toHaveClass("warning");
+    expect(cellOf(scheduled, "reason")).not.toHaveClass("warning");
+    expect(cellOf(scheduled, "message")).not.toHaveClass("warning");
+  });
+
   it("makes the Reason column sortable", () => {
     expect(getReasonHead()).toHaveClass("sorting");
   });

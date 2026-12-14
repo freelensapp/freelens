@@ -207,11 +207,11 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
 
           return [
             <WithTooltip>{type}</WithTooltip>, // type of event: "Normal" or "Warning"
-            <WithTooltip>{event.reason}</WithTooltip>,
             {
               className: cssNames({ warning: isWarning }),
-              title: <WithTooltip>{message}</WithTooltip>,
+              title: <WithTooltip>{event.reason}</WithTooltip>,
             },
+            <WithTooltip>{message}</WithTooltip>,
             <NamespaceSelectBadge key="namespace" namespace={event.getNs()} />,
             <Link
               key="link"

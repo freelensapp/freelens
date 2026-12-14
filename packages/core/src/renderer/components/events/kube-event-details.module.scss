@@ -8,8 +8,8 @@
   position: relative;
 }
 
-.reason,
-.message {
+.reason {
+  flex: 1.2 0 0;
   min-width: 0;
 
   &.warning {
@@ -17,12 +17,9 @@
   }
 }
 
-.reason {
-  flex: 1.2 0 0;
-}
-
 .message {
   flex: 2.8 0 0;
+  min-width: 0;
 }
 
 .source {

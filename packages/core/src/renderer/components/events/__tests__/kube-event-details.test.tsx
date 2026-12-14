@@ -190,13 +190,13 @@ describe("<KubeEventDetails />", () => {
       ]);
     });
 
-    it("shows the reason and the message of a Warning event in red", () => {
+    it("shows the reason of a Warning event in red, and its message as any other", () => {
       const [newest, , warning] = getRows();
       const [warningReason, warningMessage] = getCells(warning);
       const [newestReason, newestMessage] = getCells(newest);
 
       expect(warningReason.className).toMatch(/warning/);
-      expect(warningMessage.className).toMatch(/warning/);
+      expect(warningMessage.className).not.toMatch(/warning/);
       expect(newestReason.className).not.toMatch(/warning/);
       expect(newestMessage.className).not.toMatch(/warning/);
     });
