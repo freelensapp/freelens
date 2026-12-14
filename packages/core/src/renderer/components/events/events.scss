@@ -30,8 +30,9 @@
       flex-grow: 1.5;
     }
 
-    &.age {
+    &.count {
       flex-grow: 0.4;
+      justify-content: flex-end;
     }
 
     &.last-seen {

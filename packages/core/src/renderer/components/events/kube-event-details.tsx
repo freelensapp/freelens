@@ -118,11 +118,11 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
         <TableCell className={styles.count} data-testid={`kube-event-details-count-${event.getId()}`}>
           {getEventCount(event)}
         </TableCell>
-        <TableCell className={styles.age}>
+        <TableCell className={styles.lastSeen}>
           <WithTooltip
             expandable={false}
             tooltip={lastSeen ? new Date(lastSeen) : undefined}
-            data-testid={`kube-event-details-age-${event.getId()}`}
+            data-testid={`kube-event-details-last-seen-${event.getId()}`}
           >
             <ReactiveDuration timestamp={lastSeen} />
           </WithTooltip>
@@ -175,7 +175,7 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
                 <TableCell className={styles.message}>Message</TableCell>
                 <TableCell className={styles.source}>Source</TableCell>
                 <TableCell className={styles.count}>Count</TableCell>
-                <TableCell className={styles.age}>Age</TableCell>
+                <TableCell className={styles.lastSeen}>Last Seen</TableCell>
               </TableHead>
               {!virtual && events.map((event) => this.renderRow(event))}
             </Table>

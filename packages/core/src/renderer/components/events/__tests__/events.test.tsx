@@ -6,7 +6,7 @@
 import { maybeKubeApiInjectable } from "@freelensapp/kube-api-specifics";
 import { KubeEvent } from "@freelensapp/kube-object";
 import { fireEvent } from "@testing-library/react";
-import { runInAction } from "mobx";
+import { observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
 import navigateToEventsInjectable from "../../../../common/front-end-routing/routes/cluster/events/navigate-to-events.injectable";
@@ -27,6 +27,7 @@ import type { KubeEventData } from "@freelensapp/kube-object";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { RenderResult } from "@testing-library/react";
+import type { ObservableMap } from "mobx";
 
 import type { PageFiltersStore } from "../../item-object-list/page-filters/store";
 import type { EventStore } from "../store";
@@ -55,7 +56,7 @@ function createEvent(name: string, overrides: Partial<KubeEventData>): KubeEvent
   });
 }
 
-// Created from the oldest to the newest, so that the default order, by age, is the reverse.
+// Created and last seen from the oldest to the newest, so that the default order, by Last Seen, is the reverse.
 const events = [
   createEvent("pulled", {
     type: "Normal",
@@ -69,6 +70,7 @@ const events = [
       selfLink: "/api/v1/namespaces/default/events/pulled",
       creationTimestamp: "2026-11-24T10:00:00Z",
     },
+    lastTimestamp: "2026-11-24T10:00:00Z",
   }),
   createEvent("back-off", {
     type: "Warning",
@@ -82,6 +84,7 @@ const events = [
       selfLink: "/api/v1/namespaces/default/events/back-off",
       creationTimestamp: "2026-11-24T10:01:00Z",
     },
+    lastTimestamp: "2026-11-24T10:01:00Z",
   }),
   createEvent("without-reason", {
     type: "Normal",
@@ -94,6 +97,7 @@ const events = [
       selfLink: "/api/v1/namespaces/default/events/without-reason",
       creationTimestamp: "2026-11-24T10:02:00Z",
     },
+    lastTimestamp: "2026-11-24T10:02:00Z",
   }),
   createEvent("scheduled", {
     type: "Normal",
@@ -107,12 +111,14 @@ const events = [
       selfLink: "/api/v1/namespaces/default/events/scheduled",
       creationTimestamp: "2026-11-24T10:03:00Z",
     },
+    lastTimestamp: "2026-11-24T10:03:00Z",
   }),
 ];
 
 describe("<Events />", () => {
   let di: DiContainer;
   let result: RenderResult;
+  let hiddenTableColumns: ObservableMap<string, Set<string>>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -135,13 +141,9 @@ describe("<Events />", () => {
     di.override(siblingTabsInjectable, () => ({ get: () => [] }) as any);
     di.override(subscribeStoresInjectable, () => () => () => {});
     di.override(navigateToEventsInjectable, () => () => {});
-    di.override(userPreferencesStateInjectable, () => ({
-      hiddenTableColumns: {
-        get: () => ({
-          has: () => false,
-        }),
-      } as any,
-    }));
+    // A user who has shown every column; the defaults apply only without a saved config.
+    hiddenTableColumns = observable.map([["events", new Set<string>()]]);
+    di.override(userPreferencesStateInjectable, () => ({ hiddenTableColumns }) as any);
     di.override(
       eventStoreInjectable,
       () =>
@@ -177,6 +179,30 @@ describe("<Events />", () => {
 
     expect(head.slice(type, type + 3)).toEqual(["type", "reason", "message"]);
     expect(getReasonHead()).toHaveTextContent(/^Reason/);
+  });
+
+  it("shows Last Seen and no Age", () => {
+    const head = getHeadColumns();
+
+    expect(head).toContain("last-seen");
+    expect(head).not.toContain("age");
+  });
+
+  describe("for a user without a saved config of the columns", () => {
+    beforeEach(() => {
+      result.unmount();
+      runInAction(() => hiddenTableColumns.delete("events"));
+      result = renderFor(di)(<Events compact />);
+    });
+
+    it("hides the Type column", () => {
+      expect(getHeadColumns()).not.toContain("type");
+      expect([...(hiddenTableColumns.get("events") ?? [])]).toEqual(["type"]);
+    });
+
+    it("shows the Reason column first", () => {
+      expect(getHeadColumns()[0]).toBe("reason");
+    });
   });
 
   it("shows the reason of a Warning event in red, and its message as any other", () => {

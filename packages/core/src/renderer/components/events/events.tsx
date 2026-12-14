@@ -18,7 +18,6 @@ import navigateToEventsInjectable from "../../../common/front-end-routing/routes
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import { ReactiveDuration } from "../duration/reactive-duration";
 import getDetailsUrlInjectable from "../kube-detail-params/get-details-url.injectable";
-import { KubeObjectAge } from "../kube-object/age";
 import { KubeObjectListLayout } from "../kube-object-list-layout";
 import { TabLayout } from "../layout/tab-layout-2";
 import { NamespaceSelectBadge } from "../namespaces/namespace-select-badge";
@@ -45,7 +44,6 @@ enum columnId {
   type = "type",
   count = "count",
   source = "source",
-  age = "age",
   lastSeen = "last-seen",
 }
 
@@ -79,7 +77,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
   @observableRef private accessor observableProps: Readonly<Dependencies & EventsProps>;
 
   readonly sorting = observable.object<TableSortParams>({
-    sortBy: columnId.age,
+    sortBy: columnId.lastSeen,
     orderBy: "asc",
   });
 
@@ -89,7 +87,6 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
     [columnId.reason]: (event) => event.reason ?? "",
     [columnId.object]: (event) => event.involvedObject.name,
     [columnId.count]: (event) => getEventCount(event),
-    [columnId.age]: (event) => -event.getCreationTimestamp(),
     [columnId.lastSeen]: (event) => -getEventLastSeenTime(event),
   };
 
@@ -169,6 +166,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
         {...layoutProps}
         isConfigurable
         tableId="events"
+        defaultHiddenTableColumns={[columnId.type]}
         store={eventStore}
         className={cssNames("Events", className, { compact })}
         renderHeaderTitle="Events"
@@ -197,7 +195,6 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
           { title: "Involved Object", className: "object", sortBy: columnId.object, id: columnId.object },
           { title: "Source", className: "source", id: columnId.source },
           { title: "Count", className: "count", sortBy: columnId.count, id: columnId.count },
-          { title: "Age", className: "age", sortBy: columnId.age, id: columnId.age },
           { title: "Last Seen", className: "last-seen", sortBy: columnId.lastSeen, id: columnId.lastSeen },
         ]}
         renderTableContents={(event) => {
@@ -222,7 +219,6 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
             </Link>,
             <WithTooltip>{event.getSource()}</WithTooltip>,
             getEventCount(event),
-            <KubeObjectAge key="age" object={event} />,
             <WithTooltip tooltip={lastSeen ? new Date(lastSeen) : undefined}>
               <ReactiveDuration key="last-seen" timestamp={lastSeen} />
             </WithTooltip>,

@@ -162,10 +162,16 @@ describe("<KubeEventDetails />", () => {
       result = render(<KubeEventDetails object={pod} />);
     });
 
-    it("shows the columns Reason, Message, Source, Count and Age", () => {
+    it("shows the columns Reason, Message, Source, Count and Last Seen", () => {
       const head = result.baseElement.querySelector(".TableHead") as HTMLElement;
 
-      expect(getCells(head).map((cell) => cell.textContent)).toEqual(["Reason", "Message", "Source", "Count", "Age"]);
+      expect(getCells(head).map((cell) => cell.textContent)).toEqual([
+        "Reason",
+        "Message",
+        "Source",
+        "Count",
+        "Last Seen",
+      ]);
     });
 
     it("shows one row per event, newest first", () => {
@@ -179,7 +185,7 @@ describe("<KubeEventDetails />", () => {
     it("shows the reason, the message, the source, the count and the time since the event was last seen", () => {
       expect(
         ["new-repeated-uid", "new-once-uid", "legacy-warning-uid"].map((id) =>
-          ["reason", "message", "source", "count", "age"].map(
+          ["reason", "message", "source", "count", "last-seen"].map(
             (column) => result.getByTestId(`kube-event-details-${column}-${id}`).textContent,
           ),
         ),
@@ -220,8 +226,8 @@ describe("<KubeEventDetails />", () => {
       );
     });
 
-    it("shows when the event was last seen in the tooltip of the age", () => {
-      expect(result.getByTestId("tooltip-content-for-kube-event-details-age-new-repeated-uid").textContent).toBe(
+    it("shows when the event was last seen in the tooltip of Last Seen", () => {
+      expect(result.getByTestId("tooltip-content-for-kube-event-details-last-seen-new-repeated-uid").textContent).toBe(
         "2026-11-24T10:20:00Z",
       );
     });
