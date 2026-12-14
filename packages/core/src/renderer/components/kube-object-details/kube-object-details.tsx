@@ -11,6 +11,7 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import { observer } from "mobx-react";
 import React from "react";
 import { Drawer } from "../drawer";
+import { Notice } from "../extensions/notice";
 import hideDetailsInjectable from "../kube-detail-params/hide-details.injectable";
 import kubeDetailsUrlParamInjectable from "../kube-detail-params/kube-details-url.injectable";
 import { KubeObjectMenu } from "../kube-object-menu";
@@ -56,7 +57,11 @@ const NonInjectedKubeObjectDetails = observer((props: Dependencies) => {
       className="KubeObjectDetails flex flex-col"
       open={hasSelectedObject && Boolean(isLoading || currentKubeObject)}
       title={currentKubeObject?.object ? `${currentKubeObject.object.kind}: ${currentKubeObject.object.getName()}` : ""}
-      toolbar={currentKubeObject?.object && <KubeObjectMenu object={currentKubeObject.object} toolbar={true} />}
+      // A deleted object has nothing left to edit, delete, attach to or open the logs of.
+      toolbar={
+        currentKubeObject?.object &&
+        !currentKubeObject.deleted && <KubeObjectMenu object={currentKubeObject.object} toolbar={true} />
+      }
       onClose={hideDetails}
     >
       {isLoading && <Spinner center />}
@@ -68,6 +73,13 @@ const NonInjectedKubeObjectDetails = observer((props: Dependencies) => {
       )}
       {currentKubeObject?.object && (
         <>
+          {currentKubeObject.deleted && (
+            <Notice className="mb-4">
+              <span data-testid="kube-object-details-deleted-notice">
+                This resource has been deleted. The details show its last known state.
+              </span>
+            </Notice>
+          )}
           {detailComponents.get().map((Component, index) => (
             // The object id is part of the key so that switching to another
             // object remounts the detail components: otherwise React keeps the
