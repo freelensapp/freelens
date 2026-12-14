@@ -8,6 +8,10 @@
 
 .Events {
   .TableCell {
+    &.reason {
+      flex-grow: 1.2;
+    }
+
     &.message {
       flex-grow: 3;
 

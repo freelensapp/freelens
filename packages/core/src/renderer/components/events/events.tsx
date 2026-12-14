@@ -38,6 +38,7 @@ import type { TableSortCallbacks, TableSortParams } from "../table";
 import type { EventStore } from "./store";
 
 enum columnId {
+  reason = "reason",
   message = "message",
   namespace = "namespace",
   object = "object",
@@ -85,6 +86,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
   private sortingCallbacks: TableSortCallbacks<KubeEvent> = {
     [columnId.namespace]: (event) => event.getNs(),
     [columnId.type]: (event) => event.type,
+    [columnId.reason]: (event) => event.reason ?? "",
     [columnId.object]: (event) => event.involvedObject.name,
     [columnId.count]: (event) => getEventCount(event),
     [columnId.age]: (event) => -event.getCreationTimestamp(),
@@ -182,12 +184,14 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
         sortingCallbacks={this.sortingCallbacks}
         searchFilters={[
           (event) => event.getSearchFields(),
+          (event) => event.reason ?? "",
           (event) => event.message,
           (event) => event.getSource(),
           (event) => event.involvedObject.name,
         ]}
         renderTableHeader={[
           { title: "Type", className: "type", sortBy: columnId.type, id: columnId.type },
+          { title: "Reason", className: "reason", sortBy: columnId.reason, id: columnId.reason },
           { title: "Message", className: "message", id: columnId.message },
           { title: "Namespace", className: "namespace", sortBy: columnId.namespace, id: columnId.namespace },
           { title: "Involved Object", className: "object", sortBy: columnId.object, id: columnId.object },
@@ -203,6 +207,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
 
           return [
             <WithTooltip>{type}</WithTooltip>, // type of event: "Normal" or "Warning"
+            <WithTooltip>{event.reason}</WithTooltip>,
             {
               className: cssNames({ warning: isWarning }),
               title: <WithTooltip>{message}</WithTooltip>,
