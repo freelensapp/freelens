@@ -5,7 +5,7 @@
 
 import { JsonApiErrorParsed } from "@freelensapp/json-api";
 import { KubeObject } from "@freelensapp/kube-object";
-import { observableHistoryInjectionToken } from "@freelensapp/routing";
+import { Link, observableHistoryInjectionToken } from "@freelensapp/routing";
 import { act, fireEvent } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.in
 import kubeDetailsUrlParamInjectable from "../../../renderer/components/kube-detail-params/kube-details-url.injectable";
 import showDetailsInjectable from "../../../renderer/components/kube-detail-params/show-details.injectable";
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
+import { advanceFakeTime } from "../../../test-utils/use-fake-time";
 
 import type { KubeApi } from "@freelensapp/kube-api";
 import type { ObservableHistory } from "@freelensapp/routing";
@@ -43,7 +44,20 @@ const getKubeObjectStub = (name: string) =>
 const notFound = (name: string) =>
   new JsonApiErrorParsed({ code: 404, message: `some-kind "${name}" not found` }, [`some-kind "${name}" not found`]);
 
-const Details = ({ object }: { object: KubeObject }) => <div data-testid="details-name">{object.getName()}</div>;
+const names = ["some-deployment", "some-pod", "some-event", "other-pod"];
+
+// Details with a link to the details of every object, as the links of the real details to an
+// owner, a node or an involved object.
+const Details = ({ object }: { object: KubeObject }) => (
+  <div>
+    <div data-testid="details-name">{object.getName()}</div>
+    {names.map((name) => (
+      <Link key={name} data-testid={`link-to-${name}`} to={`?${new URLSearchParams({ "kube-details": pathOf(name) })}`}>
+        {name}
+      </Link>
+    ))}
+  </div>
+);
 
 describe("going back to the previous details from details opened inside the details drawer", () => {
   let builder: ApplicationBuilder;
@@ -80,6 +94,16 @@ describe("going back to the previous details from details opened inside the deta
     });
   };
 
+  const clickLinkInDrawer = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(rendered.getByTestId(`link-to-${name}`));
+    });
+    // The drawer forgets the click once it has been handled.
+    await act(async () => {
+      advanceFakeTime(0);
+    });
+  };
+
   const shownName = () => rendered.getByTestId("details-name").textContent;
 
   beforeEach(async () => {
@@ -87,12 +111,7 @@ describe("going back to the previous details from details opened inside the deta
     builder.setEnvironmentToClusterFrame();
 
     itemsByPath = observable.map<string, KubeObject>(
-      Object.fromEntries(
-        ["some-deployment", "some-pod", "some-event", "other-pod"].map((name) => [
-          pathOf(name),
-          getKubeObjectStub(name),
-        ]),
-      ),
+      Object.fromEntries(names.map((name) => [pathOf(name), getKubeObjectStub(name)])),
       { deep: false },
     );
     loadFromPath = vi.fn<(path: string) => Promise<KubeObject>>();
@@ -345,6 +364,64 @@ describe("going back to the previous details from details opened inside the deta
 
           expect(shownName()).toBe("some-pod");
           expect(rendered.queryByTestId("kube-object-details-deleted-notice")).not.toBeInTheDocument();
+        });
+      });
+    });
+  });
+
+  describe("given details opened from a list and a link inside the drawer clicked", () => {
+    beforeEach(async () => {
+      await openFromList("some-deployment");
+      await clickLinkInDrawer("some-pod");
+    });
+
+    it("shows the details the link leads to, with the back icon", () => {
+      expect(shownName()).toBe("some-pod");
+      expect(queryBackIcon()).toBeInTheDocument();
+    });
+
+    describe("when another link inside the drawer is clicked", () => {
+      beforeEach(async () => {
+        await clickLinkInDrawer("some-event");
+      });
+
+      it("goes back through every level", async () => {
+        expect(shownName()).toBe("some-event");
+
+        await clickBack();
+
+        expect(shownName()).toBe("some-pod");
+        expect(queryBackIcon()).toBeInTheDocument();
+
+        await clickBack();
+
+        expect(shownName()).toBe("some-deployment");
+        expect(queryBackIcon()).not.toBeInTheDocument();
+      });
+
+      describe("when a link inside the drawer leads to details on the stack", () => {
+        beforeEach(async () => {
+          await clickLinkInDrawer("some-deployment");
+        });
+
+        it("drops the entries above them, as going back would", () => {
+          expect(shownName()).toBe("some-deployment");
+          expect(queryBackIcon()).not.toBeInTheDocument();
+        });
+      });
+
+      describe("when a link outside the drawer opens other details", () => {
+        beforeEach(async () => {
+          await historyAct(() =>
+            observableHistory.merge({
+              search: `?${new URLSearchParams({ "kube-details": pathOf("other-pod") })}`,
+            }),
+          );
+        });
+
+        it("does not show the back icon", () => {
+          expect(shownName()).toBe("other-pod");
+          expect(queryBackIcon()).not.toBeInTheDocument();
         });
       });
     });

@@ -23,10 +23,17 @@ export interface KubeDetailsStack {
    */
   readonly entries: IComputedValue<readonly string[]>;
   /**
-   * Records that the details of `selfLink` are about to be opened, from within the drawer when
-   * `fromDrawer` is set: the details shown so far are pushed. Otherwise the stack starts anew.
+   * Records that the details of `selfLink` are about to be opened: from within the drawer when
+   * `fromDrawer` is set, which pushes the details shown so far, and from a list otherwise, which
+   * starts the stack anew.
    */
   open(selfLink: string, fromDrawer: boolean): void;
+  /**
+   * Records a click inside the content of the drawer, so that details a link of the content opens
+   * count as opened from within the drawer. Called in the capture phase, before the link handles
+   * the click.
+   */
+  noteClickInDrawer(): void;
   /**
    * Shows the previous details and pops them from the stack. Does nothing when the stack is empty.
    */
@@ -44,41 +51,60 @@ const kubeDetailsStackInjectable = getInjectable({
 
     const entries = observable.array<string>([], { deep: false });
     // The details the stack leads to. When `kube-details` names others, it was changed other than
-    // through the drawer, and the stack has to follow it.
+    // through `open` or `back`, and the stack has to follow it.
     let leadsTo = getShownDetails();
+    // Set while a click inside the content of the drawer is being handled.
+    let clickInDrawer = false;
 
-    const follow = action((shown: string) => {
-      if (shown === leadsTo) {
+    const moveTo = (next: string, fromDrawer: boolean) => {
+      if (next === leadsTo) {
         return;
       }
 
-      // Going to details that are on the stack, as the history buttons do, keeps what leads to
-      // them. Anything else leaves nothing the user came from.
-      const index = entries.lastIndexOf(shown);
+      // Details that are on the stack keep what leads to them, as going back would. Details opened
+      // from within the drawer push those shown so far. Anything else leaves nothing the user came
+      // from: the history buttons, a route change or a link outside the drawer went elsewhere.
+      const index = entries.lastIndexOf(next);
 
-      entries.replace(index >= 0 ? entries.slice(0, index) : []);
-      leadsTo = shown;
-    });
+      if (index >= 0) {
+        entries.splice(index);
+      } else if (fromDrawer && leadsTo && next) {
+        entries.push(leadsTo);
+      } else {
+        entries.clear();
+      }
+
+      leadsTo = next;
+    };
 
     // The container lives as long as the cluster frame, so the reaction is never disposed.
-    reaction(getShownDetails, follow);
+    reaction(
+      getShownDetails,
+      action((shown: string) => moveTo(shown, clickInDrawer)),
+    );
 
     return {
       entries: computed(() => entries.slice()),
 
       open: action((selfLink, fromDrawer) => {
-        const shown = getShownDetails();
+        moveTo(getShownDetails(), clickInDrawer);
 
-        follow(shown);
-
-        if (!fromDrawer || !shown || !selfLink) {
+        if (fromDrawer) {
+          moveTo(selfLink, true);
+        } else {
           entries.clear();
-        } else if (shown !== selfLink) {
-          entries.push(shown);
+          leadsTo = selfLink;
         }
-
-        leadsTo = selfLink;
       }),
+
+      noteClickInDrawer: () => {
+        clickInDrawer = true;
+        // A link navigates synchronously, while its click is handled. A macrotask rather than a
+        // microtask, which would run between the capture and the bubble listeners of the click.
+        setTimeout(() => {
+          clickInDrawer = false;
+        });
+      },
 
       back: action(() => {
         const previous = entries.pop();

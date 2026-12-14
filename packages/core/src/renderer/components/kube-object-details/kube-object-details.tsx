@@ -94,7 +94,9 @@ const NonInjectedKubeObjectDetails = observer((props: Dependencies) => {
         </div>
       )}
       {currentKubeObject?.object && (
-        <>
+        // A link of the details that opens other details opens them from within the drawer, as
+        // `showDetails(selfLink, false)` does, so that the back icon leads back here.
+        <div className="contents" onClickCapture={kubeDetailsStack.noteClickInDrawer}>
           {currentKubeObject.deleted && (
             <Notice className="mb-4">
               <span data-testid="kube-object-details-deleted-notice">
@@ -110,7 +112,7 @@ const NonInjectedKubeObjectDetails = observer((props: Dependencies) => {
             // object to the next (#2416).
             <Component key={`${currentKubeObject.object.getId()}-${index}`} object={currentKubeObject.object} />
           ))}
-        </>
+        </div>
       )}
     </Drawer>
   );
