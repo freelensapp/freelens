@@ -63,7 +63,8 @@ describe("<PodTolerations />", () => {
 
   it("sorts table properly", () => {
     const { container, getByText } = render(<PodTolerations tolerations={tolerations} />);
-    const headCell = getByText("Key");
+    // A text title is the badge of its tooltip; the mock of the tooltip repeats it.
+    const headCell = getByText("Key", { selector: ".TableHead .badge" });
 
     fireEvent.click(headCell);
     fireEvent.click(headCell);
