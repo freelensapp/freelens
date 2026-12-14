@@ -57,7 +57,7 @@ catalog:
   '@electron/notarize': 3.1.2
   electron-devtools-installer: 4.0.0
   # Types and utilities
-  '@types/node': 24.19.2
+  '@types/node': 24.19.5
   '@types/cli-progress': 3.11.6
   '@types/command-line-args': 5.2.3
   '@types/fs-extra': 11.0.4
@@ -195,7 +195,7 @@ overrides:
   # resolved peer. The app targets the Node version of .nvmrc, so keep the
   # whole tree on one copy, at the catalog's version. Renovate updates the two
   # together.
-  '@kubernetes/client-node>@types/node': 24.19.2
+  '@kubernetes/client-node>@types/node': 24.19.5
   # electron-vite pins rolldown to a minor of its own, which can lag behind the
   # one vite pins. It calls rolldown only to bundle electron.vite.config.ts;
   # vite builds the application. Keep it on the catalog's rolldown, the one vite
