@@ -641,7 +641,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -686,7 +693,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Namespace
+                        <div
+                          class="badge flat"
+                        >
+                          Namespace
+                        </div>
+                        <div>
+                          Namespace
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -709,7 +723,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Containers
+                        <div
+                          class="badge flat"
+                        >
+                          Containers
+                        </div>
+                        <div>
+                          Containers
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -732,7 +753,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Ports
+                        <div
+                          class="badge flat"
+                        >
+                          Ports
+                        </div>
+                        <div>
+                          Ports
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -755,7 +783,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        CPU
+                        <div
+                          class="badge flat"
+                        >
+                          CPU
+                        </div>
+                        <div>
+                          CPU
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -778,7 +813,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Memory
+                        <div
+                          class="badge flat"
+                        >
+                          Memory
+                        </div>
+                        <div>
+                          Memory
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -801,7 +843,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Restarts
+                        <div
+                          class="badge flat"
+                        >
+                          Restarts
+                        </div>
+                        <div>
+                          Restarts
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -824,7 +873,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Controlled By
+                        <div
+                          class="badge flat"
+                        >
+                          Controlled By
+                        </div>
+                        <div>
+                          Controlled By
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -847,7 +903,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -870,7 +933,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1876,7 +1946,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1921,7 +1998,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Namespace
+                        <div
+                          class="badge flat"
+                        >
+                          Namespace
+                        </div>
+                        <div>
+                          Namespace
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1944,7 +2028,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Containers
+                        <div
+                          class="badge flat"
+                        >
+                          Containers
+                        </div>
+                        <div>
+                          Containers
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1967,7 +2058,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Ports
+                        <div
+                          class="badge flat"
+                        >
+                          Ports
+                        </div>
+                        <div>
+                          Ports
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1990,7 +2088,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        CPU
+                        <div
+                          class="badge flat"
+                        >
+                          CPU
+                        </div>
+                        <div>
+                          CPU
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2013,7 +2118,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Memory
+                        <div
+                          class="badge flat"
+                        >
+                          Memory
+                        </div>
+                        <div>
+                          Memory
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2036,7 +2148,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Restarts
+                        <div
+                          class="badge flat"
+                        >
+                          Restarts
+                        </div>
+                        <div>
+                          Restarts
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2059,7 +2178,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Controlled By
+                        <div
+                          class="badge flat"
+                        >
+                          Controlled By
+                        </div>
+                        <div>
+                          Controlled By
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2082,7 +2208,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2105,7 +2238,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2953,7 +3093,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2998,7 +3145,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Namespace
+                        <div
+                          class="badge flat"
+                        >
+                          Namespace
+                        </div>
+                        <div>
+                          Namespace
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3021,7 +3175,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Containers
+                        <div
+                          class="badge flat"
+                        >
+                          Containers
+                        </div>
+                        <div>
+                          Containers
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3044,7 +3205,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Ports
+                        <div
+                          class="badge flat"
+                        >
+                          Ports
+                        </div>
+                        <div>
+                          Ports
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3067,7 +3235,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        CPU
+                        <div
+                          class="badge flat"
+                        >
+                          CPU
+                        </div>
+                        <div>
+                          CPU
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3090,7 +3265,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Memory
+                        <div
+                          class="badge flat"
+                        >
+                          Memory
+                        </div>
+                        <div>
+                          Memory
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3113,7 +3295,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Restarts
+                        <div
+                          class="badge flat"
+                        >
+                          Restarts
+                        </div>
+                        <div>
+                          Restarts
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3136,7 +3325,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Controlled By
+                        <div
+                          class="badge flat"
+                        >
+                          Controlled By
+                        </div>
+                        <div>
+                          Controlled By
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3159,7 +3355,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3182,7 +3385,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
