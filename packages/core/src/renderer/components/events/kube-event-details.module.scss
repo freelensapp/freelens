@@ -8,13 +8,21 @@
   position: relative;
 }
 
+.reason,
 .message {
-  flex: 4 0 0;
   min-width: 0;
 
   &.warning {
     color: var(--colorError);
   }
+}
+
+.reason {
+  flex: 1.2 0 0;
+}
+
+.message {
+  flex: 4 0 0;
 }
 
 .source {

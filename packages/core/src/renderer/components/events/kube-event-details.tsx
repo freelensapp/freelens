@@ -96,6 +96,11 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
         testId={`kube-event-details-row-${event.getId()}`}
         onClick={prevDefault(() => this.observableProps.showDetails(event.selfLink, false))}
       >
+        <TableCell className={cssNames(styles.reason, { [styles.warning]: event.isWarning() })}>
+          <WithTooltip expandable={false} data-testid={`kube-event-details-reason-${event.getId()}`}>
+            {event.reason}
+          </WithTooltip>
+        </TableCell>
         <TableCell className={cssNames(styles.message, { [styles.warning]: event.isWarning() })}>
           <WithTooltip
             expandable={false}
@@ -166,6 +171,7 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
               getTableRow={this.getTableRow}
             >
               <TableHead flat sticky={false}>
+                <TableCell className={styles.reason}>Reason</TableCell>
                 <TableCell className={styles.message}>Message</TableCell>
                 <TableCell className={styles.source}>Source</TableCell>
                 <TableCell className={styles.count}>Count</TableCell>

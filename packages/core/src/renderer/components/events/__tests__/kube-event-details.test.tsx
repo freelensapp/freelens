@@ -162,10 +162,10 @@ describe("<KubeEventDetails />", () => {
       result = render(<KubeEventDetails object={pod} />);
     });
 
-    it("shows the columns Message, Source, Count and Age", () => {
+    it("shows the columns Reason, Message, Source, Count and Age", () => {
       const head = result.baseElement.querySelector(".TableHead") as HTMLElement;
 
-      expect(getCells(head).map((cell) => cell.textContent)).toEqual(["Message", "Source", "Count", "Age"]);
+      expect(getCells(head).map((cell) => cell.textContent)).toEqual(["Reason", "Message", "Source", "Count", "Age"]);
     });
 
     it("shows one row per event, newest first", () => {
@@ -176,25 +176,35 @@ describe("<KubeEventDetails />", () => {
       ]);
     });
 
-    it("shows the message, the source, the count and the time since the event was last seen", () => {
+    it("shows the reason, the message, the source, the count and the time since the event was last seen", () => {
       expect(
         ["new-repeated-uid", "new-once-uid", "legacy-warning-uid"].map((id) =>
-          ["message", "source", "count", "age"].map(
+          ["reason", "message", "source", "count", "age"].map(
             (column) => result.getByTestId(`kube-event-details-${column}-${id}`).textContent,
           ),
         ),
       ).toEqual([
-        ["Scaled again", "keda-operator", "4", "40m"],
-        ["Scaled once", "keda-operator", "1", "49m"],
-        [longMessage, "kubelet node-1", "3", "55m"],
+        ["Scaled", "Scaled again", "keda-operator", "4", "40m"],
+        ["Scaled", "Scaled once", "keda-operator", "1", "49m"],
+        ["BackOff", longMessage, "kubelet node-1", "3", "55m"],
       ]);
     });
 
-    it("shows the message of a Warning event in red", () => {
+    it("shows the reason and the message of a Warning event in red", () => {
       const [newest, , warning] = getRows();
+      const [warningReason, warningMessage] = getCells(warning);
+      const [newestReason, newestMessage] = getCells(newest);
 
-      expect(getCells(warning)[0].className).toMatch(/warning/);
-      expect(getCells(newest)[0].className).not.toMatch(/warning/);
+      expect(warningReason.className).toMatch(/warning/);
+      expect(warningMessage.className).toMatch(/warning/);
+      expect(newestReason.className).not.toMatch(/warning/);
+      expect(newestMessage.className).not.toMatch(/warning/);
+    });
+
+    it("shows the full reason in the tooltip of the reason", () => {
+      expect(result.getByTestId("tooltip-content-for-kube-event-details-reason-legacy-warning-uid").textContent).toBe(
+        "BackOff",
+      );
     });
 
     it("shows the full message and the sub-object in the tooltip of the message", () => {
