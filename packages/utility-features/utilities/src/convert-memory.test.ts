@@ -69,6 +69,12 @@ describe("unitsToBytes", () => {
     expect(unitsToBytes("1E")).toBe(1000 ** 6);
   });
 
+  it("should parse the milli suffix and truncate to whole bytes", () => {
+    expect(unitsToBytes("1288490188800m")).toBe(1288490188);
+    expect(unitsToBytes("3000m")).toBe(3);
+    expect(unitsToBytes("500m")).toBe(0);
+  });
+
   it("should parse an exponent as a power of 10", () => {
     expect(unitsToBytes("129e6")).toBe(129000000);
     expect(unitsToBytes("1E3")).toBe(1000);

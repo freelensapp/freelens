@@ -6,7 +6,7 @@
 
 import { iter } from "./iter";
 
-// Helper to convert memory from units Ki, Mi, Gi, Ti, Pi, Ei to bytes and vise versa
+// Helper to convert memory from Kubernetes quantities to bytes and from bytes to binary units
 
 const baseMagnitude = 1024;
 const maxMagnitude = ["EiB", baseMagnitude ** 6] as const;
@@ -20,6 +20,7 @@ const magnitudes = new Map([
   maxMagnitude,
 ]);
 const decimalMagnitudes = new Map([
+  ["m", 1000 ** -1] as const,
   ["k", 1000] as const,
   ["M", 1000 ** 2] as const,
   ["G", 1000 ** 3] as const,
@@ -27,9 +28,10 @@ const decimalMagnitudes = new Map([
   ["P", 1000 ** 5] as const,
   ["E", 1000 ** 6] as const,
 ]);
-const unitRegex = /(?<value>[0-9]+(\.[0-9]*)?([eE][-+]?[0-9]+)?)(?<suffix>(B|[KMGTPE]iB?|[kMGTPE]))?/;
+const unitRegex = /(?<value>[0-9]+(\.[0-9]*)?([eE][-+]?[0-9]+)?)(?<suffix>(B|[KMGTPE]iB?|[mkMGTPE]))?/;
 
 type BinaryUnit = typeof magnitudes extends Map<infer Key, any> ? Key : never;
+type DecimalUnit = typeof decimalMagnitudes extends Map<infer Key, any> ? Key : never;
 
 export function unitsToBytes(value: string): number {
   const unitsMatch = value.match(unitRegex);
@@ -47,7 +49,7 @@ export function unitsToBytes(value: string): number {
   const magnitude =
     magnitudes.get(unitsMatch.groups.suffix as BinaryUnit) ??
     magnitudes.get(`${unitsMatch.groups.suffix}B` as BinaryUnit) ??
-    decimalMagnitudes.get(unitsMatch.groups.suffix);
+    decimalMagnitudes.get(unitsMatch.groups.suffix as DecimalUnit);
 
   if (!magnitude) {
     throw new Error("UnitRegex is wrong some how");
