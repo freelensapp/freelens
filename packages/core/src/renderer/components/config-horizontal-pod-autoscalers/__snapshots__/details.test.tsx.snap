@@ -150,12 +150,26 @@ exports[`<HpaDetails/> > shows unknown metrics with lack of metric type 1`] = `
             <div
               class="TableCell name"
             >
-              Name
+              <div
+                class="badge flat"
+              >
+                Name
+              </div>
+              <div>
+                Name
+              </div>
             </div>
             <div
               class="TableCell metrics"
             >
-              Current / Target
+              <div
+                class="badge flat"
+              >
+                Current / Target
+              </div>
+              <div>
+                Current / Target
+              </div>
             </div>
           </div>
           <div
@@ -260,12 +274,26 @@ exports[`<HpaDetails/> > shows unknown metrics with with unusual type 1`] = `
             <div
               class="TableCell name"
             >
-              Name
+              <div
+                class="badge flat"
+              >
+                Name
+              </div>
+              <div>
+                Name
+              </div>
             </div>
             <div
               class="TableCell metrics"
             >
-              Current / Target
+              <div
+                class="badge flat"
+              >
+                Current / Target
+              </div>
+              <div>
+                Current / Target
+              </div>
             </div>
           </div>
           <div

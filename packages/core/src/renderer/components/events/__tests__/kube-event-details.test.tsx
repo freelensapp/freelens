@@ -165,7 +165,8 @@ describe("<KubeEventDetails />", () => {
     it("shows the columns Reason, Message, Source, Count and Last Seen", () => {
       const head = result.baseElement.querySelector(".TableHead") as HTMLElement;
 
-      expect(getCells(head).map((cell) => cell.textContent)).toEqual([
+      // A text title is the badge of its tooltip; the mock of the tooltip repeats it.
+      expect(getCells(head).map((cell) => (cell.querySelector(".badge") ?? cell).textContent)).toEqual([
         "Reason",
         "Message",
         "Source",

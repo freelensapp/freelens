@@ -58,9 +58,6 @@ const WarningEventIndicator: React.FC<WarningEventIndicatorProps> = ({ latestWar
   return (
     <WarningIcon
       tooltip={{
-        formatters: {
-          nowrap: true,
-        },
         children: <div>{latestWarningEvent.message}</div>,
       }}
     />
