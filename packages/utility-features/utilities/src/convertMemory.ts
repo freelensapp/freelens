@@ -19,7 +19,15 @@ const magnitudes = new Map([
   ["PiB", baseMagnitude ** 5] as const,
   maxMagnitude,
 ]);
-const unitRegex = /(?<value>[0-9]+(\.[0-9]*)?)(?<suffix>(B|[KMGTPE]iB?))?/;
+const decimalMagnitudes = new Map([
+  ["k", 1000] as const,
+  ["M", 1000 ** 2] as const,
+  ["G", 1000 ** 3] as const,
+  ["T", 1000 ** 4] as const,
+  ["P", 1000 ** 5] as const,
+  ["E", 1000 ** 6] as const,
+]);
+const unitRegex = /(?<value>[0-9]+(\.[0-9]*)?([eE][-+]?[0-9]+)?)(?<suffix>(B|[KMGTPE]iB?|[kMGTPE]))?/;
 
 type BinaryUnit = typeof magnitudes extends Map<infer Key, any> ? Key : never;
 
@@ -38,7 +46,8 @@ export function unitsToBytes(value: string): number {
 
   const magnitude =
     magnitudes.get(unitsMatch.groups.suffix as BinaryUnit) ??
-    magnitudes.get(`${unitsMatch.groups.suffix}B` as BinaryUnit);
+    magnitudes.get(`${unitsMatch.groups.suffix}B` as BinaryUnit) ??
+    decimalMagnitudes.get(unitsMatch.groups.suffix);
 
   if (!magnitude) {
     throw new Error("UnitRegex is wrong some how");
