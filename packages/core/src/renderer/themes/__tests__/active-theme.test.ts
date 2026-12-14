@@ -3,8 +3,10 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { computed, observable, runInAction } from "mobx";
+import { computed, observable, reaction, runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
+import { Cluster } from "../../../common/cluster/cluster";
+import clustersStateInjectable from "../../../features/cluster/storage/common/state.injectable";
 import { defaultTheme, findBuiltInTheme } from "../../../features/theme/files/common/builtin-theme";
 import { parseThemeFile } from "../../../features/theme/files/common/parse";
 import { resolveThemeVariant } from "../../../features/theme/files/common/resolve";
@@ -13,14 +15,18 @@ import accentColorsInjectable from "../../../features/user-preferences/common/ac
 import userPreferenceDescriptorsInjectable from "../../../features/user-preferences/common/preference-descriptors.injectable";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import themePreferenceInjectable from "../../../features/user-preferences/common/theme-preference.injectable";
+import hostedClusterIdInjectable from "../../cluster-frame-context/hosted-cluster-id.injectable";
 import { iconColors } from "../../components/avatar/icon-colors";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
+import currentPathInjectable from "../../routes/current-path.injectable";
 import { accentColorOptions, getContrastRatio, getTextColorOnAccent } from "../accent-colors";
 import activeThemeInjectable from "../active.injectable";
+import clusterAccentColorInjectable from "../cluster-accent-color.injectable";
 import systemThemeConfigurationInjectable from "../system-theme.injectable";
 import xtermColorThemeInjectable from "../terminal-colors.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
+import type { IObservableValue } from "mobx";
 
 import type { AccentColors } from "../../../features/user-preferences/common/accent-colors.injectable";
 
@@ -471,6 +477,182 @@ describe("accent color options", () => {
   it("has no two options of the same color or name", () => {
     expect(new Set(accentColorOptions.map(({ value }) => value.toLowerCase())).size).toBe(accentColorOptions.length);
     expect(new Set(accentColorOptions.map(({ label }) => label)).size).toBe(accentColorOptions.length);
+  });
+});
+
+describe("active theme with the accent of a cluster", () => {
+  const red = "#a55a5a";
+  const green = "#4d8051";
+  let di: DiContainer;
+  let currentPath: IObservableValue<string>;
+
+  const addCluster = (id: string, accentColor?: string) => {
+    const cluster = new Cluster({ id, contextName: "some-context", kubeConfigPath: "/some/kubeconfig" });
+
+    if (accentColor) {
+      cluster.preferences.accentColor = accentColor;
+    }
+
+    runInAction(() => di.inject(clustersStateInjectable).set(id, cluster));
+
+    return cluster;
+  };
+
+  const setUp = (options: { hostedClusterId?: string; variant?: "dark" | "light" } = {}) => {
+    di = getDiForUnitTesting();
+    currentPath = observable.box("/catalog");
+    di.override(currentPathInjectable, () => computed(() => currentPath.get()));
+    di.override(hostedClusterIdInjectable, () => options.hostedClusterId);
+    di.override(accentColorsInjectable, () => computed(() => ({ dark: purple, light: cyan })));
+    di.override(themePreferenceInjectable, () =>
+      computed(() => ({ name: "freelens", variant: options.variant ?? ("dark" as const) })),
+    );
+  };
+
+  const getActiveTheme = () => di.inject(activeThemeInjectable).get();
+  const navigate = (path: string) => runInAction(() => currentPath.set(path));
+
+  describe("in the main window", () => {
+    let cluster: Cluster;
+
+    beforeEach(() => {
+      setUp();
+      cluster = addCluster("some-cluster", red);
+      addCluster("other-cluster", green);
+      addCluster("cluster-without-accent");
+    });
+
+    it("keeps the accent of the preferences on the catalog", () => {
+      expect(getActiveTheme().colors.primary).toBe(purple);
+    });
+
+    it.each(["/welcome", "/preferences/app", "/entity/some-cluster/settings"])(
+      "keeps the accent of the preferences on %s",
+      (path) => {
+        navigate(path);
+
+        expect(getActiveTheme().colors.primary).toBe(purple);
+      },
+    );
+
+    it("applies the accent of the cluster whose view is shown, with the text on it", () => {
+      navigate("/cluster/some-cluster");
+
+      const { colors } = getActiveTheme();
+
+      expect(colors.primary).toBe(red);
+      expect(colors.blue).toBe(red);
+      expect(colors.buttonPrimaryBackground).toBe(red);
+      expect(colors.menuActiveBackground).toBe(red);
+      expect(colors.textColorOnPrimary).toBe(getTextColorOnAccent(red));
+    });
+
+    it("applies the accent of another cluster in its view", () => {
+      navigate("/cluster/other-cluster");
+
+      expect(getActiveTheme().colors.primary).toBe(green);
+    });
+
+    it("keeps the accent of the preferences in a cluster without its own", () => {
+      navigate("/cluster/cluster-without-accent");
+
+      expect(getActiveTheme().colors.primary).toBe(purple);
+    });
+
+    it("keeps the accent of the preferences for a cluster that does not exist", () => {
+      navigate("/cluster/missing-cluster");
+
+      expect(getActiveTheme().colors.primary).toBe(purple);
+    });
+
+    it("follows the user from a cluster to another and to the catalog", () => {
+      const activeTheme = di.inject(activeThemeInjectable);
+      const seen: string[] = [];
+      const stop = reaction(
+        () => activeTheme.get().colors.primary,
+        (primary) => seen.push(primary),
+        { fireImmediately: true },
+      );
+
+      navigate("/cluster/some-cluster");
+      navigate("/cluster/other-cluster");
+      navigate("/catalog");
+      stop();
+
+      expect(seen).toEqual([purple, red, green, purple]);
+    });
+
+    it("follows a change of the accent of the shown cluster", () => {
+      navigate("/cluster/some-cluster");
+      runInAction(() => {
+        cluster.preferences.accentColor = green;
+      });
+
+      expect(getActiveTheme().colors.primary).toBe(green);
+    });
+
+    it("goes back to the accent of the preferences when the accent of the cluster is cleared", () => {
+      navigate("/cluster/some-cluster");
+      runInAction(() => {
+        cluster.preferences.accentColor = undefined;
+      });
+
+      expect(getActiveTheme().colors.primary).toBe(purple);
+    });
+
+    it("applies an accent of the cluster equal to the theme's own as the theme's own", () => {
+      navigate("/cluster/some-cluster");
+      runInAction(() => {
+        cluster.preferences.accentColor = teal;
+      });
+
+      expect(getActiveTheme()).toEqual(resolveThemeVariant(defaultTheme, "dark", defaultTheme));
+    });
+  });
+
+  it("applies the same accent of a cluster to the light theme", () => {
+    setUp({ variant: "light" });
+    addCluster("some-cluster", red);
+    navigate("/cluster/some-cluster");
+
+    expect(getActiveTheme().colors.primary).toBe(red);
+    expect(getActiveTheme().colors.sidebarSubmenuActiveColor).toBe(red);
+  });
+
+  describe("in the frame of a cluster", () => {
+    it("applies the accent of its cluster whatever the route", () => {
+      setUp({ hostedClusterId: "some-cluster" });
+      addCluster("some-cluster", red);
+      addCluster("other-cluster", green);
+      navigate("/overview");
+
+      expect(getActiveTheme().colors.primary).toBe(red);
+    });
+
+    it("keeps the accent of the preferences in a cluster without its own", () => {
+      setUp({ hostedClusterId: "cluster-without-accent" });
+      addCluster("some-cluster", red);
+      addCluster("cluster-without-accent");
+
+      expect(getActiveTheme().colors.primary).toBe(purple);
+    });
+
+    it("applies the accent of its cluster once the cluster is loaded", () => {
+      setUp({ hostedClusterId: "some-cluster" });
+
+      expect(getActiveTheme().colors.primary).toBe(purple);
+
+      addCluster("some-cluster", red);
+
+      expect(getActiveTheme().colors.primary).toBe(red);
+    });
+  });
+
+  it("gives no accent of a cluster without a cluster shown", () => {
+    setUp();
+    addCluster("some-cluster", red);
+
+    expect(di.inject(clusterAccentColorInjectable).get()).toBeUndefined();
   });
 });
 
