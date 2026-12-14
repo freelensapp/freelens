@@ -13,6 +13,7 @@ import React from "react";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import { DrawerItem, DrawerTitle } from "../drawer";
 import { DurationAbsoluteTimestamp } from "./duration-absolute";
+import { getEventCount, getEventLastSeen, getEventLastSeenTime } from "./event-occurrence";
 import styles from "./kube-event-details.module.scss";
 import eventStoreInjectable from "./store.injectable";
 
@@ -31,14 +32,9 @@ interface Dependencies {
   logger: Logger;
 }
 
-function timeToUnix(dateStr?: string): number {
-  if (!dateStr) return 0;
-  const time = Date.parse(dateStr);
-  return Number.isNaN(time) ? 0 : Math.floor(time / 1000);
-}
-
-export function sortEvents(events: KubeEvent[]): KubeEvent[] | undefined {
-  return events?.sort((a, b) => timeToUnix(b.lastTimestamp) - timeToUnix(a.lastTimestamp));
+// A copy: the events come from a computed value of the store, and this runs while rendering.
+export function sortEvents(events: KubeEvent[]): KubeEvent[] {
+  return [...events].sort((a, b) => getEventLastSeenTime(b) - getEventLastSeenTime(a));
 }
 
 @observer
@@ -75,19 +71,23 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
         </DrawerTitle>
         {events.length > 0 && (
           <div className={styles.KubeEventDetails}>
-            {sortEvents(events)?.map((event) => (
-              <div className={styles.event} key={event.getId()}>
-                <div className={cssNames(styles.title, { [styles.warning]: event.isWarning() })}>{event.message}</div>
-                <DrawerItem name="Source">{event.getSource()}</DrawerItem>
-                <DrawerItem name="Count">{event.getCount()}</DrawerItem>
-                <DrawerItem name="Sub-object">{event.involvedObject.fieldPath}</DrawerItem>
-                {event.lastTimestamp && (
-                  <DrawerItem name="Last seen">
-                    <DurationAbsoluteTimestamp timestamp={event.lastTimestamp} />
-                  </DrawerItem>
-                )}
-              </div>
-            ))}
+            {sortEvents(events).map((event) => {
+              const lastSeen = getEventLastSeen(event);
+
+              return (
+                <div className={styles.event} key={event.getId()}>
+                  <div className={cssNames(styles.title, { [styles.warning]: event.isWarning() })}>{event.message}</div>
+                  <DrawerItem name="Source">{event.getSource()}</DrawerItem>
+                  <DrawerItem name="Count">{getEventCount(event)}</DrawerItem>
+                  <DrawerItem name="Sub-object">{event.involvedObject.fieldPath}</DrawerItem>
+                  {lastSeen && (
+                    <DrawerItem name="Last seen">
+                      <DurationAbsoluteTimestamp timestamp={lastSeen} />
+                    </DrawerItem>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
         {events.length === 0 && <div className={styles.empty}>No events found</div>}
