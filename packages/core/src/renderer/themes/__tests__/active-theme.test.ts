@@ -13,6 +13,7 @@ import accentColorsInjectable from "../../../features/user-preferences/common/ac
 import userPreferenceDescriptorsInjectable from "../../../features/user-preferences/common/preference-descriptors.injectable";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import themePreferenceInjectable from "../../../features/user-preferences/common/theme-preference.injectable";
+import { iconColors } from "../../components/avatar/icon-colors";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import { accentColorOptions, getContrastRatio, getTextColorOnAccent } from "../accent-colors";
 import activeThemeInjectable from "../active.injectable";
@@ -376,6 +377,100 @@ describe("text on an accent", () => {
 
   it("falls back to white for a value that is not a hex color", () => {
     expect(getTextColorOnAccent("teal")).toBe(white);
+  });
+});
+
+/**
+ * The hue in degrees and the saturation and lightness from 0 to 1 of a color in HSL, from
+ * `#rrggbb` or from `hsl(h, s%, l%)`.
+ */
+const toHsl = (color: string): [number, number, number] => {
+  const hsl = /^hsl\((\d+), (\d+)%, (\d+)%\)$/.exec(color);
+
+  if (hsl) {
+    return [Number(hsl[1]), Number(hsl[2]) / 100, Number(hsl[3]) / 100];
+  }
+
+  const [red, green, blue] = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255);
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const lightness = (max + min) / 2;
+  const chroma = max - min;
+
+  if (chroma === 0) {
+    return [0, 0, lightness];
+  }
+
+  const saturation = chroma / (1 - Math.abs(2 * lightness - 1));
+  const sector =
+    max === red
+      ? ((green - blue) / chroma) % 6
+      : max === green
+        ? (blue - red) / chroma + 2
+        : (red - green) / chroma + 4;
+
+  return [(sector * 60 + 360) % 360, saturation, lightness];
+};
+
+const hueDistance = (first: number, second: number) => {
+  const distance = Math.abs(first - second) % 360;
+
+  return Math.min(distance, 360 - distance);
+};
+
+describe("accent color options", () => {
+  const themeTypes = ["dark", "light"] as const;
+  const getBuiltInColors = (type: "dark" | "light") => resolveThemeVariant(defaultTheme, type, defaultTheme).colors;
+  const statusKeys = ["colorError", "colorSoftError", "colorWarning", "colorSuccess", "colorOk", "golden"] as const;
+  const statusColors = themeTypes.flatMap((type) =>
+    statusKeys.map((key) => ({ type, key, value: getBuiltInColors(type)[key] })),
+  );
+  const mutedLabels = ["Red", "Orange", "Olive", "Green", "Gray"];
+
+  describe.each(themeTypes)("as text on the main background of the built-in %s theme", (type) => {
+    const mainBackground = getBuiltInColors(type).mainBackground;
+
+    it.each(accentColorOptions)("reaches 2:1 with $label", ({ value }) => {
+      expect(getContrastRatio(value, mainBackground)).toBeGreaterThanOrEqual(2);
+    });
+
+    it.each(accentColorOptions.filter(({ label }) => mutedLabels.includes(label)))(
+      "reaches 3:1 with the muted $label",
+      ({ value }) => {
+        expect(getContrastRatio(value, mainBackground)).toBeGreaterThanOrEqual(3);
+      },
+    );
+  });
+
+  it.each(statusColors)("has a saturated status color in $key of the $type theme", ({ value }) => {
+    expect(toHsl(value)[1]).toBeGreaterThanOrEqual(0.35);
+  });
+
+  it.each(accentColorOptions)("keeps $label muted when it is near the hue of a status color", ({ value }) => {
+    const [hue, saturation] = toHsl(value);
+    const nearStatus = statusColors.some((status) => hueDistance(hue, toHsl(status.value)[0]) < 15);
+
+    expect(nearStatus ? saturation : 0).toBeLessThanOrEqual(0.3);
+  });
+
+  it.each(iconColors)("has an accent of the name and the hue of the icon color $name", ({ name, value }) => {
+    const accent = accentColorOptions.find(({ label }) => label === name);
+
+    expect(accent).toBeDefined();
+
+    const [iconHue, iconSaturation] = toHsl(value);
+    const [accentHue, accentSaturation] = toHsl(accent?.value ?? "");
+
+    if (iconSaturation === 0) {
+      expect(accentSaturation).toBeLessThanOrEqual(0.1);
+    } else {
+      expect(hueDistance(iconHue, accentHue)).toBeLessThanOrEqual(20);
+    }
+  });
+
+  it("has no two options of the same color or name", () => {
+    expect(new Set(accentColorOptions.map(({ value }) => value.toLowerCase())).size).toBe(accentColorOptions.length);
+    expect(new Set(accentColorOptions.map(({ label }) => label)).size).toBe(accentColorOptions.length);
   });
 });
 
