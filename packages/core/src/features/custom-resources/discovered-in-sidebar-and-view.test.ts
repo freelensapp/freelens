@@ -171,7 +171,7 @@ describe("Custom resources known from discovery, for a user who may not list the
         await waitFor(
           () => {
             for (const title of ["Name", "Namespace", "Age"]) {
-              expect(result.getByText(title, { selector: ".TableHead *" })).toBeInTheDocument();
+              expect(result.getByText(title, { selector: ".TableHead .badge" })).toBeInTheDocument();
             }
           },
           { timeout: 300 },

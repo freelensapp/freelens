@@ -556,7 +556,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -579,7 +586,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -602,7 +616,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -625,7 +646,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1398,7 +1426,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1421,7 +1456,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1444,7 +1486,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1467,7 +1516,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2245,7 +2301,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2268,7 +2331,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2291,7 +2361,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2314,7 +2391,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3191,7 +3275,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3214,7 +3305,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3237,7 +3335,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3260,7 +3365,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -4085,7 +4197,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -4108,7 +4227,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -4131,7 +4257,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -4154,7 +4287,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -5081,7 +5221,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -5104,7 +5251,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -5127,7 +5281,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -5150,7 +5311,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -6079,7 +6247,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -6102,7 +6277,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -6125,7 +6307,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -6148,7 +6337,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -7039,7 +7235,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -7062,7 +7265,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -7085,7 +7295,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -7108,7 +7325,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -7994,7 +8218,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -8017,7 +8248,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -8040,7 +8278,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -8063,7 +8308,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -8940,7 +9192,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -8963,7 +9222,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -8986,7 +9252,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -9009,7 +9282,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -9886,7 +10166,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -9909,7 +10196,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -9932,7 +10226,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -9955,7 +10256,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -10832,7 +11140,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -10855,7 +11170,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -10878,7 +11200,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -10901,7 +11230,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -11583,7 +11919,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -11606,7 +11949,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -11629,7 +11979,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -11652,7 +12009,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -12538,7 +12902,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -12561,7 +12932,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -12584,7 +12962,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -12607,7 +12992,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -13484,7 +13876,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -13507,7 +13906,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -13530,7 +13936,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -13553,7 +13966,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -14430,7 +14850,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -14453,7 +14880,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Labels
+                        <div
+                          class="badge flat"
+                        >
+                          Labels
+                        </div>
+                        <div>
+                          Labels
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -14476,7 +14910,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -14499,7 +14940,14 @@ exports[`cluster/namespaces - edit namespace from new tab > when navigating to n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
