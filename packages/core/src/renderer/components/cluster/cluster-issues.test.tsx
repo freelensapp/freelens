@@ -140,7 +140,11 @@ describe("<ClusterIssues />", () => {
 
   // The label of a cell, without the tooltip rendered next to it.
   const labelOf = (cell: Element) => (cell.firstElementChild ?? cell).textContent;
-  const getHead = () => [...result.baseElement.querySelectorAll(".TableHead .TableCell")].map(labelOf);
+  // A text title is the badge of its tooltip; the mock of the tooltip repeats it.
+  const getHead = () =>
+    [...result.baseElement.querySelectorAll(".TableHead .TableCell")].map(
+      (cell) => cell.querySelector(".badge")?.textContent ?? labelOf(cell),
+    );
   const getRows = () =>
     [...result.baseElement.querySelectorAll(".TableRow")].map((row) =>
       [...row.querySelectorAll(".TableCell")].map(labelOf),
