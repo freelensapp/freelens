@@ -48,7 +48,7 @@
     "tsconfig.json"
   ],
   "scripts": {
-    "clean:dist": "pnpm dlx rimraf@6.1.4 dist static/build",
+    "clean:dist": "pnpm dlx rimraf@6.1.5 dist static/build",
     "test:unit": "TZ=UTC vitest run -c ../../vitest.config.mts --project @freelensapp/core",
     "test:watch": "TZ=UTC vitest -c ../../vitest.config.mts --project @freelensapp/core"
   },
