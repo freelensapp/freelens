@@ -55,6 +55,12 @@
   }
 
   .TableCell {
+    &.reason {
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      flex-grow: 1.2;
+    }
+
     &.message {
       white-space: nowrap;
       text-overflow: ellipsis;
@@ -67,12 +73,18 @@
       flex-grow: 1.5;
     }
 
-    &.kind {
-      flex-grow: 1;
+    &.count {
+      flex-grow: 0.4;
+      justify-content: flex-end;
     }
 
-    &.age {
-      flex-grow: 0.3;
+    &.lastSeen {
+      flex-grow: 0.4;
     }
+  }
+
+  // Every row is a warning, so every reason takes the colour of a Warning event.
+  :global(.TableRow) .TableCell.reason {
+    color: var(--colorError);
   }
 }
