@@ -45,27 +45,22 @@ export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
   };
 
   @computed get eventsByObjectId(): Map<string, KubeEvent[]> {
-    const map = new Map<string, KubeEvent[]>();
+    return groupEvents(this.items, (evt) => evt.involvedObject.uid);
+  }
 
-    for (const evt of this.items) {
-      const uid = evt.involvedObject.uid;
-      let bucket = map.get(uid);
-
-      if (!bucket) {
-        bucket = [];
-        map.set(uid, bucket);
-      }
-
-      bucket.push(evt);
-    }
-
-    return map;
+  @computed protected get eventsByNodeName(): Map<string, KubeEvent[]> {
+    return groupEvents(
+      this.items.filter((evt) => evt.involvedObject.kind === "Node"),
+      (evt) => evt.involvedObject.name,
+    );
   }
 
   getEventsByObject(obj: KubeObject): KubeEvent[] {
-    if (obj.kind == "Node") {
-      // Node events are stored with involvedObject.uid equal to the node name
-      return (this.eventsByObjectId.get(obj.getName()) ?? []).filter((evt) => evt.involvedObject.kind == "Node");
+    if (obj.kind === "Node") {
+      // The involvedObject.uid of a Node event is not reliable: depending on the component
+      // that reported it, it holds the node's name, the node's real UID or nothing at all.
+      // The name of a Node is unique in the cluster, so its events are matched by name.
+      return this.eventsByNodeName.get(obj.getName()) ?? [];
     }
 
     return this.eventsByObjectId.get(obj.getId()) ?? [];
@@ -96,4 +91,21 @@ export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
   getWarningsCount() {
     return this.getWarnings().length;
   }
+}
+
+function groupEvents(events: KubeEvent[], getKey: (event: KubeEvent) => string): Map<string, KubeEvent[]> {
+  const map = new Map<string, KubeEvent[]>();
+
+  for (const event of events) {
+    const key = getKey(event);
+    const bucket = map.get(key);
+
+    if (bucket) {
+      bucket.push(event);
+    } else {
+      map.set(key, [event]);
+    }
+  }
+
+  return map;
 }
