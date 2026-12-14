@@ -93,8 +93,7 @@ export const enlistSyncRequestChannelListenerInjectionToken = getInjectionToken<
  * else got no answer from a listener.
  */
 export type SyncRequestReply<Response> =
-  | { readonly status: "answered"; readonly response: Response }
-  | { readonly status: "failed"; readonly error: string };
+  { readonly status: "answered"; readonly response: Response } | { readonly status: "failed"; readonly error: string };
 
 export const isSyncRequestReply = (value: unknown): value is SyncRequestReply<unknown> => {
   if (typeof value !== "object" || value === null) {

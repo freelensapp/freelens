@@ -117,8 +117,7 @@ export async function verifySha256(data: Uint8Array, expected: string): Promise<
  * was attested for the repository of the extension, as its CI verified.
  */
 export type InstallChecksum =
-  | { kind: "integrity"; value: string }
-  | { kind: "sha256"; value: string; provenance?: boolean };
+  { kind: "integrity"; value: string } | { kind: "sha256"; value: string; provenance?: boolean };
 
 export function verifyInstallChecksum(
   data: Uint8Array,
