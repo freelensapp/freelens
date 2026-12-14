@@ -13,7 +13,7 @@ import React from "react";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import { DrawerItem, DrawerTitle } from "../drawer";
 import { DurationAbsoluteTimestamp } from "./duration-absolute";
-import { getEventCount, getEventLastSeen } from "./event-occurrence";
+import { getEventCount, getEventLastSeen, getEventLastSeenTime } from "./event-occurrence";
 import styles from "./kube-event-details.module.scss";
 import eventStoreInjectable from "./store.injectable";
 
@@ -32,14 +32,9 @@ interface Dependencies {
   logger: Logger;
 }
 
-function timeToUnix(dateStr?: string): number {
-  if (!dateStr) return 0;
-  const time = Date.parse(dateStr);
-  return Number.isNaN(time) ? 0 : Math.floor(time / 1000);
-}
-
-export function sortEvents(events: KubeEvent[]): KubeEvent[] | undefined {
-  return events?.sort((a, b) => timeToUnix(getEventLastSeen(b)) - timeToUnix(getEventLastSeen(a)));
+// A copy: the events come from a computed value of the store, and this runs while rendering.
+export function sortEvents(events: KubeEvent[]): KubeEvent[] {
+  return [...events].sort((a, b) => getEventLastSeenTime(b) - getEventLastSeenTime(a));
 }
 
 @observer
@@ -76,7 +71,7 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
         </DrawerTitle>
         {events.length > 0 && (
           <div className={styles.KubeEventDetails}>
-            {sortEvents(events)?.map((event) => {
+            {sortEvents(events).map((event) => {
               const lastSeen = getEventLastSeen(event);
 
               return (

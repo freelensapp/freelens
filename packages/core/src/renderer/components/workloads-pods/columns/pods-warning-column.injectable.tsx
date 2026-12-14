@@ -9,7 +9,7 @@ import { withTooltip } from "@freelensapp/tooltip";
 import { getInjectable } from "@ogre-tools/injectable";
 import { observer } from "mobx-react";
 import React from "react";
-import { getEventLastSeen } from "../../events/event-occurrence";
+import { getEventLastSeenTime } from "../../events/event-occurrence";
 import eventStoreInjectable from "../../events/store.injectable";
 import { COLUMN_PRIORITY } from "./column-priority";
 
@@ -39,8 +39,7 @@ const getLatestWarningEvent = (events: KubeEvent[]): KubeEvent | undefined => {
       continue;
     }
 
-    const lastSeen = getEventLastSeen(event);
-    const timestampMs = lastSeen ? Date.parse(lastSeen) : event.getCreationTimestamp();
+    const timestampMs = getEventLastSeenTime(event) || event.getCreationTimestamp();
 
     if (timestampMs > latestWarningTimestamp) {
       latestWarningTimestamp = timestampMs;

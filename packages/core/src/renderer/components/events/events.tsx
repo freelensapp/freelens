@@ -23,7 +23,7 @@ import { KubeObjectListLayout } from "../kube-object-list-layout";
 import { TabLayout } from "../layout/tab-layout-2";
 import { NamespaceSelectBadge } from "../namespaces/namespace-select-badge";
 import { WithTooltip } from "../with-tooltip";
-import { getEventCount, getEventLastSeen } from "./event-occurrence";
+import { getEventCount, getEventLastSeen, getEventLastSeenTime } from "./event-occurrence";
 import eventStoreInjectable from "./store.injectable";
 
 import type { KubeEventApi } from "@freelensapp/kube-api";
@@ -88,11 +88,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
     [columnId.object]: (event) => event.involvedObject.name,
     [columnId.count]: (event) => getEventCount(event),
     [columnId.age]: (event) => -event.getCreationTimestamp(),
-    [columnId.lastSeen]: (event) => {
-      const lastSeen = getEventLastSeen(event);
-
-      return lastSeen ? -new Date(lastSeen).getTime() : 0;
-    },
+    [columnId.lastSeen]: (event) => -getEventLastSeenTime(event),
   };
 
   constructor(props: Dependencies & EventsProps) {

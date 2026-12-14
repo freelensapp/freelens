@@ -23,7 +23,21 @@ export function getEventLastSeen(event: KubeEvent): string | undefined {
   return event.series?.lastObservedTime || event.lastTimestamp || getEventFirstSeen(event);
 }
 
-/** How many times the event happened. An events.k8s.io/v1 event seen once has no count, and counts as one. */
+/**
+ * When the event was last seen, in milliseconds, for sorting: 0 when it has no time, or one that does not parse, so
+ * that a comparator never gets NaN. The microseconds of eventTime and lastObservedTime are cut to milliseconds.
+ */
+export function getEventLastSeenTime(event: KubeEvent): number {
+  const lastSeen = getEventLastSeen(event);
+  const time = lastSeen ? Date.parse(lastSeen) : Number.NaN;
+
+  return Number.isNaN(time) ? 0 : time;
+}
+
+/**
+ * How many times the event happened: the count of a repeated event, then count. An events.k8s.io/v1 event seen once
+ * has neither, and counts as one. Unlike getCount(), the series wins over count, as in kubectl.
+ */
 export function getEventCount(event: KubeEvent): number {
-  return event.getCount() || 1;
+  return event.series?.count || event.count || 1;
 }

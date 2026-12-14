@@ -5,7 +5,7 @@
 
 import { KubeEvent } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
-import { getEventCount, getEventFirstSeen, getEventLastSeen } from "../event-occurrence";
+import { getEventCount, getEventFirstSeen, getEventLastSeen, getEventLastSeenTime } from "../event-occurrence";
 import { sortEvents } from "../kube-event-details";
 
 import type { KubeEventData } from "@freelensapp/kube-object";
@@ -83,16 +83,49 @@ describe("when an event happened, and how many times", () => {
     expect(getEventLastSeen(event)).toBe("2026-11-24T10:30:00.000000Z");
   });
 
+  it("prefers the count of a series over count, as kubectl does", () => {
+    const event = createEvent("both", {
+      count: 1,
+      series: { count: 7, lastObservedTime: "2026-11-24T10:30:00.000000Z" },
+    });
+
+    expect(getEventCount(event)).toBe(7);
+  });
+
   it("knows no time for an event without any", () => {
     expect(getEventFirstSeen(createEvent("none"))).toBeUndefined();
     expect(getEventLastSeen(createEvent("none"))).toBeUndefined();
+  });
+
+  it("gives the last time in milliseconds, cutting the microseconds", () => {
+    expect(getEventLastSeenTime(newOnce())).toBe(Date.parse("2026-11-24T10:10:00.123Z"));
+  });
+
+  it("gives 0 as the last time of an event without a time, or with one that does not parse", () => {
+    expect(getEventLastSeenTime(createEvent("none"))).toBe(0);
+    expect(getEventLastSeenTime(createEvent("bogus", { lastTimestamp: "not a time" }))).toBe(0);
   });
 });
 
 describe("the events of an object, newest first", () => {
   it("orders legacy and events.k8s.io/v1 events by when they were last seen", () => {
-    const names = sortEvents([legacy(), newRepeated(), newOnce()])?.map((event) => event.getName());
+    const names = sortEvents([legacy(), newRepeated(), newOnce()]).map((event) => event.getName());
 
     expect(names).toEqual(["new-repeated", "new-once", "legacy"]);
+  });
+
+  it("orders events seen within the same second by their milliseconds", () => {
+    const earlier = createEvent("earlier", { eventTime: "2026-11-24T10:10:00.100000Z" });
+    const later = createEvent("later", { eventTime: "2026-11-24T10:10:00.900000Z" });
+
+    expect(sortEvents([earlier, later]).map((event) => event.getName())).toEqual(["later", "earlier"]);
+  });
+
+  it("leaves the array it was given as it was", () => {
+    const events = [legacy(), newRepeated(), newOnce()];
+
+    sortEvents(events);
+
+    expect(events.map((event) => event.getName())).toEqual(["legacy", "new-repeated", "new-once"]);
   });
 });
