@@ -44,6 +44,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
           />
           <i
             class="Icon material interactive focusable"
+            data-testid="kube-object-details-close"
             tabindex="0"
           >
             <span
@@ -53,7 +54,9 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               close
             </span>
           </i>
-          <div>
+          <div
+            data-testid="tooltip-content-for-kube-object-details-close"
+          >
             Close
           </div>
         </div>
@@ -849,6 +852,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
           />
           <i
             class="Icon material interactive focusable"
+            data-testid="kube-object-details-close"
             tabindex="0"
           >
             <span
@@ -858,7 +862,9 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               close
             </span>
           </i>
-          <div>
+          <div
+            data-testid="tooltip-content-for-kube-object-details-close"
+          >
             Close
           </div>
         </div>

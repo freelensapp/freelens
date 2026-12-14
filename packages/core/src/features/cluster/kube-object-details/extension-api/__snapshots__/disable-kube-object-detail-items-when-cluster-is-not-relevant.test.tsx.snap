@@ -44,6 +44,7 @@ exports[`disable kube object detail items when cluster is not relevant > given e
           />
           <i
             class="Icon material interactive focusable"
+            data-testid="kube-object-details-close"
             tabindex="0"
           >
             <span
@@ -53,7 +54,9 @@ exports[`disable kube object detail items when cluster is not relevant > given e
               close
             </span>
           </i>
-          <div>
+          <div
+            data-testid="tooltip-content-for-kube-object-details-close"
+          >
             Close
           </div>
         </div>
@@ -854,6 +857,7 @@ exports[`disable kube object detail items when cluster is not relevant > given e
           />
           <i
             class="Icon material interactive focusable"
+            data-testid="kube-object-details-close"
             tabindex="0"
           >
             <span
@@ -863,7 +867,9 @@ exports[`disable kube object detail items when cluster is not relevant > given e
               close
             </span>
           </i>
-          <div>
+          <div
+            data-testid="tooltip-content-for-kube-object-details-close"
+          >
             Close
           </div>
         </div>
@@ -1659,6 +1665,7 @@ exports[`disable kube object detail items when cluster is not relevant > given n
           />
           <i
             class="Icon material interactive focusable"
+            data-testid="kube-object-details-close"
             tabindex="0"
           >
             <span
@@ -1668,7 +1675,9 @@ exports[`disable kube object detail items when cluster is not relevant > given n
               close
             </span>
           </i>
-          <div>
+          <div
+            data-testid="tooltip-content-for-kube-object-details-close"
+          >
             Close
           </div>
         </div>
