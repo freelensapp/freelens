@@ -11,6 +11,7 @@ import { observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import kubeDetailsUrlParamInjectable from "../../../renderer/components/kube-detail-params/kube-details-url.injectable";
+import kubeSelectedUrlParamInjectable from "../../../renderer/components/kube-detail-params/kube-selected-url.injectable";
 import showDetailsInjectable from "../../../renderer/components/kube-detail-params/show-details.injectable";
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
 import { advanceFakeTime } from "../../../test-utils/use-fake-time";
@@ -67,6 +68,7 @@ describe("going back to the previous details from details opened inside the deta
   let showDetails: ShowDetails;
   let observableHistory: ObservableHistory<unknown>;
   let kubeDetailsUrlParam: PageParam<string>;
+  let kubeSelectedUrlParam: PageParam<string>;
 
   const openFromList = async (name: string) => {
     await act(async () => {
@@ -153,6 +155,7 @@ describe("going back to the previous details from details opened inside the deta
     showDetails = windowDi.inject(showDetailsInjectable);
     observableHistory = windowDi.inject(observableHistoryInjectionToken);
     kubeDetailsUrlParam = windowDi.inject(kubeDetailsUrlParamInjectable);
+    kubeSelectedUrlParam = windowDi.inject(kubeSelectedUrlParamInjectable);
   });
 
   describe("given details opened from a list", () => {
@@ -198,7 +201,7 @@ describe("going back to the previous details from details opened inside the deta
         });
 
         it("keeps the object of the list selected", () => {
-          expect(observableHistory.searchParams.get("kube-selected")).toBe(pathOf("some-pod"));
+          expect(kubeSelectedUrlParam.get()).toBe(pathOf("some-pod"));
         });
       });
 
@@ -452,11 +455,11 @@ describe("going back to the previous details from details opened inside the deta
     });
 
     it("keeps the object of the list selected on every level", async () => {
-      expect(observableHistory.searchParams.get("kube-selected")).toBe(pathOf("some-deployment"));
+      expect(kubeSelectedUrlParam.get()).toBe(pathOf("some-deployment"));
 
       await clickBack();
 
-      expect(observableHistory.searchParams.get("kube-selected")).toBe(pathOf("some-deployment"));
+      expect(kubeSelectedUrlParam.get()).toBe(pathOf("some-deployment"));
     });
 
     describe("when the history goes back one step", () => {

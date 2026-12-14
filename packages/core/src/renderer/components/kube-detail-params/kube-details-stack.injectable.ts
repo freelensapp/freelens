@@ -3,9 +3,10 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { observableHistoryInjectionToken } from "@freelensapp/routing";
+import { observableHistoryInjectionToken, parsePath } from "@freelensapp/routing";
 import { getInjectable } from "@ogre-tools/injectable";
 import { action, computed, observable, reaction } from "mobx";
+import scopedHistoryInjectable from "../../../features/navigation/scoped-history/renderer/scoped-history.injectable";
 import getDetailsUrlInjectable from "./get-details-url.injectable";
 import kubeDetailsUrlParamInjectable from "./kube-details-url.injectable";
 
@@ -46,6 +47,7 @@ const kubeDetailsStackInjectable = getInjectable({
     const observableHistory = di.inject(observableHistoryInjectionToken);
     const kubeDetailsUrlParam = di.inject(kubeDetailsUrlParamInjectable);
     const getDetailsUrl = di.inject(getDetailsUrlInjectable);
+    const scopedHistory = di.inject(scopedHistoryInjectable);
 
     const getShownDetails = () => kubeDetailsUrlParam.get() ?? "";
 
@@ -114,9 +116,23 @@ const kubeDetailsStackInjectable = getInjectable({
         }
 
         leadsTo = previous;
-        observableHistory.merge({
-          search: getDetailsUrl(previous, false),
-        });
+
+        // When the step back of the history of the cluster leads to these details, the back icon
+        // takes that step, as the back button of the top bar would, so that forward returns to the
+        // details left. It does not when the history went elsewhere in between.
+        const stepBack = scopedHistory.peek("back");
+        const { pathname, search } = stepBack === undefined ? {} : parsePath(stepBack);
+
+        if (
+          pathname === observableHistory.location.pathname &&
+          new URLSearchParams(search).get(kubeDetailsUrlParam.name) === previous
+        ) {
+          scopedHistory.go("back");
+        } else {
+          observableHistory.merge({
+            search: getDetailsUrl(previous, false),
+          });
+        }
       }),
     };
   },

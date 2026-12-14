@@ -66,14 +66,21 @@ export class ScopedHistory {
     this.dispose = source.listen(this.onChange);
   }
 
-  readonly go = action((direction: HistoryDirection) => {
-    const canGo = direction === "back" ? this.canGoBack : this.canGoForward;
+  /**
+   * The page a step back or forward leads to, or `undefined` when that step is disabled.
+   */
+  peek(direction: HistoryDirection): string | undefined {
+    const target = this.getTarget(direction);
 
-    if (!canGo.get()) {
+    return target === undefined ? undefined : this.entries[target].path;
+  }
+
+  readonly go = action((direction: HistoryDirection) => {
+    const target = this.getTarget(direction);
+
+    if (target === undefined) {
       return;
     }
-
-    const target = this.index.get() + (direction === "back" ? -1 : 1);
 
     this.pendingIndex = target;
 
@@ -147,6 +154,12 @@ export class ScopedHistory {
 
     this.index.set(this.entries.length - 1);
   });
+
+  private getTarget(direction: HistoryDirection): number | undefined {
+    const canGo = direction === "back" ? this.canGoBack : this.canGoForward;
+
+    return canGo.get() ? this.index.get() + (direction === "back" ? -1 : 1) : undefined;
+  }
 
   private truncateForward() {
     this.entries.splice(this.index.get() + 1);
