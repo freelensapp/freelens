@@ -6,8 +6,10 @@
 
 import { JsonApiErrorParsed } from "@freelensapp/json-api";
 import { getInjectable } from "@ogre-tools/injectable";
+import { untracked } from "mobx";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import { asyncComputed } from "../../../common/utils/async-computed";
+import kubeDetailsStackInjectable from "../kube-detail-params/kube-details-stack.injectable";
 import kubeDetailsUrlParamInjectable from "../kube-detail-params/kube-details-url.injectable";
 
 import type { KubeObject } from "@freelensapp/kube-object";
@@ -29,9 +31,12 @@ const currentKubeObjectInDetailsInjectable = getInjectable({
   instantiate: (di) => {
     const urlParam = di.inject(kubeDetailsUrlParamInjectable);
     const apiManager = di.inject(apiManagerInjectable);
+    const kubeDetailsStack = di.inject(kubeDetailsStackInjectable);
 
-    // The last object shown for the path of the details, kept to show it after it is deleted.
-    let lastSeen: { path: string; object: KubeObject } | undefined;
+    // The last object shown for the path of the details, kept to show it after it is deleted, and
+    // for every path the back icon of the drawer leads to, so that going back to an object deleted
+    // in the meantime shows it as deleted too.
+    const lastSeen = new Map<string, KubeObject>();
     // Only the latest evaluation may change `lastSeen`: an obsolete one that settles late must not
     // bring back the object of a path the details have left.
     let latestEvaluation = 0;
@@ -44,8 +49,13 @@ const currentKubeObjectInDetailsInjectable = getInjectable({
         const path = urlParam.get();
         const store = apiManager.getStore(path);
 
-        if (lastSeen?.path !== path) {
-          lastSeen = undefined;
+        // Read untracked: the stack changes before the path does, and must not evaluate it again.
+        const kept = new Set([path, ...untracked(() => kubeDetailsStack.entries.get())]);
+
+        for (const seenPath of lastSeen.keys()) {
+          if (!kept.has(seenPath)) {
+            lastSeen.delete(seenPath);
+          }
         }
 
         if (!store) {
@@ -56,13 +66,15 @@ const currentKubeObjectInDetailsInjectable = getInjectable({
           const object = store.getByPath(path) ?? (await store.loadFromPath(path));
 
           if (evaluation === latestEvaluation) {
-            lastSeen = { path, object };
+            lastSeen.set(path, object);
           }
 
           return { object };
         } catch (error) {
-          if (isNotFound(error) && lastSeen?.path === path) {
-            return { object: lastSeen.object, deleted: true };
+          const seen = lastSeen.get(path);
+
+          if (isNotFound(error) && seen) {
+            return { object: seen, deleted: true };
           }
 
           return { error: String(error) };
