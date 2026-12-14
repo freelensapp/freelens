@@ -47,7 +47,6 @@ const kubeDetailsStackInjectable = getInjectable({
     const observableHistory = di.inject(observableHistoryInjectionToken);
     const kubeDetailsUrlParam = di.inject(kubeDetailsUrlParamInjectable);
     const getDetailsUrl = di.inject(getDetailsUrlInjectable);
-    const scopedHistory = di.inject(scopedHistoryInjectable);
 
     const getShownDetails = () => kubeDetailsUrlParam.get() ?? "";
 
@@ -119,7 +118,10 @@ const kubeDetailsStackInjectable = getInjectable({
 
         // When the step back of the history of the cluster leads to these details, the back icon
         // takes that step, as the back button of the top bar would, so that forward returns to the
-        // details left. It does not when the history went elsewhere in between.
+        // details left. It does not when the history went elsewhere in between. The scoped history
+        // is injected here, not with the stack, so that `showDetails` and the details lists do not need
+        // the cluster frame. The cluster frame creates it when it starts, so it has the whole history.
+        const scopedHistory = di.inject(scopedHistoryInjectable);
         const stepBack = scopedHistory.peek("back");
         const { pathname, search } = stepBack === undefined ? {} : parsePath(stepBack);
 
