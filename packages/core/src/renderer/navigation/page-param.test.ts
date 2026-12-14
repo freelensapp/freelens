@@ -32,6 +32,14 @@ describe("PageParam.set", () => {
     expect(updates).toEqual([]);
   });
 
+  it("adds no entry for the value the address already holds before another parameter", () => {
+    const { param, updates } = makeParam(["/namespaces", "/namespaces?search=kube&sortBy=name"]);
+
+    param.set("kube");
+
+    expect(updates).toEqual([]);
+  });
+
   it("takes the parameter out of the address in one entry when the value is emptied", () => {
     const { history, param, updates } = makeParam(["/namespaces", "/namespaces?search=kube"]);
 

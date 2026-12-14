@@ -62,6 +62,29 @@ describe("the search of a list in the history", () => {
     expect(pageFiltersStore.activeFilters).toEqual([{ type: FilterType.SEARCH, value: "kube" }]);
   });
 
+  it("adds no entry while a Back brings back a search that the sort of a column follows", () => {
+    const { history, observableHistory, searchUrlParam, pageFiltersStore, updates } = makeList([
+      "/overview",
+      "/namespaces",
+    ]);
+    // The sort of a table, written after the search when a column is clicked in a list with a search.
+    const sortByUrlParam = new PageParam<string>({ history: observableHistory }, { name: "sortBy" });
+
+    searchUrlParam.set("kube");
+    sortByUrlParam.set("name");
+    searchUrlParam.set("kubes");
+    history.back();
+
+    expect(updates.slice(updates.indexOf("POP /namespaces?search=kube&sortBy=name"))).toEqual([
+      "POP /namespaces?search=kube&sortBy=name",
+    ]);
+    expect(pageFiltersStore.activeFilters).toEqual([{ type: FilterType.SEARCH, value: "kube" }]);
+
+    history.forward();
+
+    expect(createPath(history.location)).toBe("/namespaces?sortBy=name&search=kubes");
+  });
+
   it("adds one entry when another page opens from a list with a search", () => {
     const { observableHistory, searchUrlParam, updates } = makeList(["/overview", "/namespaces"]);
 
