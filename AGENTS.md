@@ -474,8 +474,11 @@ text. The script puts every value it takes from the XML into a code span:
 GitHub renders neither Markdown, HTML nor a mention there, while an HTML entity
 or a `<code>` element would still let `[text](url)` link and `@team` notify.
 The pull request is looked up by the head of the run, not taken from an
-artifact, and a run whose commit is no longer the head of an open pull request
-does not comment.
+artifact, and a run whose commit is no longer the head of its pull request
+does not comment. The pull request may be closed already: auto-merge merges it
+as soon as the required checks pass, before the run of `test-report.yaml` that
+the end of the tests started looks it up, and its head is still the commit of
+the run.
 
 A `workflow_run` workflow runs from the default branch only, so a change of
 `test-report.yaml` takes effect once it is merged; the summaries of the runs
