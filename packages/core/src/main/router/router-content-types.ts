@@ -23,17 +23,7 @@ const resultMapperFor =
   });
 
 export type SupportedFileExtension =
-  | "json"
-  | "txt"
-  | "html"
-  | "css"
-  | "gif"
-  | "jpg"
-  | "png"
-  | "svg"
-  | "js"
-  | "woff2"
-  | "ttf";
+  "json" | "txt" | "html" | "css" | "gif" | "jpg" | "png" | "svg" | "js" | "woff2" | "ttf";
 
 export interface ContentTypes extends Record<SupportedFileExtension, LensApiResultContentType> {
   [key: string]: LensApiResultContentType | undefined;

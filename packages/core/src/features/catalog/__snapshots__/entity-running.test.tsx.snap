@@ -199,7 +199,7 @@ exports[`entity running technical tests > when navigated to catalog > renders 1`
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"
@@ -438,7 +438,14 @@ exports[`entity running technical tests > when navigated to catalog > renders 1`
                         <div
                           class="content"
                         >
-                          Name
+                          <div
+                            class="badge flat"
+                          >
+                            Name
+                          </div>
+                          <div>
+                            Name
+                          </div>
                         </div>
                         <i
                           class="Icon sortIcon material focusable"
@@ -462,7 +469,14 @@ exports[`entity running technical tests > when navigated to catalog > renders 1`
                         <div
                           class="content"
                         >
-                          Kind
+                          <div
+                            class="badge flat"
+                          >
+                            Kind
+                          </div>
+                          <div>
+                            Kind
+                          </div>
                         </div>
                         <i
                           class="Icon sortIcon material focusable"
@@ -486,7 +500,14 @@ exports[`entity running technical tests > when navigated to catalog > renders 1`
                         <div
                           class="content"
                         >
-                          Source
+                          <div
+                            class="badge flat"
+                          >
+                            Source
+                          </div>
+                          <div>
+                            Source
+                          </div>
                         </div>
                         <i
                           class="Icon sortIcon material focusable"
@@ -510,7 +531,14 @@ exports[`entity running technical tests > when navigated to catalog > renders 1`
                         <div
                           class="content"
                         >
-                          Labels
+                          <div
+                            class="badge flat"
+                          >
+                            Labels
+                          </div>
+                          <div>
+                            Labels
+                          </div>
                         </div>
                         <div
                           class="resize-handle"
@@ -524,7 +552,14 @@ exports[`entity running technical tests > when navigated to catalog > renders 1`
                         <div
                           class="content"
                         >
-                          Status
+                          <div
+                            class="badge flat"
+                          >
+                            Status
+                          </div>
+                          <div>
+                            Status
+                          </div>
                         </div>
                         <i
                           class="Icon sortIcon material focusable"
@@ -1053,7 +1088,7 @@ exports[`entity running technical tests > when navigated to catalog > when detai
 
                             <svg
                               id="Layer_1"
-                              style="enable-background:new 0 0 256 249;"
+                              style="enable-background: new 0 0 256 249;"
                               version="1.1"
                               viewBox="0 0 256 249"
                               x="0px"
@@ -1292,7 +1327,14 @@ exports[`entity running technical tests > when navigated to catalog > when detai
                         <div
                           class="content"
                         >
-                          Name
+                          <div
+                            class="badge flat"
+                          >
+                            Name
+                          </div>
+                          <div>
+                            Name
+                          </div>
                         </div>
                         <i
                           class="Icon sortIcon material focusable"
@@ -1316,7 +1358,14 @@ exports[`entity running technical tests > when navigated to catalog > when detai
                         <div
                           class="content"
                         >
-                          Kind
+                          <div
+                            class="badge flat"
+                          >
+                            Kind
+                          </div>
+                          <div>
+                            Kind
+                          </div>
                         </div>
                         <i
                           class="Icon sortIcon material focusable"
@@ -1340,7 +1389,14 @@ exports[`entity running technical tests > when navigated to catalog > when detai
                         <div
                           class="content"
                         >
-                          Source
+                          <div
+                            class="badge flat"
+                          >
+                            Source
+                          </div>
+                          <div>
+                            Source
+                          </div>
                         </div>
                         <i
                           class="Icon sortIcon material focusable"
@@ -1364,7 +1420,14 @@ exports[`entity running technical tests > when navigated to catalog > when detai
                         <div
                           class="content"
                         >
-                          Labels
+                          <div
+                            class="badge flat"
+                          >
+                            Labels
+                          </div>
+                          <div>
+                            Labels
+                          </div>
                         </div>
                         <div
                           class="resize-handle"
@@ -1378,7 +1441,14 @@ exports[`entity running technical tests > when navigated to catalog > when detai
                         <div
                           class="content"
                         >
-                          Status
+                          <div
+                            class="badge flat"
+                          >
+                            Status
+                          </div>
+                          <div>
+                            Status
+                          </div>
                         </div>
                         <i
                           class="Icon sortIcon material focusable"

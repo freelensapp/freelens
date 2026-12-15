@@ -21,7 +21,6 @@ import dependencyInjectionContainerInjectable from "../common/dependency-injecti
 import { setDiForExtensionApi } from "../extensions/extension-api-di";
 import hostedClusterIdInjectable from "./cluster-frame-context/hosted-cluster-id.injectable";
 import terminalSpawningPoolInjectable from "./components/dock/terminal/terminal-spawning-pool.injectable";
-import startTopbarStateSyncInjectable from "./components/layout/top-bar/start-state-sync.injectable";
 import legacyOnChannelListenInjectable from "./ipc/legacy-channel-listen.injectable";
 import watchHistoryStateInjectable from "./remote-helpers/watch-history-state.injectable";
 
@@ -89,13 +88,6 @@ export const getDiForUnitTesting = () => {
   for (const globalOverride of Object.values(globalOverrideModules).map((module) => module.default)) {
     di.override(globalOverride.injectable, globalOverride.overridingInstantiate);
   }
-
-  [startTopbarStateSyncInjectable].forEach((injectable) => {
-    di.override(injectable, () => ({
-      id: injectable.id,
-      run: () => {},
-    }));
-  });
 
   di.override(terminalSpawningPoolInjectable, () => document.createElement("div"));
   di.override(hostedClusterIdInjectable, () => undefined);

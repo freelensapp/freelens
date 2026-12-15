@@ -59,9 +59,7 @@ export interface SyncInputValidator {
 }
 
 export type InputValidator<IsAsync extends boolean = boolean> =
-  | SyncInputValidator
-  | AsyncInputValidator
-  | (IsAsync extends boolean ? LegacyInputValidator : never);
+  SyncInputValidator | AsyncInputValidator | (IsAsync extends boolean ? LegacyInputValidator : never);
 
 export function isAsyncValidator(validator: InputValidator): validator is AsyncInputValidator {
   return typeof validator.debounce === "number";

@@ -331,9 +331,6 @@ type D = NormalizedKeys<symbol | 'foo'>;
 ```
 */
 export type NormalizedKeys<Keys extends PropertyKey> =
-  | Keys
-  | (string extends Keys ? number : never)
-  | StringToNumber<Keys & string>
-  | ToString<Keys & number>;
+  Keys | (string extends Keys ? number : never) | StringToNumber<Keys & string> | ToString<Keys & number>;
 
 export {};

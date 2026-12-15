@@ -132,7 +132,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Name
+                  <div
+                    class="badge flat"
+                  >
+                    Name
+                  </div>
+                  <div>
+                    Name
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -177,7 +184,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Namespace
+                  <div
+                    class="badge flat"
+                  >
+                    Namespace
+                  </div>
+                  <div>
+                    Namespace
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -200,7 +214,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Containers
+                  <div
+                    class="badge flat"
+                  >
+                    Containers
+                  </div>
+                  <div>
+                    Containers
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -223,7 +244,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Ports
+                  <div
+                    class="badge flat"
+                  >
+                    Ports
+                  </div>
+                  <div>
+                    Ports
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -246,7 +274,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  CPU
+                  <div
+                    class="badge flat"
+                  >
+                    CPU
+                  </div>
+                  <div>
+                    CPU
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -269,7 +304,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Memory
+                  <div
+                    class="badge flat"
+                  >
+                    Memory
+                  </div>
+                  <div>
+                    Memory
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -292,7 +334,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Restarts
+                  <div
+                    class="badge flat"
+                  >
+                    Restarts
+                  </div>
+                  <div>
+                    Restarts
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -315,7 +364,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Controlled By
+                  <div
+                    class="badge flat"
+                  >
+                    Controlled By
+                  </div>
+                  <div>
+                    Controlled By
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -338,7 +394,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  IP
+                  <div
+                    class="badge flat"
+                  >
+                    IP
+                  </div>
+                  <div>
+                    IP
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -361,7 +424,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Node
+                  <div
+                    class="badge flat"
+                  >
+                    Node
+                  </div>
+                  <div>
+                    Node
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -384,7 +454,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  QoS
+                  <div
+                    class="badge flat"
+                  >
+                    QoS
+                  </div>
+                  <div>
+                    QoS
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -407,7 +484,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Age
+                  <div
+                    class="badge flat"
+                  >
+                    Age
+                  </div>
+                  <div>
+                    Age
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
@@ -430,7 +514,14 @@ exports[`kube-object-list-layout > given pod store > renders 1`] = `
                 <div
                   class="content"
                 >
-                  Status
+                  <div
+                    class="badge flat"
+                  >
+                    Status
+                  </div>
+                  <div>
+                    Status
+                  </div>
                 </div>
                 <i
                   class="Icon sortIcon material focusable"
