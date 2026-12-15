@@ -12,7 +12,7 @@ import { TooltipPosition } from "@freelensapp/tooltip";
 import { cssNames, hasTypedProperty, isDefined, isObject, isString } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { sortBy } from "es-toolkit/compat";
-import { observable, reaction } from "mobx";
+import { computed, observable, reaction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
@@ -121,13 +121,6 @@ class NonInjectedKubeObjectListLayout<
   private readonly loadErrors = observable.array<string>();
   private readonly menuControls = new Map<string, MenuControls>();
 
-  // Plain getter (not @computed): reads this.props, which mobx-react 9 forbids
-  // inside a derivation. Read from render, reactivity is preserved by the
-  // observer render reaction.
-  get selectedItem() {
-    return this.props.store.getByPath(this.props.kubeSelectedUrlParam.get());
-  }
-
   componentDidMount() {
     const { store, dependentStores = [], subscribeStores, clusterFrameContext } = this.props;
     const stores = Array.from(new Set([store, ...dependentStores]));
@@ -203,8 +196,12 @@ class NonInjectedKubeObjectListLayout<
       sortingCallbacks = {},
       customizeTableRowProps,
       watchReconnect,
+      kubeSelectedUrlParam,
       ...layoutProps
     } = this.props;
+    // The computed re-renders this component only when the selected object changes,
+    // not on every change of the URL or the store.
+    const detailsItem = computed(() => store.getByPath(kubeSelectedUrlParam.get())).get();
     const resourceName = this.props.resourceName || ResourceNames[ResourceKindMap[store.api.kind]] || store.api.kind;
     const targetColumns = [...(columns ?? []), ...generalColumns.filter(matchesApiFor(store.api))];
 
@@ -264,7 +261,7 @@ class NonInjectedKubeObjectListLayout<
         // from within its own derivation, where mobx-react 9 forbids this.props.
         getItems={() => items || store.contextItems}
         preloadStores={false} // loading handled in kubeWatchApi.subscribeStores()
-        detailsItem={this.selectedItem}
+        detailsItem={detailsItem}
         customizeHeader={[
           ({ filters, searchProps, info, ...headerPlaceHolders }) => ({
             filters: (
