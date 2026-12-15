@@ -35,8 +35,8 @@ export const debugContainerMenuInjectable = getInjectable({
 
         return (
           <MenuItem disabled={Boolean(reason)} onClick={() => state.open(pod)}>
-            <Icon material="bug_report" interactive={toolbar} tooltip={reason || "Debug pod"} />
-            <span className="title">Debug...</span>
+            <Icon material="bug_report" interactive={toolbar} tooltip={reason || "Debug Pod"} />
+            <span className="title">Debug</span>
           </MenuItem>
         );
       },
