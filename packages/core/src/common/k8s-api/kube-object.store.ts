@@ -594,6 +594,8 @@ export class KubeObjectStore<
     let failures = 0;
     // The resourceVersion of the last watch that failed with a 500 Status.
     let statusFailedFrom: string | undefined;
+    // Set from a failed list until a list succeeds.
+    let reloadFailed = false;
     const signal = abortController.signal;
     const { watchReconnect } = this.dependencies;
 
@@ -609,15 +611,36 @@ export class KubeObjectStore<
       }
     };
 
-    // A new list gives a resourceVersion the API server still has.
+    // A new list gives a resourceVersion the API server still has. Only a list
+    // that succeeded replaces the items: the storage may still be failing,
+    // and loadAll would empty the store on a failed list, as a view that
+    // cannot load shows nothing, while the watch has only lost its place.
+    // A failed list is retried as a failed watch is, and reported once until a
+    // list succeeds, so that the subscriber does not collect one per retry.
     const reloadAndWatch = () => {
       if (signal.aborted) return;
 
-      void (
-        namespace
-          ? this.loadAll({ namespaces: [namespace], reqInit: { signal }, ...opts })
-          : this.loadAll({ merge: false, reqInit: { signal }, ...opts })
-      ).then(startNewWatch);
+      const namespaces = namespace ? [namespace] : this.dependencies.context.contextNamespaces;
+
+      void this.loadItems({ namespaces, reqInit: { signal } }).then(
+        (items) => {
+          if (signal.aborted) return;
+
+          reloadFailed = false;
+          this.mergeItems(items, { merge: Boolean(namespace), namespaces });
+          startNewWatch();
+        },
+        (error: unknown) => {
+          if (signal.aborted || isAbortError(error)) return;
+
+          if (!reloadFailed) {
+            reloadFailed = true;
+            opts.onLoadFailure?.(new Error(`Failed to load ${this.api.apiBase}`, { cause: error }));
+          }
+
+          retryLater(reloadAndWatch);
+        },
+      );
     };
 
     const onConnect = () => {

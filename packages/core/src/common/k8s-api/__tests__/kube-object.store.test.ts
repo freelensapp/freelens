@@ -1068,6 +1068,55 @@ describe("KubeObjectStore", () => {
         expect(loadItems).toHaveBeenCalledTimes(2);
       });
 
+      it("keeps the items while the list again fails, reports it once, and watches again once a list succeeds", async () => {
+        const { watchReconnect, scheduled } = createWatchReconnect();
+        const { store, watch, loadItems, watchCallbacks } = createWatchedStore(watchReconnect);
+        const onLoadFailure = vi.fn();
+        const object = (uid: string) =>
+          new KubeObject({
+            apiVersion: "v1",
+            kind: "Test",
+            metadata: { uid, name: uid, resourceVersion: "1", selfLink: `/test/${uid}` },
+          });
+        const timedOut = () =>
+          new Response(statusBody(500, "etcdserver: request timed out"), {
+            status: 500,
+            headers: { "content-type": "application/json" },
+          });
+
+        loadItems.mockImplementation(() => [object("a"), object("b")]);
+        await store.loadAll({});
+        store.subscribe({ onLoadFailure });
+
+        // the storage keeps failing: the watch twice, then every list
+        loadItems.mockImplementation(() => {
+          throw new Error("etcdserver: request timed out");
+        });
+        watchCallbacks[0](null, timedOut());
+        await vi.waitFor(() => expect(scheduled).toHaveLength(1));
+        scheduled[0].reconnect();
+        watchCallbacks[1](null, timedOut());
+        await vi.waitFor(() => expect(scheduled).toHaveLength(2));
+        scheduled[1].reconnect();
+        await vi.waitFor(() => expect(scheduled).toHaveLength(3));
+        scheduled[2].reconnect();
+        await vi.waitFor(() => expect(scheduled).toHaveLength(4));
+
+        expect(loadItems).toHaveBeenCalledTimes(3);
+        expect(watch).toHaveBeenCalledTimes(2);
+        expect(store.items.map((item) => item.getId())).toEqual(["a", "b"]);
+        expect(store.isLoaded).toBe(true);
+        expect(onLoadFailure).toHaveBeenCalledTimes(1);
+
+        // the storage is back
+        loadItems.mockImplementation(() => [object("a"), object("b"), object("c")]);
+        scheduled[3].reconnect();
+
+        await vi.waitFor(() => expect(watch).toHaveBeenCalledTimes(3));
+        expect(store.items.map((item) => item.getId())).toEqual(["a", "b", "c"]);
+        expect(onLoadFailure).toHaveBeenCalledTimes(1);
+      });
+
       it("does not restart a watch disposed while the body of its 500 is read", async () => {
         const { watchReconnect } = createWatchReconnect();
         const { store, watchCallbacks } = createWatchedStore(watchReconnect);
