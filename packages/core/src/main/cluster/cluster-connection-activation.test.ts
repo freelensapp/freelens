@@ -41,6 +41,7 @@ describe("ClusterConnection activation", () => {
   let events: string[];
   let pendingRestarts: { resolve: () => void; reject: (error: Error) => void }[];
   let listNamespaces: () => Promise<string[]>;
+  let canListIn: (namespace: string) => boolean;
   let cluster: Cluster;
 
   const countOf = (event: string) => events.filter((each) => each === event).length;
@@ -76,6 +77,7 @@ describe("ClusterConnection activation", () => {
     events = [];
     pendingRestarts = [];
     listNamespaces = () => Promise.resolve(["default"]);
+    canListIn = () => true;
 
     di.override(directoryForUserDataInjectable, () => "some-directory-for-user-data");
     di.override(directoryForTempInjectable, () => "some-directory-for-temp");
@@ -103,10 +105,10 @@ describe("ClusterConnection activation", () => {
     });
 
     di.override(createCanIInjectable, () => () => () => Promise.resolve(true));
-    di.override(createRequestNamespaceListPermissionsInjectable, () => () => async () => {
+    di.override(createRequestNamespaceListPermissionsInjectable, () => () => async (namespace) => {
       record("requestNamespaceListPermissions");
 
-      return () => true;
+      return () => canListIn(namespace);
     });
     di.override(createListNamespacesInjectable, () => () => () => listNamespaces());
     di.override(requestApiResourcesInjectable, () => async () => ({
@@ -321,6 +323,27 @@ describe("ClusterConnection activation", () => {
       expect(countOf("[CLUSTER]: refreshMetadata")).toBe(0);
       expect(cluster.allowedNamespaces.length).toBe(0);
       expect(cluster.ready.get()).toBe(false);
+    });
+
+    it("reviews only the first namespace when it allows every resource", async () => {
+      cluster.disconnected.set(false);
+      listNamespaces = async () => ["a", "b", "c"];
+
+      await clusterConnection.refreshAccessibilityAndMetadata();
+
+      expect(countOf("requestNamespaceListPermissions")).toBe(1);
+      expect(cluster.resourcesToShow.has("pods")).toBe(true);
+    });
+
+    it("reviews every namespace when the first does not allow every resource", async () => {
+      cluster.disconnected.set(false);
+      listNamespaces = async () => ["a", "b", "c"];
+      canListIn = (namespace) => namespace === "c";
+
+      await clusterConnection.refreshAccessibilityAndMetadata();
+
+      expect(countOf("requestNamespaceListPermissions")).toBe(3);
+      expect(cluster.resourcesToShow.has("pods")).toBe(true);
     });
   });
 });

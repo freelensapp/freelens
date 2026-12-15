@@ -694,9 +694,18 @@ class ClusterConnection {
       return [];
     }
 
+    const [firstNamespace, ...otherNamespaces] = allowedNamespaces;
+    const canListInFirst = await req(firstNamespace);
+
+    if (knownResources.every(canListInFirst)) {
+      return knownResources.map(formatKubeApiResource);
+    }
+
     const requestNamespaceListPermissions = limitAsync(req, 5);
-    const namespaceListPermissions = allowedNamespaces.map(requestNamespaceListPermissions);
-    const canListResources = await Promise.all(namespaceListPermissions);
+    const canListResources = [
+      canListInFirst,
+      ...(await Promise.all(otherNamespaces.map(requestNamespaceListPermissions))),
+    ];
 
     return knownResources.filter((resource) => canListResources.some((fn) => fn(resource))).map(formatKubeApiResource);
   }
