@@ -549,9 +549,12 @@ export class NonInjectedItemListLayoutContent<
       tableProps = {},
       tableId,
       getItems,
+      getIsReady,
       activeTheme,
     } = this.props;
-    const selectedItemId = detailsItem && detailsItem.getId();
+    // Until the list has loaded, the store may hold the open object alone, and the list scrolls to
+    // the selected item only once, so it would stay at the index the object had in that list.
+    const selectedItemId = getIsReady() ? detailsItem?.getId() : undefined;
     const classNames = cssNames(className, "grow", "shrink-0", "basis-0", activeTheme.get().type);
     const items = getItems();
     const selectedItems = store.pickOnlySelected(items);
