@@ -5,27 +5,29 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import { webContents } from "electron";
+import windowHistoryInjectable from "../../../../../navigation/scoped-history/main/window-history.injectable";
 import applicationMenuItemInjectionToken from "../../application-menu-item-injection-token";
 
 const goForwardMenuItemInjectable = getInjectable({
   id: "go-forward-menu-item",
 
-  instantiate: () => ({
-    kind: "clickable-menu-item" as const,
-    parentId: "view",
-    id: "go-forward",
-    orderNumber: 50,
-    label: "Forward",
-    keyboardShortcut: "CmdOrCtrl+]",
+  instantiate: (di) => {
+    const windowHistory = di.inject(windowHistoryInjectable);
 
-    onClick: () => {
-      webContents
-        .getAllWebContents()
-        .filter((wc) => wc.getType() === "window")
-        .forEach((wc) => wc.navigationHistory.goForward());
-    },
-  }),
+    return {
+      kind: "clickable-menu-item" as const,
+      parentId: "view",
+      id: "go-forward",
+      orderNumber: 50,
+      label: "Forward",
+      keyboardShortcut: "CmdOrCtrl+]",
+      isEnabled: windowHistory.canGoForward,
+
+      // Moves within the cluster shown, or within the pages of the root frame
+      // when no cluster is shown, never into another cluster.
+      onClick: () => windowHistory.traverse("forward"),
+    };
+  },
 
   injectionToken: applicationMenuItemInjectionToken,
 });

@@ -23,8 +23,7 @@ export interface CustomResourceColumnProps<K extends KubeObject = any> {
  * value, or left out with `hidden: true`.
  */
 export type CustomResourceColumn<K extends KubeObject = any> =
-  | { Render: ComponentType<CustomResourceColumnProps<K>>; hidden?: never }
-  | { hidden: true; Render?: never };
+  { Render: ComponentType<CustomResourceColumnProps<K>>; hidden?: never } | { hidden: true; Render?: never };
 
 /**
  * A `customResourceColumns` registration: how the host shows the printer

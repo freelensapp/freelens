@@ -474,8 +474,11 @@ text. The script puts every value it takes from the XML into a code span:
 GitHub renders neither Markdown, HTML nor a mention there, while an HTML entity
 or a `<code>` element would still let `[text](url)` link and `@team` notify.
 The pull request is looked up by the head of the run, not taken from an
-artifact, and a run whose commit is no longer the head of an open pull request
-does not comment.
+artifact, and a run whose commit is no longer the head of its pull request
+does not comment. The pull request may be closed already: auto-merge merges it
+as soon as the required checks pass, before the run of `test-report.yaml` that
+the end of the tests started looks it up, and its head is still the commit of
+the run.
 
 A `workflow_run` workflow runs from the default branch only, so a change of
 `test-report.yaml` takes effect once it is merged; the summaries of the runs
@@ -717,6 +720,11 @@ does not pin it can break the application without failing the build: the
 bundle is written, and the renderer fails to parse it at runtime, which only
 the integration tests notice. So the catalog never runs ahead of vite, and no
 `overrides` entry forces the catalog's rolldown on vite.
+
+electron-vite pins a minor of rolldown of its own, which can lag behind the
+one vite pins. It calls rolldown only to bundle `electron.vite.config.ts`, so
+the `electron-vite>rolldown` entry of `overrides` keeps it on the catalog's
+rolldown, the one vite builds with, whatever minor electron-vite pins.
 
 `rolldown.dts.config.mjs` checks it: the `rolldown-follows-vite` plugin fails
 the declaration bundle when the rolldown that vite or electron-vite resolves is
