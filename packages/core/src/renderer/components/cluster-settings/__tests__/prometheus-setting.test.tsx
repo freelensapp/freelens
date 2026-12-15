@@ -3,7 +3,11 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { gmpFrontendDocumentationUrl } from "@freelensapp/prometheus";
+import {
+  azureManagedPrometheusDocumentationUrl,
+  azurePrometheusProviderKind,
+  gmpFrontendDocumentationUrl,
+} from "@freelensapp/prometheus";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
@@ -37,6 +41,7 @@ describe("ClusterPrometheusSetting", () => {
     di.override(requestMetricsProvidersInjectable, () => async () => [
       { id: "operator", name: "Prometheus Operator", isConfigurable: true },
       { id: "gke", name: "Google Managed Prometheus", isConfigurable: true },
+      { id: azurePrometheusProviderKind, name: "Azure Managed Prometheus", isConfigurable: true },
     ]);
     di.override(openLinkInBrowserInjectable, () => openLinkInBrowser);
 
@@ -76,5 +81,64 @@ describe("ClusterPrometheusSetting", () => {
 
     expect(await dom.findByText("Auto Detect Prometheus")).toBeDefined();
     expect(dom.queryByTestId("cluster-prometheus-gke-hint")).toBeNull();
+    expect(dom.queryByTestId("cluster-prometheus-azure-hint")).toBeNull();
+  });
+
+  it("shows the Azure Managed Prometheus fields, hint, and documentation link", async () => {
+    const dom = render(<ClusterPrometheusSetting cluster={clusterWithProvider(azurePrometheusProviderKind)} />);
+    const hint = await dom.findByTestId("cluster-prometheus-azure-hint");
+
+    expect(hint.textContent).toContain("az monitor account show");
+    expect(hint.textContent).toContain("kubelogin");
+
+    const link = dom.getByText("the Azure Monitor documentation");
+
+    expect(link.getAttribute("href")).toBe(azureManagedPrometheusDocumentationUrl);
+    await userEvent.setup().click(link);
+    expect(openLinkInBrowser).toHaveBeenCalledWith(azureManagedPrometheusDocumentationUrl);
+  });
+
+  it("trims directUrl, saves clusterName, and strips stale bearerToken on Azure Managed Prometheus", async () => {
+    const cluster = new Cluster({
+      contextName: "some-context-name",
+      id: "some-cluster-id",
+      kubeConfigPath: "/some/path",
+      preferences: {
+        prometheusProvider: { type: azurePrometheusProviderKind },
+        prometheus: {
+          namespace: "",
+          service: "",
+          port: 0,
+          prefix: "",
+          bearerToken: "stale-openshift-token",
+        },
+      },
+    });
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+    const user = userEvent.setup();
+
+    const urlInput = await dom.findByPlaceholderText("https://<workspace>.<region>.prometheus.monitor.azure.com");
+    const clusterInput = dom.getByPlaceholderText("my-aks-cluster");
+
+    expect(clusterInput).toBeDisabled();
+
+    await user.type(urlInput, "  https://amw-demo.westeurope.prometheus.monitor.azure.com  ");
+    await user.tab();
+
+    expect(clusterInput).not.toBeDisabled();
+
+    await user.type(clusterInput, "aks-prod");
+    await user.tab();
+
+    expect(cluster.preferences.prometheus).toEqual({
+      namespace: "",
+      service: "",
+      port: 0,
+      prefix: "",
+      https: false,
+      directUrl: "https://amw-demo.westeurope.prometheus.monitor.azure.com",
+      bearerToken: undefined,
+      clusterName: "aks-prod",
+    });
   });
 });

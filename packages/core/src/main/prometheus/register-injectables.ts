@@ -6,12 +6,18 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import azurePrometheusTokenProviderInjectable from "./get-azure-prometheus-token.injectable";
 import getPrometheusProviderByKindInjectable from "./get-by-kind.injectable";
 import prometheusProvidersInjectable from "./providers.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(azurePrometheusTokenProviderInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(getPrometheusProviderByKindInjectable);
   } catch (e) {
