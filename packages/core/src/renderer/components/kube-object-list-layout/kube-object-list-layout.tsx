@@ -196,10 +196,9 @@ class NonInjectedKubeObjectListLayout<
       sortingCallbacks = {},
       customizeTableRowProps,
       watchReconnect,
+      kubeSelectedUrlParam,
       ...layoutProps
     } = this.props;
-    // Not destructured above, so that ItemListLayout still gets it in layoutProps, as before.
-    const { kubeSelectedUrlParam } = this.props;
     // The computed re-renders this component only when the selected object changes,
     // not on every change of the URL or the store.
     const detailsItem = computed(() => store.getByPath(kubeSelectedUrlParam.get())).get();
