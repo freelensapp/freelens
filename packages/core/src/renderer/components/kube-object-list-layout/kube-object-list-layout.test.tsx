@@ -12,7 +12,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { Pod } from "@freelensapp/kube-object";
 import { podListLayoutColumnInjectionToken } from "@freelensapp/list-layout";
-import { act } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import appPathsStateInjectable from "../../../common/app-paths/app-paths-state.injectable";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
@@ -283,6 +283,83 @@ describe("kube-object-list-layout", () => {
 
         expect(searchFilter).toHaveBeenCalledTimes(pods.length - 1);
         expect(shownPods()).toEqual(["worker-3", "worker-6", "worker-9"]);
+      });
+    });
+
+    describe("given selectable pods, one of them disabled", () => {
+      const pods = ["web-0", "web-1", "web-2", "disabled"].map(
+        (name) =>
+          new Pod({
+            apiVersion: "v1",
+            kind: "Pod",
+            metadata: {
+              name,
+              namespace: "default",
+              uid: `uid-${name}`,
+              resourceVersion: "1",
+              selfLink: `/pods/${name}`,
+            },
+          }),
+      );
+      let customizeTableRowProps: Mock<(pod: Pod) => { disabled: boolean }>;
+      let result: RenderResult;
+
+      beforeEach(() => {
+        runInAction(() => podStore.items.replace(pods));
+        customizeTableRowProps = vi.fn((pod: Pod) => ({ disabled: pod.getName() === "disabled" }));
+        result = render(
+          <KubeObjectListLayout
+            className="Pods"
+            store={podStore}
+            items={podStore.items}
+            isReady
+            virtual={false}
+            renderHeaderTitle="Pods"
+            renderTableHeader={[{ title: "Name" }]}
+            renderTableContents={(pod) => [pod.getName()]}
+            customizeTableRowProps={customizeTableRowProps}
+          />,
+        );
+      });
+
+      const headerCheckbox = () => result.container.querySelector(".TableHead .TableCell.checkbox") as HTMLElement;
+      const isHeaderChecked = () => (headerCheckbox().querySelector("input") as HTMLInputElement).checked;
+      const rowCheckboxes = () => [...result.container.querySelectorAll<HTMLElement>(".TableRow .TableCell.checkbox")];
+      const checkedRows = () =>
+        rowCheckboxes()
+          .map((checkbox, index) => ((checkbox.querySelector("input") as HTMLInputElement).checked ? index : -1))
+          .filter((index) => index >= 0)
+          .map((index) => pods[index].getName());
+
+      it("customizes each row once while nothing is selected, and the checkbox of the head is not checked", () => {
+        expect(customizeTableRowProps).toHaveBeenCalledTimes(pods.length);
+        expect(isHeaderChecked()).toBe(false);
+      });
+
+      it("selects every enabled row from the checkbox of the head, and unselects them again", () => {
+        fireEvent.click(headerCheckbox());
+
+        expect(checkedRows()).toEqual(["web-0", "web-1", "web-2"]);
+        expect(isHeaderChecked()).toBe(true);
+
+        fireEvent.click(headerCheckbox());
+
+        expect(checkedRows()).toEqual([]);
+        expect(isHeaderChecked()).toBe(false);
+      });
+
+      it("checks the checkbox of the head once every enabled row is selected one by one", () => {
+        const [first, second, third] = rowCheckboxes();
+
+        fireEvent.click(first);
+        fireEvent.click(second);
+
+        expect(isHeaderChecked()).toBe(false);
+
+        fireEvent.click(third);
+
+        expect(checkedRows()).toEqual(["web-0", "web-1", "web-2"]);
+        expect(isHeaderChecked()).toBe(true);
       });
     });
 
