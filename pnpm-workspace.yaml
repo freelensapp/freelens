@@ -121,7 +121,7 @@ catalog:
   react-colorful: 5.8.1
   react-select: 5.10.2
   react-window: 2.5.5
-  rfc6902: 5.5.0
+  rfc6902: 6.0.0
   safe-stable-stringify: 3.0.1
   selfsigned: 5.5.0
   sharp: 0.35.6
@@ -163,7 +163,7 @@ catalogs:
     react: ^19.3.1
     react-dom: ^19.3.1
     react-select: ^5.10.2
-    rfc6902: ^5.5.0
+    rfc6902: ^6.0.0
 
 allowBuilds:
   '@parcel/watcher': true
