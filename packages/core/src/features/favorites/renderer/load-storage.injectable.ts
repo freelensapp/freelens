@@ -14,7 +14,7 @@ const loadFavoritesStorageInjectable = getInjectable({
     run: () => {
       const storage = di.inject(favoritesPersistentStorageInjectable);
 
-      storage.loadAndStartSyncing();
+      return storage.loadAndStartSyncing();
     },
     runAfter: initClusterStoreInjectable,
   }),

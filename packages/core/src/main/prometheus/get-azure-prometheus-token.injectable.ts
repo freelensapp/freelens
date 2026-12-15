@@ -7,10 +7,10 @@ import path from "node:path";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getAzurePrometheusResourceForUrl } from "@freelensapp/prometheus";
 import { getInjectable } from "@ogre-tools/injectable";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
-import loadConfigFromFileInjectable from "../../common/kube-helpers/load-config-from-file.injectable";
 import isWindowsInjectable from "../../common/vars/is-windows.injectable";
 import httpsProxyConfigurationInjectable from "../../features/user-preferences/common/https-proxy.injectable";
+import execFileInjectable from "../fs/exec-file.injectable";
+import loadConfigFromFileInjectable from "../kube-helpers/load-config-from-file.injectable";
 import {
   buildAzCliEnv,
   buildKubeloginArgsForResource,

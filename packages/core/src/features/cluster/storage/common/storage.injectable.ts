@@ -10,7 +10,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import { action, compareStructural } from "mobx";
 import { Cluster } from "../../../../common/cluster/cluster";
 import storeMigrationVersionInjectable from "../../../../common/vars/store-migration-version.injectable";
-import createPersistentStorageInjectable from "../../../persistent-storage/common/create.injectable";
+import { createCorePersistentStorageInjectionToken } from "../../../persistent-storage/common/core-storage";
 import persistentStorageMigrationsInjectable from "../../../persistent-storage/common/migrations.injectable";
 import { clusterStoreMigrationInjectionToken } from "./migration-token";
 import clustersStateInjectable from "./state.injectable";
@@ -24,7 +24,7 @@ export interface ClusterStoreModel {
 const clustersPersistentStorageInjectable = getInjectable({
   id: "clusters-persistent-storage",
   instantiate: (di) => {
-    const createPersistentStorage = di.inject(createPersistentStorageInjectable);
+    const createPersistentStorage = di.inject(createCorePersistentStorageInjectionToken);
     const clustersState = di.inject(clustersStateInjectable);
     const logger = di.inject(loggerInjectionToken);
 

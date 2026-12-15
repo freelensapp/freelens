@@ -4,8 +4,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import path from "node:path";
 import { getInjectable } from "@ogre-tools/injectable";
+import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import { sanitizeExtensionName } from "../../../../extensions/lens-extension";
 import extensionsRootInjectable from "../../../../features/extensions/installer/common/extensions-root.injectable";
 
@@ -20,8 +20,9 @@ const getExtensionDestFolderInjectable = getInjectable({
 
   instantiate: (di): GetExtensionDestFolder => {
     const extensionsRoot = di.inject(extensionsRootInjectable);
+    const joinPaths = di.inject(joinPathsInjectable);
 
-    return (name) => path.join(extensionsRoot, sanitizeExtensionName(name));
+    return (name) => joinPaths(extensionsRoot, sanitizeExtensionName(name));
   },
 });
 

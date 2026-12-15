@@ -6,10 +6,12 @@
 
 import { action, observable } from "mobx";
 import { debugContainerQuery } from "../../../../features/debug-containers/common/debug-container";
+import { nodeDrainQuery } from "../../../../features/node-drain/common/node-drain";
 import { podTerminalQuery } from "../../../../features/pod-terminal/common/pod-terminal";
 import { WebSocketApiState } from "../../../api/websocket-api";
 
 import type { DebugContainerSpec } from "../../../../features/debug-containers/common/debug-container";
+import type { NodeDrainTarget } from "../../../../features/node-drain/common/node-drain";
 import type { PodTerminalTarget } from "../../../../features/pod-terminal/common/pod-terminal";
 import type { CreateTerminalApi } from "../../../api/create-terminal-api.injectable";
 import type { TerminalApi } from "../../../api/terminal-api";
@@ -28,6 +30,10 @@ export interface ITerminalTab extends DockTab {
    * The ephemeral container of a tab opened by the Debug menu of a pod.
    */
   debugContainer?: DebugContainerSpec;
+  /**
+   * The node of a tab opened by the Drain menu of a node, which runs `kubectl drain` on it.
+   */
+  nodeDrain?: NodeDrainTarget;
 }
 
 interface Dependencies {
@@ -51,6 +57,7 @@ export class TerminalStore {
       node: tab.node,
       ...(tab.podTerminal ? podTerminalQuery(tab.podTerminal) : {}),
       ...(tab.debugContainer ? debugContainerQuery(tab.debugContainer) : {}),
+      ...(tab.nodeDrain ? nodeDrainQuery(tab.nodeDrain) : {}),
     });
     const terminal = this.dependencies.createTerminal(tab.id, api);
 

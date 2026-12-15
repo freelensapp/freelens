@@ -6,12 +6,12 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import { temporaryFile } from "tempy";
-import removePathInjectable from "../../common/fs/remove.injectable";
-import writeFileInjectable from "../../common/fs/write-file.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
+import removePathInjectable from "../fs/remove.injectable";
+import writeFileInjectable from "../fs/write-file.injectable";
 import execHelmInjectable, { proxyKubeconfigHelmOptions } from "./exec-helm/exec-helm.injectable";
 
-import type { ProxyKubeconfigPaths } from "../kubeconfig-manager/kubeconfig-manager";
+import type { ClusterHelmTarget } from "./exec-helm/exec-helm.injectable";
 
 export interface InstallHelmChartData {
   chart: string;
@@ -19,7 +19,7 @@ export interface InstallHelmChartData {
   name?: string;
   namespace: string;
   version: string;
-  kubeconfig: ProxyKubeconfigPaths;
+  kubeconfig: ClusterHelmTarget;
   forceConflicts?: boolean;
 }
 

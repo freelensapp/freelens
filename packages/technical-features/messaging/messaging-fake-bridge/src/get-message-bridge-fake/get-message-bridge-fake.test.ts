@@ -12,9 +12,12 @@ import {
   getMessageChannelListenerInjectable,
   getRequestChannel,
   getRequestChannelListenerInjectable,
+  getSyncRequestChannel,
+  getSyncRequestChannelListenerInjectable,
   MessageChannel,
   RequestChannel,
   requestFromChannelInjectionToken,
+  requestFromChannelSyncInjectionToken,
   sendMessageToChannelInjectionToken,
   testUtils,
 } from "@freelensapp/messaging";
@@ -38,6 +41,7 @@ const someOtherRequestChannel: SomeRequestChannel = {
 const someRequestChannelWithoutListeners: SomeRequestChannel = {
   id: "some-request-channel-without-listeners",
 };
+const someSyncRequestChannel = getSyncRequestChannel<string, string>("some-sync-request-channel");
 
 [{ scenarioIsAsync: true }, { scenarioIsAsync: false }].forEach(({ scenarioIsAsync }) =>
   describe(`get-message-bridge-fake, given running as ${scenarioIsAsync ? "async" : "sync"}`, () => {
@@ -374,6 +378,40 @@ const someRequestChannelWithoutListeners: SomeRequestChannel = {
 
           return expect(() => requestFromChannel(someRequestChannelWithoutListeners, "irrelevant")).rejects.toThrow(
             'Tried to make a request but no listeners for channel "some-request-channel-without-listeners" was discovered in any DIs',
+          );
+        });
+      });
+
+      describe("given there is a sync request listener in di-2", () => {
+        let someSyncListenerInDi2: Injectable<unknown, unknown>;
+
+        beforeEach(() => {
+          someSyncListenerInDi2 = getSyncRequestChannelListenerInjectable({
+            id: "some-sync-request-listener-in-di-2",
+            channel: someSyncRequestChannel,
+            getHandler: () => (request: string) => `answer to ${request}`,
+          });
+
+          runInAction(() => {
+            someDi2.register(someSyncListenerInDi2);
+          });
+        });
+
+        it("when requesting synchronously in di-1, returns the answer at once", () => {
+          const requestFromChannelSync = someDi1.inject(requestFromChannelSyncInjectionToken);
+
+          expect(requestFromChannelSync(someSyncRequestChannel, "some-request")).toBe("answer to some-request");
+        });
+
+        it("given the listener is deregistered, when requesting synchronously, throws", () => {
+          runInAction(() => {
+            someDi2.deregister(someSyncListenerInDi2);
+          });
+
+          const requestFromChannelSync = someDi1.inject(requestFromChannelSyncInjectionToken);
+
+          expect(() => requestFromChannelSync(someSyncRequestChannel, "some-request")).toThrow(
+            'Main has no listener that answers the synchronous channel "some-sync-request-channel"',
           );
         });
       });

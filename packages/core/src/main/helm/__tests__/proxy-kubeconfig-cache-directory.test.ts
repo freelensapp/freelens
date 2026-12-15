@@ -6,10 +6,10 @@
 import { computed } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
-import execFileInjectable from "../../../common/fs/exec-file.injectable";
-import removePathInjectable from "../../../common/fs/remove.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import freelensProxyTokenInjectable from "../../freelens-proxy/freelens-proxy-token.injectable";
+import execFileInjectable from "../../fs/exec-file.injectable";
+import removePathInjectable from "../../fs/remove.injectable";
+import writeFileInjectable from "../../fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import kubeconfigManagerInjectable from "../../kubeconfig-manager/kubeconfig-manager.injectable";
 import deleteHelmReleaseInjectable from "../delete-helm-release.injectable";
@@ -25,7 +25,7 @@ import rollbackHelmReleaseInjectable from "../rollback-helm-release.injectable";
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { Mock } from "vitest";
 
-import type { ExecFile } from "../../../common/fs/exec-file.injectable";
+import type { ExecFile } from "../../fs/exec-file.injectable";
 import type { KubeconfigManager, ProxyKubeconfigPaths } from "../../kubeconfig-manager/kubeconfig-manager";
 import type { ExecHelm } from "../exec-helm/exec-helm.injectable";
 
@@ -70,6 +70,12 @@ describe("helm with the proxy kubeconfig", () => {
         maxBuffer: expect.any(Number),
         env: { HTTPS_PROXY: "http://some-https-proxy:3128", KUBECACHEDIR: kubeconfig.cacheDirectoryPath },
       });
+    });
+
+    it("runs the helm a call names instead of the preference's", async () => {
+      await di.inject(execHelmInjectable)(["ls"], { helmPath: "/opt/helm-3.6/helm" });
+
+      expect(execFileMock).toHaveBeenCalledWith("/opt/helm-3.6/helm", ["ls"], expect.anything());
     });
 
     it("adds the proxy token for a call that goes through the proxy", async () => {
@@ -134,6 +140,19 @@ describe("helm with the proxy kubeconfig", () => {
       expectKubeCacheDir();
     });
 
+    it("passes the cluster's own helm on with the proxy kubeconfig", async () => {
+      await di.inject(deleteHelmReleaseInjectable)(
+        { ...kubeconfig, helmPath: "/opt/helm-3.6/helm" },
+        { name: "some-release", namespace: "some-namespace" },
+      );
+
+      expect(execHelmMock).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        env: { KUBECACHEDIR: kubeconfig.cacheDirectoryPath },
+        throughProxy: true,
+        helmPath: "/opt/helm-3.6/helm",
+      });
+    });
+
     it("installs a chart with KUBECACHEDIR", async () => {
       execHelmMock.mockResolvedValue({ callWasSuccessful: true, response: "NAME: some-release\n" });
 
@@ -173,6 +192,36 @@ describe("helm with the proxy kubeconfig", () => {
       });
 
       expectKubeCacheDir();
+    });
+
+    it("upgrades a release with the cluster's own helm", async () => {
+      const cluster = new Cluster({
+        id: "some-cluster-id",
+        contextName: "some-context",
+        kubeConfigPath: "/some-kubeconfig",
+      });
+
+      cluster.preferences.helmPath = "/opt/helm-3.6/helm";
+      di.override(
+        kubeconfigManagerInjectable,
+        () => ({ ensurePaths: async () => kubeconfig }) as Partial<KubeconfigManager> as KubeconfigManager,
+      );
+      di.unoverride(updateHelmReleaseInjectable);
+      di.override(getHelmReleaseInjectable, () => async () => ({
+        callWasSuccessful: true,
+        response: {} as never,
+      }));
+
+      await di.inject(updateHelmReleaseInjectable)(cluster, "some-release", "some-namespace", {
+        chart: "some-repo/some-chart",
+        values: "",
+        version: "1.0.0",
+      });
+
+      expect(execHelmMock).toHaveBeenCalledExactlyOnceWith(
+        expect.arrayContaining(["upgrade"]),
+        expect.objectContaining({ helmPath: "/opt/helm-3.6/helm" }),
+      );
     });
   });
 });

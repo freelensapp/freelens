@@ -7,6 +7,7 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import kubeconfigManagerInjectable from "../../kubeconfig-manager/kubeconfig-manager.injectable";
+import { clusterHelmTarget } from "../exec-helm/exec-helm.injectable";
 import getHelmReleaseHistoryInjectable from "../get-helm-release-history.injectable";
 
 import type { Cluster } from "../../../common/cluster/cluster";
@@ -21,7 +22,7 @@ const getClusterHelmReleaseHistoryInjectable = getInjectable({
 
     return async (cluster: Cluster, data: GetHelmReleaseHistoryData) => {
       const proxyKubeconfigManager = di.inject(kubeconfigManagerInjectable, cluster);
-      const proxyKubeconfig = await proxyKubeconfigManager.ensurePaths();
+      const proxyKubeconfig = clusterHelmTarget(cluster, await proxyKubeconfigManager.ensurePaths());
 
       logger.debug(`[CLUSTER]: Fetch release history for clusterId=${cluster.id}`, data);
 

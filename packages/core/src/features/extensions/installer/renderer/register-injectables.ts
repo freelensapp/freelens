@@ -7,12 +7,42 @@
  */
 
 import loadInstalledExtensionsStorageInjectable from "./load-storage.injectable";
+import requestActivateInstalledBuildInjectable from "./request-activate-installed-build.injectable";
+import requestExtensionDirectoryManifestInjectable from "./request-directory-manifest.injectable";
+import requestExtensionFileInjectable from "./request-extension-file.injectable";
+import requestStageExtensionTarballInjectable from "./request-stage-tarball.injectable";
+import requestUnpackExtensionTarballInjectable from "./request-unpack-tarball.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
     di.register(loadInstalledExtensionsStorageInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestActivateInstalledBuildInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestExtensionDirectoryManifestInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestExtensionFileInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestStageExtensionTarballInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestUnpackExtensionTarballInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

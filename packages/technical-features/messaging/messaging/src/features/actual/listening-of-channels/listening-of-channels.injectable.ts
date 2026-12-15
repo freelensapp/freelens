@@ -18,13 +18,20 @@ import {
   type RequestChannel,
   requestChannelListenerInjectionToken,
 } from "../request/request-channel-listener-injection-token";
+import {
+  enlistSyncRequestChannelListenerInjectionToken,
+  type SyncRequestChannel,
+  syncRequestChannelListenerInjectionToken,
+} from "../sync-request/sync-request-channel";
 
 export type ListeningOfChannels = StartableStoppable;
 export const listeningOfChannelsInjectionToken = getInjectionToken<ListeningOfChannels>({
   id: "listening-of-channels-injection-token",
 });
 
-const listening = <T extends { id: string; channel: MessageChannel<any> | RequestChannel<any, any> }>(
+const listening = <
+  T extends { id: string; channel: MessageChannel<any> | RequestChannel<any, any> | SyncRequestChannel<any, any> },
+>(
   channelListeners: IComputedValue<T[]>,
   enlistChannelListener: (listener: T) => () => void,
   getId: (listener: T) => string,
@@ -78,11 +85,15 @@ const listeningOfChannelsInjectable = getInjectable({
 
     const enlistRequestChannelListener = di.inject(enlistRequestChannelListenerInjectionToken);
 
+    const enlistSyncRequestChannelListener = di.inject(enlistSyncRequestChannelListenerInjectionToken);
+
     const computedInjectMany = di.inject(computedInjectManyInjectionToken);
 
     const messageChannelListeners = computedInjectMany(messageChannelListenerInjectionToken);
 
     const requestChannelListeners = computedInjectMany(requestChannelListenerInjectionToken);
+
+    const syncRequestChannelListeners = computedInjectMany(syncRequestChannelListenerInjectionToken);
 
     return getStartableStoppable("listening-of-channels", () => {
       const stopListeningOfMessageChannels = listening(
@@ -97,9 +108,16 @@ const listeningOfChannelsInjectable = getInjectable({
         (x) => x.channel.id,
       );
 
+      const stopListeningOfSyncRequestChannels = listening(
+        syncRequestChannelListeners,
+        enlistSyncRequestChannelListener,
+        (x) => x.channel.id,
+      );
+
       return () => {
         stopListeningOfMessageChannels();
         stopListeningOfRequestChannels();
+        stopListeningOfSyncRequestChannels();
       };
     });
   },

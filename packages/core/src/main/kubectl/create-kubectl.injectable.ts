@@ -7,15 +7,15 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import directoryForKubectlBinariesInjectable from "../../common/app-paths/directory-for-kubectl-binaries/directory-for-kubectl-binaries.injectable";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
-import unlinkInjectable from "../../common/fs/unlink.injectable";
 import getBasenameOfPathInjectable from "../../common/path/get-basename.injectable";
-import getDirnameOfPathInjectable from "../../common/path/get-dirname.injectable";
 import joinPathsInjectable from "../../common/path/join-paths.injectable";
 import bundledKubectlVersionInjectable from "../../common/vars/bundled-kubectl-version.injectable";
 import normalizedPlatformInjectable from "../../common/vars/normalized-platform.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
 import downloadBinaryInjectable from "../fetch/download-binary.injectable";
+import execFileInjectable from "../fs/exec-file.injectable";
+import unlinkInjectable from "../fs/unlink.injectable";
+import getDirnameOfPathInjectable from "../path/get-dirname.injectable";
 import kubectlBinaryNameInjectable from "./binary-name.injectable";
 import bundledKubectlBinaryPathInjectable from "./bundled-binary-path.injectable";
 import { Kubectl } from "./kubectl";
@@ -23,9 +23,9 @@ import kubectlChecksumsInjectable from "./kubectl-checksums.injectable";
 import kubectlDownloadingNormalizedArchInjectable from "./normalized-arch.injectable";
 import kubectlVersionMapInjectable from "./version-map.injectable";
 
-import type { KubectlDependencies } from "./kubectl";
+import type { KubectlDependencies, KubectlOptions } from "./kubectl";
 
-export type CreateKubectl = (version: string) => Kubectl;
+export type CreateKubectl = (version: string, options?: KubectlOptions) => Kubectl;
 
 const createKubectlInjectable = getInjectable({
   id: "create-kubectl",
@@ -50,7 +50,7 @@ const createKubectlInjectable = getInjectable({
       unlink: di.inject(unlinkInjectable),
     };
 
-    return (version) => new Kubectl(dependencies, version);
+    return (version, options) => new Kubectl(dependencies, version, options);
   },
 });
 

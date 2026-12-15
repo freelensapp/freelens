@@ -8,7 +8,7 @@
 
 import homeDirectoryPathInjectable from "./home-directory-path.injectable";
 import kubeDirectoryPathInjectable from "./kube-directory-path.injectable";
-import tempDirectoryPathInjectable from "./temp-directory-path.injectable";
+import userDirectoryPathsStateInjectable from "./user-directory-paths-state.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
@@ -24,7 +24,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
-    di.register(tempDirectoryPathInjectable);
+    di.register(userDirectoryPathsStateInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

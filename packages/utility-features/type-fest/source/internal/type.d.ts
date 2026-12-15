@@ -17,11 +17,7 @@ export type NonRecursiveType = BuiltIns | Function | (new (...arguments_: any[])
 Matches maps, sets, or arrays.
 */
 export type MapsSetsOrArrays =
-  | ReadonlyMap<unknown, unknown>
-  | WeakMap<WeakKey, unknown>
-  | ReadonlySet<unknown>
-  | WeakSet<WeakKey>
-  | UnknownArray;
+  ReadonlyMap<unknown, unknown> | WeakMap<WeakKey, unknown> | ReadonlySet<unknown> | WeakSet<WeakKey> | UnknownArray;
 
 /**
 Returns a boolean for whether the two given types extends the base type.

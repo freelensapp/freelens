@@ -13,7 +13,7 @@ plugins:
 runtimes:
   enabled:
     - go@1.21.0
-    - node@24.22.3! # datasource=node-version depName=node
+    - node@24.23.0! # datasource=node-version depName=node
     - python@3.14.4
 # actionlint comes from the maintained fork of kjanat, which continues the
 # releases of rhysd/actionlint after 1.7.12 with the same names of the files,
@@ -114,10 +114,10 @@ lint:
       run_timeout: 1m
   enabled:
     - actionlint@1.17.1
-    - biome@2.6.8! # datasource=npm depName=@biomejs/biome
+    - biome@2.6.11! # datasource=npm depName=@biomejs/biome
     - git-diff-check
-    - shellcheck@0.11.0
-    - shfmt@3.14.1
+    - shellcheck@0.12.0
+    - shfmt@3.15.0
     - taplo@0.10.0
     - yamlfmt@0.21.0
     - yamllint@1.38.0

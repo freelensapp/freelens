@@ -1,94 +1,94 @@
 {
   "freelens-k8s-proxy": {
-    "version": "2.0.1",
+    "version": "2.0.2",
     "artifacts": {
       "darwin/x64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.1/freelens-k8s-proxy-darwin-amd64",
-        "sha256": "8a593566f002b3b62a94d49139fafaa44071092194fd3cab8c98ee8f3597749c"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-darwin-amd64",
+        "sha256": "81a8a57c8c02458ee05ec37a1cc68458c9398f9d1691fd075a65986cb6effbfe"
       },
       "darwin/arm64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.1/freelens-k8s-proxy-darwin-arm64",
-        "sha256": "b8f24074cae6df31ac181ba1a120037bddfaf326dba99227294d4447bced91d5"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-darwin-arm64",
+        "sha256": "c8c1bce84aca8641f0c7a6c8ff8fe23a1a81b3a54af4a25206662582981511c5"
       },
       "linux/x64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.1/freelens-k8s-proxy-linux-amd64",
-        "sha256": "2071e2bf94b737f77dd873fa792426ce1131d16b80d44e526e20a031931f6dfa"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-linux-amd64",
+        "sha256": "93e12b5630a15e4a54803e8526cf0423f3d7c81ffaffedb702e05ad9f6e0083a"
       },
       "linux/arm64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.1/freelens-k8s-proxy-linux-arm64",
-        "sha256": "6eb58a6add1b161c88afd853c7abff5ac5870557e2b77136fdf999f4be496507"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-linux-arm64",
+        "sha256": "7dea0d474b5331033cab239ef6ea1ac09c014f32249958310973ebb01fc4a005"
       },
       "windows/x64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.1/freelens-k8s-proxy-windows-amd64.exe",
-        "sha256": "8095fe4f9f95a1ee46a77c123c8cb36920432f09ee490609f4d8456f7d6a1593"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-windows-amd64.exe",
+        "sha256": "9a9a7817c6d01152e8d2e3b1031a79b4e1ed48089a2cb23710d634420f18f550"
       },
       "windows/arm64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.1/freelens-k8s-proxy-windows-arm64.exe",
-        "sha256": "a9d7796a6ec12a1c22f0f9ec6ee5f34c3678453078715ac65823c0b1ddee0c49"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-windows-arm64.exe",
+        "sha256": "5cc7f122dbe8887ee56a40bc1f8d01db605857939c21a27d90b2394611a97351"
       }
     }
   },
   "kubectl": {
-    "version": "1.37.3",
+    "version": "1.37.4",
     "artifacts": {
       "darwin/x64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/darwin/amd64/kubectl",
-        "sha256": "82db1bc2b466e9f46ed36d609d8c10523a425664e6e648a666df252b9502fe9e"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/darwin/amd64/kubectl",
+        "sha256": "c05ca5243893c412800aae8f5fbec76408775bc4df5bff20c0d174cc8a51f410"
       },
       "darwin/arm64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/darwin/arm64/kubectl",
-        "sha256": "7ac1234e7731e902e5ab2153e2ed29bbe7abddd7b0be5ffd94afb7df47da8f27"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/darwin/arm64/kubectl",
+        "sha256": "8d1fa50cc2f7d4bce004a0fd91c3e4d25cb4f8af4ba72c0ca2f6087c594b4e70"
       },
       "linux/x64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/linux/amd64/kubectl",
-        "sha256": "9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/linux/amd64/kubectl",
+        "sha256": "dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8"
       },
       "linux/arm64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/linux/arm64/kubectl",
-        "sha256": "da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/linux/arm64/kubectl",
+        "sha256": "266da77a984d697e61062c7e37ddfee81b95804913ea7e564a9188a04784d871"
       },
       "windows/x64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/windows/amd64/kubectl.exe",
-        "sha256": "98ee2ce86421b2e2ff24b4d3c081883487694371b8ca2e40e125f413677a5337"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/windows/amd64/kubectl.exe",
+        "sha256": "f167b827e2592ab050128d6d73c6d369fad6e6092b89c27ef1c48b923688acee"
       },
       "windows/arm64": {
-        "url": "https://dl.k8s.io/release/v1.37.3/bin/windows/arm64/kubectl.exe",
-        "sha256": "bf55dc93d14e9a49a57224e78088b6bb387564ff94c69090ac0ed22120f7f1f3"
+        "url": "https://dl.k8s.io/release/v1.37.4/bin/windows/arm64/kubectl.exe",
+        "sha256": "70169e0334a33371bd9581b30ccbc74fb74c862154c8695a3db13256c1608d17"
       }
     }
   },
   "helm": {
-    "version": "4.3.2",
+    "version": "4.3.3",
     "artifacts": {
       "darwin/x64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-darwin-amd64.tar.gz",
-        "sha256": "9e0068e9ae18c441d27388190ee7f53ae65eba44bfe910b40bdac44c4b51fa71",
-        "binarySha256": "2c64b9b95ed010cf217c9e9f145941afbbafa74e1090fea10f9da35a76def5a0"
+        "url": "https://get.helm.sh/helm-v4.3.3-darwin-amd64.tar.gz",
+        "sha256": "5507653dc84c6df03802241446486777b421737ea15cf16f5bc59db8b31244fe",
+        "binarySha256": "1528dd1377a5302f20d7c300dce1124887ef0a4986e53f263191211c25f0cbe4"
       },
       "darwin/arm64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-darwin-arm64.tar.gz",
-        "sha256": "6f3421de3a8cc2ac578c8cfb33b8edde290dde2871bc1bab12e24f2e5caeaa90",
-        "binarySha256": "090e6b29ce89a1eb5cbb60925d66b9c8fa43dd2f7c14bcf64f6bdc9331295e5a"
+        "url": "https://get.helm.sh/helm-v4.3.3-darwin-arm64.tar.gz",
+        "sha256": "f9159afca8952e25e7fd4f9b74b07cb402b11a6c38c5366f930cfd2ef27f5462",
+        "binarySha256": "d8bc86d729fd64376d03108d6af581beae2b77d579fa5d849b3043ac5f149405"
       },
       "linux/x64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz",
-        "sha256": "d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983",
-        "binarySha256": "876242ea89b1fc07692e179d9abdc47028979fb64b20d85448e85193c8b04931"
+        "url": "https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz",
+        "sha256": "6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656",
+        "binarySha256": "aa3a2a5e06dce2711845f61255956373a7360ab3ce4f961e164d15d4e5485d5a"
       },
       "linux/arm64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-linux-arm64.tar.gz",
-        "sha256": "df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0",
-        "binarySha256": "0a070741409d3ec702ae2732f15d2e148984fd48b9b5287b5143781f414e231f"
+        "url": "https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz",
+        "sha256": "4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637",
+        "binarySha256": "a75b5d2deddfc9219d80b2e56c224216843d8137ba4e005862072d2c51ba12bb"
       },
       "windows/x64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-windows-amd64.tar.gz",
-        "sha256": "03af0db72f7ba1108065365a21e2a9e581a6fdf9fd8191156373e17aab75e4dc",
-        "binarySha256": "f21b63927c36ca5fd402da51289c23b4b041b5197c806abd98b1ccfe39b76ab9"
+        "url": "https://get.helm.sh/helm-v4.3.3-windows-amd64.tar.gz",
+        "sha256": "b2cba65f8ec3de4f35ce499a1ea09774568cf8bca1b61569ef52bc67c5b8f011",
+        "binarySha256": "940579ceb8363bcd3baac5514f30a708ee3abe3fb0d3d7ce66894d50dac58043"
       },
       "windows/arm64": {
-        "url": "https://get.helm.sh/helm-v4.3.2-windows-arm64.tar.gz",
-        "sha256": "d409f931b42c47b68c29a7bdad79cb264cf8889eaff0033d6a168ad070005096",
-        "binarySha256": "604ff914da0f384c10afe203eb081c754a3e4e68b69b9df4f7fc99f682475180"
+        "url": "https://get.helm.sh/helm-v4.3.3-windows-arm64.tar.gz",
+        "sha256": "3b01de277bf3bfe2452f28ba6b95609cb5cd7f1cec4e551f33e24ff7b564c5f9",
+        "binarySha256": "3a4e2745fffb1dc1f43ce9c0904db42942a81745e6b772e7f4186b0665643b8d"
       }
     }
   }

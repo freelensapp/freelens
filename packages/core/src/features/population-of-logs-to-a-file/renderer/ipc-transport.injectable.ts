@@ -4,48 +4,59 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { loggerTransportInjectionToken } from "@freelensapp/logger";
 import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { getInjectable } from "@ogre-tools/injectable";
-import { MESSAGE } from "triple-beam";
+import { formatLogLine } from "../../../common/logger/format-log-line";
+import { rendererLogSinkInjectionToken } from "../../../renderer/logger/log-sink-injection-token";
 import { closeIpcFileLoggerChannel, ipcFileLoggerChannel } from "../common/ipc-file-logger-channel";
-import IpcLogTransport from "./ipc-transport";
-import rendererLogFileIdInjectable from "./renderer-log-file-id.injectable";
 
-import type winston from "winston";
+import type { RendererLogSink } from "../../../renderer/logger/log-sink-injection-token";
 
-import type { IpcFileLogObject } from "../common/ipc-file-logger-channel";
-
-/**
- * Winston uses symbol property for the actual message.
- *
- * For that to get through IPC, use the internalMessage property instead
- */
-function serializeLogForIpc(fileId: string, entry: winston.LogEntry): IpcFileLogObject {
-  return {
-    fileId,
-    entry: {
-      level: entry.level,
-      message: entry.message,
-      internalMessage: Object.getOwnPropertyDescriptor(entry, MESSAGE)?.value,
-    },
-  };
+export interface IpcLogSink extends RendererLogSink {
+  /**
+   * Tells main to close the log file of the frame. Nothing is sent to main
+   * after it, not even a second close.
+   */
+  close(): void;
 }
 
+/**
+ * Sends each entry to main, which writes it to the log file of the frame. The
+ * frame builds the whole line, with the timestamp of the log call, and main
+ * writes it as it is. Main picks the file from the frame that sent the entry,
+ * so the entry does not name it.
+ */
 const ipcLogTransportInjectable = getInjectable({
   id: "renderer-file-logger-transport",
-  instantiate: (di) => {
+  instantiate: (di): IpcLogSink => {
     const messageToChannel = di.inject(sendMessageToChannelInjectionToken);
-    const fileId = di.inject(rendererLogFileIdInjectable);
+    let closed = false;
 
-    return new IpcLogTransport({
-      sendIpcLogMessage: (entry) => messageToChannel(ipcFileLoggerChannel, serializeLogForIpc(fileId, entry)),
-      closeIpcLogging: () => messageToChannel(closeIpcFileLoggerChannel, fileId),
-      handleExceptions: false,
-      level: "info",
-    });
+    return {
+      write: (entry) => {
+        if (closed) {
+          return;
+        }
+
+        const { message, line } = formatLogLine(entry);
+
+        messageToChannel(ipcFileLoggerChannel, {
+          level: entry.level,
+          message,
+          internalMessage: line,
+        });
+      },
+      close: () => {
+        if (closed) {
+          return;
+        }
+
+        closed = true;
+        messageToChannel(closeIpcFileLoggerChannel);
+      },
+    };
   },
-  injectionToken: loggerTransportInjectionToken,
+  injectionToken: rendererLogSinkInjectionToken,
 });
 
 export default ipcLogTransportInjectable;

@@ -6,11 +6,11 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../common/cluster/cluster";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
-import { loadConfigFromString } from "../../common/kube-helpers";
-import loadConfigFromFileInjectable from "../../common/kube-helpers/load-config-from-file.injectable";
 import isWindowsInjectable from "../../common/vars/is-windows.injectable";
+import execFileInjectable from "../fs/exec-file.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
+import { loadConfigFromString } from "../kube-helpers";
+import loadConfigFromFileInjectable from "../kube-helpers/load-config-from-file.injectable";
 import {
   aksPublicClientId,
   buildAzCliEnv,
@@ -29,7 +29,7 @@ import type { Logger } from "@freelensapp/logger";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 
-import type { ExecFile } from "../../common/fs/exec-file.injectable";
+import type { ExecFile } from "../fs/exec-file.injectable";
 
 const kubeloginKubeconfig = `
 apiVersion: v1

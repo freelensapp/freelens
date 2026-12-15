@@ -60,6 +60,32 @@ describe("unitsToBytes", () => {
     expect(unitsToBytes("1234Ei")).toBe(unitsToBytes("1234EiB"));
   });
 
+  it("should parse decimal SI suffixes as powers of 1000", () => {
+    expect(unitsToBytes("500k")).toBe(500 * 1000);
+    expect(unitsToBytes("128M")).toBe(128 * 1000 ** 2);
+    expect(unitsToBytes("1G")).toBe(1000 ** 3);
+    expect(unitsToBytes("2T")).toBe(2 * 1000 ** 4);
+    expect(unitsToBytes("3P")).toBe(3 * 1000 ** 5);
+    expect(unitsToBytes("1E")).toBe(1000 ** 6);
+  });
+
+  it("should parse the milli suffix and truncate to whole bytes", () => {
+    expect(unitsToBytes("1288490188800m")).toBe(1288490188);
+    expect(unitsToBytes("3000m")).toBe(3);
+    expect(unitsToBytes("500m")).toBe(0);
+  });
+
+  it("should parse an exponent as a power of 10", () => {
+    expect(unitsToBytes("129e6")).toBe(129000000);
+    expect(unitsToBytes("1E3")).toBe(1000);
+    expect(unitsToBytes("1.5e3")).toBe(1500);
+  });
+
+  it("should keep binary suffixes unchanged next to decimal ones", () => {
+    expect(unitsToBytes("1Ei")).toBe(1024 ** 6);
+    expect(unitsToBytes("1Gi")).toBe(1024 ** 3);
+  });
+
   it("given unrelated data, return NaN", () => {
     expect(unitsToBytes("I am not a number")).toBeNaN();
   });

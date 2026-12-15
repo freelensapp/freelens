@@ -140,6 +140,9 @@
         "@tailwindcss/postcss",
         "tailwindcss"
       ],
+      // Tests that need a named pipe make one with the mkfifo of the operating
+      // system, which Node cannot make; they are skipped on Windows.
+      "ignoreBinaries": ["mkfifo"],
       "typescript": {
         "config": ["tsconfig.json"]
       }

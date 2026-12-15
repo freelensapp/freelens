@@ -9,10 +9,6 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import emitAppEventInjectable from "../../../common/app-event-bus/emit-event.injectable";
 import directoryForTempInjectable from "../../../common/app-paths/directory-for-temp/directory-for-temp.injectable";
-import execFileInjectable from "../../../common/fs/exec-file.injectable";
-import statInjectable from "../../../common/fs/stat.injectable";
-import unlinkInjectable from "../../../common/fs/unlink.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import createKubeApiInjectable from "../../../common/k8s-api/create-kube-api.injectable";
 import createKubeJsonApiForClusterInjectable from "../../../common/k8s-api/create-kube-json-api-for-cluster.injectable";
 import appNameInjectable from "../../../common/vars/app-name.injectable";
@@ -20,6 +16,10 @@ import isMacInjectable from "../../../common/vars/is-mac.injectable";
 import isWindowsInjectable from "../../../common/vars/is-windows.injectable";
 import freelensProxyTokenInjectable from "../../../main/freelens-proxy/freelens-proxy-token.injectable";
 import withFreelensProxyCredentialEnvInjectable from "../../../main/freelens-proxy/with-freelens-proxy-credential-env.injectable";
+import execFileInjectable from "../../../main/fs/exec-file.injectable";
+import statInjectable from "../../../main/fs/stat.injectable";
+import unlinkInjectable from "../../../main/fs/unlink.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import computeUserShellEnvironmentInjectable from "../../../main/kube-tools/compute-user-shell-environment.injectable";
 import getUserShellInjectable from "../../../main/kube-tools/get-user-shell.injectable";
 import resolveKubeToolsInjectable from "../../../main/kube-tools/resolve-kube-tools.injectable";
@@ -87,7 +87,9 @@ const openDebugContainerShellInjectable = getInjectable({
       const closed = (stage: string) =>
         closedDuring(signal, dependencies.logger, `${args.cluster.id}:${args.tabId}`, stage);
       const status = terminalStatusReporterFor(args.websocket);
-      const kubectl = createKubectl(args.cluster.version.get());
+      const kubectl = createKubectl(args.cluster.version.get(), {
+        clusterKubectlPath: args.cluster.preferences.kubectlPath,
+      });
 
       status.info("Preparing debug container ...");
       const { kubeconfigPath: proxyKubeconfigPath, cacheDirectoryPath: proxyCacheDirectoryPath } = await di
@@ -97,7 +99,9 @@ const openDebugContainerShellInjectable = getInjectable({
       if (closed("starting the cluster proxy")) return;
 
       const downloadStatus = kubectlStatusOptionsFor(kubectl.kubectlVersion, status);
-      const kubeTools = await resolveKubeTools.forCluster(kubectl, downloadStatus).finally(() => downloadStatus.done());
+      const kubeTools = await resolveKubeTools
+        .forCluster(args.cluster, kubectl, downloadStatus)
+        .finally(() => downloadStatus.done());
 
       if (closed("preparing kubectl")) return;
 

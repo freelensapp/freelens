@@ -6,7 +6,7 @@
 
 import { isObject } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
-import { enabledExtensionsMigrationDeclarationInjectionToken } from "./migrations";
+import { enabledExtensionsMigrationDeclarationInjectionToken } from "../common/migrations";
 
 const enabledExtensionsMigrationV650Injectable = getInjectable({
   id: "enabled-extensions-migration-v650",

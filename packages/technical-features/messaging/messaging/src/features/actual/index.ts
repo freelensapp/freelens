@@ -22,6 +22,14 @@ export {
   requestChannelListenerInjectionToken,
 } from "./request/request-channel-listener-injection-token";
 export { requestFromChannelInjectionToken } from "./request/request-from-channel-injection-token";
+export {
+  enlistSyncRequestChannelListenerInjectionToken,
+  getSyncRequestChannel,
+  getSyncRequestChannelListenerInjectable,
+  isSyncRequestReply,
+  requestFromChannelSyncInjectionToken,
+  syncRequestChannelListenerInjectionToken,
+} from "./sync-request/sync-request-channel";
 
 export type { ListeningOfChannels } from "./listening-of-channels/listening-of-channels.injectable";
 export type { EnlistMessageChannelListener } from "./message/enlist-message-channel-listener-injection-token";
@@ -40,3 +48,12 @@ export type {
   RequestChannelListener,
 } from "./request/request-channel-listener-injection-token";
 export type { ChannelRequester, RequestFromChannel } from "./request/request-from-channel-injection-token";
+export type {
+  EnlistSyncRequestChannelListener,
+  GetSyncRequestChannelListenerInjectableInfo,
+  RequestFromChannelSync,
+  SyncRequestChannel,
+  SyncRequestChannelHandler,
+  SyncRequestChannelListener,
+  SyncRequestReply,
+} from "./sync-request/sync-request-channel";

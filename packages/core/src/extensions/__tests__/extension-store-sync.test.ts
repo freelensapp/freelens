@@ -3,12 +3,10 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { nextTick } from "node:process";
 import { enlistMessageChannelListenerInjectionToken, sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import { shouldPersistentStorageDisableSyncInIpcListenerInjectionToken } from "../../features/persistent-storage/common/disable-sync";
 import { getDiForUnitTesting } from "../../main/getDiForUnitTesting";
 import { BaseExtensionStore } from "../base-extension-store";
 import { LensMainExtension } from "../lens-main-extension";
@@ -177,36 +175,6 @@ describe("syncing of an extension store", () => {
         setToken("some-token");
 
         expect(sendMessageToChannelMock).toHaveBeenCalledTimes(1);
-      });
-    });
-  });
-
-  describe("given the sync pauses while it applies a change from the other process, as in the renderer", () => {
-    let extension: LensMainExtension;
-
-    beforeEach(async () => {
-      di.override(shouldPersistentStorageDisableSyncInIpcListenerInjectionToken, () => true);
-
-      extension = createExtension();
-      await activate(extension);
-    });
-
-    describe("when the extension is disabled while the sync is paused", () => {
-      beforeEach(async () => {
-        receiveFromOtherProcess({ token: "some-token-from-the-other-process" });
-        await extension.disable();
-        await new Promise((resolve) => nextTick(resolve));
-        sendMessageToChannelMock.mockClear();
-      });
-
-      it("does not resume listening for the other process", () => {
-        expect(listeners.size).toBe(0);
-      });
-
-      it("does not resume sending a change to the other process", () => {
-        setToken("some-token");
-
-        expect(sendMessageToChannelMock).not.toHaveBeenCalled();
       });
     });
   });

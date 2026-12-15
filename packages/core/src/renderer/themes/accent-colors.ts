@@ -6,48 +6,52 @@
 // =============================================================================
 // Accent color guidelines
 // =============================================================================
-// When adding a NEW option to `accentColorOptions`, make sure the candidate
-// color does NOT match (or sit too close to) any of the theme's semantic /
-// status colors below. Reusing or approximating these values would cause the
-// accent to visually collide with status indicators (success, warning, error,
-// badges, etc.) and confuse users.
+// An accent is not only a background. It replaces `primary` and `blue` of the
+// active theme too (see accentKeys of active.injectable.ts), which color links,
+// active items and other text on the main background, and the text on the
+// accent takes white or dark (#1e2124), whichever reads better (see
+// getTextColorOnAccent). An option has to work in both roles, in both theme
+// types, as one list serves the dark and the light accent alike.
 //
-// Reserved semantic colors (do NOT use as accent options):
+// Status colors
+// -------------
+// The accent must never read as a status. The status colors of the built-in
+// theme are saturated:
 //
-//   Status / signal colors
+//     colorError                #ce3933
+//     colorSoftError            #e85555  (also buttonAccentBackground)
+//     colorWarning              #ff9800
 //     colorSuccess              #43a047  (dark)   #206923  (light)
 //     colorOk                   #4caf50  (dark)   #399c3d  (light)
-//     colorError                #ce3933
-//     colorSoftError            #e85555
-//     colorWarning              #ff9800
-//     buttonAccentBackground    #e85555
+//     golden                    #ffc63d  (also, close to it, badgeBackgroundColor)
 //
-//   Decorative / palette colors with semantic meaning in the UI
-//     golden                    #ffc63d
-//     badgeBackgroundColor      #ffba44
-//     helmIncubatorRepo         #ff7043
-//     magenta                   #c93dce  (dark)   #c100cd  (light)
+// None of them is below 35% saturation in HSL. An option whose hue is within
+// 15° of the hue of one of them (the reds, oranges, yellows and greens) is
+// therefore a muted tone, at 30% saturation or less: it reads as a tint of the
+// hue, like the icon color of the same name, rather than as the signal. Its
+// lightness then follows from the contrast rules below. The cool options are
+// free to be saturated, but keep 15° away from the hue of every status color.
 //
-// Forbidden hue ranges as a quick visual reference:
-//   - Reds       (0°–10°)    -> error / soft-error / button-accent
-//   - Oranges    (15°–30°)   -> warning / helm incubator
-//   - Yellows    (40°–55°)   -> golden / badge
-//   - Greens     (90°–140°)  -> success / ok
+// Gray is a neutral option, with a hint of the cool tone of the theme's own
+// grays. Like every other option, it differs from the gray backgrounds by its
+// lightness, which the contrast rules below guarantee.
 //
-// Safe hue zone for accents (cool half of the color wheel):
-//   cyan -> sky -> blue -> indigo -> violet -> purple -> pink
+// Contrast
+// --------
+// Tests check every option for:
 //
-// Every option must reach the WCAG AA contrast of 4.5:1 with white or with
-// dark text (#1e2124), because the text on an accent background takes
-// whichever of the two reads better (see getTextColorOnAccent). A test checks
-// it for every option.
+//   - the text on the accent: the WCAG AA contrast of 4.5:1 with white or with
+//     dark text;
+//   - the accent as text on mainBackground of the built-in theme, #1e2124 in
+//     dark and #f1f1f1 in light: at least 2:1 in both, and 3:1 (WCAG non-text
+//     contrast) in both for the muted options. A tone with white text reaches
+//     3:1 on both when its relative luminance is between 0.146 and 0.183, and
+//     one with dark text between 0.244 and 0.259.
 //
-// Rule of thumb: pick saturated tones that read clearly against both the dark
-// theme backgrounds (mainBackground #1e2124, layoutBackground #2e3136,
-// sidebarBackground #36393e) and the light theme backgrounds. Avoid shades
-// within ~15° of any reserved hue and keep enough lightness/saturation
-// distance from existing accent options so the swatches remain easy to tell
-// apart in the picker.
+// Keep enough hue, lightness or saturation distance from the other options
+// that the swatches stay easy to tell apart in the picker, and give an option
+// that matches an icon color (components/avatar/icon-colors.ts) the name and
+// the hue of that icon color, so that a cluster's icon and accent can match.
 // =============================================================================
 
 export interface AccentColorOption {
@@ -55,7 +59,15 @@ export interface AccentColorOption {
   label: string;
 }
 
+/**
+ * The accents offered in the preferences and in the settings of a cluster, in the order of the
+ * hues of the icon colors, from red to pink, and gray last.
+ */
 export const accentColorOptions: AccentColorOption[] = [
+  { value: "#a55a5a", label: "Red" },
+  { value: "#926b4f", label: "Orange" },
+  { value: "#777341", label: "Olive" },
+  { value: "#4d8051", label: "Green" },
   { value: "#00a7a0", label: "Teal" },
   { value: "#00bcd4", label: "Cyan" },
   { value: "#29b6f6", label: "Sky" },
@@ -66,6 +78,7 @@ export const accentColorOptions: AccentColorOption[] = [
   { value: "#b39ddb", label: "Lavender" },
   { value: "#d81b60", label: "Pink" },
   { value: "#f06292", label: "Rose" },
+  { value: "#6c757d", label: "Gray" },
 ];
 
 const textColorsOnAccent = ["#ffffff", "#1e2124"] as const;

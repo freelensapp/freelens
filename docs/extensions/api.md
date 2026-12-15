@@ -783,6 +783,107 @@ swatch shows.
 `packages/core/src/extensions/__tests__/extension-api-generic-components.test.tsx`
 covers the components as an extension reaches them.
 
+### The resource stack and the file picker take a path of the extension's
+
+Two members of the API read or write files at a path the extension names:
+the resource stack of `K8sApi.createResourceStack(cluster, name)` and
+`Renderer.Component.FilePicker` with `uploadDir`. The path may be anywhere the
+user can reach, such as a folder the extension ships or one it wrote; it is not
+held to a directory of the host. Main reads and writes the files in both
+processes, so neither needs Node in the renderer.
+
+- **`kubectlApplyFolder(folderPath, templateContext?, extraArgs?)`** and
+  **`kubectlDeleteFolder`** read the regular files directly in `folderPath`,
+  following symbolic links, as UTF-8 text, in the order the directory lists
+  them. Anything else in the folder, a directory, a named pipe, a socket or a
+  device, is left out, and a symbolic link that points nowhere fails the call.
+  The folder is an absolute path of an existing directory: from `Renderer`, a
+  relative one is refused; from `Main`, it resolves against the working
+  directory of main. A file whose name ends in `.hb` is rendered with
+  Handlebars in the process of the caller, so `templateContext` may hold any
+  value. Every resource gets the labels `app.kubernetes.io/name` (the `name`
+  of the stack), `app.kubernetes.io/managed-by` and
+  `app.kubernetes.io/created-by: resource-stack`, and kubectl selects them by
+  the first unless `extraArgs` has `-l` or `--label`.
+- **`FilePicker` with `uploadDir`** writes each picked file directly into
+  `uploadDir` under its own name, replacing a regular file of that name, and
+  calls `handler` with the paths, in the order of the files. `uploadDir` is an
+  absolute path of an existing directory, which the picker does not create. A
+  name that is empty, `.`, `..` or has a `/` or `\` in it is refused, and so is
+  a name whose path is not a regular file, so that every file the picker writes
+  is a regular file directly in `uploadDir`. The names a file dialog gives are
+  plain names. Without `uploadDir`, the picker hands the `File` objects to
+  `handler` and writes nothing.
+
+**Failure mode.** Both stack methods reject with the error of reading the
+folder, including a folder that is refused. The picker calls no `handler` when
+a file cannot be written, and shows the error on its icon; the files written
+before the failing one stay.
+
+### `Store.ExtensionStore` keeps the state of a file in main
+
+`Common.Store.ExtensionStore` keeps its model in a JSON file,
+`<cwd>/<configName>.<fileExtension>`, and the same class works in both
+processes. Main reads and writes the file; a frame, the root frame or the frame
+of a cluster, opens no file and gets the state from main.
+
+- **In main**, `loadExtension(extension)` opens the file with all the options
+  of `ExtensionStoreParams`: it runs `migrations` (`projectVersion` defaults to
+  the version of the extension), fills in `defaults`, validates against
+  `schema`, and calls `fromStore` with the result before it returns. Every
+  change of `toJSON()` is written to the file and sent to every frame.
+- **In a frame**, `loadExtension(extension)` asks main for the state, and the
+  frame waits for the answer, so `fromStore` has run with it when
+  `loadExtension()` returns, as in main. Code that reads the store right after
+  the call, or a subclass that sets a flag around `super.loadExtension()` to
+  tell the load from a later sync, sees the loaded state. The answer is the
+  state of main's store on the same file when main has loaded one. Otherwise it
+  is the file as it is, read without writing it: no migration runs, no version
+  is recorded, a missing file is not created, and `defaults` are filled in for
+  the answer only. When main loads its store on that file later, it migrates
+  the file and sends its state to the frames, which call `fromStore` with it.
+  Main does not wait for its extensions to activate, so either part may load
+  first.
+- **After the load**, a change of `toJSON()` in a frame is sent to main, and
+  main applies it to its store on the same file, writes it and sends it to
+  every frame. A change from main calls `fromStore` in every frame. A frame
+  listens for main's changes before anything main sends after its answer can
+  reach it, so it misses none. `load()` loads again, in the same way.
+
+Which options apply where:
+
+| Options                                                                                                                              | In main                | In a frame                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `defaults`, `schema`, `fileExtension`, `accessPropertiesByDotNotation`, `clearInvalidConfig`, `encryptionKey`, `encryptionAlgorithm` | as `conf` applies them | sent to main, which reads the file with them when it has no store on it                           |
+| `projectVersion`, `projectSuffix`, `configFileMode`                                                                                  | as `conf` applies them | sent to main; a read without writing has no use for them                                          |
+| `migrations`, `beforeEachMigration`, `serialize`, `deserialize`, `ajvOptions`, and any other                                         | as `conf` applies them | not sent: they apply in main only, and a frame that reads before main loads gets the file as JSON |
+
+So the main part of an extension declares the migrations and the functions of
+its stores; those its renderer part declares have no effect.
+
+A store that only the renderer part of an extension creates, with no store of
+main on the same file, is read and never written: a change stays in the frame
+that made it, and the next load reads the file again.
+
+**`cwd`.** The directory of the file is `rawParams.cwd` when it is given, and
+`<directory for user data>/extension-store/<storeName>` otherwise. `cwd()` is
+protected, so a subclass may override it, and the result is used as it is. It
+may be any directory the user can reach; it is not held to a directory of the
+host. In a frame it is an absolute path, and `configName` and `fileExtension`
+are plain names, not empty, not `.` or `..`, and without `/`, `\` or NUL, so
+the file is always directly in `cwd`; a leading dot of `fileExtension` is
+dropped, as `conf` does. Main checks this before it touches the file system.
+In main, `conf` applies its own rules.
+
+**Failure mode.** In main, `loadExtension()` throws the error of `conf`. In a
+frame, it throws an `Error` with the message of main when main refuses the
+request or cannot read the file: a request that breaks the rules above,
+something at the path of the file that is not a regular file (a directory, a
+named pipe, a device), a file that is not JSON while `clearInvalidConfig` is
+off, or a key that does not decrypt it. Main refuses what is not a regular file
+without reading it, so a named pipe does not block it. The store then has the state it had before the call, and does not
+sync.
+
 ---
 
 ## C6. Registration and the extension instance
@@ -1480,8 +1581,8 @@ the cluster when called with one:
 
 | Function                               | Without a cluster                                                                                                                                                                                                                               | For a cluster                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getKubectlPath(clusterId?, options?)` | the "Path to kubectl binary" preference (`kubectlBinariesPath`) when downloading kubectl binaries is turned off (`downloadKubectlBinaries`), else the bundled kubectl                                                                           | the same preference when downloading is turned off; otherwise the kubectl matched to the cluster's Kubernetes version in the download directory (`downloadBinariesPath`), downloaded when it is missing, else the bundled kubectl                                                                                                                                                                                               |
-| `getHelmPath(clusterId?)`              | the "Path to helm binary" preference (`helmBinariesPath`), else the bundled helm                                                                                                                                                                | the same: helm does not depend on the cluster's version                                                                                                                                                                                                                                                                                                                                                                         |
+| `getKubectlPath(clusterId?, options?)` | the "Path to kubectl binary" preference (`kubectlBinariesPath`) when downloading kubectl binaries is turned off (`downloadKubectlBinaries`), else the bundled kubectl                                                                           | the "Path to kubectl binary" of the cluster's settings when set; otherwise the same preference when downloading is turned off; otherwise the kubectl matched to the cluster's Kubernetes version in the download directory (`downloadBinariesPath`), downloaded when it is missing, else the bundled kubectl                                                                                                                    |
+| `getHelmPath(clusterId?)`              | the "Path to helm binary" preference (`helmBinariesPath`), else the bundled helm                                                                                                                                                                | the "Path to helm binary" of the cluster's settings when set, else the same: helm does not depend on the cluster's version                                                                                                                                                                                                                                                                                                      |
 | `getEnvironment(clusterId?, options?)` | the user's shell environment, with the bundled binaries directory appended to `PATH`, so that a kubectl or helm the user installed keeps winning; `KUBECONFIG` is the user's own, and the application's proxy setting is `HTTPS_PROXY` when set | the user's shell environment, with the directory of the version-matched kubectl first on `PATH` when downloading is turned on and that kubectl is in place, the bundled binaries directory last, `KUBECONFIG` and `KUBECACHEDIR` that reach the cluster through Freelens in place of every kubeconfig variable of the user's, the cluster's proxy setting as `HTTPS_PROXY`, and `localhost` and `127.0.0.1` added to `NO_PROXY` |
 
 Every path is absolute, and a path a preference names is returned as it is.

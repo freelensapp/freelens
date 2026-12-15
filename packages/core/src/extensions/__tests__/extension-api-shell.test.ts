@@ -167,7 +167,15 @@ describe("Main.Shell", () => {
   describe("for a cluster", () => {
     it("returns the kubectl matched to the cluster's version", async () => {
       expect(await Main.Shell.getKubectlPath(cluster.id)).toBe(kubectlPath);
-      expect(createKubectl).toHaveBeenCalledWith("v1.33.4");
+      expect(createKubectl).toHaveBeenCalledWith("v1.33.4", { clusterKubectlPath: undefined });
+    });
+
+    it("creates the kubectl with the cluster's own kubectl path", async () => {
+      cluster.preferences.kubectlPath = "/opt/kubectl-1.16/kubectl";
+
+      await Main.Shell.getKubectlPath(cluster.id);
+
+      expect(createKubectl).toHaveBeenCalledWith("v1.33.4", { clusterKubectlPath: "/opt/kubectl-1.16/kubectl" });
     });
 
     it("reports the download through the callbacks", async () => {
@@ -185,10 +193,18 @@ describe("Main.Shell", () => {
       ]);
     });
 
-    it("returns the same helm as without a cluster", async () => {
+    it("returns the same helm as without a cluster when the cluster names none", async () => {
       di.inject(userPreferencesStateInjectable).helmBinariesPath = "/opt/homebrew/bin/helm";
 
       expect(await Main.Shell.getHelmPath(cluster.id)).toBe("/opt/homebrew/bin/helm");
+    });
+
+    it("returns the cluster's own helm over the preference", async () => {
+      di.inject(userPreferencesStateInjectable).helmBinariesPath = "/opt/homebrew/bin/helm";
+      cluster.preferences.helmPath = "/opt/helm-3.6/helm";
+
+      expect(await Main.Shell.getHelmPath(cluster.id)).toBe("/opt/helm-3.6/helm");
+      expect(await Main.Shell.getHelmPath()).toBe("/opt/homebrew/bin/helm");
     });
 
     it("puts the version-matched kubectl first on PATH and the bundled binaries directory last", async () => {

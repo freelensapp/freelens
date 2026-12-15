@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import { fireEvent } from "@testing-library/react";
-import directoryForLensLocalStorageInjectable from "../../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { renderFor } from "../../test-utils/renderFor";
 import { PodTolerations } from "../pod-tolerations";
@@ -38,8 +37,6 @@ describe("<PodTolerations />", () => {
   beforeEach(() => {
     const di = getDiForUnitTesting();
 
-    di.override(directoryForLensLocalStorageInjectable, () => "some-directory-for-lens-local-storage");
-
     render = renderFor(di);
   });
 
@@ -66,7 +63,8 @@ describe("<PodTolerations />", () => {
 
   it("sorts table properly", () => {
     const { container, getByText } = render(<PodTolerations tolerations={tolerations} />);
-    const headCell = getByText("Key");
+    // A text title is the badge of its tooltip; the mock of the tooltip repeats it.
+    const headCell = getByText("Key", { selector: ".TableHead .badge" });
 
     fireEvent.click(headCell);
     fireEvent.click(headCell);

@@ -103,6 +103,37 @@ describe("kube-object-list-layout", () => {
       expect(result.baseElement).toMatchSnapshot();
     });
 
+    it("shows a text title of a column in a tooltip, and leaves any other title as it is", () => {
+      result = render(
+        <div>
+          <KubeObjectListLayout
+            className="Pods"
+            store={podStore}
+            tableId="workloads_pods"
+            renderHeaderTitle="Pods"
+            sortingCallbacks={{ lastSeen: (pod) => pod.getName() }}
+            renderTableHeader={[
+              { title: "Last Seen", id: "lastSeen", sortBy: "lastSeen" },
+              { title: <span className="custom-title">Custom</span>, id: "custom" },
+            ]}
+            renderTableContents={(pod) => [pod.getName(), pod.getName()]}
+          />
+        </div>,
+      );
+
+      // The unit tests replace withTooltip with a mock that renders the
+      // content of the tooltip right after the badge of WithTooltip.
+      const lastSeen = result.container.querySelector('.TableHead .TableCell[id="lastSeen"]');
+      const custom = result.container.querySelector('.TableHead .TableCell[id="custom"]');
+
+      expect(lastSeen?.querySelector(".badge")).toHaveTextContent("Last Seen");
+      expect(lastSeen?.querySelector(".badge")?.nextElementSibling).toHaveTextContent("Last Seen");
+      expect(lastSeen?.querySelector(".sortIcon")).toBeInTheDocument();
+      expect(lastSeen?.querySelector(".resize-handle")).toBeInTheDocument();
+      expect(custom?.querySelector(".custom-title")).toBeInTheDocument();
+      expect(custom?.querySelector(".badge")).toBeNull();
+    });
+
     describe("given resourcename", () => {
       it("uses resourcename in search placeholder", () => {
         result = render(

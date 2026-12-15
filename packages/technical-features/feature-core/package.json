@@ -20,7 +20,7 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
-    "clean:dist": "pnpm dlx rimraf@6.1.4 dist",
+    "clean:dist": "pnpm dlx rimraf@6.1.5 dist",
     "test:unit": "vitest run -c ../../../vitest.config.mts --project @freelensapp/feature-core"
   },
   "dependencies": {

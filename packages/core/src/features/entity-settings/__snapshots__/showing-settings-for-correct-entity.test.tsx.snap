@@ -599,6 +599,18 @@ exports[`Showing correct entity settings > when navigating to local cluster enti
                 </div>
                 <div
                   class="Tab flex gap-2 items-center"
+                  data-testid="kubernetes-tab"
+                  role="tab"
+                  tabindex="0"
+                >
+                  <div
+                    class="label"
+                  >
+                    Kubernetes
+                  </div>
+                </div>
+                <div
+                  class="Tab flex gap-2 items-center"
                   data-testid="terminal-tab"
                   role="tab"
                   tabindex="0"
@@ -710,7 +722,7 @@ exports[`Showing correct entity settings > when navigating to local cluster enti
             index="0"
           >
             <div
-              aria-describedby="DndDescribedBy-11"
+              aria-describedby="DndDescribedBy-12"
               aria-disabled="false"
               aria-roledescription="draggable"
               role="button"
@@ -735,7 +747,7 @@ exports[`Showing correct entity settings > when navigating to local cluster enti
             index="1"
           >
             <div
-              aria-describedby="DndDescribedBy-11"
+              aria-describedby="DndDescribedBy-12"
               aria-disabled="false"
               aria-roledescription="draggable"
               role="button"
@@ -796,7 +808,7 @@ exports[`Showing correct entity settings > when navigating to local cluster enti
             index="11"
           />
           <div
-            id="DndDescribedBy-11"
+            id="DndDescribedBy-12"
             style="display: none;"
           >
             
@@ -808,7 +820,7 @@ exports[`Showing correct entity settings > when navigating to local cluster enti
           <div
             aria-atomic="true"
             aria-live="assertive"
-            id="DndLiveRegion-11"
+            id="DndLiveRegion-12"
             role="status"
             style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
@@ -989,6 +1001,18 @@ exports[`Showing correct entity settings > when navigating to non-local cluster 
                     class="label"
                   >
                     Proxy
+                  </div>
+                </div>
+                <div
+                  class="Tab flex gap-2 items-center"
+                  data-testid="kubernetes-tab"
+                  role="tab"
+                  tabindex="0"
+                >
+                  <div
+                    class="label"
+                  >
+                    Kubernetes
                   </div>
                 </div>
                 <div
@@ -1465,7 +1489,7 @@ exports[`Showing correct entity settings > when navigating to weblink entity set
             index="0"
           >
             <div
-              aria-describedby="DndDescribedBy-20"
+              aria-describedby="DndDescribedBy-22"
               aria-disabled="false"
               aria-roledescription="draggable"
               role="button"
@@ -1490,7 +1514,7 @@ exports[`Showing correct entity settings > when navigating to weblink entity set
             index="1"
           >
             <div
-              aria-describedby="DndDescribedBy-20"
+              aria-describedby="DndDescribedBy-22"
               aria-disabled="false"
               aria-roledescription="draggable"
               role="button"
@@ -1551,7 +1575,7 @@ exports[`Showing correct entity settings > when navigating to weblink entity set
             index="11"
           />
           <div
-            id="DndDescribedBy-20"
+            id="DndDescribedBy-22"
             style="display: none;"
           >
             
@@ -1563,7 +1587,7 @@ exports[`Showing correct entity settings > when navigating to weblink entity set
           <div
             aria-atomic="true"
             aria-live="assertive"
-            id="DndLiveRegion-20"
+            id="DndLiveRegion-22"
             role="status"
             style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />

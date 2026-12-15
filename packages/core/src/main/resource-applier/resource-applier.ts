@@ -6,21 +6,20 @@
 
 import * as yaml from "js-yaml";
 import { temporaryDirectory, temporaryFile } from "tempy";
-import { defaultYamlDumpOptions } from "../../common/kube-helpers";
+import { defaultYamlDumpOptions } from "../../common/yaml-dump-options";
 
 import type { Logger } from "@freelensapp/logger";
 import type { AsyncResult } from "@freelensapp/utilities";
 
 import type { KubernetesObject } from "@kubernetes/client-node";
-import type { Patch } from "rfc6902";
 
 import type { EmitAppEvent } from "../../common/app-event-bus/emit-event.injectable";
 import type { Cluster } from "../../common/cluster/cluster";
-import type { ExecFile } from "../../common/fs/exec-file.injectable";
-import type { RemovePath } from "../../common/fs/remove.injectable";
-import type { WriteFile } from "../../common/fs/write-file.injectable";
 import type { JoinPaths } from "../../common/path/join-paths.injectable";
 import type { WithFreelensProxyCredentialEnv } from "../freelens-proxy/with-freelens-proxy-credential-env.injectable";
+import type { ExecFile } from "../fs/exec-file.injectable";
+import type { RemovePath } from "../fs/remove.injectable";
+import type { WriteFile } from "../fs/write-file.injectable";
 import type { KubeconfigManager, ProxyKubeconfigPaths } from "../kubeconfig-manager/kubeconfig-manager";
 import type { CreateKubectl } from "../kubectl/create-kubectl.injectable";
 
@@ -43,7 +42,9 @@ export class ResourceApplier {
   ) {}
 
   private async getKubectlPath() {
-    const kubectl = this.dependencies.createKubectl(this.cluster.version.get());
+    const kubectl = this.dependencies.createKubectl(this.cluster.version.get(), {
+      clusterKubectlPath: this.cluster.preferences.kubectlPath,
+    });
 
     await kubectl.ensureKubectl();
 
@@ -60,35 +61,6 @@ export class ResourceApplier {
 
   private getExecEnv({ cacheDirectoryPath }: ProxyKubeconfigPaths): NodeJS.ProcessEnv {
     return this.dependencies.withFreelensProxyCredentialEnv({ ...process.env, KUBECACHEDIR: cacheDirectoryPath });
-  }
-
-  /**
-   * Patch a kube resource's manifest, throwing any error that occurs.
-   * @param name The name of the kube resource
-   * @param kind The kind of the kube resource
-   * @param patch The list of JSON operations
-   * @param ns The optional namespace of the kube resource
-   */
-  async patch(name: string, kind: string, patch: Patch, ns?: string): Promise<string> {
-    this.dependencies.emitAppEvent({ name: "resource", action: "patch" });
-
-    const kubectlPath = await this.getKubectlPath();
-    const proxyKubeconfig = await this.dependencies.proxyKubeconfigManager.ensurePaths();
-    const args = [...this.getKubeconfigArgs(proxyKubeconfig), "patch", kind, name];
-
-    if (ns) {
-      args.push("--namespace", ns);
-    }
-
-    args.push("--type", "json", "--patch", JSON.stringify(patch), "-o", "json");
-
-    const result = await this.dependencies.execFile(kubectlPath, args, { env: this.getExecEnv(proxyKubeconfig) });
-
-    if (result.callWasSuccessful) {
-      return result.response;
-    }
-
-    throw result.error.stderr || result.error.message;
   }
 
   async create(resource: string): AsyncResult<string, string> {

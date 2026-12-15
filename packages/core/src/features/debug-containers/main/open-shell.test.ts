@@ -8,13 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForTempInjectable from "../../../common/app-paths/directory-for-temp/directory-for-temp.injectable";
 import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import { Cluster } from "../../../common/cluster/cluster";
-import execFileInjectable from "../../../common/fs/exec-file.injectable";
-import unlinkInjectable from "../../../common/fs/unlink.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import createKubeApiInjectable from "../../../common/k8s-api/create-kube-api.injectable";
 import baseBundledBinariesDirectoryInjectable from "../../../common/vars/base-bundled-binaries-dir.injectable";
 import freelensProxyPortInjectable from "../../../main/freelens-proxy/freelens-proxy-port.injectable";
 import freelensProxyTokenInjectable from "../../../main/freelens-proxy/freelens-proxy-token.injectable";
+import execFileInjectable from "../../../main/fs/exec-file.injectable";
+import unlinkInjectable from "../../../main/fs/unlink.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
 import resolveKubeToolsInjectable from "../../../main/kube-tools/resolve-kube-tools.injectable";
 import kubeconfigManagerInjectable from "../../../main/kubeconfig-manager/kubeconfig-manager.injectable";
@@ -69,7 +69,11 @@ describe("opening a debug container terminal", () => {
       createKubectlInjectable,
       () => () => ({ kubectlVersion: "1.36.0", getPath: async () => tools.kubectlPath }) as unknown as Kubectl,
     );
-    di.override(resolveKubeToolsInjectable, () => ({ forCluster: resolveTools, withoutCluster: () => tools }));
+    di.override(resolveKubeToolsInjectable, () => ({
+      forCluster: resolveTools,
+      withoutCluster: () => tools,
+      helmPath: () => tools.helmPath,
+    }));
     di.override(createKubeApiInjectable, () => (() => ({ get: getPod })) as unknown as CreateKubeApi);
     di.override(execFileInjectable, () => execFile);
     di.override(writeFileInjectable, () => writeFile);

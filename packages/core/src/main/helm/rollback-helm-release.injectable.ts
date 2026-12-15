@@ -7,7 +7,7 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import execHelmInjectable, { proxyKubeconfigHelmOptions } from "./exec-helm/exec-helm.injectable";
 
-import type { ProxyKubeconfigPaths } from "../kubeconfig-manager/kubeconfig-manager";
+import type { ClusterHelmTarget } from "./exec-helm/exec-helm.injectable";
 
 export interface RollbackHelmReleaseData {
   name: string;
@@ -15,7 +15,7 @@ export interface RollbackHelmReleaseData {
   revision: number;
 }
 
-export type RollbackHelmRelease = (kubeconfig: ProxyKubeconfigPaths, data: RollbackHelmReleaseData) => Promise<void>;
+export type RollbackHelmRelease = (kubeconfig: ClusterHelmTarget, data: RollbackHelmReleaseData) => Promise<void>;
 
 const rollbackHelmReleaseInjectable = getInjectable({
   id: "rollback-helm-release",

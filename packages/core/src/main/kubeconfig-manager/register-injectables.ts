@@ -6,11 +6,17 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import getExecCredentialApiVersionInjectable from "./get-exec-credential-api-version.injectable";
 import kubeconfigManagerInjectable from "./kubeconfig-manager.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(getExecCredentialApiVersionInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(kubeconfigManagerInjectable);
   } catch (e) {

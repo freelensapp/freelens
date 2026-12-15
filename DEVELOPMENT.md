@@ -34,8 +34,8 @@ mise settings add idiomatic_version_file_enable_tools node
 mise install
 # or
 winget install CoreyButler.NVMforWindows
-nvm install 24.22.3
-nvm use 24.22.3
+nvm install 24.23.0
+nvm use 24.23.0
 ```
 
 Install pnpm. `mise install` above already did, otherwise use any other

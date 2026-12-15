@@ -6,12 +6,12 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import emitAppEventInjectable from "../../../common/app-event-bus/emit-event.injectable";
-import execFileInjectable from "../../../common/fs/exec-file.injectable";
-import statInjectable from "../../../common/fs/stat.injectable";
 import appNameInjectable from "../../../common/vars/app-name.injectable";
 import isMacInjectable from "../../../common/vars/is-mac.injectable";
 import isWindowsInjectable from "../../../common/vars/is-windows.injectable";
 import freelensProxyTokenInjectable from "../../../main/freelens-proxy/freelens-proxy-token.injectable";
+import execFileInjectable from "../../../main/fs/exec-file.injectable";
+import statInjectable from "../../../main/fs/stat.injectable";
 import computeUserShellEnvironmentInjectable from "../../../main/kube-tools/compute-user-shell-environment.injectable";
 import getUserShellInjectable from "../../../main/kube-tools/get-user-shell.injectable";
 import resolveKubeToolsInjectable from "../../../main/kube-tools/resolve-kube-tools.injectable";
@@ -71,7 +71,9 @@ const openPodTerminalSessionInjectable = getInjectable({
       // Before the first await, so that a tab closed during any of them is seen.
       const signal = websocketClosedSignal(args.websocket);
       const closed = (stage: string) => closedDuring(signal, logger, `${args.cluster.id}:${args.tabId}`, stage);
-      const kubectl = createKubectl(args.cluster.version.get());
+      const kubectl = createKubectl(args.cluster.version.get(), {
+        clusterKubectlPath: args.cluster.preferences.kubectlPath,
+      });
       const kubeconfigManager = di.inject(kubeconfigManagerInjectable, args.cluster);
       const status = terminalStatusReporterFor(args.websocket);
 
@@ -87,7 +89,9 @@ const openPodTerminalSessionInjectable = getInjectable({
 
       status.info(`Checking kubectl v${kubectl.kubectlVersion} ...`);
 
-      const kubeTools = await resolveKubeTools.forCluster(kubectl, kubectlStatus).finally(() => kubectlStatus.done());
+      const kubeTools = await resolveKubeTools
+        .forCluster(args.cluster, kubectl, kubectlStatus)
+        .finally(() => kubectlStatus.done());
 
       if (closed(`checking kubectl v${kubectl.kubectlVersion}`)) {
         return;

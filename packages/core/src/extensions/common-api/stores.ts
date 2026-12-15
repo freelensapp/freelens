@@ -6,7 +6,7 @@
 
 import { BaseExtensionStore as ExtensionStore } from "../base-extension-store";
 
-import type { PersistentStorageParams } from "../../features/persistent-storage/common/create.injectable";
+import type { PersistentStorageParams } from "../../features/persistent-storage/common/storage";
 import type { ExtensionStoreParams } from "../base-extension-store";
 
 export { ExtensionStore };

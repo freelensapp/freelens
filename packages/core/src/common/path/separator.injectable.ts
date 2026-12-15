@@ -4,13 +4,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import path from "node:path";
 import { getInjectable } from "@ogre-tools/injectable";
+import { pathImplementationInjectionToken } from "./path-implementation-injection-token";
 
 const fileSystemSeparatorInjectable = getInjectable({
   id: "file-system-separator",
-  instantiate: () => path.sep,
-  causesSideEffects: true,
+  instantiate: (di) => di.inject(pathImplementationInjectionToken).sep,
 });
 
 export default fileSystemSeparatorInjectable;

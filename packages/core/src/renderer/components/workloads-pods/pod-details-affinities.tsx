@@ -6,7 +6,7 @@
 
 import * as yaml from "js-yaml";
 import React from "react";
-import { defaultYamlDumpOptions } from "../../../common/kube-helpers";
+import { defaultYamlDumpOptions } from "../../../common/yaml-dump-options";
 import { CopyableMonacoEditor } from "../copyable-monaco-editor/copyable-monaco-editor";
 import { DrawerItem, DrawerParamToggler } from "../drawer";
 

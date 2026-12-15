@@ -10,7 +10,6 @@ import { registerInjectables as registerExtensionInjectables } from "./extension
 import extensionInstancesInjectable from "./extension-instances.injectable";
 import extensionIsEnabledForClusterInjectable from "./extension-is-enabled-for-cluster.injectable";
 import extensionLoaderInjectable from "./extension-loader.injectable";
-import { registerInjectables as registerFileSystemProvisionerStoreInjectables } from "./file-system-provisioner-store/register-injectables";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
@@ -32,11 +31,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerExtensionInjectables(di);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    registerFileSystemProvisionerStoreInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }
