@@ -1048,6 +1048,48 @@ says otherwise. Accepted levels are `low`, `medium`, `high`, `xhigh` and
 5. **Push first.** The workflow checks out the remote ref (the PR head, or the
    default branch for issues), so anything not pushed is invisible to it.
 
+## Usage of the Workflow Agent
+
+After the agent of the `claude` job, in both of its modes, the step "Report
+the usage of the agent" writes what the run used to the log of the job, and
+as a footer below `<!-- claude-usage -->` to the comment that the action
+keeps up to date during the run:
+
+- the result of the run, its turns and its duration;
+- the tokens of each model, input, cache read, cache write and output, and
+  their cost at API prices, which the subscription does not charge but which
+  says how heavy the run was;
+- the use of each window of the plan, as Claude Code reports it at the first
+  answer of the session, and again when the run reports a later state.
+
+Everything comes from `execution_file`, an output of
+`anthropics/claude-code-action` that holds every message of the session, and
+`.github/scripts/claude-usage.mjs` turns it into the log and the footer. No
+other Claude Code runs for it. `/usage` is not available: it needs a scope
+that the token of `claude setup-token` does not have. A later state of the
+plan is therefore known only when the session reports one after its first
+answer; without it the log says that there was no later report.
+
+The repository is public, so the log and the footer are too. Both show only
+the usage of the run and of the plan, nothing of the account: the script
+prints the fields it names, never a message as a whole, as the messages of
+the session also carry its configuration.
+
+The comment of the action is the first comment of `claude[bot]` on the issue
+or the pull request whose body links the run, an issue comment or a reply in
+the thread of a review comment. Editing it never starts the workflow, which
+subscribes only to the creation of a comment. A rerun of the step replaces
+its footer rather than adding a second one.
+
+The script runs after the agent, which can write to the checkout, so the
+step uses the copy of `main` that "Use the latest agent rules" takes before
+the agent starts, as it does for the hook of the tool log: the checkout may
+also be the head of a fork. Until the script is on `main`, the step only
+says so. The execution file is written by the action after the agent, but
+it holds what the session produced, so its values are escaped before they
+go into the footer, and none of them can turn into Markdown, HTML or a
+mention there. The step never fails the job.
+
 ## GitHub Actions (Claude Code Action) Rules
 
 The rules for the agent running in the workflows live in

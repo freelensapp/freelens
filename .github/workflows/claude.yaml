@@ -425,6 +425,7 @@ jobs:
             git show FETCH_HEAD:.github/claude/ci-agent.md
           } > /tmp/agent-rules.md
           git show FETCH_HEAD:.github/claude/tool-log.sh > /tmp/claude-tool-log.sh
+          git show FETCH_HEAD:.github/scripts/claude-usage.mjs > /tmp/claude-usage.mjs || rm -f /tmp/claude-usage.mjs
           if [ "$IS_FORK" = "true" ]; then
             cat >> /tmp/agent-rules.md <<'EOF'
 
@@ -446,6 +447,7 @@ jobs:
           IS_FORK: ${{ needs.parse.outputs.is-fork }}
 
       - name: Run Claude Code
+        id: claude
         if: needs.parse.outputs.is-fork != 'true'
         uses: anthropics/claude-code-action@v1
         with:
@@ -499,6 +501,7 @@ jobs:
       # (whose e command runs a shell) on its own, so --disallowedTools
       # takes them away again: a deny rule wins over both.
       - name: Run Claude Code (fork review mode)
+        id: claude-fork
         if: needs.parse.outputs.is-fork == 'true'
         uses: anthropics/claude-code-action@v1
         with:
@@ -517,6 +520,41 @@ jobs:
             --append-system-prompt-file /tmp/agent-rules.md
         env:
           CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1"
+
+      # See "Usage of the Workflow Agent" in AGENTS.md. The script is the copy
+      # of main taken before the agent ran, as the checkout may be a fork's.
+      - name: Report the usage of the agent
+        if: always() && (steps.claude.outputs.execution_file != '' || steps.claude-fork.outputs.execution_file != '')
+        continue-on-error: true
+        shell: bash
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file || steps.claude-fork.outputs.execution_file }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          if [ ! -f /tmp/claude-usage.mjs ]; then
+            echo "The usage report is not on main yet"
+            exit 0
+          fi
+          node /tmp/claude-usage.mjs log "$EXECUTION_FILE"
+
+          # The tracking comment of the action is the first comment of the app
+          # that links this run: an issue comment, or a reply in the thread of a
+          # review comment.
+          run_link="/actions/runs/${GITHUB_RUN_ID}"
+          for kind in issues pulls; do
+            id=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/${kind}/${NUMBER}/comments" \
+              --jq ".[] | select(.user.login == \"claude[bot]\" and (.body | contains(\"${run_link}\"))) | .id" 2>/dev/null |
+              head -n 1) || true
+            if [ -n "$id" ]; then
+              endpoint="repos/${GITHUB_REPOSITORY}/${kind}/comments/${id}"
+              gh api "$endpoint" --jq .body | node /tmp/claude-usage.mjs footer "$EXECUTION_FILE" > "${RUNNER_TEMP}/claude-usage.md"
+              gh api --method PATCH "$endpoint" -F "body=@${RUNNER_TEMP}/claude-usage.md" > /dev/null
+              echo "Usage footer added to ${kind} comment ${id}"
+              exit 0
+            fi
+          done
+          echo "No tracking comment of this run found"
 
   # ── Last resort: if the main claude job failed or timed out, re-run Claude to
   #    analyze WHY it failed and update the PR/issue. Feedback only — it must not
