@@ -1009,9 +1009,14 @@ it writes on GitHub is a potential trigger for it.
 comment or PR review comment), a **newly opened** issue (body or title), or a
 **submitted** PR review contains the string `@claude`, and its author has
 write access to the repository (the admin, maintain or write role). The
-workflow condition pre-filters on OWNER, MEMBER or COLLABORATOR, which does not
-imply write access, and the first step of the run checks the actual
-permission; a run triggered by anyone else fails there. The check is a plain
+workflow condition pre-filters on OWNER, MEMBER, COLLABORATOR or CONTRIBUTOR,
+none of which implies write access, and the first step of the run checks the
+actual permission; a run triggered by anyone else fails there. CONTRIBUTOR is
+in the list because the `author_association` of a payload can hide a private
+membership of the organization, and then gives CONTRIBUTOR for a member who
+has committed to the repository. A mention that the pre-filter turns away
+starts only the `log-rejected-trigger` job, which logs the event and the
+`author_association` it carried. The check is a plain
 `contains(github.event.comment.body, '@claude')` substring test, so the string
 fires the workflow wherever it appears — including inside a code span, a fenced
 block, a quoted line, or a URL. Markdown formatting is not an escape.
