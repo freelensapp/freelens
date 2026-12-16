@@ -1073,7 +1073,10 @@ answer; without it the log says that there was no later report.
 The repository is public, so the log and the footer are too. Both show only
 the usage of the run and of the plan, nothing of the account: the script
 prints the fields it names, never a message as a whole, as the messages of
-the session also carry its configuration.
+the session also carry its configuration. The one exception is the
+`rate_limit_info` of an event, which the log also shows as it came: it holds
+the limits only, and shows which windows the session reported when one is
+missing from the lines above it.
 
 The comment of the action is the first comment of `claude[bot]` on the issue
 or the pull request whose body links the run, an issue comment or a reply in

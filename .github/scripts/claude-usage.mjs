@@ -108,10 +108,16 @@ const last = limits.length > 1 ? limits.at(-1) : undefined;
 if (mode === "log") {
   const lines = [];
 
+  // The event as it came, too: it holds the limits only, and shows which windows
+  // the session reported when the lines above leave one out.
+  const raw = (info) => `raw: ${JSON.stringify(info).slice(0, 1000)}`;
+
   lines.push("Plan usage at the start of the agent:");
-  lines.push(...(first ? planLines(first, true) : ["(not reported)"]).map((line) => `  ${line}`));
+  lines.push(...(first ? [...planLines(first, true), raw(first)] : ["(not reported)"]).map((line) => `  ${line}`));
   lines.push("Plan usage at the end of the agent:");
-  lines.push(...(last ? planLines(last, true) : ["(no later report during the run)"]).map((line) => `  ${line}`));
+  lines.push(
+    ...(last ? [...planLines(last, true), raw(last)] : ["(no later report during the run)"]).map((line) => `  ${line}`),
+  );
 
   if (result) {
     lines.push(runSummary(result));
