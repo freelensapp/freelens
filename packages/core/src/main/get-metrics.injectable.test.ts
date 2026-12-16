@@ -103,3 +103,71 @@ describe("getMetrics", () => {
     await expect(settled).resolves.toBe("dropped");
   });
 });
+
+describe("getMetrics, once a query is over", () => {
+  let answer: { status: number; statusText: string; body: unknown };
+  let getMetrics: GetMetrics;
+  let cluster: Cluster;
+
+  const respond = async () => ({
+    ok: answer.status >= 200 && answer.status < 300,
+    status: answer.status,
+    statusText: answer.statusText,
+    text: async () => "",
+    json: async () => answer.body,
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    const di = getDiForUnitTesting();
+
+    di.override(lensFetchInjectable, () => respond as never);
+    di.override(proxyFetchInjectable, () => respond as never);
+
+    getMetrics = di.inject(getMetricsInjectable);
+    cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe.each([
+    ["through the proxy of the service", () => {}],
+    [
+      "from a direct URL",
+      () => {
+        cluster.preferences.prometheus = {
+          namespace: "monitoring",
+          service: "prometheus",
+          port: 9090,
+          prefix: "",
+          directUrl: "https://prometheus.example.com",
+        };
+      },
+    ],
+  ])("of a query %s", (_, configure) => {
+    beforeEach(() => {
+      configure();
+    });
+
+    it("leaves no timer pending after an answer", async () => {
+      answer = { status: 200, statusText: "OK", body: { status: "success" } };
+
+      await expect(getMetrics(cluster, "monitoring/services/prometheus:9090", { query: "up" })).resolves.toEqual({
+        status: "success",
+      });
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("leaves no timer pending after a failure", async () => {
+      answer = { status: 503, statusText: "Service Unavailable", body: undefined };
+
+      await expect(getMetrics(cluster, "monitoring/services/prometheus:9090", { query: "up" })).rejects.toThrow();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+});

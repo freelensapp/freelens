@@ -31,27 +31,32 @@ const k8sRequestInjectable = getInjectable({
         signal.addEventListener("abort", () => controller.abort());
       }
 
-      const response = await lensFetch(`/${cluster.id}${pathnameAndQuery}`, {
-        ...init,
-        signal: controller?.signal ?? (signal as any),
-      });
+      // The timer covers reading the body too, so it is stopped only once the body has been read or the request failed.
+      try {
+        const response = await lensFetch(`/${cluster.id}${pathnameAndQuery}`, {
+          ...init,
+          signal: controller?.signal ?? (signal as any),
+        });
 
-      if (response.status < 200 || response.status >= 300) {
-        // The proxy explains transport failures in the body, e.g. a failing
-        // credential plugin: keep it, and expose the status so that the callers
-        // can classify the failure (see isRequestError).
-        const body = (await response.text().catch(() => "")).trim();
-        const reason = body || response.statusText;
+        if (response.status < 200 || response.status >= 300) {
+          // The proxy explains transport failures in the body, e.g. a failing
+          // credential plugin: keep it, and expose the status so that the callers
+          // can classify the failure (see isRequestError).
+          const body = (await response.text().catch(() => "")).trim();
+          const reason = body || response.statusText;
 
-        throw Object.assign(
-          new Error(`Failed to ${init.method ?? "get"} ${pathnameAndQuery} for clusterId=${cluster.id}: ${reason}`, {
-            cause: response,
-          }),
-          { statusCode: response.status, error: reason },
-        );
+          throw Object.assign(
+            new Error(`Failed to ${init.method ?? "get"} ${pathnameAndQuery} for clusterId=${cluster.id}: ${reason}`, {
+              cause: response,
+            }),
+            { statusCode: response.status, error: reason },
+          );
+        }
+
+        return await response.json();
+      } finally {
+        controller?.done();
       }
-
-      return response.json();
     };
   },
 });

@@ -60,20 +60,25 @@ async function fetchDirectMetrics(
   }
 
   const timeout = withTimeout(metricsQueryTimeoutMs);
-  const response = await proxyFetch(url, {
-    method: requestMethod,
-    headers,
-    body: requestMethod === "POST" ? params.toString() : undefined,
-    signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
-  });
 
-  if (!response.ok) {
-    throw new Error(`Failed to ${requestMethod} ${url} for clusterId=${cluster.id}: ${response.statusText}`, {
-      cause: response,
+  try {
+    const response = await proxyFetch(url, {
+      method: requestMethod,
+      headers,
+      body: requestMethod === "POST" ? params.toString() : undefined,
+      signal: signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal,
     });
-  }
 
-  return response.json();
+    if (!response.ok) {
+      throw new Error(`Failed to ${requestMethod} ${url} for clusterId=${cluster.id}: ${response.statusText}`, {
+        cause: response,
+      });
+    }
+
+    return await response.json();
+  } finally {
+    timeout.done();
+  }
 }
 
 const getMetricsInjectable = getInjectable({

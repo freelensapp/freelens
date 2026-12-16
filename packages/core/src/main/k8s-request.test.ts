@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import lensFetchInjectable from "./fetch/lens-fetch.injectable";
 import { getDiForUnitTesting } from "./getDiForUnitTesting";
 import k8sRequestInjectable from "./k8s-request.injectable";
@@ -21,13 +21,32 @@ const fakeResponse = (status: number, statusText: string, body: string, json: un
 describe("k8sRequest", () => {
   let k8sRequest: K8sRequest;
   let response: unknown;
+  let fetchInit: RequestInit | undefined;
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
     const di = getDiForUnitTesting();
 
-    di.override(lensFetchInjectable, () => async () => response as never);
+    di.override(
+      lensFetchInjectable,
+      () =>
+        (async (_url: string, init?: RequestInit) => {
+          fetchInit = init;
+
+          if (response instanceof Error) {
+            throw response;
+          }
+
+          return response;
+        }) as never,
+    );
 
     k8sRequest = di.inject(k8sRequestInjectable);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("returns the json of a successful response", async () => {
@@ -56,5 +75,49 @@ describe("k8sRequest", () => {
       error: "Bad Gateway",
       message: "Failed to get /version for clusterId=some-cluster-id: Bad Gateway",
     });
+  });
+
+  describe("leaves no timer pending", () => {
+    it("after a request that succeeds", async () => {
+      response = fakeResponse(200, "OK", "", { gitVersion: "v1.33.0" });
+
+      await k8sRequest({ id: "some-cluster-id" }, "/version");
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("after a request that is answered with a failure", async () => {
+      response = fakeResponse(500, "Internal Server Error", "some reason");
+
+      await k8sRequest({ id: "some-cluster-id" }, "/version").catch(() => {});
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("after a request that gets no response", async () => {
+      response = new Error("connect ECONNREFUSED");
+
+      await expect(k8sRequest({ id: "some-cluster-id" }, "/version")).rejects.toThrow("ECONNREFUSED");
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  it("still gives up a request whose body does not arrive within the timeout", async () => {
+    response = {
+      status: 200,
+      statusText: "OK",
+      // a body that ends only when the signal of the request aborts, as undici's does
+      json: async () =>
+        new Promise((_resolve, reject) => {
+          fetchInit?.signal?.addEventListener("abort", () => reject(fetchInit?.signal?.reason));
+        }),
+    };
+
+    const settled = k8sRequest({ id: "some-cluster-id" }, "/version", { timeout: 1_000 }).catch((reason) => reason);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(String(await settled)).toMatch(/timed out/);
   });
 });
