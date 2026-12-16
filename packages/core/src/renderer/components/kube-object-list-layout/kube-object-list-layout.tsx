@@ -103,9 +103,13 @@ const getLoadErrorMessage = (error: unknown): string => {
   return `${String(error)}`;
 };
 
-// Takes the stores as an argument, as renderClusterUnreachable takes its state,
-// and reads their errors here, so that a change of them renders the header only.
-const renderLoadErrors = (stores: SubscribableStore[]) => {
+interface LoadErrorsProps {
+  stores: SubscribableStore[];
+}
+
+// An observer of its own that reads the errors of the stores, so that a change
+// of them renders the warning only, not the whole layout.
+const LoadErrors = observer(({ stores }: LoadErrorsProps) => {
   const loadErrors = stores.flatMap((store) => store.loadErrors ?? []);
 
   if (loadErrors.length === 0) {
@@ -129,7 +133,7 @@ const renderLoadErrors = (stores: SubscribableStore[]) => {
       }}
     />
   );
-};
+});
 
 @observer
 class NonInjectedKubeObjectListLayout<
@@ -148,7 +152,7 @@ class NonInjectedKubeObjectListLayout<
     const { subscribeStores } = this.props;
 
     if (subscribeStores) {
-      // The errors are the stores' own (see renderLoadErrors). The callback is
+      // The errors are the stores' own (see LoadErrors). The callback is
       // still given, because a load without one fails at the first list that
       // fails instead of showing what the others listed.
       this.disposers.push(this.props.subscribeToStores(this.getStores(), { onLoadFailure: noop }));
@@ -272,7 +276,7 @@ class NonInjectedKubeObjectListLayout<
             info: (
               <>
                 {info}
-                {renderLoadErrors(loadErrorStores)}
+                <LoadErrors stores={loadErrorStores} />
                 {renderClusterUnreachable(watchReconnect.isClusterUnreachable)}
               </>
             ),
