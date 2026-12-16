@@ -185,40 +185,6 @@ jobs:
           restore-keys: |
             ${{ matrix.runs-on }}-${{ matrix.arch }}-apt-
 
-      # Docker Hub refuses anonymous pulls at times, with "unauthorized:
-      # incorrect username or password", and mirror.gcr.io serves the same
-      # images. The image of the node is pulled by the Docker of the runner,
-      # which falls back to Docker Hub when the mirror fails; the images of the
-      # tests are pulled by the containerd of the node, which reads its mirrors
-      # from certs.d only when config_path is set (see the next step).
-      - name: Pull Docker Hub images through mirror.gcr.io (Linux)
-        if: runner.os == 'Linux' && github.event_name != 'schedule'
-        shell: bash
-        run: |
-          daemon=/etc/docker/daemon.json
-          { sudo cat "$daemon" 2>/dev/null || echo '{}'; } |
-            yq -p json -o json '.["registry-mirrors"] = ["https://mirror.gcr.io"]' > "${RUNNER_TEMP}/daemon.json"
-          sudo install -m 644 "${RUNNER_TEMP}/daemon.json" "$daemon"
-          sudo systemctl restart docker
-          docker info --format '{{json .RegistryConfig.Mirrors}}'
-          # The 401 names a wrong username or password, which Docker Hub gives
-          # only to a client that sends credentials, and Docker sends those of
-          # docker.io to its mirror too. The registries the runner has
-          # credentials for are listed, never the credentials, and the pulls go
-          # out anonymously.
-          if [ -f ~/.docker/config.json ]; then
-            yq -p json -o json -I 0 '{"auths": (.auths // {} | keys), "credsStore": .credsStore, "credHelpers": (.credHelpers // {} | keys)}' ~/.docker/config.json
-          fi
-          docker logout
-          cat > "${RUNNER_TEMP}/kind.yaml" <<'EOF'
-          kind: Cluster
-          apiVersion: kind.x-k8s.io/v1alpha4
-          containerdConfigPatches:
-            - |-
-              [plugins."io.containerd.cri.v1.images".registry]
-                config_path = "/etc/containerd/certs.d"
-          EOF
-
       # Only the integration tests talk to a cluster, so the nightly scan run
       # skips it - as it does every other test-only step below.
       - name: Start KinD cluster (Linux)
@@ -228,23 +194,7 @@ jobs:
           cluster_name: freelens
           version: v${{ env.kind_version }}
           node_image: kindest/node:v${{ env.kubernetes_version }}
-          config: ${{ runner.temp }}/kind.yaml
           wait: 5m
-
-      # containerd reads certs.d on every pull, so the node needs no restart.
-      - name: Pull the images of the tests through mirror.gcr.io (Linux)
-        if: runner.os == 'Linux' && github.event_name != 'schedule'
-        shell: bash
-        run: |
-          for node in $(docker ps --filter label=io.x-k8s.kind.cluster=freelens --format '{{.Names}}'); do
-            docker exec -i "$node" sh -c 'mkdir -p /etc/containerd/certs.d/docker.io && cat > /etc/containerd/certs.d/docker.io/hosts.toml' <<'EOF'
-          server = "https://registry-1.docker.io"
-
-          [host."https://mirror.gcr.io"]
-            capabilities = ["pull", "resolve"]
-          EOF
-            echo "${node}: docker.io through mirror.gcr.io"
-          done
 
       - name: Install pnpm dependencies
         id: install-pnpm
