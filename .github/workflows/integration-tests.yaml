@@ -201,6 +201,15 @@ jobs:
           sudo install -m 644 "${RUNNER_TEMP}/daemon.json" "$daemon"
           sudo systemctl restart docker
           docker info --format '{{json .RegistryConfig.Mirrors}}'
+          # The 401 names a wrong username or password, which Docker Hub gives
+          # only to a client that sends credentials, and Docker sends those of
+          # docker.io to its mirror too. The registries the runner has
+          # credentials for are listed, never the credentials, and the pulls go
+          # out anonymously.
+          if [ -f ~/.docker/config.json ]; then
+            yq -p json -o json -I 0 '{"auths": (.auths // {} | keys), "credsStore": .credsStore, "credHelpers": (.credHelpers // {} | keys)}' ~/.docker/config.json
+          fi
+          docker logout
           cat > "${RUNNER_TEMP}/kind.yaml" <<'EOF'
           kind: Cluster
           apiVersion: kind.x-k8s.io/v1alpha4
