@@ -249,6 +249,13 @@
       }
     },
 
+    "packages/generate-license": {
+      // build output: knip maps the `../dist/index.js` import of the bin and
+      // the `main` field to src/index.ts through the tsconfig's outDir, so the
+      // file check reports the compiled file once a build has run
+      "ignore": ["dist/**"]
+    },
+
     "packages/resource-templates": {
       "entry": [],
       "project": []
