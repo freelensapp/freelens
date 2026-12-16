@@ -6,32 +6,29 @@
 
 import { Icon } from "@freelensapp/icon";
 import { Spinner } from "@freelensapp/spinner";
-import { bytesToUnits, cssNames } from "@freelensapp/utilities";
+import { bytesToUnits, cssNames, object } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { observer } from "mobx-react";
-import { useRef } from "react";
 import { getMetricLastPoints } from "../../../common/k8s-api/endpoints/metrics.api";
 import overviewStyleInjectable from "../../../features/user-preferences/common/overview-style.injectable";
 import activeThemeInjectable from "../../themes/active.injectable";
 import { PieChart } from "../chart";
 import { ClusterCapacityCards } from "./cluster-capacity-cards";
-import clusterOverviewMetricsInjectable from "./cluster-metrics.injectable";
+import clusterOverviewMetricsInjectable, { clusterOverviewResourceMetrics } from "./cluster-metrics.injectable";
 import { ClusterNoMetrics } from "./cluster-no-metrics";
 import styles from "./cluster-pie-charts.module.scss";
-import selectedMetricsTimeRangeInjectable from "./overview/selected-metrics-time-range.injectable";
 import selectedNodeRoleForMetricsInjectable from "./overview/selected-node-role-for-metrics.injectable";
-import { createMetricsTimeRangeKey } from "./overview/time-range-key";
 
 import type { Node } from "@freelensapp/kube-object";
 
 import type { IComputedValue } from "mobx";
+import type { ReactNode } from "react";
 
 import type { ClusterMetricData } from "../../../common/k8s-api/endpoints/metrics.api/request-cluster-metrics-by-node-names.injectable";
-import type { IAsyncComputed } from "../../../common/utils/async-computed";
 import type { OverviewStylePreference } from "../../../features/user-preferences/common/preferences-helpers";
 import type { LensTheme } from "../../themes/lens-theme";
 import type { PieChartData } from "../chart";
-import type { SelectedMetricsTimeRange } from "./overview/selected-metrics-time-range.injectable";
+import type { ClusterOverviewMetrics, ClusterOverviewResource } from "./cluster-metrics.injectable";
 import type { SelectedNodeRoleForMetrics } from "./overview/selected-node-role-for-metrics.injectable";
 
 function createLabels(rawLabelData: [string, number | undefined][]): string[] {
@@ -42,9 +39,8 @@ const checkedBytesToUnits = (value: number | undefined) => (typeof value === "nu
 
 interface Dependencies {
   selectedNodeRoleForMetrics: SelectedNodeRoleForMetrics;
-  clusterOverviewMetrics: IAsyncComputed<Partial<ClusterMetricData> | undefined>;
+  clusterOverviewMetrics: ClusterOverviewMetrics;
   activeTheme: IComputedValue<LensTheme>;
-  selectedMetricsTimeRange: SelectedMetricsTimeRange;
   overviewStyle: IComputedValue<OverviewStylePreference>;
 }
 
@@ -55,33 +51,12 @@ const renderLimitWarning = () => (
   </div>
 );
 
-const renderCharts = (defaultColor: string, lastPoints: Partial<Record<keyof ClusterMetricData, number>>) => {
-  const {
-    memoryUsage,
-    memoryRequests,
-    memoryAllocatableCapacity,
-    memoryCapacity,
-    memoryLimits,
-    cpuUsage,
-    cpuRequests,
-    cpuAllocatableCapacity,
-    cpuCapacity,
-    cpuLimits,
-    podUsage,
-    podAllocatableCapacity,
-    podCapacity,
-  } = lastPoints;
+type LastPoints = Partial<Record<keyof ClusterMetricData, number>>;
 
-  if (
-    typeof cpuCapacity !== "number" ||
-    typeof cpuAllocatableCapacity !== "number" ||
-    typeof podCapacity !== "number" ||
-    typeof podAllocatableCapacity !== "number" ||
-    typeof memoryAllocatableCapacity !== "number" ||
-    typeof memoryCapacity !== "number" ||
-    typeof memoryUsage !== "number" ||
-    typeof memoryRequests !== "number"
-  ) {
+const renderCpuChart = (defaultColor: string, lastPoints: LastPoints) => {
+  const { cpuUsage, cpuRequests, cpuAllocatableCapacity, cpuCapacity, cpuLimits } = lastPoints;
+
+  if (typeof cpuAllocatableCapacity !== "number") {
     return null;
   }
 
@@ -114,6 +89,22 @@ const renderCharts = (defaultColor: string, lastPoints: Partial<Record<keyof Clu
       ["Capacity", cpuCapacity],
     ]),
   };
+
+  return (
+    <>
+      <PieChart data={cpuData} title="CPU" legendColors={["#c93dce", "#4caf50", "#00a7a0", "#032b4d", defaultColor]} />
+      {(cpuLimits ?? cpuAllocatableCapacity) > cpuAllocatableCapacity && renderLimitWarning()}
+    </>
+  );
+};
+
+const renderMemoryChart = (defaultColor: string, lastPoints: LastPoints) => {
+  const { memoryUsage, memoryRequests, memoryAllocatableCapacity, memoryCapacity, memoryLimits } = lastPoints;
+
+  if (typeof memoryAllocatableCapacity !== "number") {
+    return null;
+  }
+
   const memoryData: PieChartData = {
     datasets: [
       {
@@ -136,13 +127,33 @@ const renderCharts = (defaultColor: string, lastPoints: Partial<Record<keyof Clu
       },
     ],
     labels: [
-      `Usage: ${bytesToUnits(memoryUsage)}`,
-      `Requests: ${bytesToUnits(memoryRequests)}`,
+      `Usage: ${checkedBytesToUnits(memoryUsage)}`,
+      `Requests: ${checkedBytesToUnits(memoryRequests)}`,
       `Limits: ${checkedBytesToUnits(memoryLimits)}`,
       `Allocatable Capacity: ${bytesToUnits(memoryAllocatableCapacity)}`,
-      `Capacity: ${bytesToUnits(memoryCapacity)}`,
+      `Capacity: ${checkedBytesToUnits(memoryCapacity)}`,
     ],
   };
+
+  return (
+    <>
+      <PieChart
+        data={memoryData}
+        title="Memory"
+        legendColors={["#c93dce", "#4caf50", "#00a7a0", "#032b4d", defaultColor]}
+      />
+      {(memoryLimits ?? memoryAllocatableCapacity) > memoryAllocatableCapacity && renderLimitWarning()}
+    </>
+  );
+};
+
+const renderPodsChart = (defaultColor: string, lastPoints: LastPoints) => {
+  const { podUsage, podAllocatableCapacity } = lastPoints;
+
+  if (typeof podAllocatableCapacity !== "number") {
+    return null;
+  }
+
   const podsData: PieChartData = {
     datasets: [
       {
@@ -156,30 +167,37 @@ const renderCharts = (defaultColor: string, lastPoints: Partial<Record<keyof Clu
     labels: [`Usage: ${podUsage || 0}`, `Capacity: ${podAllocatableCapacity}`],
   };
 
-  return (
-    <div className="flex justify-center grow shrink-0 basis-0 gap-2">
-      <div className={cssNames(styles.chart, "flex flex-col items-center grow shrink-0 basis-0")}>
-        <PieChart
-          data={cpuData}
-          title="CPU"
-          legendColors={["#c93dce", "#4caf50", "#00a7a0", "#032b4d", defaultColor]}
-        />
-        {(cpuLimits ?? cpuAllocatableCapacity) > cpuAllocatableCapacity && renderLimitWarning()}
-      </div>
-      <div className={cssNames(styles.chart, "flex flex-col items-center grow shrink-0 basis-0")}>
-        <PieChart
-          data={memoryData}
-          title="Memory"
-          legendColors={["#c93dce", "#4caf50", "#00a7a0", "#032b4d", defaultColor]}
-        />
-        {(memoryLimits ?? memoryAllocatableCapacity) > memoryAllocatableCapacity && renderLimitWarning()}
-      </div>
-      <div className={cssNames(styles.chart, "flex flex-col items-center grow shrink-0 basis-0")}>
-        <PieChart data={podsData} title="Pods" legendColors={["#4caf50", defaultColor]} />
-      </div>
-    </div>
-  );
+  return <PieChart data={podsData} title="Pods" legendColors={["#4caf50", defaultColor]} />;
 };
+
+const chartOfResource: Record<ClusterOverviewResource, (defaultColor: string, lastPoints: LastPoints) => ReactNode> = {
+  cpu: renderCpuChart,
+  memory: renderMemoryChart,
+  pods: renderPodsChart,
+};
+
+/**
+ * One ring chart per resource, each drawn as soon as the metrics of its resource are in, with a spinner in its
+ * place meanwhile.
+ */
+const renderCharts = (
+  defaultColor: string,
+  lastPoints: LastPoints,
+  isWaiting: (resource: ClusterOverviewResource) => boolean,
+) => (
+  <div className="flex justify-center grow shrink-0 basis-0 gap-2">
+    {object.keys(chartOfResource).map((resource) => (
+      <div
+        key={resource}
+        className={cssNames(styles.chart, "flex flex-col items-center grow shrink-0 basis-0", {
+          "justify-center": isWaiting(resource),
+        })}
+      >
+        {isWaiting(resource) ? <Spinner /> : chartOfResource[resource](defaultColor, lastPoints)}
+      </div>
+    ))}
+  </div>
+);
 
 const sumPods = (nodes: Node[], field: "capacity" | "allocatable") =>
   nodes.reduce((total, node) => total + (Number(node.status?.[field]?.pods) || 0), 0);
@@ -201,7 +219,7 @@ const renderContent = (
   defaultColor: string,
   overviewStyle: OverviewStylePreference,
   nodes: Node[],
-  metrics: Partial<ClusterMetricData> | undefined,
+  metrics: ClusterOverviewMetrics,
 ) => {
   if (!nodes.length) {
     return (
@@ -212,7 +230,10 @@ const renderContent = (
     );
   }
 
-  if (!metrics) {
+  const isWaiting = (resource: ClusterOverviewResource) => metrics.waitsFor(clusterOverviewResourceMetrics[resource]);
+  const waiting = object.keys(clusterOverviewResourceMetrics).filter(isWaiting);
+
+  if (waiting.length === object.keys(clusterOverviewResourceMetrics).length) {
     return (
       <div className={cssNames(styles.empty, "flex justify-center items-center grow shrink-0 basis-0")}>
         <Spinner />
@@ -220,10 +241,12 @@ const renderContent = (
     );
   }
 
-  const lastPoints = withPodCapacityOfNodes(getMetricLastPoints(metrics), nodes);
-  const { memoryCapacity, cpuCapacity, podCapacity } = lastPoints;
+  const lastPoints = withPodCapacityOfNodes(getMetricLastPoints(metrics.visible.get()), nodes);
+  const { memoryCapacity, cpuCapacity } = lastPoints;
 
-  if (!memoryCapacity || !cpuCapacity || !podCapacity) {
+  // Only when there are none at all: a resource whose part failed has no chart, and does not hide the others. The
+  // capacity of the pods is no sign, as the nodes give it without Prometheus.
+  if (!waiting.length && !memoryCapacity && !cpuCapacity) {
     return (
       <div className={styles.noMetrics}>
         <ClusterNoMetrics className={styles.empty} />
@@ -232,42 +255,23 @@ const renderContent = (
   }
 
   if (overviewStyle === "cards") {
-    return <ClusterCapacityCards lastPoints={lastPoints} />;
+    return <ClusterCapacityCards lastPoints={lastPoints} isWaiting={isWaiting} />;
   }
 
-  return renderCharts(defaultColor, lastPoints);
+  return renderCharts(defaultColor, lastPoints, isWaiting);
 };
 
 const NonInjectedClusterPieCharts = observer(
-  ({
-    selectedNodeRoleForMetrics,
-    clusterOverviewMetrics,
-    activeTheme,
-    selectedMetricsTimeRange,
-    overviewStyle,
-  }: Dependencies) => {
-    const currentRangeKey = createMetricsTimeRangeKey(selectedMetricsTimeRange.value.get());
-    const lastResolvedRangeKeyRef = useRef<string | undefined>(undefined);
-    const isPending = clusterOverviewMetrics.pending.get();
-
-    if (!isPending) {
-      lastResolvedRangeKeyRef.current = currentRangeKey;
-    }
-
-    const visibleMetrics =
-      isPending && currentRangeKey !== lastResolvedRangeKeyRef.current ? undefined : clusterOverviewMetrics.value.get();
-
-    return (
-      <div className="flex">
-        {renderContent(
-          activeTheme.get().colors.pieChartDefaultColor,
-          overviewStyle.get(),
-          selectedNodeRoleForMetrics.nodes.get(),
-          visibleMetrics,
-        )}
-      </div>
-    );
-  },
+  ({ selectedNodeRoleForMetrics, clusterOverviewMetrics, activeTheme, overviewStyle }: Dependencies) => (
+    <div className="flex">
+      {renderContent(
+        activeTheme.get().colors.pieChartDefaultColor,
+        overviewStyle.get(),
+        selectedNodeRoleForMetrics.nodes.get(),
+        clusterOverviewMetrics,
+      )}
+    </div>
+  ),
 );
 
 export const ClusterPieCharts = withInjectables<Dependencies>(NonInjectedClusterPieCharts, {
@@ -275,7 +279,6 @@ export const ClusterPieCharts = withInjectables<Dependencies>(NonInjectedCluster
     activeTheme: di.inject(activeThemeInjectable),
     clusterOverviewMetrics: di.inject(clusterOverviewMetricsInjectable),
     selectedNodeRoleForMetrics: di.inject(selectedNodeRoleForMetricsInjectable),
-    selectedMetricsTimeRange: di.inject(selectedMetricsTimeRangeInjectable),
     overviewStyle: di.inject(overviewStyleInjectable),
   }),
 });
