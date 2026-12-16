@@ -425,8 +425,7 @@ jobs:
             git show FETCH_HEAD:.github/claude/ci-agent.md
           } > /tmp/agent-rules.md
           git show FETCH_HEAD:.github/claude/tool-log.sh > /tmp/claude-tool-log.sh
-          # TEMPORARY for the end-to-end test of the pull request: revert before merge
-          cp .github/scripts/claude-usage.mjs /tmp/claude-usage.mjs
+          git show FETCH_HEAD:.github/scripts/claude-usage.mjs > /tmp/claude-usage.mjs || rm -f /tmp/claude-usage.mjs
           if [ "$IS_FORK" = "true" ]; then
             cat >> /tmp/agent-rules.md <<'EOF'
 
