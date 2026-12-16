@@ -29,7 +29,6 @@
     "postbuild": "turbo run build:resources build:binaries --",
     "build:app": "turbo run build:app --",
     "build:app:dir": "pnpm build:app dir",
-    "build:core": "cd packages/core && pnpm build",
     "build:dev": "NODE_ENV=development turbo run build:dev --",
     "postbuild:dev": "turbo run build:resources build:binaries --",
     "build:di": "node scripts/generate-explicit-di-registration.mjs",
