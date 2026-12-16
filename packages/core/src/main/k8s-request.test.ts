@@ -3,6 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { getEventListeners } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import lensFetchInjectable from "./fetch/lens-fetch.injectable";
 import { getDiForUnitTesting } from "./getDiForUnitTesting";
@@ -119,5 +120,46 @@ describe("k8sRequest", () => {
     await vi.advanceTimersByTimeAsync(1_000);
 
     expect(String(await settled)).toMatch(/timed out/);
+  });
+
+  describe("given a signal of the caller", () => {
+    it("aborts the request when the signal aborts", async () => {
+      response = {
+        status: 200,
+        statusText: "OK",
+        json: async () =>
+          new Promise((_resolve, reject) => {
+            fetchInit?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+          }),
+      };
+
+      const controller = new AbortController();
+      const settled = k8sRequest({ id: "some-cluster-id" }, "/version", { signal: controller.signal }).catch(
+        (reason) => reason,
+      );
+
+      await vi.advanceTimersByTimeAsync(0);
+      controller.abort();
+
+      expect(String(await settled)).toMatch(/aborted/);
+    });
+
+    it("does not collect a listener on a signal used for many requests", async () => {
+      const controller = new AbortController();
+
+      response = fakeResponse(200, "OK", "", {});
+
+      for (let i = 0; i < 10; i++) {
+        await k8sRequest({ id: "some-cluster-id" }, "/version", { signal: controller.signal });
+      }
+
+      response = fakeResponse(500, "Internal Server Error", "some reason");
+
+      for (let i = 0; i < 10; i++) {
+        await k8sRequest({ id: "some-cluster-id" }, "/version", { signal: controller.signal }).catch(() => {});
+      }
+
+      expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
+    });
   });
 });

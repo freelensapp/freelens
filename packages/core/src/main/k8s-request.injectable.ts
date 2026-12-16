@@ -26,9 +26,11 @@ const k8sRequestInjectable = getInjectable({
 
     return async (cluster, pathnameAndQuery, { timeout = 30_000, signal, ...init } = {}) => {
       const controller = timeout ? withTimeout(timeout) : undefined;
+      // The caller's signal may outlive the request and serve many others, so the listener is removed once it is done.
+      const abort = () => controller?.abort();
 
       if (controller && signal) {
-        signal.addEventListener("abort", () => controller.abort());
+        signal.addEventListener("abort", abort);
       }
 
       // The timer covers reading the body too, so it is stopped only once the body has been read or the request failed.
@@ -56,6 +58,7 @@ const k8sRequestInjectable = getInjectable({
         return await response.json();
       } finally {
         controller?.done();
+        signal?.removeEventListener("abort", abort);
       }
     };
   },
