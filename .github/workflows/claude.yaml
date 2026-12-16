@@ -6,7 +6,18 @@
 # Only users with write access to the repo (admin, maintain or write role) can
 # trigger it. The parse job checks the permission of the user who wrote the
 # trigger; author_association in its condition is only a cheap pre-filter,
-# because MEMBER and COLLABORATOR do not imply write access.
+# because none of its values implies write access.
+#
+# The pre-filter lets CONTRIBUTOR through as well. The author_association of
+# a payload can hide a private membership of the organization: a member with
+# private membership who has committed to the repository is then CONTRIBUTOR
+# rather than MEMBER, as the REST API shows such a member to a reader outside
+# the organization. Write access implies being a member or a collaborator, and
+# either one with a commit is at least CONTRIBUTOR, whichever of the two the
+# payload shows. NONE, FIRST_TIMER, FIRST_TIME_CONTRIBUTOR and MANNEQUIN stay
+# out. parse logs the event and the author_association it read, and
+# log-rejected-trigger logs them for a mention that the pre-filter turns away,
+# so a skipped trigger shows the value that skipped it.
 #
 # Claude pushes commits via its own GitHub App token (independent of workflow
 # permissions). It is constrained by its system prompt to only push to the PR
@@ -38,6 +49,9 @@
 # Jobs:
 #   1. parse – always ubuntu-26.04-arm, parses [model:xxx], [effort:xxx] and [runs-on:xxx]
 #      from the trigger text and detects whether the pull request is from a fork
+#   log-rejected-trigger – runs instead of parse when the text mentions the
+#      handle but the author_association fails the pre-filter, and only logs
+#      the event and the author_association
 #
 #   Linux / macOS path:
 #   2. claude – runs on the parsed runner, checks out code, invokes Claude Code
@@ -71,7 +85,7 @@ jobs:
         (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
         (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
       ) &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'),
         github.event.comment.author_association ||
         github.event.review.author_association ||
         github.event.issue.author_association)
@@ -95,6 +109,17 @@ jobs:
       pull-requests: read
 
     steps:
+      # The value is the one the condition of the job read, from the same
+      # expression.
+      - name: Log the trigger
+        shell: bash
+        run: |
+          echo "Event: ${EVENT_NAME}, author_association: ${AUTHOR_ASSOCIATION:-<none>}, sender: ${SENDER}"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
+          SENDER: ${{ github.event.sender.login }}
+
       # The permission API reports maintain as write and triage as read. A
       # failed lookup fails the job, so an unknown permission never passes.
       - name: Require write access
@@ -284,6 +309,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || (github.event.issue.pull_request && github.event.issue.number) || '' }}
+
+  # The complement of the pre-filter of parse: the same mention, an
+  # author_association outside its list. It reads nothing but the event name
+  # and the author_association, and has no permissions, so it shows why a
+  # mention was skipped without doing anything for it. Keep its condition in
+  # step with the one of parse.
+  log-rejected-trigger:
+    if: |
+      (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      ) &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'),
+        github.event.comment.author_association ||
+        github.event.review.author_association ||
+        github.event.issue.author_association)
+
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 2
+
+    permissions: {}
+
+    steps:
+      - name: Log the rejected trigger
+        shell: bash
+        run: |
+          echo "::notice::Skipped: ${EVENT_NAME} by ${SENDER} with author_association ${AUTHOR_ASSOCIATION:-<none>}, which the pre-filter of parse does not accept"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
+          SENDER: ${{ github.event.sender.login }}
 
   claude:
     needs: parse
