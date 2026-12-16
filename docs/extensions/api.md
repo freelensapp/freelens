@@ -435,6 +435,66 @@ function through the API and change a cluster's status the way the host does.
 than the host's fails silently, as [C3](#c3-host-provided-singletons)
 describes: it does not fire where it should, and nothing reports it.
 
+### `KubeObjectStore.loadErrors` holds the errors of the last load
+
+`loadAll` of a `K8sApi.KubeObjectStore` loads a namespaced kind with one list
+for each namespace, and a cluster-scoped kind, or every namespace, with one
+list. Given `onLoadFailure`, it loads what it can: a list that fails, such as
+the one of a namespace the user may not read, goes to the callback, and the
+store is loaded all the same, with `isLoaded` `true` and `failedLoading`
+`false`. Without `onLoadFailure`, the first list that fails fails the load,
+and `failedLoading` is `true`. A list in the host, and the subscription of a
+store that it starts, loads with `onLoadFailure`.
+
+**Guarantee.** `store.loadErrors` is a read-only array of the errors of the
+last load of the store, observable through the host's mobx
+([C3](#c3-host-provided-singletons)), whoever started that load:
+
+- Each is an `Error` whose `cause` is what the request rejected with, so what
+  the rejection carries of the answer stays readable from it.
+- A load with `onLoadFailure` holds one for each list that failed, the same
+  objects the callback gets. A load without it holds the one error it failed
+  with.
+- A load replaces them when it starts, so a load that succeeds clears them. A
+  store that follows the selected namespaces loads again when they change,
+  which replaces them as well.
+- An aborted load adds none, and neither does a load that a newer one has
+  replaced.
+- The watch of a subscribed store lists again when the API server no longer
+  has its place. A list of it that fails adds its error until one succeeds.
+
+`Renderer.Component.KubeObjectListLayout` shows the `loadErrors` of the stores
+it subscribes, its `store` and its `dependentStores`, as the warning of its
+header, so a view of an extension and the list it shows see the same errors.
+
+```tsx
+import { Renderer } from "@freelensapp/extensions";
+import { observer } from "mobx-react";
+
+// `Example`, a `Renderer.K8sApi.LensExtensionKubeObject` of the extension
+type ExampleStore = Renderer.K8sApi.KubeObjectStore<Example>;
+
+const ExampleLoadErrors = observer(({ store }: { store: ExampleStore }) => (
+  <>
+    {store.loadErrors.map((error, index) => (
+      <p key={index}>{error.message}</p>
+    ))}
+  </>
+));
+```
+
+`packages/core/src/common/k8s-api/__tests__/kube-object.store.test.ts` covers
+the store and
+`packages/core/src/renderer/components/kube-object-list-layout/kube-object-list-layout.test.tsx`
+the warning of the list.
+
+**Failure mode.** A view that reads `failedLoading` alone takes a load that
+failed in part for one that succeeded, and a list the user may not read for an
+empty one. `loadErrors` read outside a reaction is the state at that moment
+and does not change with the next load. A store-like object of an extension's
+own given to `KubeObjectListLayout` shows no warning unless it has
+`loadErrors` too.
+
 ### `Credentials` keeps an extension's values encrypted at rest
 
 `Common.Credentials.forExtension(extension)` returns the credentials of an
