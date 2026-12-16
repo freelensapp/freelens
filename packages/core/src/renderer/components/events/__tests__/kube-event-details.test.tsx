@@ -3,7 +3,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { KubeEvent, Pod } from "@freelensapp/kube-object";
+import { kubeEventApiInjectable } from "@freelensapp/kube-api-specifics";
+import { KubeEvent, Node, Pod } from "@freelensapp/kube-object";
 import { fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
@@ -99,6 +100,7 @@ describe("<KubeEventDetails />", () => {
   let render: DiRender;
   let events: KubeEvent[];
   let showDetails: Mock<ShowDetails>;
+  let list: Mock;
   let result: RenderResult;
 
   beforeEach(() => {
@@ -109,6 +111,7 @@ describe("<KubeEventDetails />", () => {
 
     events = [];
     showDetails = vi.fn<ShowDetails>();
+    list = vi.fn().mockResolvedValue([]);
 
     di.override(
       eventStoreInjectable,
@@ -118,6 +121,7 @@ describe("<KubeEventDetails />", () => {
         }) as Partial<EventStore> as EventStore,
     );
     di.override(showDetailsInjectable, () => showDetails);
+    di.override(kubeEventApiInjectable, () => ({ list }) as never);
 
     render = renderFor(di);
   });
@@ -242,6 +246,137 @@ describe("<KubeEventDetails />", () => {
 
       it("opens the details of the event", () => {
         expect(showDetails).toHaveBeenCalledWith("/api/v1/namespaces/default/events/legacy-warning", false);
+      });
+    });
+  });
+  describe("listing the object's own events", () => {
+    it("shows the events that the store leaves out", async () => {
+      list.mockResolvedValue([
+        createEvent("oom", { type: "Warning", reason: "OOMKilling", message: "Memory cgroup out of memory" }),
+      ]);
+
+      result = render(<KubeEventDetails object={pod} />);
+
+      await vi.waitFor(() => expect(result.getByTestId("kube-event-details-row-oom-uid")).toBeInTheDocument());
+      expect(result.getByTestId("kube-event-details-reason-oom-uid")).toHaveTextContent("OOMKilling");
+      expect(list).toHaveBeenCalledWith({ namespace: "default" }, { fieldSelector: "involvedObject.uid=some-pod-uid" });
+    });
+
+    it("shows an event once when both the store and the listing have it", async () => {
+      events = [createEvent("backoff", { message: "Back-off restarting" })];
+      list.mockResolvedValue([createEvent("backoff", { message: "Back-off restarting" })]);
+
+      result = render(<KubeEventDetails object={pod} />);
+
+      await vi.waitFor(() => expect(list).toHaveBeenCalled());
+      await Promise.resolve();
+      expect(getRows()).toHaveLength(1);
+    });
+
+    it("prefers the store's copy of an event, which its watch keeps current", async () => {
+      events = [createEvent("backoff", { message: "Back-off restarting", count: 5 })];
+      list.mockResolvedValue([createEvent("backoff", { message: "Back-off restarting", count: 2 })]);
+
+      result = render(<KubeEventDetails object={pod} />);
+
+      await vi.waitFor(() => expect(list).toHaveBeenCalled());
+      await Promise.resolve();
+      expect(result.getByTestId("kube-event-details-count-backoff-uid")).toHaveTextContent("5");
+    });
+
+    it("leaves out listed events about another object", async () => {
+      list.mockResolvedValue([
+        createEvent("other", {
+          involvedObject: {
+            apiVersion: "v1",
+            kind: "Pod",
+            name: "other-pod",
+            namespace: "default",
+            resourceVersion: "1",
+            uid: "other-pod-uid",
+            fieldPath: "",
+          },
+        }),
+      ]);
+
+      result = render(<KubeEventDetails object={pod} />);
+
+      await vi.waitFor(() => expect(list).toHaveBeenCalled());
+      await Promise.resolve();
+      expect(result.getByText("No events found")).toBeInTheDocument();
+    });
+
+    it("lists the events of a node by its kind and name, as their uid is not reliable", async () => {
+      const node = new Node({
+        apiVersion: "v1",
+        kind: "Node",
+        metadata: { name: "node-1", resourceVersion: "1", selfLink: "/api/v1/nodes/node-1", uid: "node-uid" },
+      });
+
+      result = render(<KubeEventDetails object={node} />);
+
+      await vi.waitFor(() =>
+        expect(list).toHaveBeenCalledWith(
+          { namespace: "" },
+          { fieldSelector: "involvedObject.kind=Node,involvedObject.name=node-1" },
+        ),
+      );
+    });
+
+    describe("when the object changes", () => {
+      const podAt = (resourceVersion: string, uid = "some-pod-uid") =>
+        new Pod({
+          apiVersion: "v1",
+          kind: "Pod",
+          metadata: {
+            name: "some-pod",
+            namespace: "default",
+            resourceVersion,
+            uid,
+            selfLink: "/api/v1/namespaces/default/pods/some-pod",
+          },
+        });
+
+      it("lists the events again at once after ten seconds", () => {
+        const { rerender } = render(<KubeEventDetails object={podAt("1")} />);
+
+        vi.advanceTimersByTime(10_000);
+        rerender(<KubeEventDetails object={podAt("2")} />);
+
+        expect(list).toHaveBeenCalledTimes(2);
+      });
+
+      it("lists a change within ten seconds at their end, once", () => {
+        const { rerender } = render(<KubeEventDetails object={podAt("1")} />);
+
+        rerender(<KubeEventDetails object={podAt("2")} />);
+        rerender(<KubeEventDetails object={podAt("3")} />);
+        vi.advanceTimersByTime(9_999);
+        expect(list).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(1);
+        expect(list).toHaveBeenCalledTimes(2);
+
+        vi.advanceTimersByTime(10_000);
+        expect(list).toHaveBeenCalledTimes(2);
+      });
+
+      it("does not list a pending change once the details are closed", () => {
+        const { rerender, unmount } = render(<KubeEventDetails object={podAt("1")} />);
+
+        rerender(<KubeEventDetails object={podAt("2")} />);
+        unmount();
+        vi.advanceTimersByTime(10_000);
+
+        expect(list).toHaveBeenCalledTimes(1);
+      });
+
+      it("lists the events of another object at once", () => {
+        const { rerender } = render(<KubeEventDetails object={podAt("1")} />);
+
+        rerender(<KubeEventDetails object={podAt("1", "other-uid")} />);
+
+        expect(list).toHaveBeenCalledTimes(2);
       });
     });
   });
