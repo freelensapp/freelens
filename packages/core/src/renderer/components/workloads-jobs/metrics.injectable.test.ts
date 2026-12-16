@@ -22,11 +22,18 @@ describe("job-metrics injectable", () => {
     } as unknown as Job;
 
     di.override(requestPodMetricsForJobsInjectable, () => requestPodMetricsForJobs);
-    di.override(selectedMetricsTimeRangeInjectable, () => ({
-      timestamps: {
-        get: () => ({ start: 4000, end: 4100, range: 100 }),
-      },
-    }));
+    di.override(
+      selectedMetricsTimeRangeInjectable,
+      () =>
+        ({
+          timestamps: {
+            get: () => ({ start: 4000, end: 4100, range: 100 }),
+          },
+          value: {
+            get: () => ({ duration: 100, customStart: undefined, customEnd: undefined }),
+          },
+        }) as never,
+    );
 
     const metrics = di.inject(jobMetricsInjectable, { job });
 
@@ -36,6 +43,7 @@ describe("job-metrics injectable", () => {
       start: 4000,
       end: 4100,
       range: 100,
+      signal: expect.any(AbortSignal),
     });
   });
 });

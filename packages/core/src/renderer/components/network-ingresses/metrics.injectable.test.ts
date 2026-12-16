@@ -22,11 +22,18 @@ describe("ingress-metrics injectable", () => {
     } as unknown as Ingress;
 
     di.override(requestIngressMetricsInjectable, () => requestIngressMetrics);
-    di.override(selectedMetricsTimeRangeInjectable, () => ({
-      timestamps: {
-        get: () => ({ start: 1_700_000_000, end: 1_700_000_600, range: 600 }),
-      },
-    }));
+    di.override(
+      selectedMetricsTimeRangeInjectable,
+      () =>
+        ({
+          timestamps: {
+            get: () => ({ start: 1_700_000_000, end: 1_700_000_600, range: 600 }),
+          },
+          value: {
+            get: () => ({ duration: 100, customStart: undefined, customEnd: undefined }),
+          },
+        }) as never,
+    );
 
     const metrics = di.inject(ingressMetricsInjectable, {
       ingress,
@@ -38,6 +45,7 @@ describe("ingress-metrics injectable", () => {
       start: 1_700_000_000,
       end: 1_700_000_600,
       range: 600,
+      signal: expect.any(AbortSignal),
     });
   });
 });

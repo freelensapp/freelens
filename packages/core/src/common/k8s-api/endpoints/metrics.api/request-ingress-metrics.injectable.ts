@@ -8,7 +8,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import requestMetricsInjectable from "./request-metrics.injectable";
 
 import type { MetricData } from "../metrics.api";
-import type { RequestMetricsParams } from "./request-metrics.injectable";
+import type { RequestMetricsOptions } from "./request-metrics.injectable";
 
 export interface IngressMetricData {
   bytesSentSuccess: MetricData;
@@ -20,7 +20,7 @@ export interface IngressMetricData {
 export type RequestIngressMetrics = (
   ingress: string,
   namespace: string,
-  params?: RequestMetricsParams,
+  params?: RequestMetricsOptions,
 ) => Promise<IngressMetricData>;
 
 const requestIngressMetricsInjectable = getInjectable({
