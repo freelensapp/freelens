@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { JsonApi, JsonApiErrorParsed } from "./json-api";
+import { getStatusCode, JsonApi, JsonApiErrorParsed } from "./json-api";
 
 import type { Logger } from "@freelensapp/logger";
 
@@ -411,5 +411,200 @@ describe("JsonApi", () => {
       expectBodyNotLogged(body);
       expect(logger.debug).toHaveBeenCalledWith(expect.any(String), { status: 500, bodyLength: body.length });
     });
+  });
+
+  describe("the status of a failed request", () => {
+    const rejectionOf = (request: Promise<unknown>) =>
+      request.then(
+        () => {
+          throw new Error("the request resolved");
+        },
+        (error: unknown) => error,
+      );
+
+    it("gives a 500 with a text body its HTTP status", async () => {
+      response = createResponse("upstream connect error", 500, "text/plain");
+
+      const error = await rejectionOf(api.get("/items"));
+
+      expect(error).toBeInstanceOf(JsonApiErrorParsed);
+      expect((error as JsonApiErrorParsed).status).toBe(500);
+      expect((error as JsonApiErrorParsed).code).toBe(500);
+      expect(String(error)).toBe("upstream connect error");
+      expect(getStatusCode(error)).toBe(500);
+    });
+
+    it("gives a 404 with an empty body its HTTP status", async () => {
+      response = createResponse("", 404, "application/json");
+
+      const error = await rejectionOf(api.get("/items"));
+
+      expect(error).toBeInstanceOf(JsonApiErrorParsed);
+      expect((error as JsonApiErrorParsed).status).toBe(404);
+      expect((error as JsonApiErrorParsed).code).toBe(404);
+      expect(getStatusCode(error)).toBe(404);
+    });
+
+    it("gives a Status 404 the code of the Status", async () => {
+      response = createResponse(
+        JSON.stringify({
+          kind: "Status",
+          message: 'examples.example.com "foo" not found',
+          reason: "NotFound",
+          code: 404,
+        }),
+        404,
+        "application/json",
+      );
+
+      const error = await rejectionOf(api.get("/items"));
+
+      expect(error).toBeInstanceOf(JsonApiErrorParsed);
+      expect((error as JsonApiErrorParsed).status).toBe(404);
+      expect((error as JsonApiErrorParsed).code).toBe(404);
+      expect(getStatusCode(error)).toBe(404);
+    });
+
+    it("prefers the code of the Status to the HTTP status", async () => {
+      response = createResponse(
+        JSON.stringify({ kind: "Status", message: "gone", code: 410 }),
+        400,
+        "application/json",
+      );
+
+      const error = await rejectionOf(api.get("/items"));
+
+      expect((error as JsonApiErrorParsed).status).toBe(400);
+      expect((error as JsonApiErrorParsed).code).toBe(410);
+      expect(getStatusCode(error)).toBe(410);
+    });
+
+    it("gives a body that is not valid JSON its HTTP status", async () => {
+      response = createResponse("<html>Bad Gateway</html>", 502, "application/json");
+
+      const error = await rejectionOf(api.get("/items"));
+
+      expect((error as JsonApiErrorParsed).status).toBe(502);
+      expect(getStatusCode(error)).toBe(502);
+    });
+
+    it("keeps rejecting a GET answered 403 with a Status with the Status itself", async () => {
+      const status = { kind: "Status", message: "pods is forbidden", reason: "Forbidden", code: 403 };
+
+      response = createResponse(JSON.stringify(status), 403, "application/json");
+
+      const error = await rejectionOf(api.get("/items"));
+
+      expect(error).toEqual(status);
+      expect(getStatusCode(error)).toBe(403);
+    });
+
+    it("keeps rejecting a GET answered 403 with text with the text, which has no status code", async () => {
+      response = createResponse("Forbidden by the proxy", 403, "text/plain");
+
+      const error = await rejectionOf(api.get("/items"));
+
+      expect(error).toBe("Forbidden by the proxy");
+      expect(getStatusCode(error)).toBeUndefined();
+    });
+
+    it("gives a request that is aborted before an answer no status code", async () => {
+      const aborted = new JsonApi(
+        {
+          fetch: vi.fn(async () => {
+            throw new DOMException("This operation was aborted", "AbortError");
+          }),
+          logger,
+        },
+        { apiBase: "/api", serverAddress: "http://127.0.0.1:9999" },
+      );
+
+      const error = await rejectionOf(aborted.get("/items"));
+
+      expect(error).toBeInstanceOf(DOMException);
+      expect(getStatusCode(error)).toBeUndefined();
+    });
+
+    it("gives a request that gets no answer no status code", async () => {
+      const unanswered = new JsonApi(
+        {
+          fetch: vi.fn(async () => {
+            throw new TypeError("fetch failed", {
+              cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
+            });
+          }),
+          logger,
+        },
+        { apiBase: "/api", serverAddress: "http://127.0.0.1:9999" },
+      );
+
+      const error = await rejectionOf(unanswered.get("/items"));
+
+      expect(getStatusCode(error)).toBeUndefined();
+    });
+  });
+});
+
+describe("JsonApiErrorParsed", () => {
+  it("can still be made without a status, which then has none", () => {
+    const error = new JsonApiErrorParsed({ message: "Something failed" }, ["Something failed"]);
+
+    expect(error.status).toBeUndefined();
+    expect(error.code).toBeUndefined();
+    expect(String(error)).toBe("Something failed");
+  });
+
+  it("keeps the code it was made with", () => {
+    const error = new JsonApiErrorParsed({ code: 409, message: "Conflict" }, ["Conflict"]);
+
+    expect(error.status).toBeUndefined();
+    expect(error.code).toBe(409);
+  });
+
+  it("is aborted by the code of an abort, which getStatusCode does not give as a status", () => {
+    const error = new JsonApiErrorParsed(new DOMException("aborted", "AbortError"), ["aborted"]);
+
+    expect(error.isAborted).toBe(true);
+    expect(getStatusCode(error)).toBeUndefined();
+  });
+});
+
+describe("getStatusCode", () => {
+  it("reads a JsonApiErrorParsed in the cause of an Error", () => {
+    const cause = new JsonApiErrorParsed({}, ["Not Found"], 404);
+
+    expect(getStatusCode(new Error("Failed to load /api/v1/pods", { cause }))).toBe(404);
+  });
+
+  it("reads a Status in the cause of the cause of an Error", () => {
+    const status = { kind: "Status", message: "pods is forbidden", code: 403 };
+    const error = new Error("outer", { cause: new Error("Failed to load /api/v1/pods", { cause: status }) });
+
+    expect(getStatusCode(error)).toBe(403);
+  });
+
+  it("gives undefined for an Error without a status in its causes", () => {
+    expect(getStatusCode(new Error("outer", { cause: new Error("inner") }))).toBeUndefined();
+  });
+
+  it("gives undefined for a cycle of causes", () => {
+    const first = new Error("first");
+    const second = new Error("second", { cause: first });
+
+    first.cause = second;
+
+    expect(getStatusCode(first)).toBeUndefined();
+  });
+
+  it.each([
+    ["a string", "Forbidden"],
+    ["a number", 404],
+    ["undefined", undefined],
+    ["null", null],
+    ["an object with a code but no Status kind", { code: 404 }],
+    ["a Status without a numeric code", { kind: "Status", code: "404" }],
+    ["a DOMException, whose code is not an HTTP status", new DOMException("aborted", "AbortError")],
+  ])("gives undefined for %s", (_, error) => {
+    expect(getStatusCode(error)).toBeUndefined();
   });
 });
