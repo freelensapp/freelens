@@ -3,6 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { getEventListeners } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fetchInjectable from "../../../common/fetch/fetch.injectable";
 import { getDiForUnitTesting } from "../../../main/getDiForUnitTesting";
@@ -46,5 +47,25 @@ describe("validateWeblink", () => {
 
     expect(await validateWeblink(url, new AbortController().signal)).toBe("unavailable");
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not collect a listener on the signal of a link checked many times", async () => {
+    const controller = new AbortController();
+
+    respond = async () => ({ status: 200 });
+
+    for (let i = 0; i < 10; i++) {
+      await validateWeblink(url, controller.signal);
+    }
+
+    respond = async () => {
+      throw new Error("fetch failed");
+    };
+
+    for (let i = 0; i < 10; i++) {
+      await validateWeblink(url, controller.signal);
+    }
+
+    expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
   });
 });
