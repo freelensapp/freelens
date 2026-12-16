@@ -522,7 +522,10 @@ describe("Freelens proxy kube api requests", () => {
           return;
         }
 
-        if (req.url.endsWith("/aborted")) {
+        // A response the target cuts off after its headers and part of its
+        // body, as a connection reset in the middle of a download does. The
+        // query is left out, so a watch or a followed log is cut off too.
+        if (req.url.split("?")[0].endsWith("/aborted")) {
           res.writeHead(200).write("some-partial-body");
           setTimeout(() => req.stream.close(http2.constants.NGHTTP2_INTERNAL_ERROR), 10);
 
@@ -889,10 +892,114 @@ describe("Freelens proxy kube api requests", () => {
     expect(await getHttp2(session, "/api-kube/api/v1/pods")).toEqual({ statusCode: 200, body: "some-body" });
   });
 
-  it("ends the response when the target aborts its own", async () => {
-    const response = await getHttp1(port, "/api-kube/api/v1/aborted");
+  /**
+   * Reads a response over HTTP/1.1 until its connection closes, and tells
+   * whether it arrived whole, rather than rejecting when it did not.
+   */
+  const readHttp1 = (path: string) =>
+    new Promise<{ statusCode?: number; body: string; complete: boolean }>((resolve, reject) => {
+      https
+        .get(
+          { host: "127.0.0.1", port, path, agent: false, rejectUnauthorized: false, headers: withAuth({}) },
+          (res) => {
+            let body = "";
 
-    expect(response).toEqual({ statusCode: 200, body: "some-partial-body" });
+            res.setEncoding("utf8");
+            res.on("data", (chunk: string) => (body += chunk));
+            res.on("error", () => {});
+            res.once("close", () => resolve({ statusCode: res.statusCode, body, complete: res.complete }));
+          },
+        )
+        .on("error", reject);
+    });
+
+  /**
+   * The same over HTTP/2, where a response that does not arrive whole ends
+   * with a reset of its stream.
+   */
+  const readHttp2 = async (path: string) => {
+    const session = await connectSession();
+    const stream = session.request({ ":path": path, ...withAuth({}) });
+    let statusCode: number | undefined;
+    let body = "";
+
+    stream.setEncoding("utf8");
+    stream.on("response", (headers) => (statusCode = headers[":status"]));
+    stream.on("data", (chunk: string) => (body += chunk));
+    await untilClosed(stream);
+
+    expect(session.closed || session.destroyed).toBe(false);
+
+    return { statusCode, body, rstCode: stream.rstCode };
+  };
+
+  /**
+   * As the main process reads a response of the proxy, with undici.
+   */
+  const readWithUndici = async (path: string) => {
+    const dispatcher = new Agent({ connect: { rejectUnauthorized: false } });
+
+    try {
+      const response = await undiciFetch(`https://127.0.0.1:${port}${path}`, {
+        dispatcher,
+        headers: { authorization: `Bearer ${proxyToken}` },
+      });
+
+      return { statusCode: response.status, body: await response.text() };
+    } finally {
+      await dispatcher.destroy();
+    }
+  };
+
+  const cutOffList = "/api-kube/api/v1/pods/aborted";
+  const cutOffStreams = [
+    ["a watch", "/api-kube/api/v1/pods/aborted?watch=true"],
+    ["a watch of the renderer", "/api-kube/api/v1/pods/aborted?watch=1"],
+    ["a followed log", "/api-kube/api/v1/namespaces/default/pods/some-pod/log/aborted?follow=true"],
+  ];
+
+  it("fails a list over HTTP/1.1 that the target cuts off after its headers, rather than ending it", async () => {
+    expect(await readHttp1(cutOffList)).toEqual({ statusCode: 200, body: "some-partial-body", complete: false });
+  });
+
+  it("resets the HTTP/2 stream of a list that the target cuts off after its headers, and not the session", async () => {
+    expect(await readHttp2(cutOffList)).toEqual({
+      statusCode: 200,
+      body: "some-partial-body",
+      rstCode: http2.constants.NGHTTP2_INTERNAL_ERROR,
+    });
+  });
+
+  it("fails the body of a list that the target cuts off after its headers, for the main process", async () => {
+    await expect(readWithUndici(cutOffList)).rejects.toThrow();
+  });
+
+  it("logs no error when the target cuts off a list after its headers", async () => {
+    await readHttp1(cutOffList);
+
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it.each(cutOffStreams)(
+    "ends %s over HTTP/1.1 that the target cuts off, for its client to start again",
+    async (_name, path) => {
+      expect(await readHttp1(path)).toEqual({ statusCode: 200, body: "some-partial-body", complete: true });
+    },
+  );
+
+  it.each(cutOffStreams)(
+    "ends %s over HTTP/2 that the target cuts off, for its client to start again",
+    async (_name, path) => {
+      expect(await readHttp2(path)).toEqual({
+        statusCode: 200,
+        body: "some-partial-body",
+        rstCode: http2.constants.NGHTTP2_NO_ERROR,
+      });
+    },
+  );
+
+  it.each(cutOffStreams)("ends %s that the target cuts off, for the main process", async (_name, path) => {
+    expect(await readWithUndici(path)).toEqual({ statusCode: 200, body: "some-partial-body" });
   });
 
   it("sends the headers of a watch over HTTP/1.1 before its first event", async () => {

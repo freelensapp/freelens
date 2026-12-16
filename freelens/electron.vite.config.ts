@@ -30,7 +30,7 @@
 
 import { readFileSync } from "node:fs";
 import { builtinModules, createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/postcss";
 import react from "@vitejs/plugin-react";
@@ -209,7 +209,225 @@ const electronApiNames = [
 
 const IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
-function runtimeRequireExternalsPlugin() {
+// The Node builtins of the renderer bundle, checked at the end of the
+// production build.
+//
+// The type check and Biome's noNodejsModules look at some of our own files
+// only: not at npm packages, not at the other workspace packages, and not at
+// our files without a context segment in their path. Every builtin the
+// renderer imports resolves to a virtual module of
+// runtimeRequireExternalsPlugin, so the importers of those modules that are
+// left in the output are the modules that bring Node into the renderer. Two
+// lists in scripts/ check them:
+//
+// - renderer-node-packages.jsonc: the npm packages among the importers of any
+//   builtin. It may only shrink, as the legacy lists of the type check do.
+// - renderer-forbidden-builtins.jsonc: the builtins no module may import at
+//   all, a file of our own or a package's. It may only grow, as builtins leave
+//   the renderer.
+//
+// The plugin of every worker bundle reports here too, and the renderer's own
+// plugin, whose bundle is generated after its workers, checks them all.
+const rendererNodePackagesFile = resolve(root, "../scripts/renderer-node-packages.jsonc");
+const rendererForbiddenBuiltinsFile = resolve(root, "../scripts/renderer-forbidden-builtins.jsonc");
+
+type ModuleGraph = {
+  getModuleIds(): Iterable<string>;
+  getModuleInfo(id: string): { importers: readonly string[]; dynamicImporters: readonly string[] } | null;
+};
+type OutputBundle = Record<string, { type: string; modules?: Record<string, { renderedLength: number }> }>;
+
+// JSONC: drop comments outside strings, then trailing commas.
+function parseJsonc(text: string) {
+  const withoutComments = text.replace(
+    /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
+    (_match, string?: string) => string ?? "",
+  );
+
+  return JSON.parse(withoutComments.replace(/,(\s*[\]}])/g, "$1"));
+}
+
+// The package a module of node_modules belongs to, undefined for our own files.
+function packageOf(id: string) {
+  const path = id.replaceAll("\\", "/");
+  const at = path.lastIndexOf("/node_modules/");
+
+  if (at < 0) {
+    return undefined;
+  }
+
+  const [scope, name] = path.slice(at + "/node_modules/".length).split("/");
+
+  return scope.startsWith("@") ? `${scope}/${name}` : scope;
+}
+
+// A path relative to the root of the repository, with forward slashes.
+function repositoryPathOf(id: string) {
+  return relative(resolve(root, ".."), id).replaceAll("\\", "/");
+}
+
+// The builtin a specifier names, without `node:` and without a subpath:
+// "node:path/posix" → "path".
+function builtinBaseOf(spec: string) {
+  return spec.replace(/^node:/, "").split("/")[0];
+}
+
+// The builtins of scripts/renderer-forbidden-builtins.jsonc, each named once,
+// without `node:` and without a subpath, so that it covers every spelling.
+function readRendererForbiddenBuiltins() {
+  const file = repositoryPathOf(rendererForbiddenBuiltinsFile);
+  const listed: unknown = parseJsonc(readFileSync(rendererForbiddenBuiltinsFile, "utf-8"));
+  const invalid = Array.isArray(listed)
+    ? listed.filter((name) => typeof name !== "string" || !builtinModules.includes(name) || name.includes("/"))
+    : [listed];
+
+  if (invalid.length > 0) {
+    throw new Error(
+      `${file} must be an array of Node builtins without the node: prefix and without a subpath; invalid: ${invalid
+        .map((name) => JSON.stringify(name))
+        .join(", ")}`,
+    );
+  }
+
+  return new Set(listed as string[]);
+}
+
+function rendererNodeCheck() {
+  // Package name → importer chain of one of its builtin imports.
+  const found = new Map<string, string>();
+  // File of our own or package name → importer chain of one of its imports of
+  // a forbidden builtin.
+  const forbidden = new Map<string, string>();
+  let forbiddenBuiltins: Set<string> | undefined;
+
+  return {
+    collect(graph: ModuleGraph, bundle: OutputBundle, isBuiltin: (id: string) => string | undefined) {
+      const rendered = new Set<string>();
+
+      for (const output of Object.values(bundle)) {
+        for (const [id, module] of Object.entries(output.modules ?? {})) {
+          if (module.renderedLength > 0) {
+            rendered.add(id);
+          }
+        }
+      }
+
+      const renderedImporters = (id: string) => {
+        const info = graph.getModuleInfo(id);
+
+        return [...(info?.importers ?? []), ...(info?.dynamicImporters ?? [])].filter((importer) =>
+          rendered.has(importer),
+        );
+      };
+
+      // The shortest chain of rendered importers from `id` up to a file of our
+      // own, as "own file → package → … → builtin".
+      const chainOf = (id: string, builtin: string) => {
+        if (!packageOf(id)) {
+          return `${repositoryPathOf(id)} → ${builtin}`;
+        }
+
+        const previous = new Map<string, string | undefined>([[id, undefined]]);
+        const queue = [id];
+        let own: string | undefined;
+
+        for (let next = queue.shift(); next !== undefined && !own; next = queue.shift()) {
+          for (const importer of renderedImporters(next)) {
+            if (previous.has(importer)) continue;
+            previous.set(importer, next);
+            if (!packageOf(importer)) {
+              own = importer;
+              break;
+            }
+            queue.push(importer);
+          }
+        }
+
+        const steps: string[] = [];
+
+        for (let step = own ?? id; step !== undefined; step = previous.get(step)) {
+          const name = packageOf(step) ?? repositoryPathOf(step);
+          if (steps.at(-1) !== name) steps.push(name);
+        }
+
+        return [...(own ? [] : ["(no file of our own)"]), ...steps, builtin].join(" → ");
+      };
+
+      forbiddenBuiltins ??= readRendererForbiddenBuiltins();
+
+      for (const id of graph.getModuleIds()) {
+        const builtin = isBuiltin(id);
+
+        if (!builtin) continue;
+
+        // A forbidden builtin counts even when tree shaking dropped its module
+        // because nothing uses what it exports: every module of the bundle
+        // that imports it is reported, used or not, whatever other modules do.
+        const isForbidden = forbiddenBuiltins.has(builtinBaseOf(builtin));
+
+        if (!isForbidden && !rendered.has(id)) continue;
+
+        for (const importer of renderedImporters(id)) {
+          const name = packageOf(importer);
+
+          if (name && !found.has(name) && rendered.has(id)) {
+            found.set(name, chainOf(importer, builtin));
+          }
+
+          // One chain per file of our own, and one per package.
+          const module = name ?? repositoryPathOf(importer);
+
+          if (isForbidden && !forbidden.has(module)) {
+            forbidden.set(module, chainOf(importer, builtin));
+          }
+        }
+      }
+    },
+    verify() {
+      const listed = new Set<string>(parseJsonc(readFileSync(rendererNodePackagesFile, "utf-8")));
+      const file = repositoryPathOf(rendererNodePackagesFile);
+      const problems: string[] = [];
+
+      if (forbidden.size > 0) {
+        problems.push(
+          `Modules in the renderer bundle that import a Node builtin forbidden by ${repositoryPathOf(rendererForbiddenBuiltinsFile)}:`,
+          ...[...forbidden.values()].sort().map((chain) => `  ${chain}`),
+          "Move the work to main, or use what the renderer has instead of the builtin. Do not remove the builtin from the list.",
+        );
+      }
+
+      const unlisted = [...found.keys()].filter((name) => !listed.has(name)).sort();
+      const stale = [...listed].filter((name) => !found.has(name)).sort();
+
+      if (unlisted.length > 0) {
+        problems.push(
+          `npm packages in the renderer bundle that import a Node builtin and are not on ${file}:`,
+          ...unlisted.map((name) => `  ${name}: ${found.get(name)}`),
+          "Move the work to main, or use something that does not need Node. Do not add the package to the list.",
+        );
+      }
+
+      if (stale.length > 0) {
+        problems.push(
+          `npm packages on ${file} that no longer import a Node builtin in the renderer bundle; remove them from the list:`,
+          ...stale.map((name) => `  ${name}`),
+        );
+      }
+
+      if (problems.length > 0) {
+        throw new Error(problems.join("\n"));
+      }
+    },
+  };
+}
+
+const rendererNode = rendererNodeCheck();
+
+// In the production build, "collect" adds the npm packages of the bundle that
+// import a builtin, and the modules that import a forbidden one, to
+// rendererNode, as the workers do; "verify" also compares them with the lists,
+// in the renderer's own bundle, after its workers.
+function runtimeRequireExternalsPlugin(check?: "collect" | "verify") {
   const PREFIX = "\0freelens-runtime-external:";
   const namedExportsCache = new Map<string, string[]>();
 
@@ -304,6 +522,19 @@ function runtimeRequireExternalsPlugin() {
       }
 
       return { code: lines.join("\n"), moduleSideEffects: false };
+    },
+    generateBundle(this: ModuleGraph, _options: unknown, bundle: OutputBundle) {
+      if (!check || !isBuild || nodeEnv !== "production") return;
+
+      rendererNode.collect(this, bundle, (id) => {
+        const spec = id.startsWith(PREFIX) ? id.slice(PREFIX.length) : undefined;
+
+        return spec && nodeBuiltins.has(spec) ? spec : undefined;
+      });
+
+      if (check === "verify") {
+        rendererNode.verify();
+      }
     },
   };
 }
@@ -418,7 +649,23 @@ export default defineConfig({
       // makes Electron load the emitted static/build/main.js as ESM.
       lib: { entry: resolve(root, "src/main/index.ts"), formats: ["es"] },
       rollupOptions: {
-        output: { entryFileNames: "main.js" },
+        output: {
+          entryFileNames: "main.js",
+          // The fault-signal guard has to run before any dependency listens to
+          // the fault signals (src/common/fault-signal-guard.ts). An ES module
+          // evaluates its imports before its own body, and the bundle keeps
+          // its dependencies as external imports, so a guard inlined into
+          // main.js would run after them. In a chunk of its own it is the
+          // first import of main.js, and runs first.
+          codeSplitting: {
+            groups: [
+              {
+                name: "fault-signal-guard",
+                test: /[\\/]src[\\/]common[\\/](install-)?fault-signal-guard\.ts$/,
+              },
+            ],
+          },
+        },
       },
     },
   },
@@ -430,7 +677,7 @@ export default defineConfig({
       // react-refresh pass through Oxc on the lowered code.
       standardDecorators(),
       react(),
-      runtimeRequireExternalsPlugin(),
+      runtimeRequireExternalsPlugin("verify"),
       rendererBuildBasePlugin("/build/"),
       monacoModulesLeftOutPlugin(),
     ],
@@ -470,7 +717,7 @@ export default defineConfig({
       // in the Electron renderer, see #1718). Reapply the runtime-require
       // externals so a worker that pulls in a Node builtin gets the same shim.
       format: "es",
-      plugins: () => [runtimeRequireExternalsPlugin()],
+      plugins: () => [runtimeRequireExternalsPlugin("collect")],
     },
     build: {
       outDir: buildDir,

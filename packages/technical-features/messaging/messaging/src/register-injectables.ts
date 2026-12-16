@@ -11,7 +11,9 @@ import startListeningOfChannelsInjectable from "./features/actual/listening-of-c
 import {
   enlistMessageChannelListenerStubInjectable,
   enlistRequestChannelListenerStubInjectable,
+  enlistSyncRequestChannelListenerStubInjectable,
   requestFromChannelStubInjectable,
+  requestFromChannelSyncStubInjectable,
   sendMessageToChannelStubInjectable,
 } from "./features/unit-testing/test-doubles.injectable";
 
@@ -29,12 +31,22 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(enlistSyncRequestChannelListenerStubInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(listeningOfChannelsInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
   try {
     di.register(requestFromChannelStubInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestFromChannelSyncStubInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

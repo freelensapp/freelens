@@ -72,13 +72,14 @@ const toHierarchicalElectronMenuItem = (composite: Composite<ApplicationMenuItem
 
     case "clickable-menu-item": {
       const { id } = composite;
-      const { label, onClick, keyboardShortcut, visible } = value;
+      const { label, onClick, keyboardShortcut, visible, isEnabled } = value;
 
       return {
         ...(id ? { id } : {}),
         ...(label ? { label } : {}),
         ...(keyboardShortcut ? { accelerator: keyboardShortcut } : {}),
         ...(visible === false ? { visible } : {}),
+        ...(isEnabled?.get() === false ? { enabled: false } : {}),
         click: onClick,
       };
     }

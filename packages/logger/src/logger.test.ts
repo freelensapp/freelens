@@ -8,8 +8,8 @@ import { registerFeature } from "@freelensapp/feature-core";
 import { getFeature } from "@freelensapp/feature-core/src/feature";
 import { createContainer, getInjectable } from "@ogre-tools/injectable";
 import { describe, expect, it, vi } from "vitest";
-import TransportStream from "winston-transport";
 import { loggerFeature } from "./feature";
+import { logBackendInjectionToken } from "./log-backend";
 import {
   logDebugInjectionToken,
   logErrorInjectionToken,
@@ -19,8 +19,24 @@ import {
   logWarningInjectionToken,
 } from "./logger.injectable";
 import { prefixedLoggerInjectable } from "./prefixed-logger.injectable";
-import { loggerTransportInjectionToken } from "./transports";
-import { winstonLoggerInjectable } from "./winston-logger.injectable";
+
+import type { DiContainer } from "@ogre-tools/injectable";
+
+import type { LogBackend, LogLevel } from "./log-backend";
+
+const registerBackend = (di: DiContainer, isLevelEnabled: (level: LogLevel) => boolean = () => true) => {
+  const backend = { isLevelEnabled: vi.fn(isLevelEnabled), log: vi.fn() } satisfies LogBackend;
+
+  di.register(
+    getInjectable({
+      id: "some-log-backend",
+      instantiate: () => backend,
+      injectionToken: logBackendInjectionToken,
+    }),
+  );
+
+  return backend;
+};
 
 describe("logger", () => {
   [
@@ -35,15 +51,13 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn() } as any;
-
-      di.override(winstonLoggerInjectable, () => winstonLoggerStub);
+      const backend = registerBackend(di);
 
       const logScenario = di.inject(injectionToken);
 
       logScenario("some-message", "some-data");
 
-      expect(winstonLoggerStub[scenario]).toHaveBeenCalledWith("some-message", "some-data");
+      expect(backend.log).toHaveBeenCalledWith(scenario, "some-message", ["some-data"]);
     });
 
     it(`given not inside a Feature, when logging "${scenario}" using legacy logger, does so without a prefix`, () => {
@@ -51,15 +65,13 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn() } as any;
-
-      di.override(winstonLoggerInjectable, () => winstonLoggerStub);
+      const backend = registerBackend(di);
 
       const logger = di.inject(loggerInjectable);
 
       logger[scenario]("some-message", "some-data");
 
-      expect(winstonLoggerStub[scenario]).toHaveBeenCalledWith("some-message", "some-data");
+      expect(backend.log).toHaveBeenCalledWith(scenario, "some-message", ["some-data"]);
     });
 
     it(`given not inside a Feature, when logging "${scenario}" using legacy prefixed logger, does so without a feature prefix`, () => {
@@ -67,15 +79,13 @@ describe("logger", () => {
 
       registerFeature(di, loggerFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn() } as any;
-
-      di.override(winstonLoggerInjectable, () => winstonLoggerStub);
+      const backend = registerBackend(di);
 
       const logger = di.inject(prefixedLoggerInjectable, "A-PREFIX");
 
       logger[scenario]("some-message", "some-data");
 
-      expect(winstonLoggerStub[scenario]).toHaveBeenCalledWith("[A-PREFIX]: some-message", "some-data");
+      expect(backend.log).toHaveBeenCalledWith(scenario, "[A-PREFIX]: some-message", ["some-data"]);
     });
 
     it(`given inside a Feature, when logging "${scenario}", does so with Feature's id as prefix without trailing '-feature' to avoid redundancy`, () => {
@@ -98,36 +108,51 @@ describe("logger", () => {
 
       registerFeature(di, someFeature);
 
-      const winstonLoggerStub = { [scenario]: vi.fn() } as any;
-
-      di.override(winstonLoggerInjectable, () => winstonLoggerStub);
+      const backend = registerBackend(di);
 
       const logScenario = di.inject(logScenarioInFeature);
 
       logScenario("some-message", "some-data");
 
-      expect(winstonLoggerStub[scenario]).toHaveBeenCalledWith("[SOME]: some-message", "some-data");
+      expect(backend.log).toHaveBeenCalledWith(scenario, "[SOME]: some-message", ["some-data"]);
     });
   });
 
-  it("given a single transport, when logging, does not throw, and does call the transport", () => {
+  it("given the backend does not write a level, when logging at it, does not call the backend and does not touch the data", () => {
     const di = createContainer("irrelevant");
-    const log = vi.fn().mockImplementation((data, next) => next());
 
     registerFeature(di, loggerFeature);
 
-    di.register(
-      getInjectable({
-        id: "some-transport",
-        instantiate: () => new TransportStream({ log }),
-        injectionToken: loggerTransportInjectionToken,
-      }),
-    );
+    const backend = registerBackend(di, (level) => level !== "debug");
+    const toJSON = vi.fn(() => "some-serialized-data");
 
-    const logger = di.inject(loggerInjectable);
+    di.inject(logDebugInjectionToken)("some-message", { some: { toJSON } });
+    di.inject(loggerInjectable).debug("some-message", { some: { toJSON } });
 
-    logger.info("some-message", "some-data");
+    expect(backend.isLevelEnabled).toHaveBeenCalledWith("debug");
+    expect(backend.log).not.toHaveBeenCalled();
+    expect(toJSON).not.toHaveBeenCalled();
+  });
 
-    expect(log).toHaveBeenCalled();
+  it("given the backend writes a level, when logging at it, passes the data as given", () => {
+    const di = createContainer("irrelevant");
+
+    registerFeature(di, loggerFeature);
+
+    const backend = registerBackend(di);
+    const error = new Error("some-error");
+
+    di.inject(loggerInjectable).error("some-message", error, 42, null);
+
+    expect(backend.log).toHaveBeenCalledWith("error", "some-message", [error, 42, null]);
+    expect(backend.log.mock.calls[0][2][0]).toBe(error);
+  });
+
+  it("registers no backend of its own", () => {
+    const di = createContainer("irrelevant");
+
+    registerFeature(di, loggerFeature);
+
+    expect(di.injectMany(logBackendInjectionToken)).toEqual([]);
   });
 });

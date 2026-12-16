@@ -9,8 +9,8 @@ import { Spinner } from "@freelensapp/spinner";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { observer } from "mobx-react";
 import { useState } from "react";
-import extensionDiscoveryInjectable from "../../../extensions/extension-discovery/extension-discovery.injectable";
 import extensionLoaderInjectable from "../../../extensions/extension-loader/extension-loader.injectable";
+import extensionsAreLoadedInjectable from "../../../features/extensions/discovery/renderer/extensions-are-loaded.injectable";
 import { ConnectedExtensionCard } from "./extension-card/connected-extension-card";
 import { useExpandedCard } from "./extension-card/use-expanded-card.hook";
 import { getExtensionStatus } from "./extension-status";
@@ -20,10 +20,9 @@ import marketplaceExtensionsInjectable from "./marketplace-extensions/marketplac
 import { SearchBar } from "./search-bar/search-bar";
 import userExtensionsInjectable from "./user-extensions/user-extensions.injectable";
 
-import type { IComputedValue } from "mobx";
+import type { IComputedValue, IObservableValue } from "mobx";
 
 import type { IAsyncComputed } from "../../../common/utils/async-computed";
-import type { ExtensionDiscovery } from "../../../extensions/extension-discovery/extension-discovery";
 import type { ExtensionLoadFailureInProcess } from "../../../extensions/extension-loader/load-failure";
 import type { InstalledExtension, LensExtensionId } from "../../../extensions/installed-extension";
 import type { MarketplaceExtension } from "./marketplace-extensions/marketplace-extensions.injectable";
@@ -31,7 +30,7 @@ import type { MarketplaceExtension } from "./marketplace-extensions/marketplace-
 export interface InstalledExtensionsProps {}
 
 interface Dependencies {
-  extensionDiscovery: ExtensionDiscovery;
+  extensionsAreLoaded: IObservableValue<boolean>;
   userExtensions: IComputedValue<InstalledExtension[]>;
   marketplaceExtensions: IAsyncComputed<MarketplaceExtension[]>;
   getLoadFailures: (extensionId: LensExtensionId) => ExtensionLoadFailureInProcess[];
@@ -42,11 +41,11 @@ interface Dependencies {
  * from anywhere else, on the same cards as the marketplace.
  */
 const NonInjectedInstalledExtensions = observer(
-  ({ extensionDiscovery, userExtensions, marketplaceExtensions, getLoadFailures }: Dependencies) => {
+  ({ extensionsAreLoaded, userExtensions, marketplaceExtensions, getLoadFailures }: Dependencies) => {
     const [search, setSearch] = useState("");
     const expansionOf = useExpandedCard();
 
-    if (!extensionDiscovery.isLoaded) {
+    if (!extensionsAreLoaded.get()) {
       return (
         <div>
           <Spinner center />
@@ -108,7 +107,7 @@ export const InstalledExtensions = withInjectables<Dependencies, InstalledExtens
 
       return {
         ...props,
-        extensionDiscovery: di.inject(extensionDiscoveryInjectable),
+        extensionsAreLoaded: di.inject(extensionsAreLoadedInjectable),
         userExtensions: di.inject(userExtensionsInjectable),
         marketplaceExtensions: di.inject(marketplaceExtensionsInjectable),
         getLoadFailures: (extensionId) => extensionLoader.getLoadFailures(extensionId),

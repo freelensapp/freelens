@@ -8,7 +8,9 @@ import asyncFn, { type AsyncFnMock } from "@async-fn/vitest";
 import {
   enlistMessageChannelListenerInjectionToken,
   enlistRequestChannelListenerInjectionToken,
+  enlistSyncRequestChannelListenerInjectionToken,
   requestFromChannelInjectionToken,
+  requestFromChannelSyncInjectionToken,
   sendMessageToChannelInjectionToken,
 } from "@freelensapp/messaging";
 import { pipeline } from "@ogre-tools/fp";
@@ -20,6 +22,9 @@ import type {
   RequestChannel,
   RequestChannelHandler,
   RequestFromChannel,
+  RequestFromChannelSync,
+  SyncRequestChannel,
+  SyncRequestChannelHandler,
 } from "@freelensapp/messaging";
 
 import type { DiContainer } from "@ogre-tools/injectable";
@@ -159,9 +164,67 @@ const overrideRequesting = ({
   });
 };
 
+type SyncRequestHandlers = Set<SyncRequestChannelHandler<SyncRequestChannel<any, any>>>;
+
+/**
+ * A synchronous request is answered at once, whatever the async mode: the
+ * caller blocks on it in the application as well.
+ */
+const overrideSyncRequesting = ({
+  di,
+  syncRequestListenersByDi,
+}: {
+  di: DiContainer;
+
+  syncRequestListenersByDi: Map<DiContainer, Map<string, SyncRequestHandlers>>;
+}) => {
+  const handlersByChannel = new Map<string, SyncRequestHandlers>();
+
+  syncRequestListenersByDi.set(di, handlersByChannel);
+
+  di.override(
+    requestFromChannelSyncInjectionToken,
+    () =>
+      ((channel, request) => {
+        const handlers = [...syncRequestListenersByDi.values()]
+          .map((listenersByChannel) => listenersByChannel.get(channel.id))
+          .filter((x): x is SyncRequestHandlers => !!x && x.size > 0);
+
+        if (handlers.length === 0) {
+          throw new Error(`Main has no listener that answers the synchronous channel "${channel.id}"`);
+        }
+
+        if (handlers.length > 1) {
+          throw new Error(
+            `Tried to make a synchronous request but multiple listeners were discovered for channel "${channel.id}" in multiple DIs.`,
+          );
+        }
+
+        const [handler] = handlers[0]!;
+
+        return handler!(request);
+      }) as RequestFromChannelSync,
+  );
+
+  di.override(enlistSyncRequestChannelListenerInjectionToken, () => (listener) => {
+    if (!handlersByChannel.has(listener.channel.id)) {
+      handlersByChannel.set(listener.channel.id, new Set());
+    }
+
+    const handlerSet = handlersByChannel.get(listener.channel.id);
+
+    handlerSet?.add(listener.handler);
+
+    return () => {
+      handlerSet?.delete(listener.handler);
+    };
+  });
+};
+
 export const getMessageBridgeFake = (): MessageBridgeFake => {
   const messageListenersByDi = new Map<DiContainer, Map<string, MessageHandlers>>();
   const requestListenersByDi = new Map<DiContainer, Map<string, RequestHandlers>>();
+  const syncRequestListenersByDi = new Map<DiContainer, Map<string, SyncRequestHandlers>>();
 
   const messagePropagationBuffer = new Set<AsyncFnMock<() => void>>();
 
@@ -185,6 +248,7 @@ export const getMessageBridgeFake = (): MessageBridgeFake => {
     involve: (...dis: DiContainer[]) => {
       dis.forEach((di) => {
         overrideRequesting({ di, requestListenersByDi });
+        overrideSyncRequesting({ di, syncRequestListenersByDi });
 
         overrideMessaging({
           di,

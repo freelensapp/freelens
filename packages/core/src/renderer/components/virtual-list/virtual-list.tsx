@@ -123,12 +123,17 @@ function VirtualListInner<T extends { getId(): string } | string>({
     return () => setRef(outerRef, null);
   }, [listApi, outerRef]);
 
+  const scrolledToItemId = useRef<string | undefined>(undefined);
+
   useEffect(() => {
-    if (selectedItemId) {
+    if (!selectedItemId) {
+      scrolledToItemId.current = undefined;
+    } else if (listApi && selectedItemId !== scrolledToItemId.current) {
       const index = items.findIndex((item) => selectedItemId === (typeof item === "string" ? item : item.getId()));
 
       if (index >= 0) {
-        listApi?.scrollToRow({ index, align: "smart" });
+        listApi.scrollToRow({ index, align: "smart" });
+        scrolledToItemId.current = selectedItemId;
       }
     }
 

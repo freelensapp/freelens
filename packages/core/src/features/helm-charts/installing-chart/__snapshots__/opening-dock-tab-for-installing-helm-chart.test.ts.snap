@@ -574,7 +574,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -597,7 +604,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -610,7 +624,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -623,7 +644,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -636,7 +664,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1311,7 +1346,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1334,7 +1376,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -1347,7 +1396,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -1360,7 +1416,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -1373,7 +1436,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2216,7 +2286,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2239,7 +2316,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -2252,7 +2336,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -2265,7 +2356,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -2278,7 +2376,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3179,7 +3284,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3202,7 +3314,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -3215,7 +3334,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -3228,7 +3354,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -3241,7 +3374,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -4291,7 +4431,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -4314,7 +4461,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -4327,7 +4481,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -4340,7 +4501,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -4353,7 +4521,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -5413,7 +5588,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -5436,7 +5618,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -5449,7 +5638,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -5462,7 +5658,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -5475,7 +5678,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -6525,7 +6735,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -6548,7 +6765,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -6561,7 +6785,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -6574,7 +6805,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -6587,7 +6825,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -7641,7 +7886,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -7664,7 +7916,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -7677,7 +7936,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -7690,7 +7956,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -7703,7 +7976,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -8763,7 +9043,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -8786,7 +9073,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Description
+                        <div
+                          class="badge flat"
+                        >
+                          Description
+                        </div>
+                        <div>
+                          Description
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -8799,7 +9093,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Version
+                        <div
+                          class="badge flat"
+                        >
+                          Version
+                        </div>
+                        <div>
+                          Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -8812,7 +9113,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        App Version
+                        <div
+                          class="badge flat"
+                        >
+                          App Version
+                        </div>
+                        <div>
+                          App Version
+                        </div>
                       </div>
                       <div
                         class="resize-handle"
@@ -8825,7 +9133,14 @@ exports[`opening dock tab for installing helm chart > given application is start
                       <div
                         class="content"
                       >
-                        Repository
+                        <div
+                          class="badge flat"
+                        >
+                          Repository
+                        </div>
+                        <div>
+                          Repository
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"

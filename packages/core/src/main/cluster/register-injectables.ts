@@ -19,6 +19,7 @@ import freelensK8sProxyManagersInjectable from "./freelens-k8s-proxy-managers.in
 import freelensProxyClusterUrlInjectable from "./freelens-proxy-cluster-url.injectable";
 import initializeClusterManagerInjectable from "./initialize-manager.injectable";
 import createListNamespacesInjectable from "./list-namespaces.injectable";
+import loadKubeconfigInjectable from "./load-kubeconfig.injectable";
 import loadProxyKubeconfigInjectable from "./load-proxy-kubeconfig.injectable";
 import clusterManagerInjectable from "./manager.injectable";
 import { registerInjectables as registerPrometheusHandlerInjectables } from "./prometheus-handler/register-injectables";
@@ -111,6 +112,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(initializeClusterManagerInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(loadKubeconfigInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

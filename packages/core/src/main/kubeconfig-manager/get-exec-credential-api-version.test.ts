@@ -5,8 +5,8 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../common/cluster/cluster";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
+import execFileInjectable from "../fs/exec-file.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
 import getExecCredentialApiVersionInjectable, {
   legacyExecCredentialApiVersion,
@@ -16,8 +16,8 @@ import getExecCredentialApiVersionInjectable, {
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { Mock } from "vitest";
 
-import type { ExecFile, ExecFileError } from "../../common/fs/exec-file.injectable";
 import type { UserPreferencesState } from "../../features/user-preferences/common/state.injectable";
+import type { ExecFile, ExecFileError } from "../fs/exec-file.injectable";
 import type { GetExecCredentialApiVersion } from "./get-exec-credential-api-version.injectable";
 
 describe("getExecCredentialApiVersion", () => {

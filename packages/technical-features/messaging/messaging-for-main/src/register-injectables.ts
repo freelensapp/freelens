@@ -8,6 +8,7 @@
 
 import enlistMessageChannelListenerInjectable from "./channel-listeners/enlist-message-channel-listener.injectable";
 import enlistRequestChannelListenerInjectable from "./channel-listeners/enlist-request-channel-listener.injectable";
+import enlistSyncRequestChannelListenerInjectable from "./channel-listeners/enlist-sync-request-channel-listener.injectable";
 import ipcMainInjectable from "./ipc-main/ipc-main.injectable";
 import requestFromChannelInjectable from "./request-from-channel/request-from-channel.injectable";
 import allowCommunicationListenerInjectable from "./send-message-to-channel/allow-communication-listener.injectable";
@@ -30,6 +31,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(enlistRequestChannelListenerInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(enlistSyncRequestChannelListenerInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

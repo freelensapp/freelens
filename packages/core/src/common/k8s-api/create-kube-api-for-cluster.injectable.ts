@@ -13,7 +13,6 @@ import {
 } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import { apiKubePrefix } from "../vars";
-import isDevelopmentInjectable from "../vars/is-development.injectable";
 import { clusterApiAddressInjectionToken } from "./cluster-api-address-injection-token";
 import createKubeJsonApiInjectable from "./create-kube-json-api.injectable";
 
@@ -47,7 +46,6 @@ const createKubeApiForClusterInjectable = getInjectable({
   id: "create-kube-api-for-cluster",
   instantiate: (di): CreateKubeApiForCluster => {
     const clusterApiAddress = di.inject(clusterApiAddressInjectionToken);
-    const isDevelopment = di.inject(isDevelopmentInjectable);
     const createKubeJsonApi = di.inject(createKubeJsonApiInjectable);
     const logDebug = di.inject(logDebugInjectionToken);
     const logError = di.inject(logErrorInjectionToken);
@@ -64,7 +62,6 @@ const createKubeApiForClusterInjectable = getInjectable({
         {
           serverAddress,
           apiBase: apiKubePrefix,
-          debug: isDevelopment,
         },
         hostHeader ? { headers: { Host: hostHeader } } : {},
       );

@@ -7,17 +7,17 @@ import { getRandomIdInjectionToken } from "@freelensapp/random";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import fetchInjectable from "../../common/fetch/fetch.injectable";
-import pathExistsInjectable from "../../common/fs/path-exists.injectable";
-import readFileInjectable from "../../common/fs/read-file.injectable";
 import { isExtensionFileProbe } from "../../features/extensions/loader/common/scheme";
+import pathExistsInjectable from "../../main/fs/path-exists.injectable";
+import readFileInjectable from "../../main/fs/read-file.injectable";
 import { getDiForUnitTesting } from "../../renderer/getDiForUnitTesting";
 import currentlyInClusterFrameInjectable from "../../renderer/routes/currently-in-cluster-frame.injectable";
 import extensionLoaderInjectable from "../extension-loader/extension-loader.injectable";
 
 import type { Fetch, FetchResponse } from "@freelensapp/json-api";
 
-import type { PathExists } from "../../common/fs/path-exists.injectable";
-import type { ReadFile } from "../../common/fs/read-file.injectable";
+import type { DiContainer } from "@ogre-tools/injectable";
+
 import type { InstalledExtension } from "../installed-extension";
 
 /**
@@ -59,8 +59,7 @@ const linkedStylesheets = () =>
 describe("linking an extension's renderer stylesheet", () => {
   let styles: LoaderStyles;
   let fetchMock: ReturnType<typeof vi.fn>;
-  let pathExistsMock: ReturnType<typeof vi.fn>;
-  let readFileMock: ReturnType<typeof vi.fn>;
+  let di: DiContainer;
 
   // Which URLs main is pretending to have a file for. Everything else is
   // answered the way the handler answers a file it cannot find.
@@ -75,7 +74,7 @@ describe("linking an extension's renderer stylesheet", () => {
     servedUrls = new Set();
     answeredStatuses = [];
 
-    const di = getDiForUnitTesting();
+    di = getDiForUnitTesting();
 
     fetchMock = vi.fn(async (url: string | URL): Promise<FetchResponse> => {
       const requested = String(url);
@@ -87,15 +86,11 @@ describe("linking an extension's renderer stylesheet", () => {
 
       return { ok: status < 300, status } as unknown as FetchResponse;
     });
-    pathExistsMock = vi.fn(async () => true);
-    readFileMock = vi.fn(async () => "");
 
     di.override(directoryForUserDataInjectable, () => "/some-directory-for-user-data");
     di.override(currentlyInClusterFrameInjectable, () => false);
     di.override(getRandomIdInjectionToken, () => () => "a-token");
     di.override(fetchInjectable, () => fetchMock as unknown as Fetch);
-    di.override(pathExistsInjectable, () => pathExistsMock as unknown as PathExists);
-    di.override(readFileInjectable, () => readFileMock as unknown as ReadFile);
 
     styles = di.inject(extensionLoaderInjectable) as unknown as LoaderStyles;
   });
@@ -117,8 +112,10 @@ describe("linking an extension's renderer stylesheet", () => {
     // the whole reason extensions are served over a URL. A probe which reads an
     // absolute path off disk takes that back.
     expect(fetchMock).toHaveBeenCalledWith(`${servedPrefix}/dist/renderer.css?probe`);
-    expect(pathExistsMock).not.toHaveBeenCalled();
-    expect(readFileMock).not.toHaveBeenCalled();
+    // The file system functions are registered in main only, so the renderer
+    // could not take that route even if it tried.
+    expect(di.hasRegistrations(pathExistsInjectable)).toBe(false);
+    expect(di.hasRegistrations(readFileInjectable)).toBe(false);
   });
 
   it("falls back to Vite's default library CSS asset name", async () => {

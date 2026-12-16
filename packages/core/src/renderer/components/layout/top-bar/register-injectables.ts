@@ -6,7 +6,6 @@
  * This replaces the webpack-based auto-registration system.
  */
 
-import startTopbarStateSyncInjectable from "./start-state-sync.injectable";
 import topBarStateInjectable from "./state.injectable";
 import { registerInjectables as registerToggleMaximizeWindowInjectables } from "./toggle-maximize-window/register-injectables";
 import { registerInjectables as registerTopBarItemsInjectables } from "./top-bar-items/register-injectables";
@@ -14,11 +13,6 @@ import { registerInjectables as registerTopBarItemsInjectables } from "./top-bar
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
-  try {
-    di.register(startTopbarStateSyncInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
   try {
     di.register(topBarStateInjectable);
   } catch (e) {

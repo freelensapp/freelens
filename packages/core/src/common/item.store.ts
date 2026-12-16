@@ -60,6 +60,8 @@ export abstract class ItemStore<Item extends ItemObject> {
   }
 
   public pickOnlySelected(items: Item[]): Item[] {
+    if (this.selectedItemsIds.size === 0) return [];
+
     return items.filter((item) => this.selectedItemsIds.has(item.getId()));
   }
 

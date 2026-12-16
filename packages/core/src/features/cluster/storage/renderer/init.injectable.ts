@@ -15,7 +15,7 @@ const initClusterStoreInjectable = getInjectable({
     run: () => {
       const storage = di.inject(clustersPersistentStorageInjectable);
 
-      storage.loadAndStartSyncing();
+      return storage.loadAndStartSyncing();
     },
     runAfter: initUserStoreInjectable,
   }),

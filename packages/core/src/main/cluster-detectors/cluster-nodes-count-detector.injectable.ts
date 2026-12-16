@@ -16,9 +16,11 @@ const clusterNodeCountDetectorInjectable = getInjectable({
   instantiate: (di) => {
     const k8sRequest = di.inject(k8SRequestInjectable);
     const requestNodeCount = async (cluster: Cluster) => {
-      const { items } = (await k8sRequest(cluster, "/api/v1/nodes")) as { items: unknown[] };
+      const { rows, items } = (await k8sRequest(cluster, "/api/v1/nodes?includeObject=None", {
+        headers: { Accept: "application/json;as=Table;g=meta.k8s.io;v=v1, application/json" },
+      })) as { rows?: unknown[]; items: unknown[] };
 
-      return items.length;
+      return (rows ?? items).length;
     };
 
     return {

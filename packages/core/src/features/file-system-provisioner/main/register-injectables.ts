@@ -6,13 +6,49 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import directoryForExtensionDataInjectable from "./directory-for-extension-data.injectable";
+import ensureHashedDirectoryForExtensionInjectable from "./ensure-hashed-directory-for-extension.injectable";
+import fileSystemProvisionerStoreInjectable from "./file-system-provisioner-store.injectable";
+import getHashInjectable from "./get-hash.injectable";
+import handleExtensionDataFolderInjectable from "./handle-extension-data-folder.injectable";
 import initFileSystemProvisionerStoreInjectable from "./init-store.injectable";
+import { registeredExtensionsInjectable } from "./registered-extensions.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
+    di.register(directoryForExtensionDataInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(ensureHashedDirectoryForExtensionInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(fileSystemProvisionerStoreInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(getHashInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(handleExtensionDataFolderInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(initFileSystemProvisionerStoreInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(registeredExtensionsInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

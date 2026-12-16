@@ -23,17 +23,7 @@ const resultMapperFor =
   });
 
 export type SupportedFileExtension =
-  | "json"
-  | "txt"
-  | "html"
-  | "css"
-  | "gif"
-  | "jpg"
-  | "png"
-  | "svg"
-  | "js"
-  | "woff2"
-  | "ttf";
+  "json" | "txt" | "html" | "css" | "gif" | "jpg" | "png" | "svg" | "js" | "woff2" | "ttf";
 
 export interface ContentTypes extends Record<SupportedFileExtension, LensApiResultContentType> {
   [key: string]: LensApiResultContentType | undefined;
@@ -42,6 +32,12 @@ export interface ContentTypes extends Record<SupportedFileExtension, LensApiResu
 export const contentTypes: ContentTypes = {
   json: {
     resultMapper: (result: LensApiResult<unknown>) => {
+      // A string is sent as it is, not encoded as JSON, so it is not labeled as JSON either:
+      // `JsonApi` fails a JSON response whose body does not parse.
+      if (typeof (result.error || result.response) === "string") {
+        return resultMapperFor("text/plain")(result);
+      }
+
       const resultMapper = resultMapperFor("application/json");
 
       const mappedResult = resultMapper(result);

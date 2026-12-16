@@ -555,7 +555,14 @@ exports[`Viewing Custom Resources with extra columns > renders 1`] = `
                     <div
                       class="content"
                     >
-                      Name
+                      <div
+                        class="badge flat"
+                      >
+                        Name
+                      </div>
+                      <div>
+                        Name
+                      </div>
                     </div>
                     <i
                       class="Icon sortIcon material focusable"
@@ -579,7 +586,14 @@ exports[`Viewing Custom Resources with extra columns > renders 1`] = `
                     <div
                       class="content"
                     >
-                      Some Column
+                      <div
+                        class="badge flat"
+                      >
+                        Some Column
+                      </div>
+                      <div>
+                        Some Column
+                      </div>
                     </div>
                     <i
                       class="Icon sortIcon material focusable"
@@ -602,7 +616,14 @@ exports[`Viewing Custom Resources with extra columns > renders 1`] = `
                     <div
                       class="content"
                     >
-                      Age
+                      <div
+                        class="badge flat"
+                      >
+                        Age
+                      </div>
+                      <div>
+                        Age
+                      </div>
                     </div>
                     <i
                       class="Icon sortIcon material focusable"

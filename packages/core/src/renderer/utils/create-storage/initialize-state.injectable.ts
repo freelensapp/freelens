@@ -6,47 +6,52 @@
 
 import { beforeApplicationIsLoadingInjectionToken } from "@freelensapp/application";
 import { loggerInjectionToken } from "@freelensapp/logger";
+import { requestFromChannelInjectionToken } from "@freelensapp/messaging";
 import { getInjectable } from "@ogre-tools/injectable";
 import { compareStructural, reaction, runInAction, toJS } from "mobx";
-import directoryForLensLocalStorageInjectable from "../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
-import readJsonFileInjectable from "../../../common/fs/read-json-file.injectable";
-import writeJsonFileInjectable from "../../../common/fs/write-json-file.injectable";
-import joinPathsInjectable from "../../../common/path/join-paths.injectable";
-import AwaitLock from "../../../common/utils/await-lock";
+import {
+  describeFrameLocalStorage,
+  readFrameLocalStorageChannel,
+  writeFrameLocalStorageChannel,
+} from "../../../features/frame-local-storage/common/channels";
 import setupAppPathsInjectable from "../../app-paths/setup-app-paths.injectable";
 import hostedClusterIdInjectable from "../../cluster-frame-context/hosted-cluster-id.injectable";
 import { storageHelperLogPrefix } from "../storage-helper";
 import lensLocalStorageStateInjectable from "./state.injectable";
 import storageSaveDelayInjectable from "./storage-save-delay.injectable";
 
+import type { FrameLocalStorage } from "../../../features/frame-local-storage/common/channels";
+
 const initializeStateInjectable = getInjectable({
   id: "initialize-lens-local-storage-state",
   instantiate: (di) => ({
     run: async () => {
-      const joinPaths = di.inject(joinPathsInjectable);
-      const directoryForLensLocalStorage = di.inject(directoryForLensLocalStorageInjectable);
       const hostedClusterId = di.inject(hostedClusterIdInjectable);
       const lensLocalStorageState = di.inject(lensLocalStorageStateInjectable);
-      const readJsonFile = di.inject(readJsonFileInjectable);
-      const writeJsonFile = di.inject(writeJsonFileInjectable);
+      const requestFromChannel = di.inject(requestFromChannelInjectionToken);
       const logger = di.inject(loggerInjectionToken);
       const storageSaveDelay = di.inject(storageSaveDelayInjectable);
-      const lock = new AwaitLock();
 
-      const filePath = joinPaths(directoryForLensLocalStorage, `${hostedClusterId || "app"}.json`);
+      // Main reads and writes the file of the storage, and builds its path
+      const storage: FrameLocalStorage = hostedClusterId
+        ? { type: "cluster", clusterId: hostedClusterId }
+        : { type: "app" };
+      const description = describeFrameLocalStorage(storage);
 
       try {
-        const localFile = await readJsonFile(filePath);
+        const answer = await requestFromChannel(readFrameLocalStorageChannel, storage);
 
-        if (typeof localFile === "object") {
+        if (answer?.callWasSuccessful) {
           runInAction(() => {
-            Object.assign(lensLocalStorageState, localFile);
+            Object.assign(lensLocalStorageState, answer.response);
           });
+        } else if (answer) {
+          logger.warn(`${storageHelperLogPrefix} loading failed for ${description}: ${answer.error}`);
         }
       } catch {
         // do nothing
       } finally {
-        logger.info(`${storageHelperLogPrefix} loading finished for ${filePath}`);
+        logger.info(`${storageHelperLogPrefix} loading finished for ${description}`);
       }
 
       reaction(() => toJS(lensLocalStorageState), saveFile, {
@@ -54,17 +59,22 @@ const initializeStateInjectable = getInjectable({
         equals: compareStructural, // save only when something really changed
       });
 
+      // Main writes the requests of one storage in the order they are sent
       async function saveFile(state: Record<string, unknown>) {
+        let error: unknown;
+
         try {
-          await lock.acquireAsync();
-          logger.info(`${storageHelperLogPrefix} saving ${filePath}`);
-          await writeJsonFile(filePath, state);
-        } catch (error) {
-          logger.error(`${storageHelperLogPrefix} saving failed: ${error}`, {
-            jsonFilePath: filePath,
-          });
-        } finally {
-          lock.release();
+          const answer = await requestFromChannel(writeFrameLocalStorageChannel, { storage, state });
+
+          if (answer && !answer.callWasSuccessful) {
+            error = answer.error;
+          }
+        } catch (requestError) {
+          error = requestError;
+        }
+
+        if (error !== undefined) {
+          logger.error(`${storageHelperLogPrefix} saving failed: ${error}`, { storage: description });
         }
       }
     },

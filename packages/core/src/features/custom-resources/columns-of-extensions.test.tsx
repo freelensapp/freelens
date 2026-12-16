@@ -247,7 +247,8 @@ describe("printer columns of custom resources registered by extensions", () => {
     describe("when the list of the kind is opened", () => {
       const getHeaderTitles = () =>
         Array.from(result.container.querySelectorAll(".CustomResources .TableHead .TableCell"), (cell) =>
-          cell.textContent?.replace("arrow_drop_down", "").trim(),
+          // A text title is the badge of its tooltip; the mock of the tooltip repeats it.
+          (cell.querySelector(".badge") ?? cell).textContent?.replace("arrow_drop_down", "").trim(),
         ).filter(Boolean);
       const getRowNames = () =>
         Array.from(result.container.querySelectorAll(".CustomResources .TableRow"), (row) =>

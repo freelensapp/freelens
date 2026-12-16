@@ -15,7 +15,7 @@ const loadHotbarStorageInjectable = getInjectable({
     run: () => {
       const storage = di.inject(hotbarsPersistentStorageInjectable);
 
-      storage.loadAndStartSyncing();
+      return storage.loadAndStartSyncing();
     },
     runAfter: initClusterStoreInjectable,
   }),

@@ -489,6 +489,32 @@
       "sha256": "dc5bdca6cab70e96964b9d3a528748a86adf37152aba29a68aa578da27d21e1b"
     }
   },
+  "1.35.12": {
+    "darwin/x64": {
+      "url": "https://dl.k8s.io/release/v1.35.12/bin/darwin/amd64/kubectl",
+      "sha256": "b7df868e1fdc3decede81585420833708f79bc31b221c12eaafe30c8f80a9158"
+    },
+    "darwin/arm64": {
+      "url": "https://dl.k8s.io/release/v1.35.12/bin/darwin/arm64/kubectl",
+      "sha256": "c280c3ea64814f06deba5c8ff4bb8e275d5ea0e58a31bf4c0225fc2e59ef23d1"
+    },
+    "linux/x64": {
+      "url": "https://dl.k8s.io/release/v1.35.12/bin/linux/amd64/kubectl",
+      "sha256": "8f92535a14b567adbda5b48f8192105ad42f53027d9b5f9edb869451809917e6"
+    },
+    "linux/arm64": {
+      "url": "https://dl.k8s.io/release/v1.35.12/bin/linux/arm64/kubectl",
+      "sha256": "5b00a68918f73c03b370264504ba5d378b39493d3267130b69f29cab0e019569"
+    },
+    "windows/x64": {
+      "url": "https://dl.k8s.io/release/v1.35.12/bin/windows/amd64/kubectl.exe",
+      "sha256": "df17980a56974926afe33c0389438ec1a189c2e47ae88c94804173ee05ec1e90"
+    },
+    "windows/arm64": {
+      "url": "https://dl.k8s.io/release/v1.35.12/bin/windows/arm64/kubectl.exe",
+      "sha256": "334c08b042a66b83b61a4c5473e1ad1dd055d1d2fec9494367f977c81f2ff57c"
+    }
+  },
   "1.36.3": {
     "darwin/x64": {
       "url": "https://dl.k8s.io/release/v1.36.3/bin/darwin/amd64/kubectl",
@@ -593,6 +619,32 @@
       "sha256": "fbc845c34172a15df5ccb97888534ed3c3348f081b51ef6f0ca005a415ee168c"
     }
   },
+  "1.36.8": {
+    "darwin/x64": {
+      "url": "https://dl.k8s.io/release/v1.36.8/bin/darwin/amd64/kubectl",
+      "sha256": "3266fe6a3af0e866d93ec3d81fe2d46b75469f673d03054911918f9f2e7623fd"
+    },
+    "darwin/arm64": {
+      "url": "https://dl.k8s.io/release/v1.36.8/bin/darwin/arm64/kubectl",
+      "sha256": "b25a51b25b06b80e594916ed7eea9011db3847f10cd12e1c9bf7010084961fb8"
+    },
+    "linux/x64": {
+      "url": "https://dl.k8s.io/release/v1.36.8/bin/linux/amd64/kubectl",
+      "sha256": "ce77dd448bc306a1dee7b5913fa805b2dd1d6039340b8032b17be1b1c0c79f4d"
+    },
+    "linux/arm64": {
+      "url": "https://dl.k8s.io/release/v1.36.8/bin/linux/arm64/kubectl",
+      "sha256": "3ad73beb978d0457a1f5368c79dd8bbc0b2205bce24ed74c7a14c305bb7b7beb"
+    },
+    "windows/x64": {
+      "url": "https://dl.k8s.io/release/v1.36.8/bin/windows/amd64/kubectl.exe",
+      "sha256": "e6674d529c08c2baa4dd92e37e4911f673d354c444e92337728b688e026632e5"
+    },
+    "windows/arm64": {
+      "url": "https://dl.k8s.io/release/v1.36.8/bin/windows/arm64/kubectl.exe",
+      "sha256": "02aa76f8ae031b829cbf4d559328a68c1244f13daadeb1f450d92746993623f0"
+    }
+  },
   "1.37.1": {
     "darwin/x64": {
       "url": "https://dl.k8s.io/release/v1.37.1/bin/darwin/amd64/kubectl",
@@ -669,6 +721,32 @@
     "windows/arm64": {
       "url": "https://dl.k8s.io/release/v1.37.3/bin/windows/arm64/kubectl.exe",
       "sha256": "bf55dc93d14e9a49a57224e78088b6bb387564ff94c69090ac0ed22120f7f1f3"
+    }
+  },
+  "1.37.4": {
+    "darwin/x64": {
+      "url": "https://dl.k8s.io/release/v1.37.4/bin/darwin/amd64/kubectl",
+      "sha256": "c05ca5243893c412800aae8f5fbec76408775bc4df5bff20c0d174cc8a51f410"
+    },
+    "darwin/arm64": {
+      "url": "https://dl.k8s.io/release/v1.37.4/bin/darwin/arm64/kubectl",
+      "sha256": "8d1fa50cc2f7d4bce004a0fd91c3e4d25cb4f8af4ba72c0ca2f6087c594b4e70"
+    },
+    "linux/x64": {
+      "url": "https://dl.k8s.io/release/v1.37.4/bin/linux/amd64/kubectl",
+      "sha256": "dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8"
+    },
+    "linux/arm64": {
+      "url": "https://dl.k8s.io/release/v1.37.4/bin/linux/arm64/kubectl",
+      "sha256": "266da77a984d697e61062c7e37ddfee81b95804913ea7e564a9188a04784d871"
+    },
+    "windows/x64": {
+      "url": "https://dl.k8s.io/release/v1.37.4/bin/windows/amd64/kubectl.exe",
+      "sha256": "f167b827e2592ab050128d6d73c6d369fad6e6092b89c27ef1c48b923688acee"
+    },
+    "windows/arm64": {
+      "url": "https://dl.k8s.io/release/v1.37.4/bin/windows/arm64/kubectl.exe",
+      "sha256": "70169e0334a33371bd9581b30ccbc74fb74c862154c8695a3db13256c1608d17"
     }
   }
 }

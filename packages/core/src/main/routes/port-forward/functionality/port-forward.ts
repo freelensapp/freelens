@@ -127,7 +127,38 @@ export class PortForward {
     }
   }
 
-  public async stop() {
-    this.process?.kill();
+  /**
+   * Stops the kubectl process and resolves once it has exited. The operating
+   * system closes the listening socket of a process when the process ends, so
+   * the local port is free by then.
+   *
+   * @throws if the process has not exited within `timeoutMs`
+   */
+  public async stop(timeoutMs = 1000) {
+    const child = this.process;
+
+    if (!child || child.exitCode !== null || child.signalCode !== null) {
+      return;
+    }
+
+    let onExit!: () => void;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const exited = new Promise<void>((resolve) => {
+      onExit = resolve;
+      child.once("exit", onExit);
+    });
+    const timedOut = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`kubectl port-forward did not exit within ${timeoutMs}ms`)), timeoutMs);
+    });
+
+    child.kill();
+
+    try {
+      await Promise.race([exited, timedOut]);
+    } finally {
+      clearTimeout(timer);
+      child.off("exit", onExit);
+    }
   }
 }

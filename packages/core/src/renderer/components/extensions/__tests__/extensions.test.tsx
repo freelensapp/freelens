@@ -12,11 +12,12 @@ import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { observable, runInAction, when } from "mobx";
 import directoryForDownloadsInjectable from "../../../../common/app-paths/directory-for-downloads/directory-for-downloads.injectable";
+import directoryForTempInjectable from "../../../../common/app-paths/directory-for-temp/directory-for-temp.injectable";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import removePathInjectable from "../../../../common/fs/remove.injectable";
-import extensionDiscoveryInjectable from "../../../../extensions/extension-discovery/extension-discovery.injectable";
 import extensionInstallationStateStoreInjectable from "../../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
 import extensionLoaderInjectable from "../../../../extensions/extension-loader/extension-loader.injectable";
+import extensionsAreLoadedInjectable from "../../../../features/extensions/discovery/renderer/extensions-are-loaded.injectable";
+import requestUninstallExtensionInjectable from "../../../../features/extensions/discovery/renderer/request-uninstall-extension.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import currentlyInClusterFrameInjectable from "../../../routes/currently-in-cluster-frame.injectable";
 import { ConfirmDialog } from "../../confirm-dialog";
@@ -29,10 +30,9 @@ import requestMarketplaceExtensionsInjectable from "../marketplace-extensions/re
 
 import type { DiContainer } from "@ogre-tools/injectable";
 
-import type { RemovePath } from "../../../../common/fs/remove.injectable";
-import type { ExtensionDiscovery } from "../../../../extensions/extension-discovery/extension-discovery";
 import type { ExtensionInstallationStateStore } from "../../../../extensions/extension-installation-state-store/extension-installation-state-store";
 import type { ExtensionLoader } from "../../../../extensions/extension-loader";
+import type { RequestUninstallExtension } from "../../../../features/extensions/discovery/renderer/request-uninstall-extension.injectable";
 import type { DownloadBinary } from "../../../../main/fetch/download-binary.injectable";
 import type { DiRender } from "../../test-utils/renderFor";
 import type { InstallExtensionFromInput } from "../install-extension-from-input.injectable";
@@ -58,11 +58,11 @@ const marketplaceMockExtension = (overrides?: Partial<MarketplaceExtension>): Ma
 
 describe("Extensions", () => {
   let extensionLoader: ExtensionLoader;
-  let extensionDiscovery: ExtensionDiscovery;
+  let setExtensionsAreLoaded: (isLoaded: boolean) => void;
+  let requestUninstallExtension: MockedFunction<RequestUninstallExtension>;
   let installExtensionFromInput: MockedFunction<InstallExtensionFromInput>;
   let extensionInstallationStateStore: ExtensionInstallationStateStore;
   let render: DiRender;
-  let deleteFileMock: MockedFunction<RemovePath>;
   let downloadBinary: MockedFunction<DownloadBinary>;
   let di: DiContainer;
   let marketplaceExtensions: MarketplaceExtension[];
@@ -75,6 +75,7 @@ describe("Extensions", () => {
 
       di.override(directoryForUserDataInjectable, () => "some-directory-for-user-data");
       di.override(directoryForDownloadsInjectable, () => "some-directory-for-downloads");
+      di.override(directoryForTempInjectable, () => "some-directory-for-temp");
       di.override(currentlyInClusterFrameInjectable, () => false);
 
       render = renderFor(di);
@@ -85,15 +86,14 @@ describe("Extensions", () => {
       marketplaceExtensions = [marketplaceMockExtension()];
       di.override(requestMarketplaceExtensionsInjectable, () => async () => marketplaceExtensions);
 
-      deleteFileMock = vi.fn();
-      di.override(removePathInjectable, () => deleteFileMock);
-
       downloadBinary = vi.fn().mockImplementation((url) => {
         throw new Error(`Unexpected call to downloadJson for url=${url}`);
       });
 
       extensionLoader = di.inject(extensionLoaderInjectable);
-      extensionDiscovery = di.inject(extensionDiscoveryInjectable);
+      const extensionsAreLoaded = di.inject(extensionsAreLoadedInjectable);
+
+      setExtensionsAreLoaded = (isLoaded) => runInAction(() => extensionsAreLoaded.set(isLoaded));
       extensionInstallationStateStore = di.inject(extensionInstallationStateStoreInjectable);
 
       extensionLoader.addExtension({
@@ -111,7 +111,8 @@ describe("Extensions", () => {
         isVerified: true,
       });
 
-      extensionDiscovery.uninstallExtension = vi.fn(() => Promise.resolve());
+      requestUninstallExtension = vi.fn(async () => ({ callWasSuccessful: true as const }));
+      di.override(requestUninstallExtensionInjectable, () => requestUninstallExtension);
     } catch (e) {
       console.error(e);
       throw e;
@@ -123,7 +124,7 @@ describe("Extensions", () => {
     fireEvent.click(within(await findInstalledCard()).getByTestId("icon-for-extension-card-menu"));
 
   it("disables the uninstall menu item while uninstalling", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
 
     render(
       <>
@@ -137,7 +138,7 @@ describe("Extensions", () => {
     fireEvent.click(await screen.findByText("Yes"));
 
     await waitFor(() => {
-      expect(extensionDiscovery.uninstallExtension).toHaveBeenCalled();
+      expect(requestUninstallExtension).toHaveBeenCalledWith("extensionId");
     });
 
     await waitFor(() => {
@@ -155,7 +156,6 @@ describe("Extensions", () => {
     const resolveInstall = observable.box(false);
     const url = "https://test.extensionurl/package.tgz";
 
-    deleteFileMock.mockReturnValue(Promise.resolve());
     installExtensionFromInput.mockImplementation(async (input) => {
       expect(input).toBe("https://test.extensionurl/package.tgz");
 
@@ -215,7 +215,7 @@ describe("Extensions", () => {
       ],
     ],
   ])("installs a marketplace entry %s", async (_, version, expected) => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
     marketplaceExtensions = [marketplaceMockExtension({ packageName: "@jane-doe/my-extension", version })];
     installExtensionFromInput.mockResolvedValue();
 
@@ -243,7 +243,7 @@ describe("Extensions", () => {
   });
 
   it("installs nothing from the marketplace when the install is cancelled", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
     marketplaceExtensions = [marketplaceMockExtension({ packageName: "@jane-doe/my-extension" })];
 
     render(
@@ -266,7 +266,7 @@ describe("Extensions", () => {
   });
 
   it("says why the marketplace could not be downloaded", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
     marketplaceExtensions = [];
     di.inject(marketplaceDownloadErrorInjectable).set("getaddrinfo ENOTFOUND raw.githubusercontent.com");
 
@@ -283,7 +283,7 @@ describe("Extensions", () => {
   });
 
   it("keeps the cards when a refresh of the marketplace fails, and says so", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
     di.inject(marketplaceDownloadErrorInjectable).set("offline");
 
     render(<Extensions />);
@@ -295,7 +295,7 @@ describe("Extensions", () => {
   });
 
   it("does not stay updating when the update is cancelled", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
     installExtensionFromInput.mockResolvedValue();
 
     render(<Extensions />);
@@ -313,7 +313,7 @@ describe("Extensions", () => {
   });
 
   it("spins on an update while it downloads and installs, but not while the installer asks", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
 
     const downloaded = observable.box(false);
     const finished = observable.box(false);
@@ -367,7 +367,7 @@ describe("Extensions", () => {
   });
 
   it("keeps one card of the marketplace expanded at a time", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
     marketplaceExtensions = [
       marketplaceMockExtension({ id: "first", packageName: "first", displayName: "First" }),
       marketplaceMockExtension({ id: "second", packageName: "second", displayName: "Second" }),
@@ -392,7 +392,7 @@ describe("Extensions", () => {
   });
 
   it("downloads the marketplace again on a refresh, and keeps its cards until the new list is in", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
 
     const requests: Array<(extensions: MarketplaceExtension[]) => void> = [];
 
@@ -422,14 +422,14 @@ describe("Extensions", () => {
   });
 
   it("displays spinner while extensions are loading", () => {
-    extensionDiscovery.isLoaded = false;
+    setExtensionsAreLoaded(false);
     const { container } = render(<Extensions />);
 
     expect(container.querySelector(".Spinner")).toBeInTheDocument();
   });
 
   it("does not display the spinner while extensions are not loading", async () => {
-    extensionDiscovery.isLoaded = true;
+    setExtensionsAreLoaded(true);
     const { container } = render(<Extensions />);
 
     expect(container.querySelector(".Spinner")).not.toBeInTheDocument();
@@ -450,7 +450,7 @@ describe("Extensions", () => {
     const statusOf = async () => within(await findInstalledCard()).queryByTestId("extension-status");
 
     beforeEach(() => {
-      extensionDiscovery.isLoaded = true;
+      setExtensionsAreLoaded(true);
     });
 
     it("shows Enabled for an enabled extension which loaded", async () => {

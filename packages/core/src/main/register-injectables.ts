@@ -21,17 +21,21 @@ import { registerInjectables as registerExtensionLoaderInjectables } from "./ext
 import { registerInjectables as registerFetchInjectables } from "./fetch/register-injectables";
 import { registerInjectables as registerFreelensK8sProxyInjectables } from "./freelens-k8s-proxy/register-injectables";
 import { registerInjectables as registerFreelensProxyInjectables } from "./freelens-proxy/register-injectables";
+import { registerInjectables as registerFsInjectables } from "./fs/register-injectables";
+import { registerInjectables as registerGetConfigurationFileModelInjectables } from "./get-configuration-file-model/register-injectables";
 import getMetricsInjectable from "./get-metrics.injectable";
 import { registerInjectables as registerHelmInjectables } from "./helm/register-injectables";
 import { registerInjectables as registerIpcInjectables } from "./ipc/register-injectables";
 import { registerInjectables as registerK8sInjectables } from "./k8s/register-injectables";
 import k8sRequestInjectable from "./k8s-request.injectable";
+import { registerInjectables as registerKubeHelpersInjectables } from "./kube-helpers/register-injectables";
 import { registerInjectables as registerKubeToolsInjectables } from "./kube-tools/register-injectables";
 import { registerInjectables as registerKubeconfigManagerInjectables } from "./kubeconfig-manager/register-injectables";
 import { registerInjectables as registerKubectlInjectables } from "./kubectl/register-injectables";
 import { registerInjectables as registerLoggerInjectables } from "./logger/register-injectables";
 import { registerInjectables as registerNavigateToRouteInjectables } from "./navigate-to-route/register-injectables";
 import { registerInjectables as registerNavigateToUrlInjectables } from "./navigate-to-url/register-injectables";
+import { registerInjectables as registerPathInjectables } from "./path/register-injectables";
 import { registerInjectables as registerPrometheusInjectables } from "./prometheus/register-injectables";
 import { registerInjectables as registerProtocolHandlerInjectables } from "./protocol-handler/register-injectables";
 import { registerInjectables as registerResourceApplierInjectables } from "./resource-applier/register-injectables";
@@ -42,6 +46,7 @@ import { registerInjectables as registerStartMainApplicationInjectables } from "
 import storesAndApisCanBeCreatedInjectable from "./stores-apis-can-be-created.injectable";
 import { registerInjectables as registerThemeInjectables } from "./theme/register-injectables";
 import { registerInjectables as registerTrayInjectables } from "./tray/register-injectables";
+import { registerInjectables as registerUserDirectoryPathsInjectables } from "./user-directory-paths/register-injectables";
 import { registerInjectables as registerUtilsInjectables } from "./utils/register-injectables";
 import { registerInjectables as registerVarsInjectables } from "./vars/register-injectables";
 import { registerInjectables as registerVersionsInjectables } from "./versions/register-injectables";
@@ -140,6 +145,16 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    registerFsInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerGetConfigurationFileModelInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     registerHelmInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
@@ -151,6 +166,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerK8sInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerKubeHelpersInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }
@@ -181,6 +201,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerNavigateToUrlInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerPathInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }
@@ -226,6 +251,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerTrayInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerUserDirectoryPathsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

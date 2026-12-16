@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "asar": "pnpm dlx @electron/asar@4.3.4",
-    "biome": "pnpm dlx @biomejs/biome@2.6.8",
+    "biome": "pnpm dlx @biomejs/biome@2.6.11",
     "biome:check": "pnpm biome check",
     "biome:fix": "pnpm biome check --fix",
     "biome:migrate": "pnpm biome migrate --write",
@@ -38,16 +38,16 @@
     "build:resources": "turbo run build:resources build:binaries --",
     "bump-version": "pnpm -r version --no-commit-hooks --no-git-checks --no-git-tag-version",
     "clean": "pnpm run clean:dist && pnpm purge",
-    "clean:cache": "pnpm dlx rimraf@6.1.4 .cache",
-    "clean:dist": "pnpm dlx rimraf@6.1.4 .rimraf-dlx-warmup && pnpm -r run clean:dist",
-    "clean:turbo": "pnpm dlx rimraf@6.1.4 .turbo",
+    "clean:cache": "pnpm dlx rimraf@6.1.5 .cache",
+    "clean:dist": "pnpm dlx rimraf@6.1.5 .rimraf-dlx-warmup && pnpm -r run clean:dist",
+    "clean:turbo": "pnpm dlx rimraf@6.1.5 .turbo",
     "compute-versions": "pnpm -r compute-versions",
     "update-binaries-lock": "pnpm -r update-binaries-lock",
     "update-kubectl-checksums": "pnpm -r update-kubectl-checksums",
     "dev": "turbo run dev --parallel --",
     "fmt": "pnpm trunk fmt",
-    "knip": "pnpm dlx knip@6.45.1 --dependencies --no-gitignore --no-config-hints",
-    "knip:check": "pnpm \"/^knip:(development|production)\\$/\"",
+    "knip": "pnpm dlx knip@6.55.0 --dependencies --no-gitignore --no-config-hints",
+    "knip:check": "pnpm knip:development && pnpm knip:production",
     "knip:development": "pnpm knip --files",
     "knip:production": "pnpm knip --production --strict",
     "lint": "pnpm trunk check",
@@ -81,7 +81,7 @@
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=24.0.0"
   }

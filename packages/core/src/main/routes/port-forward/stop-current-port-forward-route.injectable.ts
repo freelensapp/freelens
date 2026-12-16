@@ -33,11 +33,13 @@ const stopCurrentPortForwardRouteInjectable = getRouteInjectable({
       });
 
       try {
+        // Resolves once the kubectl process has exited, so that the local port
+        // is free when the response arrives
         await portForward?.stop();
 
         return { response: { status: true } };
       } catch (error) {
-        logger.error("[PORT-FORWARD-ROUTE]: error stopping a port-forward", {
+        logger.error(`[PORT-FORWARD-ROUTE]: error stopping a port-forward: ${error}`, {
           namespace,
           port,
           forwardPort,

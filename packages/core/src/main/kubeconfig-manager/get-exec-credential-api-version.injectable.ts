@@ -5,8 +5,8 @@
 
 import { hasTypedProperty, isObject, isString, json } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
+import execFileInjectable from "../fs/exec-file.injectable";
 
 import type { Cluster } from "../../common/cluster/cluster";
 

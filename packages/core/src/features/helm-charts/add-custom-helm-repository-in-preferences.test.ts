@@ -8,7 +8,7 @@ import { showErrorNotificationInjectable, showSuccessNotificationInjectable } fr
 import { asyncFn, flushPromises } from "@freelensapp/test-utils";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
+import execFileInjectable from "../../main/fs/exec-file.injectable";
 import helmBinaryPathInjectable from "../../main/helm/helm-binary-path.injectable";
 import getActiveHelmRepositoriesInjectable from "../../main/helm/repositories/get-active-helm-repositories/get-active-helm-repositories.injectable";
 import isPathInjectable from "../../renderer/components/input/validators/is-path.injectable";
@@ -22,8 +22,8 @@ import type { AsyncResult } from "@freelensapp/utilities";
 import type { RenderResult } from "@testing-library/react";
 import type { Mock } from "vitest";
 
-import type { ExecFile } from "../../common/fs/exec-file.injectable";
 import type { HelmRepo } from "../../common/helm/helm-repo";
+import type { ExecFile } from "../../main/fs/exec-file.injectable";
 import type { ApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 
 describe("add custom helm repository in preferences", () => {

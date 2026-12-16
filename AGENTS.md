@@ -325,6 +325,47 @@ DOM _type_ names such as `HTMLElement` still resolve in the main program,
 because `@types/react` declares empty stand-ins for them; values such as
 `document` and `window` do not.
 
+### Node in the renderer bundle
+
+The type check and the Biome rule below look only at some of our own files:
+not at npm packages, not at the other workspace packages, and not at our files
+without a context segment in their path. Node reaches the renderer through
+those unnoticed, so the production build of the renderer checks the bundle
+itself.
+
+Every Node builtin the renderer imports resolves through
+`runtimeRequireExternalsPlugin` in `freelens/electron.vite.config.ts`. At the
+end of the build, the plugin takes the modules left in the bundle after tree
+shaking that import a builtin, the bundles of the workers of the renderer
+included, and checks them against two lists in `scripts/`:
+
+- `renderer-node-packages.jsonc`, the npm packages that may still import a
+  builtin. The plugin maps the importers under `node_modules` to their package
+  and compares the packages with the list. **The list may only shrink**, as
+  the legacy lists do: a package that is not on it fails the build, and so
+  does a listed package that no longer imports a builtin, until it is removed
+  from the list.
+- `renderer-forbidden-builtins.jsonc`, the builtins that no module of the
+  bundle may import at all, a file of our own, of another workspace package or
+  of an npm package. A builtin is named once, without `node:` and without a
+  subpath, and covers every spelling: `path` also forbids `node:path`,
+  `path/posix` and `path/win32`. **The list may only grow**: add a builtin once
+  the renderer no longer imports it, so that it cannot come back.
+
+The error names each package, or each module that imports a forbidden builtin,
+with the chain of importers from the first file of our own, for example
+`…/request-remove-context.injectable.ts → proper-lockfile → signal-exit → assert`,
+or the file alone when it imports the builtin itself. The fix is in that file:
+move the work to main, or use something that does not need Node. Never add a
+package to the first list or remove a builtin from the second.
+
+The check runs in `pnpm build`, not in `pnpm build:dev` or the development
+server. It counts a module that imports a builtin and is in the bundle, even
+when tree shaking removed the code of the module that uses the builtin. A
+forbidden builtin counts even when nothing uses what it exports, as with a bare
+`import "node:path"`. An import whose bindings are all unused never reaches the
+bundler, because the TypeScript transform drops it.
+
 ### The editor
 
 VS Code uses the root `tsconfig.json`, which has DOM and Node together, for
@@ -418,7 +459,8 @@ layouts of `download-artifact`, a directory per artifact and, when the pattern
 matches a single artifact, as for the integration tests of a pull request, that
 one extracted into the path itself. It runs in:
 
-- the `report` job of each of the two workflows, for the summary of the run;
+- the `unit tests` and `integration tests` jobs, the required check of the
+  matrix of each workflow, for the summary of the run;
 - `test-report.yaml`, a `workflow_run` workflow, for the comment on the pull
   request, one per workflow, which each run edits rather than adding a new
   one. The run of a pull request of a fork has a token that cannot comment,
@@ -432,12 +474,15 @@ text. The script puts every value it takes from the XML into a code span:
 GitHub renders neither Markdown, HTML nor a mention there, while an HTML entity
 or a `<code>` element would still let `[text](url)` link and `@team` notify.
 The pull request is looked up by the head of the run, not taken from an
-artifact, and a run whose commit is no longer the head of an open pull request
-does not comment.
+artifact, and a run whose commit is no longer the head of its pull request
+does not comment. The pull request may be closed already: auto-merge merges it
+as soon as the required checks pass, before the run of `test-report.yaml` that
+the end of the tests started looks it up, and its head is still the commit of
+the run.
 
 A `workflow_run` workflow runs from the default branch only, so a change of
-`test-report.yaml` takes effect once it is merged; the `report` jobs run in the
-pull request itself.
+`test-report.yaml` takes effect once it is merged; the summaries of the runs
+come from the pull request itself.
 
 ## Dependency Injection System
 
@@ -675,6 +720,11 @@ does not pin it can break the application without failing the build: the
 bundle is written, and the renderer fails to parse it at runtime, which only
 the integration tests notice. So the catalog never runs ahead of vite, and no
 `overrides` entry forces the catalog's rolldown on vite.
+
+electron-vite pins a minor of rolldown of its own, which can lag behind the
+one vite pins. It calls rolldown only to bundle `electron.vite.config.ts`, so
+the `electron-vite>rolldown` entry of `overrides` keeps it on the catalog's
+rolldown, the one vite builds with, whatever minor electron-vite pins.
 
 `rolldown.dts.config.mjs` checks it: the `rolldown-follows-vite` plugin fails
 the declaration bundle when the rolldown that vite or electron-vite resolves is

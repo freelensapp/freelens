@@ -4,15 +4,15 @@
  */
 
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
-import fsInjectable from "../../../../common/fs/fs.injectable";
-import pathExistsInjectable from "../../../../common/fs/path-exists.injectable";
-import readFileInjectable from "../../../../common/fs/read-file.injectable";
-import removePathInjectable from "../../../../common/fs/remove.injectable";
-import statInjectable from "../../../../common/fs/stat.injectable";
-import writeFileInjectable from "../../../../common/fs/write-file.injectable";
 import randomUUIDInjectable from "../../../../main/crypto/random-uuid.injectable";
 import electronDialogInjectable from "../../../../main/electron-app/features/electron-dialog.injectable";
 import downloadBinaryInjectable, { getDownloadTooLargeError } from "../../../../main/fetch/download-binary.injectable";
+import fsInjectable from "../../../../main/fs/fs.injectable";
+import pathExistsInjectable from "../../../../main/fs/path-exists.injectable";
+import readFileInjectable from "../../../../main/fs/read-file.injectable";
+import removePathInjectable from "../../../../main/fs/remove.injectable";
+import statInjectable from "../../../../main/fs/stat.injectable";
+import writeFileInjectable from "../../../../main/fs/write-file.injectable";
 import { isBuiltInThemeName } from "../common/builtin-theme";
 import { importThemeChannel } from "../common/channels";
 import { getThemeUrlError, maxThemeFileSize, themeFileTooLargeError } from "../common/import-source";
