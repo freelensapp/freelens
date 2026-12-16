@@ -1469,11 +1469,30 @@ The host's own HTTP, `K8sApi.KubeJsonApi` and `KubeApi`'s `reqInit` among it,
 keeps request and response types of its own, which are **structural**, so
 neither `undici` nor a DOM type is imposed on an extension through them.
 
+A request of `K8sApi.KubeJsonApi` or of a `KubeApi` that is answered with a
+status outside 2xx rejects with one of the shapes that "What a failed request
+rejects with" in
+[Reaching a catalog cluster](./migrating-from-v1.md#reaching-a-catalog-cluster)
+describes. `K8sApi.getStatusCode(error)`, in `Main` and in `Renderer`, gives
+the status code of each of them: the `code` of the error the client rejects
+with, which is the `code` of the Kubernetes `Status` in the body or else the
+HTTP status of the response, and the `code` of the `Status` a GET answered 403
+rejects with. It follows the `cause` chain of an `Error`, which is how a
+`KubeObjectStore` reports a failed load. It gives `undefined` for a value
+without a status code: the text of a 403 body, the error of a request that got
+no answer, an aborted request, and anything else. It is the stable way to tell
+a denied request from a resource that is not served and from a failure.
+
 **Failure mode.** `globalThis.fetch` in main exists but knows nothing about the
 user's proxy or custom CAs, so an extension using it simply fails on corporate
 networks. A bundled library left to its own default `fetch` in main, or given a
 client of the extension's own, fails the same way. `res instanceof Response` is
 not a reliable check on a response of `Main.Util.fetch`.
+
+An extension that reads the status code of a failed request from anything but
+`K8sApi.getStatusCode` or the public `code` and `status` of the error, such as
+a private field of the error or the text of its message, misreads the failure
+when that changes, without a type error.
 
 `Main.Util.fetch` in a renderer entry type-checks and throws, because `Main` is
 `undefined` there ([C2](#c2-the-runtime-global-api)); renderer code uses the
