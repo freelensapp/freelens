@@ -55,6 +55,9 @@ const NonInjectedNamespacesRoute = ({
         get isLoaded() {
           return namespaceStore.isLoaded;
         },
+        get loadErrors() {
+          return namespaceStore.loadErrors;
+        },
         get selectedItems() {
           return namespaceStore.selectedItems;
         },

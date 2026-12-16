@@ -6,7 +6,18 @@
 # Only users with write access to the repo (admin, maintain or write role) can
 # trigger it. The parse job checks the permission of the user who wrote the
 # trigger; author_association in its condition is only a cheap pre-filter,
-# because MEMBER and COLLABORATOR do not imply write access.
+# because none of its values implies write access.
+#
+# The pre-filter lets CONTRIBUTOR through as well. The author_association of
+# a payload can hide a private membership of the organization: a member with
+# private membership who has committed to the repository is then CONTRIBUTOR
+# rather than MEMBER, as the REST API shows such a member to a reader outside
+# the organization. Write access implies being a member or a collaborator, and
+# either one with a commit is at least CONTRIBUTOR, whichever of the two the
+# payload shows. NONE, FIRST_TIMER, FIRST_TIME_CONTRIBUTOR and MANNEQUIN stay
+# out. parse logs the event and the author_association it read, and
+# log-rejected-trigger logs them for a mention that the pre-filter turns away,
+# so a skipped trigger shows the value that skipped it.
 #
 # Claude pushes commits via its own GitHub App token (independent of workflow
 # permissions). It is constrained by its system prompt to only push to the PR
@@ -38,6 +49,9 @@
 # Jobs:
 #   1. parse – always ubuntu-26.04-arm, parses [model:xxx], [effort:xxx] and [runs-on:xxx]
 #      from the trigger text and detects whether the pull request is from a fork
+#   log-rejected-trigger – runs instead of parse when the text mentions the
+#      handle but the author_association fails the pre-filter, and only logs
+#      the event and the author_association
 #
 #   Linux / macOS path:
 #   2. claude – runs on the parsed runner, checks out code, invokes Claude Code
@@ -71,7 +85,7 @@ jobs:
         (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
         (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
       ) &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'),
         github.event.comment.author_association ||
         github.event.review.author_association ||
         github.event.issue.author_association)
@@ -95,6 +109,17 @@ jobs:
       pull-requests: read
 
     steps:
+      # The value is the one the condition of the job read, from the same
+      # expression.
+      - name: Log the trigger
+        shell: bash
+        run: |
+          echo "Event: ${EVENT_NAME}, author_association: ${AUTHOR_ASSOCIATION:-<none>}, sender: ${SENDER}"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
+          SENDER: ${{ github.event.sender.login }}
+
       # The permission API reports maintain as write and triage as read. A
       # failed lookup fails the job, so an unknown permission never passes.
       - name: Require write access
@@ -285,6 +310,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || (github.event.issue.pull_request && github.event.issue.number) || '' }}
 
+  # The complement of the pre-filter of parse: the same mention, an
+  # author_association outside its list. It reads nothing but the event name
+  # and the author_association, and has no permissions, so it shows why a
+  # mention was skipped without doing anything for it. Keep its condition in
+  # step with the one of parse.
+  log-rejected-trigger:
+    if: |
+      (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      ) &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'),
+        github.event.comment.author_association ||
+        github.event.review.author_association ||
+        github.event.issue.author_association)
+
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 2
+
+    permissions: {}
+
+    steps:
+      - name: Log the rejected trigger
+        shell: bash
+        run: |
+          echo "::notice::Skipped: ${EVENT_NAME} by ${SENDER} with author_association ${AUTHOR_ASSOCIATION:-<none>}, which the pre-filter of parse does not accept"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
+          SENDER: ${{ github.event.sender.login }}
+
   claude:
     needs: parse
     if: always() && needs.parse.result == 'success' && needs.parse.outputs.is-windows != 'true'
@@ -343,7 +401,7 @@ jobs:
         if: needs.parse.outputs.is-fork != 'true'
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.9 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.10 # datasource=github-releases depName=jdx/mise
           install_args: pnpm cosign yq
           cache: false
         timeout-minutes: 5
@@ -425,6 +483,7 @@ jobs:
             git show FETCH_HEAD:.github/claude/ci-agent.md
           } > /tmp/agent-rules.md
           git show FETCH_HEAD:.github/claude/tool-log.sh > /tmp/claude-tool-log.sh
+          git show FETCH_HEAD:.github/scripts/claude-usage.mjs > /tmp/claude-usage.mjs || rm -f /tmp/claude-usage.mjs
           if [ "$IS_FORK" = "true" ]; then
             cat >> /tmp/agent-rules.md <<'EOF'
 
@@ -446,6 +505,7 @@ jobs:
           IS_FORK: ${{ needs.parse.outputs.is-fork }}
 
       - name: Run Claude Code
+        id: claude
         if: needs.parse.outputs.is-fork != 'true'
         uses: anthropics/claude-code-action@v1
         with:
@@ -499,6 +559,7 @@ jobs:
       # (whose e command runs a shell) on its own, so --disallowedTools
       # takes them away again: a deny rule wins over both.
       - name: Run Claude Code (fork review mode)
+        id: claude-fork
         if: needs.parse.outputs.is-fork == 'true'
         uses: anthropics/claude-code-action@v1
         with:
@@ -517,6 +578,41 @@ jobs:
             --append-system-prompt-file /tmp/agent-rules.md
         env:
           CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1"
+
+      # See "Usage of the Workflow Agent" in AGENTS.md. The script is the copy
+      # of main taken before the agent ran, as the checkout may be a fork's.
+      - name: Report the usage of the agent
+        if: always() && (steps.claude.outputs.execution_file != '' || steps.claude-fork.outputs.execution_file != '')
+        continue-on-error: true
+        shell: bash
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file || steps.claude-fork.outputs.execution_file }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          if [ ! -f /tmp/claude-usage.mjs ]; then
+            echo "The usage report is not on main yet"
+            exit 0
+          fi
+          node /tmp/claude-usage.mjs log "$EXECUTION_FILE"
+
+          # The tracking comment of the action is the first comment of the app
+          # that links this run: an issue comment, or a reply in the thread of a
+          # review comment.
+          run_link="/actions/runs/${GITHUB_RUN_ID}"
+          for kind in issues pulls; do
+            id=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/${kind}/${NUMBER}/comments" \
+              --jq ".[] | select(.user.login == \"claude[bot]\" and (.body | contains(\"${run_link}\"))) | .id" 2>/dev/null |
+              head -n 1) || true
+            if [ -n "$id" ]; then
+              endpoint="repos/${GITHUB_REPOSITORY}/${kind}/comments/${id}"
+              gh api "$endpoint" --jq .body | node /tmp/claude-usage.mjs footer "$EXECUTION_FILE" > "${RUNNER_TEMP}/claude-usage.md"
+              gh api --method PATCH "$endpoint" -F "body=@${RUNNER_TEMP}/claude-usage.md" > /dev/null
+              echo "Usage footer added to ${kind} comment ${id}"
+              exit 0
+            fi
+          done
+          echo "No tracking comment of this run found"
 
   # ── Last resort: if the main claude job failed or timed out, re-run Claude to
   #    analyze WHY it failed and update the PR/issue. Feedback only — it must not
@@ -698,7 +794,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.9 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.10 # datasource=github-releases depName=jdx/mise
           install_args: pnpm
 
       - name: Install pnpm dependencies

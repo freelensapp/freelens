@@ -4,7 +4,6 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { chainSignal } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import fetchInjectable from "../../../common/fetch/fetch.injectable";
 import { withTimeout } from "../../../common/fetch/timeout-controller";
@@ -18,8 +17,15 @@ const validateWeblinkInjectable = getInjectable({
 
     return async (url, signal) => {
       const timeout = withTimeout(20_000);
+      // The caller's signal lives as long as the link and serves every check of it, so the listener is removed once
+      // the check is done.
+      const abort = () => timeout.abort();
 
-      chainSignal(timeout, signal);
+      if (signal.aborted) {
+        abort();
+      } else {
+        signal.addEventListener("abort", abort);
+      }
 
       try {
         const res = await fetch(url, {
@@ -32,6 +38,7 @@ const validateWeblinkInjectable = getInjectable({
       } catch {
         // ignore
       } finally {
+        signal.removeEventListener("abort", abort);
         timeout.abort();
       }
 

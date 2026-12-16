@@ -435,6 +435,113 @@ function through the API and change a cluster's status the way the host does.
 than the host's fails silently, as [C3](#c3-host-provided-singletons)
 describes: it does not fire where it should, and nothing reports it.
 
+### `KubeObjectStore.loadErrors` holds the errors of the last load
+
+`loadAll` of a `K8sApi.KubeObjectStore` loads a namespaced kind with one list
+for each namespace, and a cluster-scoped kind, or every namespace, with one
+list. Given `onLoadFailure`, it loads what it can: a list that fails, such as
+the one of a namespace the user may not read, goes to the callback, and the
+store is loaded all the same, with `isLoaded` `true` and `failedLoading`
+`false`. Without `onLoadFailure`, the first list that fails fails the load,
+and `failedLoading` is `true`. A list in the host, and the subscription of a
+store that it starts, loads with `onLoadFailure`.
+
+**Guarantee.** `store.loadErrors` is a read-only array of the errors of the
+last load of the store, observable through the host's mobx
+([C3](#c3-host-provided-singletons)), whoever started that load:
+
+- Each is an `Error` whose `cause` is what the request rejected with, so what
+  the rejection carries of the answer stays readable from it.
+- A load with `onLoadFailure` holds one for each list that failed, the same
+  objects the callback gets. A load without it holds the one error it failed
+  with.
+- A load replaces them when it starts, so a load that succeeds clears them. A
+  store that follows the selected namespaces loads again when they change,
+  which replaces them as well.
+- An aborted load adds none, and neither does a load that a newer one has
+  replaced.
+- The watch of a subscribed store lists again when the API server no longer
+  has its place. A list of it that fails adds its error until one succeeds,
+  or until the subscription ends.
+
+`Renderer.Component.KubeObjectListLayout` shows the `loadErrors` of the stores
+it subscribes, its `store` and its `dependentStores`, as the warning of its
+header, so a view of an extension and the list it shows see the same errors.
+
+```tsx
+import { Renderer } from "@freelensapp/extensions";
+import { observer } from "mobx-react";
+
+// `Example`, a `Renderer.K8sApi.LensExtensionKubeObject` of the extension
+type ExampleStore = Renderer.K8sApi.KubeObjectStore<Example>;
+
+const ExampleLoadErrors = observer(({ store }: { store: ExampleStore }) => (
+  <>
+    {store.loadErrors.map((error, index) => (
+      <p key={index}>{error.message}</p>
+    ))}
+  </>
+));
+```
+
+`packages/core/src/common/k8s-api/__tests__/kube-object.store.test.ts` covers
+the store and
+`packages/core/src/renderer/components/kube-object-list-layout/kube-object-list-layout.test.tsx`
+the warning of the list.
+
+**Failure mode.** A view that reads `failedLoading` alone takes a load that
+failed in part for one that succeeded, and a list the user may not read for an
+empty one. `loadErrors` read outside a reaction is the state at that moment
+and does not change with the next load. A store-like object of an extension's
+own given to `KubeObjectListLayout` shows no warning unless it has
+`loadErrors` too.
+
+### `Renderer.K8sApi.requestMetrics` can be dropped with a signal
+
+`Renderer.K8sApi.requestMetrics(query, params)` asks the host's metrics route
+for the range queries of `query`, which the route runs against the cluster's
+Prometheus. Its `params` are a `Renderer.K8sApi.RequestMetricsOptions`: the
+`RequestMetricsParams` of the range, and an optional `signal`.
+
+**Guarantee.** An aborted `signal` drops the request:
+
+- The promise rejects, as an aborted `fetch` does.
+- The route cancels the queries it sent to Prometheus for the request, and
+  closes their requests, rather than running them to the end for nobody. A
+  dropped request leaves no log and does not mark the cluster's metrics as
+  unavailable.
+- A request with a signal is never shared. Two identical requests without one
+  that are in flight together get the answer of a single request to the route;
+  a request with a signal always sends its own, because the signal of either
+  would otherwise drop both.
+
+A view that asks for the same metrics again, as on a timer, aborts the signal
+of the request it no longer waits for, so the queries of an answer nobody shows
+do not keep running beside the new ones:
+
+```ts
+import { Renderer } from "@freelensapp/extensions";
+
+let controller: AbortController | undefined;
+
+async function refresh(query: Record<string, Partial<Record<string, string>>>) {
+  controller?.abort();
+  controller = new AbortController();
+
+  return Renderer.K8sApi.requestMetrics(query, { signal: controller.signal });
+}
+```
+
+`packages/core/src/common/k8s-api/endpoints/metrics.api/request-metrics.injectable.test.ts`
+covers the signal and the sharing, and
+`packages/core/src/main/routes/metrics/add-metrics-route.test.ts` the
+cancelling of the queries.
+
+**Failure mode.** A request without a signal cannot be dropped: its queries run
+until Prometheus answers or cuts them, whether anything still waits for them or
+not. A rejection of an aborted request handled as a failure shows an error for
+a request the view dropped itself.
+
 ### `Credentials` keeps an extension's values encrypted at rest
 
 `Common.Credentials.forExtension(extension)` returns the credentials of an
@@ -1469,11 +1576,30 @@ The host's own HTTP, `K8sApi.KubeJsonApi` and `KubeApi`'s `reqInit` among it,
 keeps request and response types of its own, which are **structural**, so
 neither `undici` nor a DOM type is imposed on an extension through them.
 
+A request of `K8sApi.KubeJsonApi` or of a `KubeApi` that is answered with a
+status outside 2xx rejects with one of the shapes that "What a failed request
+rejects with" in
+[Reaching a catalog cluster](./migrating-from-v1.md#reaching-a-catalog-cluster)
+describes. `K8sApi.getStatusCode(error)`, in `Main` and in `Renderer`, gives
+the status code of each of them: the `code` of the error the client rejects
+with, which is the `code` of the Kubernetes `Status` in the body or else the
+HTTP status of the response, and the `code` of the `Status` a GET answered 403
+rejects with. It follows the `cause` chain of an `Error`, which is how a
+`KubeObjectStore` reports a failed load. It gives `undefined` for a value
+without a status code: the text of a 403 body, the error of a request that got
+no answer, an aborted request, and anything else. It is the stable way to tell
+a denied request from a resource that is not served and from a failure.
+
 **Failure mode.** `globalThis.fetch` in main exists but knows nothing about the
 user's proxy or custom CAs, so an extension using it simply fails on corporate
 networks. A bundled library left to its own default `fetch` in main, or given a
 client of the extension's own, fails the same way. `res instanceof Response` is
 not a reliable check on a response of `Main.Util.fetch`.
+
+An extension that reads the status code of a failed request from anything but
+`K8sApi.getStatusCode` or the public `code` and `status` of the error, such as
+a private field of the error or the text of its message, misreads the failure
+when that changes, without a type error.
 
 `Main.Util.fetch` in a renderer entry type-checks and throws, because `Main` is
 `undefined` there ([C2](#c2-the-runtime-global-api)); renderer code uses the

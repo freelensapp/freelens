@@ -41,7 +41,10 @@
         // which builds the path with join() where knip cannot see it
         "vitest.electron-stub.ts",
         // probes compiled by `type:check:environments` only, with no importer
-        "scripts/type-check-environments/expected-failures/**/*.ts"
+        "scripts/type-check-environments/expected-failures/**/*.ts",
+        // run by claude.yaml from a copy of main taken with `git show`, which
+        // the GitHub Actions plugin cannot resolve to the file
+        ".github/scripts/claude-usage.mjs"
       ],
       // Trunk runs SVGO, so no dependency turns on the plugin that finds
       // svgo.config.js.
