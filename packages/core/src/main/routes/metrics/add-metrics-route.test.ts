@@ -436,6 +436,32 @@ describe("the metrics route", () => {
       expect(cluster.metadata.prometheus).toBeUndefined();
     });
 
+    it("sends no query when the request is dropped before its first attempt", async () => {
+      let detected: (details: Awaited<ReturnType<typeof getPrometheusDetails>>) => void = () => {};
+
+      getPrometheusDetails = () => new Promise((resolve) => (detected = resolve));
+      getMetrics = async (...args: unknown[]) => {
+        signals.push(args[3] as AbortSignal | undefined);
+
+        return {};
+      };
+
+      for (const payload of ["up", ["up"], { cpuUsage: {} }]) {
+        const handled = di
+          .inject(addMetricsRouteInjectable)
+          .handler({ cluster, payload, query: new URLSearchParams(), raw: { res: response } } as never);
+
+        response.emit("close");
+        detected({ prometheusPath: "monitoring/services/prometheus-operated:9090", provider });
+
+        await expect(handled).resolves.toEqual({ response: {} });
+      }
+
+      expect(signals).toHaveLength(0);
+      expect(logger.warn).not.toHaveBeenCalled();
+      expect(cluster.metadata.prometheus).toBeUndefined();
+    });
+
     it("does not cancel anything when the response closes after it was written", async () => {
       getMetrics = async (...args: unknown[]) => {
         signals.push(args[3] as AbortSignal | undefined);

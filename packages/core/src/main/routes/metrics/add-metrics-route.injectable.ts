@@ -159,6 +159,10 @@ const loadMetricsFor =
     async function loadMetric(query: string): Promise<any> {
       async function loadMetricHelper(): Promise<any> {
         for (const [attempt, lastAttempt] of ATTEMPTS.entries()) {
+          // A request dropped before this attempt, while the provider was detected or during the delay before a
+          // repeat, sends nothing: getMetrics need not honour a signal that aborted before the call.
+          signal?.throwIfAborted();
+
           const startedAt = Date.now();
 
           try {
