@@ -4,7 +4,7 @@
  */
 
 import { loggerInjectionToken } from "@freelensapp/logger";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
 import prometheusHandlerInjectable from "../../cluster/prometheus-handler/prometheus-handler.injectable";
 import getMetricsInjectable from "../../get-metrics.injectable";
@@ -240,6 +240,130 @@ describe("the metrics route", () => {
       expect(response).toEqual({});
       expect(cluster.metadata.prometheus).toMatchObject({ success: false });
       expect(logger.warn).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("given a query that fails", () => {
+    let attempts: number;
+
+    beforeEach(() => {
+      attempts = 0;
+      // Only what the retries wait with and what the attempts are timed with: Response bodies are read with the others.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const failWith = (status: number, body: string, { after = 0 }: { after?: number } = {}) => {
+      getMetrics = async () => {
+        attempts += 1;
+        vi.setSystemTime(Date.now() + after);
+
+        throw await requestError(status, body);
+      };
+    };
+
+    const settle = async () => {
+      const response = request();
+
+      await vi.runAllTimersAsync();
+
+      return response;
+    };
+
+    it("does not run it again when the proxy of the API server cut it", async () => {
+      failWith(
+        504,
+        JSON.stringify({
+          kind: "Status",
+          apiVersion: "v1",
+          status: "Failure",
+          message: "Timeout: request did not complete within the allotted timeout",
+          reason: "Timeout",
+          code: 504,
+        }),
+        { after: 60_000 },
+      );
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again on a fast 504", async () => {
+      failWith(504, "Gateway Timeout");
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again when Prometheus answers that it timed out", async () => {
+      failWith(
+        503,
+        JSON.stringify({ status: "error", errorType: "timeout", error: "query timed out in expression evaluation" }),
+      );
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again when it failed after a long attempt", async () => {
+      failWith(503, "Service Unavailable", { after: 30_000 });
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again when the request timed out on the way", async () => {
+      getMetrics = async () => {
+        attempts += 1;
+
+        throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      };
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("runs it again on a fast 5xx, and answers with the result of the attempt that succeeds", async () => {
+      const result = { status: "success", data: { resultType: "matrix", result: [] } };
+
+      getMetrics = async () => {
+        attempts += 1;
+
+        if (attempts < 3) {
+          throw await requestError(503, "Service Unavailable");
+        }
+
+        return result;
+      };
+
+      const { response } = (await settle()) as { response: unknown };
+
+      expect(attempts).toBe(3);
+      expect(response).toEqual(result);
+    });
+
+    it("runs it again at most five times in all on a fast 5xx", async () => {
+      failWith(502, "Bad Gateway");
+
+      await settle();
+
+      expect(attempts).toBe(5);
+    });
+
+    it("does not run it again on a 4xx", async () => {
+      failWith(403, forbidden);
+
+      await settle();
+
+      expect(attempts).toBe(1);
     });
   });
 

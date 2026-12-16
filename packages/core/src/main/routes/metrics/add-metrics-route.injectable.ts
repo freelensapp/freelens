@@ -35,6 +35,63 @@ const rangeQueryParams = ["start", "end", "step"] as const;
 // This is used for backoff retry tracking.
 const ATTEMPTS = [false, false, false, false, true];
 
+/**
+ * A failed attempt that took at least this long ran into a timeout on its way to Prometheus, or is a query heavy
+ * enough that running it again only adds to the load that made it fail.
+ */
+const longAttemptMs = 10_000;
+
+/**
+ * How the proxies and Prometheus describe a query they cut: the API server's "Timeout: request did not complete
+ * within the allotted timeout", Prometheus' `"errorType":"timeout"` and "query timed out", Go's "context deadline
+ * exceeded".
+ */
+const timeoutDescription = /\btime(?:d ?)?out\b|deadline exceeded/i;
+
+function statusOf(error: Error): number | undefined {
+  if (isRequestError(error) && typeof error.statusCode === "number") {
+    return error.statusCode;
+  }
+
+  // A request to a direct URL gives the response as the cause, and no status on the error.
+  const status = (error.cause as { status?: unknown } | undefined)?.status;
+
+  return typeof status === "number" ? status : undefined;
+}
+
+/**
+ * Whether a failed attempt is worth repeating: only a fast failure that did not run into a timeout. A query that
+ * timed out, or failed only after a long time, would take as long the next time, and every attempt runs the whole
+ * query in Prometheus again, after the client has given up on the previous one.
+ */
+function isTransientFailure(error: unknown, duration: number): boolean {
+  // fetch gives up with a DOMException, which is not always an Error.
+  const name = isObject(error) ? (error as { name?: unknown }).name : undefined;
+
+  if (name === "AbortError" || name === "TimeoutError") {
+    return false;
+  }
+
+  if (!(error instanceof Error) || duration >= longAttemptMs || (isRequestError(error) && error.timedOut)) {
+    return false;
+  }
+
+  const status = statusOf(error);
+
+  // No status: the request did not get an answer at all, as when the connection was refused or reset.
+  if (status === undefined) {
+    return true;
+  }
+
+  if (status < 500 || status === 504) {
+    return false;
+  }
+
+  const body = isRequestError(error) ? error.error : undefined;
+
+  return !(body && timeoutDescription.test(body));
+}
+
 interface MetricsErrorDescription {
   query: string;
   status?: number;
@@ -95,18 +152,12 @@ const loadMetricsFor =
     async function loadMetric(query: string): Promise<any> {
       async function loadMetricHelper(): Promise<any> {
         for (const [attempt, lastAttempt] of ATTEMPTS.entries()) {
-          // retry
+          const startedAt = Date.now();
+
           try {
             return await getMetrics(cluster, prometheusPath, { query, ...queryParams });
           } catch (error) {
-            if (
-              !isRequestError(error) ||
-              lastAttempt ||
-              (!lastAttempt &&
-                typeof error.statusCode === "number" &&
-                400 <= error.statusCode &&
-                error.statusCode < 500)
-            ) {
+            if (lastAttempt || !isTransientFailure(error, Date.now() - startedAt)) {
               const description = await describeError(query, error);
               throw new Error("Metrics not available", { cause: description });
             }
