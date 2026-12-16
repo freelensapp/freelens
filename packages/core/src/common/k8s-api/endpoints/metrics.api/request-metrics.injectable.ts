@@ -47,27 +47,16 @@ export interface RequestMetricsParams {
 }
 
 /**
- * The parameters of a request of the host's own views. Not part of the extension API.
+ * The parameters of a request together with the options that are not sent to Prometheus.
  */
 export interface RequestMetricsOptions extends RequestMetricsParams {
   /**
-   * Drops the request: the metrics route then cancels its queries to Prometheus. A request with a signal is not
-   * shared with an identical one in flight, which the signal of either would otherwise drop for both.
+   * Drops the request: the promise rejects, and the metrics route cancels the queries it sent to Prometheus for it.
+   * A request with a signal is not shared with an identical one in flight, which the signal of either would
+   * otherwise drop for both.
    */
   signal?: AbortSignal;
 }
-
-/**
- * `RequestMetrics` with the options of the host's own views.
- */
-export type RequestMetricsWithOptions = {
-  (query: string, params?: RequestMetricsOptions): Promise<MetricData>;
-  (query: string[], params?: RequestMetricsOptions): Promise<MetricData[]>;
-  <Keys extends string>(
-    query: Record<Keys, Partial<Record<string, string>>>,
-    params?: RequestMetricsOptions,
-  ): Promise<Record<Keys, MetricData>>;
-};
 
 // Written out rather than derived from the injectable: it is part of the
 // extension API (`Renderer.K8sApi.RequestMetrics`), and a type derived through
@@ -101,7 +90,7 @@ function normalizeTimestampToUnixSeconds(value: number | string | undefined): nu
 
 const requestMetricsInjectable = getInjectable({
   id: "request-metrics",
-  instantiate: (di): RequestMetricsWithOptions => {
+  instantiate: (di): RequestMetrics => {
     const apiBase = di.inject(apiBaseInjectable);
     const inFlightRequests = new Map<
       string,

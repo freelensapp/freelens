@@ -9,7 +9,7 @@ import requestMetricsInjectable from "./request-metrics.injectable";
 
 import type { Mock } from "vitest";
 
-import type { RequestMetrics, RequestMetricsWithOptions } from "./request-metrics.injectable";
+import type { RequestMetrics } from "./request-metrics.injectable";
 
 describe("requestMetricsInjectable", () => {
   it.each([
@@ -158,7 +158,7 @@ describe("requestMetricsInjectable", () => {
     const controller = new AbortController();
 
     void requestMetrics("sum(rate(container_cpu_usage_seconds_total[5m]))", params);
-    void (requestMetrics as RequestMetricsWithOptions)("sum(rate(container_cpu_usage_seconds_total[5m]))", {
+    void requestMetrics("sum(rate(container_cpu_usage_seconds_total[5m]))", {
       ...params,
       signal: controller.signal,
     });
