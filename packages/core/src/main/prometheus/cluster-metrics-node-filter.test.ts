@@ -185,8 +185,22 @@ describe("cluster metrics node filter in the prometheus providers", () => {
           const query = queryOf(provider, opts, metricName);
 
           expect(query, `${provider.kind}: ${query}`).toContain(
-            '* on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)',
+            ' and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)',
           );
+        }
+      },
+    );
+
+    // `and` keeps the request and limit series whose pod is pending or running, as the multiplication by the
+    // phase did, without aggregating the phase series of every pod first.
+    it.each(["memoryRequests", "memoryLimits", "cpuRequests", "cpuLimits"])(
+      "filters %s by the phase without a join",
+      (metricName) => {
+        for (const provider of providers) {
+          const query = queryOf(provider, opts, metricName);
+
+          expect(query, `${provider.kind}: ${query}`).not.toContain("group_left");
+          expect(query, `${provider.kind}: ${query}`).not.toContain("max by");
         }
       },
     );
