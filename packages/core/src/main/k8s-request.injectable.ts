@@ -25,6 +25,9 @@ const k8sRequestInjectable = getInjectable({
     const lensFetch = di.inject(lensFetchInjectable);
 
     return async (cluster, pathnameAndQuery, { timeout = 30_000, signal, ...init } = {}) => {
+      // The listener below never fires for a signal that aborted before the call, so such a request is not sent.
+      signal?.throwIfAborted();
+
       const controller = timeout ? withTimeout(timeout) : undefined;
       // The caller's signal may outlive the request and serve many others, so the listener is removed once it is done.
       const abort = () => controller?.abort();

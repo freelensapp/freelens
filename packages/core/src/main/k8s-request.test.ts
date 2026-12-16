@@ -144,6 +144,22 @@ describe("k8sRequest", () => {
       expect(String(await settled)).toMatch(/aborted/);
     });
 
+    it("rejects without a fetch when the signal aborted before the call", async () => {
+      const controller = new AbortController();
+
+      fetchInit = undefined;
+      response = fakeResponse(200, "OK", "", {});
+      controller.abort();
+
+      await expect(
+        k8sRequest({ id: "some-cluster-id" }, "/version", { signal: controller.signal }),
+      ).rejects.toMatchObject({ name: "AbortError" });
+
+      expect(fetchInit).toBeUndefined();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
+    });
+
     it("does not collect a listener on a signal used for many requests", async () => {
       const controller = new AbortController();
 
