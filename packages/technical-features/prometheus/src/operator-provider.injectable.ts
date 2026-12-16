@@ -44,26 +44,29 @@ export const getOperatorLikeQueryFor =
     switch (opts.category) {
       case "cluster":
         switch (queryName) {
-          case "memoryUsage": {
-            const join = nodeExporterJoin(opts);
-            return `sum(node_memory_MemTotal_bytes${join} - (node_memory_MemFree_bytes${join} + node_memory_Buffers_bytes${join} + node_memory_Cached_bytes${join}))`;
-          }
+          case "memoryUsage":
+            return `sum((node_memory_MemTotal_bytes - (node_memory_MemFree_bytes + node_memory_Buffers_bytes + node_memory_Cached_bytes))${nodeExporterJoin(opts)})`;
           case "workloadMemoryUsage":
             return `sum(container_memory_working_set_bytes{container!="",image!=""${nodeFilterAdditive(opts, "instance")}}) by (component)`;
+          // The phase series only select the pods, so `and` is enough and needs no aggregation.
           case "memoryRequests":
-            return `sum(kube_pod_container_resource_requests{resource="memory"${nodeFilterAdditive(opts, "node")}} * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
+            return `sum(kube_pod_container_resource_requests{resource="memory"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
           case "memoryLimits":
-            return `sum(kube_pod_container_resource_limits{resource="memory"${nodeFilterAdditive(opts, "node")}} * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
+            return `sum(kube_pod_container_resource_limits{resource="memory"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
           case "memoryCapacity":
             return `sum(kube_node_status_capacity{resource="memory"${nodeFilterAdditive(opts, "node")}})`;
           case "memoryAllocatableCapacity":
             return `sum(kube_node_status_allocatable{resource="memory"${nodeFilterAdditive(opts, "node")}})`;
           case "cpuUsage":
-            return `sum(rate(node_cpu_seconds_total{mode=~"user|system"}[${rateAccuracy}])${nodeExporterJoin(opts)})`;
+            // Sum per node-exporter pod before the join, so it matches one series per pod
+            // instead of one per CPU and mode.
+            return opts.nodes
+              ? `sum(sum by (pod, namespace) (rate(node_cpu_seconds_total{mode=~"user|system"}[${rateAccuracy}]))${nodeExporterJoin(opts)})`
+              : `sum(rate(node_cpu_seconds_total{mode=~"user|system"}[${rateAccuracy}]))`;
           case "cpuRequests":
-            return `sum(kube_pod_container_resource_requests{resource="cpu"${nodeFilterAdditive(opts, "node")}} * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
+            return `sum(kube_pod_container_resource_requests{resource="cpu"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
           case "cpuLimits":
-            return `sum(kube_pod_container_resource_limits{resource="cpu"${nodeFilterAdditive(opts, "node")}} * on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
+            return `sum(kube_pod_container_resource_limits{resource="cpu"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
           case "cpuCapacity":
             return `sum(kube_node_status_capacity{resource="cpu"${nodeFilterAdditive(opts, "node")}})`;
           case "cpuAllocatableCapacity":
@@ -78,10 +81,8 @@ export const getOperatorLikeQueryFor =
             const join = nodeExporterJoin(opts);
             return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"}${join})`;
           }
-          case "fsUsage": {
-            const join = nodeExporterJoin(opts);
-            return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"}${join} - node_filesystem_avail_bytes{mountpoint=~"${opts.mountpoints}"}${join})`;
-          }
+          case "fsUsage":
+            return `sum((node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"} - node_filesystem_avail_bytes{mountpoint=~"${opts.mountpoints}"})${nodeExporterJoin(opts)})`;
         }
         break;
       case "nodes":

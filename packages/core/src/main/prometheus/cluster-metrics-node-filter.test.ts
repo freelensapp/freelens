@@ -112,6 +112,23 @@ describe("cluster metrics node filter in the prometheus providers", () => {
       },
     );
 
+    // On a big cluster the join is the expensive part of these queries (#3313).
+    it.each(nodeExporterMetricNames)("joins %s with kube_pod_info only once in the operator provider", (metricName) => {
+      const operator = providers.find((provider) => provider.kind === "operator")!;
+      const query = queryOf(operator, opts, metricName);
+
+      expect(query.split("kube_pod_info").length - 1, query).toBe(1);
+    });
+
+    it("sums the cpu usage per node-exporter pod before the join in the operator provider", () => {
+      const operator = providers.find((provider) => provider.kind === "operator")!;
+      const query = queryOf(operator, opts, "cpuUsage");
+
+      expect(query).toContain(
+        `sum(sum by (pod, namespace) (rate(node_cpu_seconds_total{mode=~"user|system"}[1m])) * on (pod,namespace) group_left(node) `,
+      );
+    });
+
     it("keeps the mountpoint filter on the filesystem metrics", () => {
       for (const provider of providers) {
         expect(provider.getQuery(opts, "fsSize")).toContain(`mountpoint=~"/"`);
@@ -159,7 +176,9 @@ describe("cluster metrics node filter in the prometheus providers", () => {
           const query = queryOf(provider, opts, metricName);
 
           expect(query, `${provider.kind}: ${query}`).toContain(
-            '* on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)',
+            provider.kind === "operator"
+              ? 'and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)'
+              : '* on (namespace, pod) group_left() max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)',
           );
         }
       },
