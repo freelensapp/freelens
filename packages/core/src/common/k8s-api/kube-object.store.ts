@@ -188,7 +188,7 @@ export class KubeObjectStore<
    * and so does a change of the selected namespaces, which loads the store
    * again. An aborted load, or one that a newer load has replaced, adds none.
    * A failed list of a watch that lists again adds its error until a list
-   * succeeds.
+   * succeeds or the subscription of the watch ends.
    *
    * Unlike `failedLoading`, which a load reporting through `onLoadFailure`
    * leaves `false`, it holds the errors of every load: with `onLoadFailure`
@@ -665,6 +665,19 @@ export class KubeObjectStore<
     let reloadError: Error | undefined;
     const signal = abortController.signal;
     const { watchReconnect } = this.dependencies;
+
+    // The error belongs to the watch: when its subscription ends, no list will
+    // succeed to remove it, and the callbacks below return on the abort.
+    signal.addEventListener(
+      "abort",
+      () => {
+        if (reloadError) {
+          this.removeLoadError(reloadError);
+          reloadError = undefined;
+        }
+      },
+      { once: true },
+    );
 
     const retryLater = (restart: () => void = startNewWatch) => {
       clearTimeout(timedRetry);

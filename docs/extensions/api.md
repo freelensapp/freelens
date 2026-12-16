@@ -461,7 +461,8 @@ last load of the store, observable through the host's mobx
 - An aborted load adds none, and neither does a load that a newer one has
   replaced.
 - The watch of a subscribed store lists again when the API server no longer
-  has its place. A list of it that fails adds its error until one succeeds.
+  has its place. A list of it that fails adds its error until one succeeds,
+  or until the subscription ends.
 
 `Renderer.Component.KubeObjectListLayout` shows the `loadErrors` of the stores
 it subscribes, its `store` and its `dependentStores`, as the warning of its

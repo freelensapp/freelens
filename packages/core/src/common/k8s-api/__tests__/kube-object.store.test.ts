@@ -1415,6 +1415,30 @@ describe("KubeObjectStore", () => {
         expect(store.loadErrors).toEqual([]);
       });
 
+      it("removes the error of a list that fails when the subscription ends", async () => {
+        const { watchReconnect, scheduled } = createWatchReconnect();
+        const { store, loadItems, watchCallbacks } = createWatchedStore(watchReconnect);
+        const timedOut = new Error("etcdserver: request timed out");
+
+        await store.loadAll({});
+
+        const unsubscribe = store.subscribe({ onLoadFailure: vi.fn() });
+
+        loadItems.mockImplementation(() => {
+          throw timedOut;
+        });
+        watchCallbacks[0](null, new Response(statusBody(410, "too old resource version: 1 (2)"), { status: 410 }));
+        scheduled[0].reconnect();
+        await vi.waitFor(() => expect(scheduled).toHaveLength(2));
+
+        expect(store.loadErrors).toHaveLength(1);
+        expect(store.loadErrors[0].cause).toBe(timedOut);
+
+        unsubscribe();
+
+        expect(store.loadErrors).toEqual([]);
+      });
+
       it("does not restart a watch disposed while the body of its 500 is read", async () => {
         const { watchReconnect } = createWatchReconnect();
         const { store, watchCallbacks } = createWatchedStore(watchReconnect);
