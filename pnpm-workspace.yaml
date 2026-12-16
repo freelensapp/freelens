@@ -80,7 +80,7 @@ catalog:
   '@emotion/styled': 11.14.1
   '@hapi/call': 9.0.1
   '@hapi/subtext': 8.1.6
-  '@kubernetes/client-node': 2.0.2
+  '@kubernetes/client-node': 2.0.3
   '@mui/material': 9.6.0
   '@noble/hashes': 2.5.0
   '@quantco/pnpm-licenses': 2.4.2
