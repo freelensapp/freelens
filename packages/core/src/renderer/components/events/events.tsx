@@ -6,7 +6,6 @@
 
 import "./events.scss";
 
-import { Icon } from "@freelensapp/icon";
 import { Link } from "@freelensapp/routing";
 import { cssNames, stopPropagation } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
@@ -122,7 +121,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
   }
 
   customizeHeader: HeaderCustomizer = ({ info, title, ...headerPlaceholders }) => {
-    const { compact, eventStore, navigateToEvents } = this.observableProps;
+    const { compact, navigateToEvents } = this.observableProps;
     const { items, visibleItems } = this;
     const allEventsAreShown = visibleItems.length === items.length;
 
@@ -147,12 +146,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
     }
 
     return {
-      info: (
-        <>
-          {info}
-          <Icon small material="help_outline" className="help-icon" tooltip={`Limited to ${eventStore.limit}`} />
-        </>
-      ),
+      info,
       title,
       ...headerPlaceholders,
     };

@@ -23,14 +23,12 @@ export interface EventStoreDependencies extends KubeObjectStoreDependencies {
 }
 
 export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
-  declare public readonly limit: number;
-
   constructor(
     protected readonly dependencies: EventStoreDependencies,
     api: KubeEventApi,
     opts: KubeObjectStoreOptions = {},
   ) {
-    super(dependencies, api, { limit: 1000, ...opts });
+    super(dependencies, api, opts);
     autoBind(this);
   }
 

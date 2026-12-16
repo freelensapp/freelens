@@ -149,7 +149,6 @@ describe("<Events />", () => {
       () =>
         ({
           api: { kind: "Event", isNamespaced: true },
-          limit: 1000,
           isLoaded: true,
           contextItems: events,
           getByPath: () => undefined,
