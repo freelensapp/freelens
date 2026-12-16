@@ -35,9 +35,24 @@ const podNodeInfo = (selector = ""): string =>
  * filter, so the query aggregates every node over the time range, including
  * the nodes replaced in the meantime (see #2409), while node-exporter targets
  * outside the cluster (no matching pod) are still left out (see #3269).
+ *
+ * The join is the costly part of these queries, so it goes once around the
+ * whole expression rather than after each of its metrics: the series of one
+ * node-exporter share `pod` and `namespace`, so they are kept or dropped, and
+ * given a node, together either way.
  */
 const nodeExporterJoin = (opts: Record<string, string>): string =>
   ` * on (pod,namespace) group_left(node) ${podNodeInfo(opts.nodes ? `{node=~"${opts.nodes}"}` : "")}`;
+
+/**
+ * The CPU time of each node-exporter, summed over its CPUs and modes before
+ * the join with `kube_pod_info`: a node has one `node_cpu_seconds_total`
+ * series per CPU and mode, and the join only depends on `pod` and
+ * `namespace`, so joining the per-pod sums gives the same totals with one
+ * series per node-exporter instead of one per CPU and mode.
+ */
+const cpuUsagePerNodeExporter = (rateAccuracy: string): string =>
+  `sum by (pod, namespace) (rate(node_cpu_seconds_total{mode=~"user|system"}[${rateAccuracy}]))`;
 
 export const getOperatorLikeQueryFor =
   ({ rateAccuracy }: { rateAccuracy: string }): PrometheusProvider["getQuery"] =>
@@ -45,10 +60,8 @@ export const getOperatorLikeQueryFor =
     switch (opts.category) {
       case "cluster":
         switch (queryName) {
-          case "memoryUsage": {
-            const join = nodeExporterJoin(opts);
-            return `sum(node_memory_MemTotal_bytes${join} - (node_memory_MemFree_bytes${join} + node_memory_Buffers_bytes${join} + node_memory_Cached_bytes${join}))`;
-          }
+          case "memoryUsage":
+            return `sum((node_memory_MemTotal_bytes - (node_memory_MemFree_bytes + node_memory_Buffers_bytes + node_memory_Cached_bytes))${nodeExporterJoin(opts)})`;
           case "workloadMemoryUsage":
             return `sum(container_memory_working_set_bytes{container!="",image!=""${nodeFilterAdditive(opts, "instance")}}) by (component)`;
           case "memoryRequests":
@@ -60,7 +73,7 @@ export const getOperatorLikeQueryFor =
           case "memoryAllocatableCapacity":
             return `sum(kube_node_status_allocatable{resource="memory"${nodeFilterAdditive(opts, "node")}})`;
           case "cpuUsage":
-            return `sum(rate(node_cpu_seconds_total{mode=~"user|system"}[${rateAccuracy}])${nodeExporterJoin(opts)})`;
+            return `sum(${cpuUsagePerNodeExporter(rateAccuracy)}${nodeExporterJoin(opts)})`;
           case "cpuRequests":
             return `sum(kube_pod_container_resource_requests{resource="cpu"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1))`;
           case "cpuLimits":
@@ -75,14 +88,10 @@ export const getOperatorLikeQueryFor =
             return `sum(kube_node_status_capacity{resource="pods"${nodeFilterAdditive(opts, "node")}})`;
           case "podAllocatableCapacity":
             return `sum(kube_node_status_allocatable{resource="pods"${nodeFilterAdditive(opts, "node")}})`;
-          case "fsSize": {
-            const join = nodeExporterJoin(opts);
-            return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"}${join})`;
-          }
-          case "fsUsage": {
-            const join = nodeExporterJoin(opts);
-            return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"}${join} - node_filesystem_avail_bytes{mountpoint=~"${opts.mountpoints}"}${join})`;
-          }
+          case "fsSize":
+            return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"}${nodeExporterJoin(opts)})`;
+          case "fsUsage":
+            return `sum((node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"} - node_filesystem_avail_bytes{mountpoint=~"${opts.mountpoints}"})${nodeExporterJoin(opts)})`;
         }
         break;
       case "nodes":
@@ -96,7 +105,7 @@ export const getOperatorLikeQueryFor =
           case "memoryAllocatableCapacity":
             return `sum(kube_node_status_allocatable{resource="memory"}) by (node)`;
           case "cpuUsage":
-            return `sum(rate(node_cpu_seconds_total{mode=~"user|system"}[${rateAccuracy}]) * on (pod, namespace) group_left(node) ${podNodeInfo()}) by (node)`;
+            return `sum(${cpuUsagePerNodeExporter(rateAccuracy)} * on (pod, namespace) group_left(node) ${podNodeInfo()}) by (node)`;
           case "cpuCapacity":
             return `sum(kube_node_status_allocatable{resource="cpu"}) by (node)`;
           case "cpuAllocatableCapacity":

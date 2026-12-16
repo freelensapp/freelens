@@ -206,6 +206,48 @@ describe("cluster metrics node filter in the prometheus providers", () => {
     );
   });
 
+  // The join with kube_pod_info is the costly part of the node-exporter queries, so it runs once per expression,
+  // and the CPU series are summed per node-exporter before it.
+  describe.each([
+    [
+      "given a list of node names",
+      { category: "cluster", nodes: "worker-1|worker-2", mountpoints: "/" },
+      `{node=~"worker-1|worker-2"}`,
+    ],
+    ["given no node names", { category: "cluster", mountpoints: "/" }, ""],
+  ])("the node-exporter queries of the operator provider %s", (_name, opts, selector) => {
+    const join = ` * on (pod,namespace) group_left(node) topk by (namespace, pod) (1, max by (namespace, pod, node) (kube_pod_info${selector}))`;
+
+    const operatorQueryOf = (metricName: string) =>
+      queryOf(providers.find((provider) => provider.kind === "operator")!, opts, metricName);
+
+    it.each(nodeExporterMetricNames)("joins %s with kube_pod_info once", (metricName) => {
+      expect(operatorQueryOf(metricName).split("kube_pod_info").length - 1).toBe(1);
+    });
+
+    it("joins the whole expression of memoryUsage", () => {
+      expect(operatorQueryOf("memoryUsage")).toBe(
+        `sum((node_memory_MemTotal_bytes - (node_memory_MemFree_bytes + node_memory_Buffers_bytes + node_memory_Cached_bytes))${join})`,
+      );
+    });
+
+    it("sums cpuUsage per node-exporter before the join", () => {
+      expect(operatorQueryOf("cpuUsage")).toBe(
+        `sum(sum by (pod, namespace) (rate(node_cpu_seconds_total{mode=~"user|system"}[1m]))${join})`,
+      );
+    });
+
+    it("joins fsSize", () => {
+      expect(operatorQueryOf("fsSize")).toBe(`sum(node_filesystem_size_bytes{mountpoint=~"/"}${join})`);
+    });
+
+    it("joins the whole expression of fsUsage", () => {
+      expect(operatorQueryOf("fsUsage")).toBe(
+        `sum((node_filesystem_size_bytes{mountpoint=~"/"} - node_filesystem_avail_bytes{mountpoint=~"/"})${join})`,
+      );
+    });
+  });
+
   describe("given the nodes category", () => {
     const opts = { category: "nodes", mountpoints: "/" };
 
@@ -223,5 +265,13 @@ describe("cluster metrics node filter in the prometheus providers", () => {
         expect(query).not.toContain("max without(pod_ip,host_ip)");
       },
     );
+
+    it("sums cpuUsage per node-exporter before the join in the operator provider", () => {
+      const operator = providers.find((provider) => provider.kind === "operator")!;
+
+      expect(operator.getQuery(opts, "cpuUsage")).toBe(
+        `sum(sum by (pod, namespace) (rate(node_cpu_seconds_total{mode=~"user|system"}[1m])) * on (pod, namespace) group_left(node) topk by (namespace, pod) (1, max by (namespace, pod, node) (kube_pod_info))) by (node)`,
+      );
+    });
   });
 });
