@@ -487,8 +487,8 @@ catalogs:
       specifier: 0.35.6
       version: 0.35.6
     sigstore:
-      specifier: 5.0.2
-      version: 5.0.2
+      specifier: 5.0.3
+      version: 5.0.3
     spdx-license-list:
       specifier: 6.12.0
       version: 6.12.0
@@ -737,7 +737,7 @@ importers:
         version: 5.5.0
       sigstore:
         specifier: 'catalog:'
-        version: 5.0.2(supports-color@8.1.1)
+        version: 5.0.3(supports-color@8.1.1)
       tar:
         specifier: 'catalog:'
         version: 8.1.8
@@ -1212,7 +1212,7 @@ importers:
         version: 5.5.0
       sigstore:
         specifier: 'catalog:'
-        version: 5.0.2(supports-color@8.1.1)
+        version: 5.0.3(supports-color@8.1.1)
       tar:
         specifier: 'catalog:'
         version: 8.1.8
@@ -1366,7 +1366,7 @@ importers:
         version: 6.3.3
       sigstore:
         specifier: 'catalog:'
-        version: 5.0.2(supports-color@8.1.1)
+        version: 5.0.3(supports-color@8.1.1)
       tar-stream:
         specifier: 'catalog:'
         version: 3.3.0
@@ -4080,8 +4080,8 @@ packages:
     resolution: {integrity: sha512-SQqvFMt4V78fdjcDdYX6HbiVSOR4QK3ZgwCa2KOsopAgPIHy1rU5UDUmzLl02r5oyyaYcYHR1hpwDRk/yUe+Mw==}
     engines: {node: ^18.17.0 || >=20.5.0}
 
-  '@sigstore/sign@5.1.2':
-    resolution: {integrity: sha512-K3LcaG7jdk7JqP7Fd5LHnT/C1Q6irXLVLRA+IaifPrkol+t5U5vtlHV9zkTLebgbV3KEYwQG3dCp9e7dbMAfbg==}
+  '@sigstore/sign@5.1.3':
+    resolution: {integrity: sha512-6AjG2oe3CfKGwBDk1sTE6qr+eMYwNM5MKmcDFzPQaVpTCYuwla2+KtnzYRUW+tna1PIWjX0+lwDv2RWB5zrajg==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
   '@sigstore/tuf@5.0.1':
@@ -6627,8 +6627,8 @@ packages:
   signal-exit@3.0.7:
     resolution: {integrity: sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ==}
 
-  sigstore@5.0.2:
-    resolution: {integrity: sha512-Q3cCANTpChbGf0PeBuQpwGE/jyko+Z0GWOj0Mr+u04lfTFbBVwukKgUDhd+mchuGLvIUg+yMokgFaBnj71V6rg==}
+  sigstore@5.0.3:
+    resolution: {integrity: sha512-L1cD6hfC2vz35RMJuPSId0aT57bYALJ7G+/643hb2IU84p5TZSrb6wcv//yyysF493GQRdlg8xA8HcORU5oSRA==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
   simple-invariant@2.0.1:
@@ -8559,7 +8559,7 @@ snapshots:
 
   '@sigstore/protobuf-specs@0.5.2': {}
 
-  '@sigstore/sign@5.1.2(supports-color@8.1.1)':
+  '@sigstore/sign@5.1.3(supports-color@8.1.1)':
     dependencies:
       '@gar/promise-retry': 1.0.3
       '@sigstore/bundle': 5.0.1
@@ -11084,12 +11084,12 @@ snapshots:
 
   signal-exit@3.0.7: {}
 
-  sigstore@5.0.2(supports-color@8.1.1):
+  sigstore@5.0.3(supports-color@8.1.1):
     dependencies:
       '@sigstore/bundle': 5.0.1
       '@sigstore/core': 4.0.2
       '@sigstore/protobuf-specs': 0.5.2
-      '@sigstore/sign': 5.1.2(supports-color@8.1.1)
+      '@sigstore/sign': 5.1.3(supports-color@8.1.1)
       '@sigstore/tuf': 5.0.1(supports-color@8.1.1)
       '@sigstore/verify': 4.1.5
     transitivePeerDependencies:
