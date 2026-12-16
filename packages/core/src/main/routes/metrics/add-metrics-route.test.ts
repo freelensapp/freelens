@@ -8,7 +8,7 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
 import prometheusHandlerInjectable from "../../cluster/prometheus-handler/prometheus-handler.injectable";
-import getMetricsInjectable from "../../get-metrics.injectable";
+import getMetricsInjectable, { metricsQueryTimeoutMs } from "../../get-metrics.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import addMetricsRouteInjectable from "./add-metrics-route.injectable";
 
@@ -330,6 +330,26 @@ describe("the metrics route", () => {
       await settle();
 
       expect(attempts).toBe(1);
+    });
+
+    it("does not run it again when getMetrics gave it up at its bound, and logs that it timed out", async () => {
+      // What the fetch of getMetrics rejects with when the bound aborts it: the reason of the timeout.
+      const reason = "Operation timed out: timeout 2m30s";
+
+      getMetrics = async () => {
+        attempts += 1;
+        vi.setSystemTime(Date.now() + metricsQueryTimeoutMs);
+
+        throw reason;
+      };
+
+      await settle();
+
+      expect(attempts).toBe(1);
+      expect(logger.warn).toHaveBeenCalledWith(
+        "[METRICS-ROUTE]: failed to get metrics for clusterId=some-cluster-id: Error: Metrics not available",
+        { query: "up", message: reason },
+      );
     });
 
     it("runs it again on a fast 5xx, and answers with the result of the attempt that succeeds", async () => {
