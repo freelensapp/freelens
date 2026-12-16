@@ -22,11 +22,18 @@ describe("pod-metrics injectable", () => {
     } as unknown as Pod;
 
     di.override(requestPodMetricsInjectable, () => requestPodMetrics);
-    di.override(selectedMetricsTimeRangeInjectable, () => ({
-      timestamps: {
-        get: () => ({ start: 100, end: 200, range: 100 }),
-      },
-    }));
+    di.override(
+      selectedMetricsTimeRangeInjectable,
+      () =>
+        ({
+          timestamps: {
+            get: () => ({ start: 100, end: 200, range: 100 }),
+          },
+          value: {
+            get: () => ({ duration: 100, customStart: undefined, customEnd: undefined }),
+          },
+        }) as never,
+    );
 
     const metrics = di.inject(podMetricsInjectable, { pod });
 
@@ -36,6 +43,7 @@ describe("pod-metrics injectable", () => {
       start: 100,
       end: 200,
       range: 100,
+      signal: expect.any(AbortSignal),
       metrics: ["cpuUsage", "memoryUsage", "fsUsage", "fsWrites", "fsReads", "networkReceive", "networkTransmit"],
     });
   });

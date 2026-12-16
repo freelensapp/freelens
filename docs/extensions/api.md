@@ -496,6 +496,52 @@ and does not change with the next load. A store-like object of an extension's
 own given to `KubeObjectListLayout` shows no warning unless it has
 `loadErrors` too.
 
+### `Renderer.K8sApi.requestMetrics` can be dropped with a signal
+
+`Renderer.K8sApi.requestMetrics(query, params)` asks the host's metrics route
+for the range queries of `query`, which the route runs against the cluster's
+Prometheus. Its `params` are a `Renderer.K8sApi.RequestMetricsOptions`: the
+`RequestMetricsParams` of the range, and an optional `signal`.
+
+**Guarantee.** An aborted `signal` drops the request:
+
+- The promise rejects, as an aborted `fetch` does.
+- The route cancels the queries it sent to Prometheus for the request, and
+  closes their requests, rather than running them to the end for nobody. A
+  dropped request leaves no log and does not mark the cluster's metrics as
+  unavailable.
+- A request with a signal is never shared. Two identical requests without one
+  that are in flight together get the answer of a single request to the route;
+  a request with a signal always sends its own, because the signal of either
+  would otherwise drop both.
+
+A view that asks for the same metrics again, as on a timer, aborts the signal
+of the request it no longer waits for, so the queries of an answer nobody shows
+do not keep running beside the new ones:
+
+```ts
+import { Renderer } from "@freelensapp/extensions";
+
+let controller: AbortController | undefined;
+
+async function refresh(query: Record<string, Partial<Record<string, string>>>) {
+  controller?.abort();
+  controller = new AbortController();
+
+  return Renderer.K8sApi.requestMetrics(query, { signal: controller.signal });
+}
+```
+
+`packages/core/src/common/k8s-api/endpoints/metrics.api/request-metrics.injectable.test.ts`
+covers the signal and the sharing, and
+`packages/core/src/main/routes/metrics/add-metrics-route.test.ts` the
+cancelling of the queries.
+
+**Failure mode.** A request without a signal cannot be dropped: its queries run
+until Prometheus answers or cuts them, whether anything still waits for them or
+not. A rejection of an aborted request handled as a failure shows an error for
+a request the view dropped itself.
+
 ### `Credentials` keeps an extension's values encrypted at rest
 
 `Common.Credentials.forExtension(extension)` returns the credentials of an
