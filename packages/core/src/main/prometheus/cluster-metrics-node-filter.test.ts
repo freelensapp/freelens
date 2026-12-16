@@ -129,9 +129,35 @@ describe("cluster metrics node filter in the prometheus providers", () => {
 
         expect(query, `${provider.kind}: ${query}`).not.toMatch(/(node|kubernetes_node|instance)=~/);
         expect(query, `${provider.kind}: ${query}`).not.toContain("undefined");
-        expect(query, `${provider.kind}: ${query}`).not.toContain("kube_pod_info");
+
+        if (provider.kind !== "operator") {
+          expect(query, `${provider.kind}: ${query}`).not.toContain("kube_pod_info");
+        }
       }
     });
+
+    // Node-exporter targets outside the cluster (e.g. a NAS scraped by the same Prometheus) carry no pod and
+    // namespace of the cluster, so the join leaves them out while keeping the nodes replaced over the time range.
+    it.each(nodeExporterMetricNames)(
+      "joins the node-exporter series of %s with every kube_pod_info series in the operator provider",
+      (metricName) => {
+        const operator = providers.find((provider) => provider.kind === "operator")!;
+        const query = queryOf(operator, opts, metricName);
+
+        expect(query).toContain(
+          `* on (pod,namespace) group_left(node) topk by (namespace, pod) (1, max by (namespace, pod, node) (kube_pod_info))`,
+        );
+      },
+    );
+
+    it.each(clusterMetricNames.filter((metricName) => !nodeExporterMetricNames.includes(metricName)))(
+      "does not join %s with kube_pod_info in the operator provider",
+      (metricName) => {
+        const operator = providers.find((provider) => provider.kind === "operator")!;
+
+        expect(queryOf(operator, opts, metricName)).not.toContain("kube_pod_info");
+      },
+    );
 
     it.each(clusterMetricNames)("produces a query with balanced braces for %s", (metricName) => {
       for (const provider of providers) {

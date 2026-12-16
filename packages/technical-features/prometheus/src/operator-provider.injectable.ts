@@ -31,12 +31,13 @@ const podNodeInfo = (selector = ""): string =>
 /**
  * In the Prometheus Operator setup the node-exporter series carry `pod` and
  * `namespace` labels but no node name, so filtering them by node requires a
- * join with `kube_pod_info`. The join is only added when `opts.nodes` is
- * present: without it the query aggregates every node over the time range,
- * including the nodes replaced in the meantime (see #2409).
+ * join with `kube_pod_info`. Without `opts.nodes` the join keeps no node name
+ * filter, so the query aggregates every node over the time range, including
+ * the nodes replaced in the meantime (see #2409), while node-exporter targets
+ * outside the cluster (no matching pod) are still left out (see #3269).
  */
 const nodeExporterJoin = (opts: Record<string, string>): string =>
-  opts.nodes ? ` * on (pod,namespace) group_left(node) ${podNodeInfo(`{node=~"${opts.nodes}"}`)}` : "";
+  ` * on (pod,namespace) group_left(node) ${podNodeInfo(opts.nodes ? `{node=~"${opts.nodes}"}` : "")}`;
 
 export const getOperatorLikeQueryFor =
   ({ rateAccuracy }: { rateAccuracy: string }): PrometheusProvider["getQuery"] =>
