@@ -134,6 +134,12 @@ async function describeError(query: string, error: unknown): Promise<MetricsErro
   return { query, message: error.message };
 }
 
+interface ClosingResponse {
+  readonly writableEnded: boolean;
+  on(event: "close", listener: () => void): unknown;
+  off(event: "close", listener: () => void): unknown;
+}
+
 function isMetricsErrorDescription(value: unknown): value is MetricsErrorDescription {
   return isObject(value) && typeof (value as { query?: unknown }).query === "string";
 }
@@ -145,6 +151,7 @@ const loadMetricsFor =
     cluster: Cluster,
     prometheusPath: string,
     queryParams: Partial<Record<string, string>>,
+    signal?: AbortSignal,
   ): Promise<PromiseSettledResult<any>[]> => {
     const queries = promQueries.map((p) => p.trim());
     const loaders = new Map<string, Promise<any>>();
@@ -155,9 +162,9 @@ const loadMetricsFor =
           const startedAt = Date.now();
 
           try {
-            return await getMetrics(cluster, prometheusPath, { query, ...queryParams });
+            return await getMetrics(cluster, prometheusPath, { query, ...queryParams }, signal);
           } catch (error) {
-            if (lastAttempt || !isTransientFailure(error, Date.now() - startedAt)) {
+            if (lastAttempt || signal?.aborted || !isTransientFailure(error, Date.now() - startedAt)) {
               const description = await describeError(query, error);
               throw new Error("Metrics not available", { cause: description });
             }
@@ -211,7 +218,21 @@ const addMetricsRouteInjectable = getRouteInjectable({
     return clusterRoute({
       method: "post",
       path: `${apiPrefix}/metrics`,
-    })(async ({ cluster, payload, query }) => {
+    })(async ({ cluster, payload, query, raw }) => {
+      // The renderer drops the request of a refresh that a newer one replaced. Cancelling the queries closes their
+      // requests to Prometheus, which then stops evaluating them, rather than running them to the end for nobody.
+      const controller = new AbortController();
+      const { signal } = controller;
+      // Both kinds of response emit "close", but the overloads of their `on` leave the union without a call signature
+      const response: ClosingResponse | undefined = raw?.res;
+      const abortWhenDropped = () => {
+        if (!response?.writableEnded) {
+          controller.abort();
+        }
+      };
+
+      response?.on("close", abortWhenDropped);
+
       const queryParams: Partial<Record<string, string>> = Object.fromEntries(
         rangeQueryParams.flatMap((name) => {
           const value = query.get(name);
@@ -241,13 +262,13 @@ const addMetricsRouteInjectable = getRouteInjectable({
 
         // return data in same structure as query
         if (typeof payload === "string") {
-          const [data] = allOrNone(await loadMetrics([payload], cluster, prometheusPath, queryParams));
+          const [data] = allOrNone(await loadMetrics([payload], cluster, prometheusPath, queryParams, signal));
 
           return { response: data };
         }
 
         if (Array.isArray(payload)) {
-          const data = allOrNone(await loadMetrics(payload, cluster, prometheusPath, queryParams));
+          const data = allOrNone(await loadMetrics(payload, cluster, prometheusPath, queryParams, signal));
 
           return { response: data };
         }
@@ -261,7 +282,12 @@ const addMetricsRouteInjectable = getRouteInjectable({
             );
           const supportedQueries = queries.filter(isDefined);
 
-          const settled = await loadMetrics(supportedQueries, cluster, prometheusPath, queryParams);
+          const settled = await loadMetrics(supportedQueries, cluster, prometheusPath, queryParams, signal);
+
+          if (signal.aborted) {
+            return { response: {} };
+          }
+
           const failures = settled.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
 
           // A view asks for its metrics together, so one query that Prometheus rejects would leave the view without
@@ -297,14 +323,23 @@ const addMetricsRouteInjectable = getRouteInjectable({
 
         return { response: {} };
       } catch (error) {
+        // Nobody waits for the answer of a dropped request, and its failure says nothing about Prometheus.
+        if (signal.aborted) {
+          return { response: {} };
+        }
+
         prometheusMetadata.success = false;
         logFailure(cluster, error);
 
         return { response: {} };
       } finally {
-        runInAction(() => {
-          cluster.metadata[ClusterMetadataKey.PROMETHEUS] = prometheusMetadata;
-        });
+        response?.off("close", abortWhenDropped);
+
+        if (!signal.aborted) {
+          runInAction(() => {
+            cluster.metadata[ClusterMetadataKey.PROMETHEUS] = prometheusMetadata;
+          });
+        }
       }
     });
   },

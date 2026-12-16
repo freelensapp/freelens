@@ -17,6 +17,7 @@ export type GetMetrics = (
   cluster: Cluster,
   prometheusPath: string,
   queryParams: RequestMetricsParams & { query: string },
+  signal?: AbortSignal,
 ) => Promise<unknown>;
 
 /**
@@ -31,6 +32,7 @@ async function fetchDirectMetrics(
   directUrl: string,
   requestMethod: "GET" | "POST",
   params: URLSearchParams,
+  signal: AbortSignal | undefined,
 ): Promise<unknown> {
   const queryRangePath = `${directUrl.replace(/\/+$/, "")}${prometheusPrefix}/api/v1/query_range`;
   const url = requestMethod === "GET" ? `${queryRangePath}?${params.toString()}` : queryRangePath;
@@ -49,6 +51,7 @@ async function fetchDirectMetrics(
     method: requestMethod,
     headers,
     body: requestMethod === "POST" ? params.toString() : undefined,
+    signal,
   });
 
   if (!response.ok) {
@@ -67,7 +70,7 @@ const getMetricsInjectable = getInjectable({
     const k8sRequest = di.inject(k8sRequestInjectable);
     const proxyFetch = di.inject(proxyFetchInjectable);
 
-    return async (cluster, prometheusPath, queryParams) => {
+    return async (cluster, prometheusPath, queryParams, signal) => {
       const prometheusPrefix = cluster.preferences.prometheus?.prefix || "";
       const requestMethod = cluster.preferences.prometheusRequestMethod === "GET" ? "GET" : "POST";
       const params = new URLSearchParams();
@@ -79,7 +82,7 @@ const getMetricsInjectable = getInjectable({
       const directUrl = cluster.preferences.prometheus?.directUrl;
 
       if (directUrl) {
-        return fetchDirectMetrics(proxyFetch, cluster, prometheusPrefix, directUrl, requestMethod, params);
+        return fetchDirectMetrics(proxyFetch, cluster, prometheusPrefix, directUrl, requestMethod, params, signal);
       }
 
       const queryRangePath = `/api/v1/namespaces/${prometheusPath}/proxy${prometheusPrefix}/api/v1/query_range`;
@@ -88,6 +91,7 @@ const getMetricsInjectable = getInjectable({
         return k8sRequest(cluster, `${queryRangePath}?${params.toString()}`, {
           timeout: 0,
           method: "GET",
+          signal,
         });
       }
 
@@ -98,6 +102,7 @@ const getMetricsInjectable = getInjectable({
           "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
         },
         body: params.toString(),
+        signal,
       });
     };
   },

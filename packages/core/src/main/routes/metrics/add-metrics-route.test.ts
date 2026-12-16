@@ -3,6 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { EventEmitter } from "node:events";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
@@ -364,6 +365,71 @@ describe("the metrics route", () => {
       await settle();
 
       expect(attempts).toBe(1);
+    });
+  });
+
+  describe("given a renderer that drops the request while the query runs", () => {
+    let response: EventEmitter & { writableEnded: boolean };
+    let signals: (AbortSignal | undefined)[];
+
+    beforeEach(() => {
+      response = Object.assign(new EventEmitter(), { writableEnded: false });
+      signals = [];
+      getMetrics = (...args: unknown[]) => {
+        const signal = args[3] as AbortSignal | undefined;
+
+        signals.push(signal);
+
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError")));
+        });
+      };
+    });
+
+    const requestDropped = async () => {
+      const handled = di
+        .inject(addMetricsRouteInjectable)
+        .handler({ cluster, payload: "up", query: new URLSearchParams(), raw: { res: response } } as never);
+
+      await vi.waitFor(() => expect(signals).toHaveLength(1));
+      response.emit("close");
+
+      return handled;
+    };
+
+    it("cancels the request to Prometheus", async () => {
+      await requestDropped();
+
+      expect(signals[0]?.aborted).toBe(true);
+    });
+
+    it("does not run the query again", async () => {
+      await requestDropped();
+
+      expect(signals).toHaveLength(1);
+    });
+
+    it("neither logs a failure nor takes Prometheus to be unavailable", async () => {
+      await requestDropped();
+
+      expect(logger.warn).not.toHaveBeenCalled();
+      expect(cluster.metadata.prometheus).toBeUndefined();
+    });
+
+    it("does not cancel anything when the response closes after it was written", async () => {
+      getMetrics = async (...args: unknown[]) => {
+        signals.push(args[3] as AbortSignal | undefined);
+
+        return {};
+      };
+
+      await di
+        .inject(addMetricsRouteInjectable)
+        .handler({ cluster, payload: "up", query: new URLSearchParams(), raw: { res: response } } as never);
+      response.writableEnded = true;
+      response.emit("close");
+
+      expect(signals[0]?.aborted).toBe(false);
     });
   });
 
