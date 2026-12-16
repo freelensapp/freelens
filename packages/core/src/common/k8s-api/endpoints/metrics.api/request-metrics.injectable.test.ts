@@ -9,7 +9,7 @@ import requestMetricsInjectable from "./request-metrics.injectable";
 
 import type { Mock } from "vitest";
 
-import type { RequestMetrics } from "./request-metrics.injectable";
+import type { RequestMetrics, RequestMetricsWithOptions } from "./request-metrics.injectable";
 
 describe("requestMetricsInjectable", () => {
   it.each([
@@ -149,6 +149,24 @@ describe("requestMetricsInjectable", () => {
       secondResponse,
     );
     expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes the signal of a request on, and does not share the request with an identical one", async () => {
+    const deferred = createDeferred<object>();
+    const { post, requestMetrics } = instantiateRequestMetrics(vi.fn(() => deferred.promise));
+    const params = { start: 0, end: 60 * 60 };
+    const controller = new AbortController();
+
+    void requestMetrics("sum(rate(container_cpu_usage_seconds_total[5m]))", params);
+    void (requestMetrics as RequestMetricsWithOptions)("sum(rate(container_cpu_usage_seconds_total[5m]))", {
+      ...params,
+      signal: controller.signal,
+    });
+
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenLastCalledWith("/metrics", expect.anything(), { signal: controller.signal });
+
+    deferred.resolve({});
   });
 });
 

@@ -38,6 +38,12 @@ export const setAsyncComputedSettler = (settler: (update: () => void) => void) =
   settleValue = settler;
 };
 
+/**
+ * Sets the value of a settled promise of a computed of its own as `asyncComputed` does, inside React's act() in the
+ * unit tests.
+ */
+export const settleAsyncValue = (update: () => void) => settleValue(update);
+
 export function asyncComputed<T>({
   getValueFromObservedPromise,
   valueWhenPending,

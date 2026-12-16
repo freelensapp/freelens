@@ -46,15 +46,38 @@ export interface RequestMetricsParams {
   namespace?: string;
 }
 
+/**
+ * The parameters of a request of the host's own views. Not part of the extension API.
+ */
+export interface RequestMetricsOptions extends RequestMetricsParams {
+  /**
+   * Drops the request: the metrics route then cancels its queries to Prometheus. A request with a signal is not
+   * shared with an identical one in flight, which the signal of either would otherwise drop for both.
+   */
+  signal?: AbortSignal;
+}
+
+/**
+ * `RequestMetrics` with the options of the host's own views.
+ */
+export type RequestMetricsWithOptions = {
+  (query: string, params?: RequestMetricsOptions): Promise<MetricData>;
+  (query: string[], params?: RequestMetricsOptions): Promise<MetricData[]>;
+  <Keys extends string>(
+    query: Record<Keys, Partial<Record<string, string>>>,
+    params?: RequestMetricsOptions,
+  ): Promise<Record<Keys, MetricData>>;
+};
+
 // Written out rather than derived from the injectable: it is part of the
 // extension API (`Renderer.K8sApi.RequestMetrics`), and a type derived through
 // `instantiate` would make the published declaration import the DI library.
 export type RequestMetrics = {
-  (query: string, params?: RequestMetricsParams): Promise<MetricData>;
-  (query: string[], params?: RequestMetricsParams): Promise<MetricData[]>;
+  (query: string, params?: RequestMetricsOptions): Promise<MetricData>;
+  (query: string[], params?: RequestMetricsOptions): Promise<MetricData[]>;
   <Keys extends string>(
     query: Record<Keys, Partial<Record<string, string>>>,
-    params?: RequestMetricsParams,
+    params?: RequestMetricsOptions,
   ): Promise<Record<Keys, MetricData>>;
 };
 
@@ -78,24 +101,24 @@ function normalizeTimestampToUnixSeconds(value: number | string | undefined): nu
 
 const requestMetricsInjectable = getInjectable({
   id: "request-metrics",
-  instantiate: (di): RequestMetrics => {
+  instantiate: (di): RequestMetricsWithOptions => {
     const apiBase = di.inject(apiBaseInjectable);
     const inFlightRequests = new Map<
       string,
       Promise<MetricData | MetricData[] | Partial<Record<string, MetricData>>>
     >();
 
-    function requestMetrics(query: string, params?: RequestMetricsParams): Promise<MetricData>;
-    function requestMetrics(query: string[], params?: RequestMetricsParams): Promise<MetricData[]>;
+    function requestMetrics(query: string, params?: RequestMetricsOptions): Promise<MetricData>;
+    function requestMetrics(query: string[], params?: RequestMetricsOptions): Promise<MetricData[]>;
     function requestMetrics<Keys extends string>(
       query: Record<Keys, Partial<Record<string, string>>>,
-      params?: RequestMetricsParams,
+      params?: RequestMetricsOptions,
     ): Promise<Record<Keys, MetricData>>;
     async function requestMetrics(
       query: string | string[] | Partial<Record<string, Partial<Record<string, string>>>>,
-      params: RequestMetricsParams = {},
+      params: RequestMetricsOptions = {},
     ): Promise<MetricData | MetricData[] | Partial<Record<string, MetricData>>> {
-      const { range = 3600, namespace } = params;
+      const { range = 3600, namespace, signal } = params;
       let { start, end, step } = params;
 
       if (!start && !end) {
@@ -140,25 +163,29 @@ const requestMetricsInjectable = getInjectable({
         step,
         namespace,
       });
+      const body = {
+        data: query,
+        query: {
+          start,
+          end,
+          step,
+          kubernetes_namespace: namespace,
+        },
+      };
+
+      if (signal) {
+        return apiBase.post("/metrics", body, { signal });
+      }
+
       const existingRequest = inFlightRequests.get(requestKey);
 
       if (existingRequest) {
         return existingRequest;
       }
 
-      const requestPromise = apiBase
-        .post("/metrics", {
-          data: query,
-          query: {
-            start,
-            end,
-            step,
-            kubernetes_namespace: namespace,
-          },
-        })
-        .finally(() => {
-          inFlightRequests.delete(requestKey);
-        });
+      const requestPromise = apiBase.post("/metrics", body).finally(() => {
+        inFlightRequests.delete(requestKey);
+      });
 
       inFlightRequests.set(requestKey, requestPromise);
 

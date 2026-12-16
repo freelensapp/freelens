@@ -46,6 +46,7 @@ import {
   getDiForExtensionApi,
 } from "../extension-api-di";
 
+import type { RequestMetrics } from "../../common/k8s-api/endpoints/metrics.api/request-metrics.injectable";
 import type { KubeResource } from "../../common/rbac";
 
 export function isAllowedResource(resources: KubeResource | KubeResource[]) {
@@ -184,7 +185,8 @@ export type StatefulSetApi = import("@freelensapp/kube-api").StatefulSetApi;
 export type StorageClassApi = import("@freelensapp/kube-api").StorageClassApi;
 export type VerticalPodAutoscalerApi = import("@freelensapp/kube-api").VerticalPodAutoscalerApi;
 
-export const requestMetrics = asLazyInjectedFunctionForExtensionApi(requestMetricsInjectable);
+// The signal of the host's own views is not part of the extension API.
+export const requestMetrics: RequestMetrics = asLazyInjectedFunctionForExtensionApi(requestMetricsInjectable);
 
 // The host's concrete store classes are deliberately not exported (#2478). Their
 // constructors take a host dependency bag an extension cannot build or name, so
