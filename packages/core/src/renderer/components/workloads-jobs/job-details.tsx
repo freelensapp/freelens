@@ -97,10 +97,10 @@ class NonInjectedJobDetails extends React.Component<JobDetailsProps & Dependenci
         <DrawerItem name="Resumed">
           <BadgeBoolean value={!job.spec.suspend} />
         </DrawerItem>
-        <DrawerItem name="Backoff Limit" hidden={job.spec.backoffLimit !== undefined}>
+        <DrawerItem name="Backoff Limit" hidden={job.spec.backoffLimit === undefined}>
           {job.spec.backoffLimit}
         </DrawerItem>
-        <DrawerItem name="TTL Seconds After Finished" hidden={job.spec.ttlSecondsAfterFinished !== undefined}>
+        <DrawerItem name="TTL Seconds After Finished" hidden={job.spec.ttlSecondsAfterFinished === undefined}>
           {formatDuration(job.spec.ttlSecondsAfterFinished || 0)}
         </DrawerItem>
         <DrawerItem name="Start Time" hidden={!job.status?.startTime}>

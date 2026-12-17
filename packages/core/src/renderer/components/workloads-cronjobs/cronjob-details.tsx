@@ -110,12 +110,12 @@ class NonInjectedCronJobDetails extends React.Component<CronJobDetailsProps & De
             <DrawerItem name="Resumed">
               <BadgeBoolean value={!cronJob.spec.jobTemplate.spec?.suspend} />
             </DrawerItem>
-            <DrawerItem name="Backoff Limit" hidden={cronJob.spec.jobTemplate.spec?.backoffLimit !== undefined}>
+            <DrawerItem name="Backoff Limit" hidden={cronJob.spec.jobTemplate.spec?.backoffLimit === undefined}>
               {cronJob.spec.jobTemplate.spec?.backoffLimit}
             </DrawerItem>
             <DrawerItem
               name="TTL Seconds After Finished"
-              hidden={cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished !== undefined}
+              hidden={cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished === undefined}
             >
               {formatDuration(cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished || 0)}
             </DrawerItem>
