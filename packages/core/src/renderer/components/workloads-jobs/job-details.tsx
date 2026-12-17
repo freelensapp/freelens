@@ -101,7 +101,7 @@ class NonInjectedJobDetails extends React.Component<JobDetailsProps & Dependenci
           {job.spec.backoffLimit}
         </DrawerItem>
         <DrawerItem name="TTL Seconds After Finished" hidden={job.spec.ttlSecondsAfterFinished === undefined}>
-          {formatDuration(job.spec.ttlSecondsAfterFinished || 0)}
+          {formatDuration((job.spec.ttlSecondsAfterFinished ?? 0) * 1000, false)}
         </DrawerItem>
         <DrawerItem name="Start Time" hidden={!job.status?.startTime}>
           <DurationAbsoluteTimestamp timestamp={job.status?.startTime} />
@@ -113,7 +113,7 @@ class NonInjectedJobDetails extends React.Component<JobDetailsProps & Dependenci
           {formatDuration(job.getJobDuration())}
         </DrawerItem>
         <DrawerItem name="Active Deadline Seconds" hidden={!job.spec.activeDeadlineSeconds}>
-          {formatDuration(job.spec.activeDeadlineSeconds || 0)}
+          {formatDuration((job.spec.activeDeadlineSeconds ?? 0) * 1000, false)}
         </DrawerItem>
         <DrawerItem name="Pods Statuses">
           {job.status?.ready === undefined

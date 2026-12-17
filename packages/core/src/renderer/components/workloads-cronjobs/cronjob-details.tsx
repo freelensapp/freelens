@@ -77,7 +77,7 @@ class NonInjectedCronJobDetails extends React.Component<CronJobDetailsProps & De
         <DrawerItem name="Schedule">{getScheduleFullDescription(cronJob)}</DrawerItem>
         <DrawerItem name="Timezone">{cronJob.spec.timeZone}</DrawerItem>
         <DrawerItem name="Starting Deadline Seconds" hidden={!cronJob.spec.startingDeadlineSeconds}>
-          {formatDuration(cronJob.spec.startingDeadlineSeconds || 0)}
+          {formatDuration((cronJob.spec.startingDeadlineSeconds ?? 0) * 1000, false)}
         </DrawerItem>
         <DrawerItem name="Concurrency Policy" hidden={!cronJob.spec.concurrencyPolicy}>
           {cronJob.spec.concurrencyPolicy}
@@ -117,10 +117,10 @@ class NonInjectedCronJobDetails extends React.Component<CronJobDetailsProps & De
               name="TTL Seconds After Finished"
               hidden={cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished === undefined}
             >
-              {formatDuration(cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished || 0)}
+              {formatDuration((cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished ?? 0) * 1000, false)}
             </DrawerItem>
             <DrawerItem name="Active Deadline Seconds" hidden={!cronJob.spec.jobTemplate.spec?.activeDeadlineSeconds}>
-              {formatDuration(cronJob.spec.jobTemplate.spec?.activeDeadlineSeconds || 0)}
+              {formatDuration((cronJob.spec.jobTemplate.spec?.activeDeadlineSeconds ?? 0) * 1000, false)}
             </DrawerItem>
           </>
         )}
