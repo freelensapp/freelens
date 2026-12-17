@@ -14,6 +14,14 @@ import type { SecurityContext } from "./security-context";
 import type { VolumeDevice } from "./volume-device";
 import type { VolumeMount } from "./volume-mount";
 
+/**
+ * The restart policy of a single container.
+ *
+ * An init container with `"Always"` is a sidecar: it starts before the regular containers and keeps
+ * running beside them.
+ */
+export type ContainerRestartPolicy = "Always" | "OnFailure" | "Never";
+
 export interface ContainerResizePolicy {
   resourceName: "cpu" | "memory";
   restartPolicy: "NotRequired" | "RestartContainer";
@@ -134,11 +142,14 @@ export interface Container {
 
   /**
    * Restart policy for the container to manage the restart behavior of each
-   * container within a pod. This may only be set for init containers.
+   * container within a pod. When unset, the restart policy of the pod applies.
+   *
+   * An init container may only set `"Always"`, which makes it a sidecar. A regular container may
+   * set any of the values (`ContainerRestartRules` feature gate).
    *
    * You cannot set this field on ephemeral containers.
    */
-  restartPolicy?: "Always";
+  restartPolicy?: ContainerRestartPolicy;
 
   /**
    * SecurityContext holds security configuration that will be applied to a
