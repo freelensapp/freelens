@@ -3,7 +3,6 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import React from "react";
 import { Badge } from "../badge";
 import { DrawerItem } from "../drawer";
 import { sameResourceLists } from "./resource-lists";
