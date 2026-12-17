@@ -279,4 +279,127 @@ describe("pod-details-container", () => {
       expect(screen.queryByText("Stop Signal")).not.toBeInTheDocument();
     });
   });
+
+  describe("resources", () => {
+    const resources = {
+      requests: { cpu: "100m", memory: "64Mi" },
+      limits: { cpu: "200m", memory: "128Mi" },
+    };
+
+    const renderContainer = (container: Container, status?: Partial<PodContainerStatus>) => {
+      const di = getDiForUnitTesting();
+
+      di.override(portForwardStoreInjectable, () => ({
+        watch: () => disposer(),
+      }));
+
+      const render = renderFor(di);
+      const containerStatuses: PodContainerStatus[] = status
+        ? [
+            {
+              name: container.name,
+              ready: true,
+              restartCount: 0,
+              image: "busybox",
+              imageID: "",
+              state: { running: { startedAt: "2026-12-17T00:00:00Z" } },
+              ...status,
+            },
+          ]
+        : [];
+      const pod = new Pod({
+        apiVersion: "v1",
+        kind: "Pod",
+        metadata: {
+          name: "test-pod",
+          namespace: "default",
+          resourceVersion: "1",
+          selfLink: "/api/v1/namespaces/default/pods/test-pod",
+          uid: "pod-uid",
+        },
+        spec: { containers: [container] },
+        status: { containerStatuses } as PodStatus,
+      });
+
+      return render(<PodDetailsContainer pod={pod} container={pod.getContainersWithType()[0]} />);
+    };
+
+    const itemNames = (container: HTMLElement) =>
+      [...container.querySelectorAll(".DrawerItem > .name")]
+        .map((element) => element.textContent)
+        .filter((name) => /Requests|Limits/.test(name ?? ""));
+
+    const itemValue = (container: HTMLElement, name: string) =>
+      [...container.querySelectorAll(".DrawerItem")]
+        .find((item) => item.querySelector(":scope > .name")?.textContent === name)
+        ?.querySelector(":scope > .value")?.textContent;
+
+    it("shows only the spec when the status matches it", () => {
+      const { container } = renderContainer(
+        { name: "main", resources },
+        {
+          allocatedResources: { cpu: "0.1", memory: "64Mi" },
+          resources: { requests: { cpu: "100m", memory: "67108864" }, limits: { cpu: "200m", memory: "128Mi" } },
+        },
+      );
+
+      expect(itemNames(container)).toStrictEqual(["Requests", "Limits"]);
+      expect(itemValue(container, "Requests")).toBe("cpu=100mmemory=64Mi");
+      expect(itemValue(container, "Limits")).toBe("cpu=200mmemory=128Mi");
+    });
+
+    it("shows only the spec when the status has no resources, as older clusters report it", () => {
+      const { container } = renderContainer({ name: "main", resources }, {});
+
+      expect(itemNames(container)).toStrictEqual(["Requests", "Limits"]);
+    });
+
+    it("shows only the spec of a container without a status", () => {
+      const { container } = renderContainer({ name: "main", resources });
+
+      expect(itemNames(container)).toStrictEqual(["Requests", "Limits"]);
+    });
+
+    it("shows nothing for a container without resources and a status without them", () => {
+      const { container } = renderContainer({ name: "main" }, { resources: {} });
+
+      expect(itemNames(container)).toStrictEqual([]);
+    });
+
+    it("shows the applied resources of a resize the node has not admitted, which are also the allocated ones", () => {
+      const { container } = renderContainer(
+        {
+          name: "main",
+          resources: { requests: { cpu: "3500m", memory: "64Mi" }, limits: { cpu: "3500m", memory: "128Mi" } },
+        },
+        {
+          allocatedResources: { cpu: "100m", memory: "64Mi" },
+          resources,
+        },
+      );
+
+      expect(itemNames(container)).toStrictEqual(["Requests", "Applied Requests", "Limits", "Applied Limits"]);
+      expect(itemValue(container, "Requests")).toBe("cpu=3500mmemory=64Mi");
+      expect(itemValue(container, "Applied Requests")).toBe("cpu=100mmemory=64Mi");
+      expect(itemValue(container, "Limits")).toBe("cpu=3500mmemory=128Mi");
+      expect(itemValue(container, "Applied Limits")).toBe("cpu=200mmemory=128Mi");
+    });
+
+    it("shows the applied resources alone of a resize the node admitted but has not applied", () => {
+      const { container } = renderContainer(
+        {
+          name: "main",
+          resources: { requests: { cpu: "100m", memory: "32Mi" }, limits: { cpu: "200m", memory: "40Mi" } },
+        },
+        {
+          allocatedResources: { cpu: "100m", memory: "32Mi" },
+          resources: { requests: { cpu: "100m", memory: "64Mi" }, limits: { cpu: "200m", memory: "80Mi" } },
+        },
+      );
+
+      expect(itemNames(container)).toStrictEqual(["Requests", "Applied Requests", "Limits", "Applied Limits"]);
+      expect(itemValue(container, "Applied Requests")).toBe("cpu=100mmemory=64Mi");
+      expect(itemValue(container, "Applied Limits")).toBe("cpu=200mmemory=80Mi");
+    });
+  });
 });

@@ -22,6 +22,7 @@ import { PodDetailsEphemeralContainers } from "./details/containers/pod-details-
 import { PodDetailsInitContainers } from "./details/containers/pod-details-init-containers";
 import { PodVolumes } from "./details/volumes/view";
 import { PodDetailsAffinities } from "./pod-details-affinities";
+import { PodDetailsResources } from "./pod-details-resources";
 import { PodDetailsSecrets } from "./pod-details-secrets";
 import { PodDetailsTolerations } from "./pod-details-tolerations";
 import { PodDetailsTopologySpreadConstraints } from "./pod-details-topology-spread-constraints";
@@ -59,8 +60,7 @@ class NonInjectedPodDetails extends React.Component<PodDetailsProps & Dependenci
     const { hostIP } = status ?? {};
     const hostIPs = pod.getHostIPs();
 
-    const requests = Object.entries(spec.resources?.requests ?? {});
-    const limits = Object.entries(spec.resources?.limits ?? {});
+    const resizeConditions = pod.getResizeConditions();
 
     const namespace = pod.getNs();
     const priorityClassName = pod.getPriorityClassName();
@@ -118,18 +118,25 @@ class NonInjectedPodDetails extends React.Component<PodDetailsProps & Dependenci
         <PodDetailsAffinities workload={pod} />
         <PodDetailsTopologySpreadConstraints workload={pod} />
 
-        {requests.length > 0 && (
-          <DrawerItem name="Requests" labelsOnly>
-            {requests.map(([key, value], index) => (
-              <Badge key={index} label={`${key}=${value}`} />
-            ))}
-          </DrawerItem>
-        )}
+        {/*
+          Without pod-level resources in the spec, the status still reports the ones of the Pod, as
+          the sum of its containers read back from the node, so there is nothing to compare them with.
+        */}
+        <PodDetailsResources
+          spec={spec.resources}
+          applied={spec.resources ? status?.resources : undefined}
+          allocated={spec.resources ? status?.allocatedResources : undefined}
+          overhead={spec.overhead}
+        />
 
-        {limits.length > 0 && (
-          <DrawerItem name="Limits" labelsOnly>
-            {limits.map(([key, value], index) => (
-              <Badge key={index} label={`${key}=${value}`} />
+        {resizeConditions.length > 0 && (
+          <DrawerItem name="Resize">
+            {resizeConditions.map(({ type, reason, message }) => (
+              <div key={type}>
+                {type === "PodResizePending" ? "Pending" : "In Progress"}
+                {reason && ` (${reason})`}
+                {message && `: ${message}`}
+              </div>
             ))}
           </DrawerItem>
         )}

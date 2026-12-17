@@ -23,6 +23,7 @@ import { StatusBrick } from "../status-brick";
 import { containerStatusClassName } from "./container-status-class-name";
 import { ContainerEnvironment } from "./pod-container-env";
 import { PodContainerPort } from "./pod-container-port";
+import { PodDetailsResources } from "./pod-details-resources";
 
 import type { ContainerWithType, EphemeralContainerWithType, Pod, PodContainerStatus } from "@freelensapp/kube-object";
 import type { PodDetailsContainerMetricsComponent } from "@freelensapp/metrics";
@@ -139,8 +140,6 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
     const stopSignal = this.renderStopSignal(lifecycle?.stopSignal, status);
     const containersType = container.type;
     const isMetricVisible = containerMetricsVisible.get();
-    const requests = Object.entries(resources?.requests ?? {});
-    const limits = Object.entries(resources?.limits ?? {});
     const isDefaultContainer = findOptimalDefaultContainerOfPod(pod)?.name === name;
 
     return (
@@ -238,21 +237,7 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
 
         {args && <DrawerItem name="Arguments">{args.join(" ")}</DrawerItem>}
 
-        {requests.length > 0 && (
-          <DrawerItem name="Requests" labelsOnly>
-            {requests.map(([key, value], index) => (
-              <Badge key={index} label={`${key}=${value}`} />
-            ))}
-          </DrawerItem>
-        )}
-
-        {limits.length > 0 && (
-          <DrawerItem name="Limits" labelsOnly>
-            {limits.map(([key, value], index) => (
-              <Badge key={index} label={`${key}=${value}`} />
-            ))}
-          </DrawerItem>
-        )}
+        <PodDetailsResources spec={resources} applied={status?.resources} allocated={status?.allocatedResources} />
         {resizePolicy && resizePolicy.length > 0 && (
           <DrawerItem name="Resize Policy" labelsOnly>
             {resizePolicy.map(({ resourceName, restartPolicy }, index) => (
