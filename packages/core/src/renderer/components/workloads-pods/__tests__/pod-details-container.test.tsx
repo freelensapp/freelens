@@ -215,9 +215,30 @@ describe("pod-details-container", () => {
       expect(screen.getByText("SIGUSR1")).toBeInTheDocument();
     });
 
-    it("shows the effective stop signal of the status when the spec sets none", () => {
+    it("shows the effective stop signal of the status when the spec sets none and it is not the default", () => {
       renderContainer({
         containers: [{ name: "main" }],
+        containerStatuses: [runningStatus("main", { stopSignal: "SIGQUIT" })],
+        containerName: "main",
+      });
+
+      expect(screen.getByText("Stop Signal")).toBeInTheDocument();
+      expect(screen.getByText("SIGQUIT")).toBeInTheDocument();
+    });
+
+    it("hides the default effective stop signal when the spec sets none", () => {
+      renderContainer({
+        containers: [{ name: "main" }],
+        containerStatuses: [runningStatus("main", { stopSignal: "SIGTERM" })],
+        containerName: "main",
+      });
+
+      expect(screen.queryByText("Stop Signal")).not.toBeInTheDocument();
+    });
+
+    it("shows a stop signal of SIGTERM that the spec sets", () => {
+      renderContainer({
+        containers: [{ name: "main", lifecycle: { stopSignal: "SIGTERM" } }],
         containerStatuses: [runningStatus("main", { stopSignal: "SIGTERM" })],
         containerName: "main",
       });

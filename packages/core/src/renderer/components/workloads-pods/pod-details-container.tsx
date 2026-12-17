@@ -102,7 +102,13 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
       return `${specSignal} (effective: ${effectiveSignal})`;
     }
 
-    return specSignal ?? effectiveSignal;
+    if (specSignal) {
+      return specSignal;
+    }
+
+    // The status reports the effective signal of every container, and without a signal in the spec
+    // or the image it is the default SIGTERM of the runtime, which says nothing about the container.
+    return effectiveSignal === "SIGTERM" ? undefined : effectiveSignal;
   }
 
   render() {
