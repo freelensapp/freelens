@@ -50,7 +50,7 @@ catalog:
   rolldown-plugin-dts: 0.31.2
   sass-embedded: 1.109.0
   tailwindcss: 4.3.5
-  turbo: 2.11.15
+  turbo: 2.11.16
   vite: 8.4.4
   # Electron
   electron: 44.13.2
