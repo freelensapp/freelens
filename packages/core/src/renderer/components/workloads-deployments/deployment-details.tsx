@@ -68,6 +68,7 @@ class NonInjectedDeploymentDetails extends React.Component<DeploymentDetailsProp
     const nodeSelector = deployment.getNodeSelectors();
     const selectors = deployment.getSelectors();
     const childPods = deploymentStore.getChildPods(deployment);
+    const terminatingReplicas = deployment.getTerminatingReplicas();
     const replicaSets = replicaSetStore.getReplicaSetsByOwner(deployment);
 
     return (
@@ -76,6 +77,7 @@ class NonInjectedDeploymentDetails extends React.Component<DeploymentDetailsProp
           {`${spec.replicas} desired, ${status?.updatedReplicas ?? 0} updated, `}
           {`${status?.replicas ?? 0} total, ${status?.availableReplicas ?? 0} available, `}
           {`${status?.unavailableReplicas ?? 0} unavailable`}
+          {terminatingReplicas > 0 && `, ${terminatingReplicas} terminating`}
         </DrawerItem>
         {selectors.length > 0 && (
           <DrawerItem name="Selector" labelsOnly>

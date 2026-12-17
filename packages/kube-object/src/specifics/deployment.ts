@@ -36,6 +36,11 @@ export interface DeploymentStatus extends KubeObjectStatus {
   readyReplicas: number;
   availableReplicas?: number;
   unavailableReplicas?: number;
+  /**
+   * The Pods of the Deployment that are shutting down, after a rollout or a scale-down. Unset when the
+   * `DeploymentReplicaSetTerminatingReplicas` feature of the cluster is off.
+   */
+  terminatingReplicas?: number;
 }
 
 export class Deployment extends KubeObject<NamespaceScopedMetadata, DeploymentStatus, DeploymentSpec> {
@@ -91,5 +96,9 @@ export class Deployment extends KubeObject<NamespaceScopedMetadata, DeploymentSt
 
   getReplicas() {
     return this.spec.replicas || 0;
+  }
+
+  getTerminatingReplicas() {
+    return this.status?.terminatingReplicas ?? 0;
   }
 }

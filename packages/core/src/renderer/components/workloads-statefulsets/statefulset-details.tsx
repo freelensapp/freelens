@@ -67,6 +67,8 @@ class NonInjectedStatefulSetDetails extends React.Component<StatefulSetDetailsPr
     const selectors = statefulSet.getSelectors();
     const nodeSelector = statefulSet.getNodeSelectors();
     const childPods = statefulSetStore.getChildPods(statefulSet);
+    const hasVolumeClaimTemplates = (statefulSet.spec.volumeClaimTemplates ?? []).length > 0;
+    const { whenDeleted, whenScaled } = statefulSet.getPersistentVolumeClaimRetentionPolicy();
 
     return (
       <div className="StatefulSetDetails">
@@ -89,6 +91,12 @@ class NonInjectedStatefulSetDetails extends React.Component<StatefulSetDetailsPr
             {images.map((image) => (
               <p key={image}>{image}</p>
             ))}
+          </DrawerItem>
+        )}
+        {statefulSet.spec.ordinals && <DrawerItem name="Start Ordinal">{statefulSet.getStartOrdinal()}</DrawerItem>}
+        {hasVolumeClaimTemplates && (
+          <DrawerItem name="PVC Retention Policy">
+            {`${whenDeleted} when deleted, ${whenScaled} when scaled`}
           </DrawerItem>
         )}
         <PodDetailsTolerations workload={statefulSet} />

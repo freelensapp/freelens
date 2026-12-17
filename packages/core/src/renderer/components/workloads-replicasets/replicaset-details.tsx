@@ -68,6 +68,7 @@ class NonInjectedReplicaSetDetails extends React.Component<ReplicaSetDetailsProp
     const nodeSelector = replicaSet.getNodeSelectors();
     const images = replicaSet.getImages();
     const childPods = replicaSetStore.getChildPods(replicaSet);
+    const terminatingReplicas = replicaSet.getTerminating();
 
     return (
       <div className="ReplicaSetDetails">
@@ -92,7 +93,10 @@ class NonInjectedReplicaSetDetails extends React.Component<ReplicaSetDetailsProp
             ))}
           </DrawerItem>
         )}
-        <DrawerItem name="Replicas">{`${availableReplicas || 0} current / ${replicas || 0} desired`}</DrawerItem>
+        <DrawerItem name="Replicas">
+          {`${availableReplicas || 0} current / ${replicas || 0} desired`}
+          {terminatingReplicas > 0 && `, ${terminatingReplicas} terminating`}
+        </DrawerItem>
         <PodDetailsTolerations workload={replicaSet} />
         <PodDetailsAffinities workload={replicaSet} />
         <PodDetailsTopologySpreadConstraints workload={replicaSet} />
