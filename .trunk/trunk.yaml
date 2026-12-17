@@ -44,6 +44,15 @@ lint:
         - cjs
         - mjs
   definitions:
+    # actionlint runs shellcheck on every `run:` script of a workflow whenever
+    # it finds shellcheck on PATH, so what it reports depends on the machine.
+    # An empty -shellcheck= turns that check off.
+    - name: actionlint
+      commands:
+        - name: lint
+          output: actionlint
+          run: actionlint -shellcheck= -format "{{json .}}" ${target}
+          success_codes: [0, 1]
     # shfmt ignores .editorconfig when it is given any formatting flag, and
     # the plugin passes `-s`, so it would indent with tabs regardless of
     # indent_style. Run it without flags; `simplify = true` in .editorconfig
