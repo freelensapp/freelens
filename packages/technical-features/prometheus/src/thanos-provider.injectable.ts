@@ -8,6 +8,8 @@ import { getHelmLikeQueryFor } from "./helm-provider.injectable";
 import {
   createPrometheusProvider,
   findFirstNamespacedService,
+  nodeFilter,
+  nodeFilterAdditive,
   prometheusProviderInjectionToken,
 } from "./provider";
 
@@ -33,41 +35,41 @@ import type { PrometheusProvider } from "./provider";
 //     node memory usage from node-exporter (`MemTotal - MemAvailable`).
 //   - `podUsage` feeds the node detail Pods chart. We count pods per node from
 //     kube-state-metrics' `kube_pod_info`.
-export const getThanosLikeQueryFor = ({
-  rateAccuracy,
-}: {
-  rateAccuracy: string;
-}): PrometheusProvider["getQuery"] => {
+//
+// The "cluster" category feeds both the cluster overview and the node detail
+// charts, and both read only the first series of each result. Its queries are
+// therefore aggregated into a single series, and filter by node only when
+// `opts.nodes` is present: the cluster overview omits it to keep the history
+// of replaced nodes.
+export const getThanosLikeQueryFor = ({ rateAccuracy }: { rateAccuracy: string }): PrometheusProvider["getQuery"] => {
   const getHelmQuery = getHelmLikeQueryFor({ rateAccuracy });
 
   return (opts, queryName) => {
-    // node memory used, keyed by `instance` (== node name for node-exporter)
-    const nodeMemoryUsed =
-      opts.category === "cluster"
-        ? `sum(node_memory_MemTotal_bytes{instance=~"${opts.nodes}"} - node_memory_MemAvailable_bytes{instance=~"${opts.nodes}"}) by (instance)`
-        : `sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) by (instance)`;
-
     switch (opts.category) {
-      case "cluster":
+      case "cluster": {
+        const instance = nodeFilter(opts, "instance");
+        const instanceAdditive = nodeFilterAdditive(opts, "instance");
+
         switch (queryName) {
           case "memoryUsage":
           case "workloadMemoryUsage":
-            return nodeMemoryUsed;
+            return `sum(node_memory_MemTotal_bytes${instance} - node_memory_MemAvailable_bytes${instance})`;
           case "cpuUsage":
-            return `sum(rate(node_cpu_seconds_total{instance=~"${opts.nodes}", mode=~"user|system"}[${rateAccuracy}])) by (instance)`;
+            return `sum(rate(node_cpu_seconds_total{mode=~"user|system"${instanceAdditive}}[${rateAccuracy}]))`;
           case "fsSize":
-            return `sum(node_filesystem_size_bytes{instance=~"${opts.nodes}", mountpoint=~"${opts.mountpoints}"}) by (instance)`;
+            return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"${instanceAdditive}})`;
           case "fsUsage":
-            return `sum(node_filesystem_size_bytes{instance=~"${opts.nodes}", mountpoint=~"${opts.mountpoints}"} - node_filesystem_avail_bytes{instance=~"${opts.nodes}", mountpoint=~"${opts.mountpoints}"}) by (instance)`;
+            return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"${instanceAdditive}} - node_filesystem_avail_bytes{mountpoint=~"${opts.mountpoints}"${instanceAdditive}})`;
           case "podUsage":
-            return `count(kube_pod_info{node=~"${opts.nodes}"}) by (node)`;
+            return `count(kube_pod_info${nodeFilter(opts, "node")})`;
         }
         break;
+      }
       case "nodes":
         switch (queryName) {
           case "memoryUsage":
           case "workloadMemoryUsage":
-            return nodeMemoryUsed;
+            return `sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) by (instance)`;
           case "cpuUsage":
             return `sum(rate(node_cpu_seconds_total{mode=~"user|system"}[${rateAccuracy}])) by (instance)`;
           case "fsSize":
