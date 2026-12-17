@@ -24,6 +24,7 @@ import { PodVolumes } from "./details/volumes/view";
 import { PodDetailsAffinities } from "./pod-details-affinities";
 import { PodDetailsSecrets } from "./pod-details-secrets";
 import { PodDetailsTolerations } from "./pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "./pod-details-topology-spread-constraints";
 
 import type { Logger } from "@freelensapp/logger";
 
@@ -65,6 +66,7 @@ class NonInjectedPodDetails extends React.Component<PodDetailsProps & Dependenci
     const priorityClassName = pod.getPriorityClassName();
     const runtimeClassName = pod.getRuntimeClassName();
     const serviceAccountName = pod.getServiceAccountName();
+    const schedulingGates = pod.getSchedulingGates();
 
     return (
       <div className="PodDetails">
@@ -73,6 +75,11 @@ class NonInjectedPodDetails extends React.Component<PodDetailsProps & Dependenci
         </DrawerItem>
         <DrawerItem name="Scheduler" hidden={!schedulerName || schedulerName === "default-scheduler"}>
           {schedulerName}
+        </DrawerItem>
+        <DrawerItem name="Scheduling Gates" hidden={schedulingGates.length === 0} labelsOnly>
+          {schedulingGates.map(({ name }) => (
+            <Badge key={name} label={name} />
+          ))}
         </DrawerItem>
         <DrawerItem name="Node" hidden={!nodeName}>
           <LinkToNode name={nodeName} />
@@ -109,6 +116,7 @@ class NonInjectedPodDetails extends React.Component<PodDetailsProps & Dependenci
 
         <PodDetailsTolerations workload={pod} />
         <PodDetailsAffinities workload={pod} />
+        <PodDetailsTopologySpreadConstraints workload={pod} />
 
         {requests.length > 0 && (
           <DrawerItem name="Requests" labelsOnly>

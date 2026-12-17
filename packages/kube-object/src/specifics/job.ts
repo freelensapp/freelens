@@ -116,6 +116,10 @@ export class Job extends KubeObject<NamespaceScopedMetadata, JobStatus, JobSpec>
     return this.spec.template.spec.tolerations ?? [];
   }
 
+  getTopologySpreadConstraints() {
+    return this.spec.template.spec.topologySpreadConstraints ?? [];
+  }
+
   getAffinity() {
     return this.spec.template.spec.affinity;
   }

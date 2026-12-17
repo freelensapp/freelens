@@ -18,6 +18,7 @@ import { KubeObjectConditionsDrawer } from "../kube-object-conditions";
 import { PodDetailsAffinities } from "../workloads-pods/pod-details-affinities";
 import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "../workloads-pods/pod-details-topology-spread-constraints";
 import replicaSetStoreInjectable from "../workloads-replicasets/store.injectable";
 import { DeploymentReplicaSets } from "./deployment-replicasets";
 import deploymentStoreInjectable from "./store.injectable";
@@ -94,6 +95,7 @@ class NonInjectedDeploymentDetails extends React.Component<DeploymentDetailsProp
         <KubeObjectConditionsDrawer object={deployment} />
         <PodDetailsTolerations workload={deployment} />
         <PodDetailsAffinities workload={deployment} />
+        <PodDetailsTopologySpreadConstraints workload={deployment} />
         <DeploymentReplicaSets replicaSets={replicaSets} />
         <PodDetailsList pods={childPods} owner={deployment} />
       </div>

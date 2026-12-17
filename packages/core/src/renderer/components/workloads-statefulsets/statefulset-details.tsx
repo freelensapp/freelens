@@ -18,6 +18,7 @@ import { PodDetailsAffinities } from "../workloads-pods/pod-details-affinities";
 import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsStatuses } from "../workloads-pods/pod-details-statuses";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "../workloads-pods/pod-details-topology-spread-constraints";
 import podStoreInjectable from "../workloads-pods/store.injectable";
 import statefulSetStoreInjectable from "./store.injectable";
 
@@ -92,6 +93,7 @@ class NonInjectedStatefulSetDetails extends React.Component<StatefulSetDetailsPr
         )}
         <PodDetailsTolerations workload={statefulSet} />
         <PodDetailsAffinities workload={statefulSet} />
+        <PodDetailsTopologySpreadConstraints workload={statefulSet} />
         <DrawerItem name="Pod Status" className="pod-status">
           <PodDetailsStatuses pods={childPods} />
         </DrawerItem>

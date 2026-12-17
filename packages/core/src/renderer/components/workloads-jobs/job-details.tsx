@@ -21,6 +21,7 @@ import { PodDetailsAffinities } from "../workloads-pods/pod-details-affinities";
 import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsStatuses } from "../workloads-pods/pod-details-statuses";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "../workloads-pods/pod-details-topology-spread-constraints";
 import podStoreInjectable from "../workloads-pods/store.injectable";
 import { formatBackoffLimit, getStatusClass, getStatusText } from "./jobs";
 import jobStoreInjectable from "./store.injectable";
@@ -197,6 +198,7 @@ class NonInjectedJobDetails extends React.Component<JobDetailsProps & Dependenci
         </DrawerItem>
         <PodDetailsTolerations workload={job} />
         <PodDetailsAffinities workload={job} />
+        <PodDetailsTopologySpreadConstraints workload={job} />
         <DrawerItem name="Pod Status" className="pod-status">
           <PodDetailsStatuses pods={childPods} />
         </DrawerItem>
