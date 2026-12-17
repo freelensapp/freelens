@@ -645,4 +645,81 @@ describe("Pods", () => {
       expect(pod.hasIssues()).toStrictEqual(false);
     });
   });
+
+  describe("probes and lifecycle hooks", () => {
+    const thresholds = ["delay=0s", "timeout=1s", "period=10s", "#success=1", "#failure=3"];
+    const probeSettings = { timeoutSeconds: 1, periodSeconds: 10, successThreshold: 1, failureThreshold: 3 };
+
+    it("lists a gRPC probe with its port, service and mode", () => {
+      const pod = getDummyPod();
+      const container: Container = {
+        name: "main",
+        livenessProbe: { ...probeSettings, grpc: { port: 9000, service: "health", mode: "TLS" } },
+      };
+
+      expect(pod.getLivenessProbe(container)).toStrictEqual([
+        "grpc :9000",
+        "service=health",
+        "mode=TLS",
+        ...thresholds,
+      ]);
+    });
+
+    it("lists a gRPC probe without a service or a mode by its port", () => {
+      const pod = getDummyPod();
+      const container: Container = {
+        name: "main",
+        readinessProbe: { ...probeSettings, grpc: { port: 9000, service: "" } },
+      };
+
+      expect(pod.getReadinessProbe(container)).toStrictEqual(["grpc :9000", ...thresholds]);
+    });
+
+    it("lists the HTTP, exec and TCP probes as before", () => {
+      const pod = getDummyPod();
+      const container: Container = {
+        name: "main",
+        ports: [{ name: "http", containerPort: 8080 }],
+        livenessProbe: { ...probeSettings, httpGet: { path: "/healthz", port: "http" } },
+        readinessProbe: { ...probeSettings, exec: { command: ["cat", "/tmp/ready"] } },
+        startupProbe: { ...probeSettings, tcpSocket: { port: 8080 } },
+      };
+
+      expect(pod.getLivenessProbe(container)).toStrictEqual(["http-get", "http://:8080/healthz", ...thresholds]);
+      expect(pod.getReadinessProbe(container)).toStrictEqual(["exec [cat /tmp/ready]", ...thresholds]);
+      expect(pod.getStartupProbe(container)).toStrictEqual(["tcp-socket :8080", ...thresholds]);
+    });
+
+    it("lists the actions of the postStart and preStop hooks", () => {
+      const pod = getDummyPod();
+      const container: Container = {
+        name: "main",
+        ports: [{ name: "http", containerPort: 8080 }],
+        lifecycle: {
+          postStart: { exec: { command: ["sh", "-c", "echo started"] } },
+          preStop: { sleep: { seconds: 5 } },
+        },
+      };
+
+      expect(pod.getPostStartHook(container)).toStrictEqual(["exec [sh -c echo started]"]);
+      expect(pod.getPreStopHook(container)).toStrictEqual(["sleep 5s"]);
+
+      container.lifecycle = {
+        postStart: { httpGet: { path: "/started", port: "http" } },
+        preStop: { tcpSocket: { port: 8080 } },
+      };
+
+      expect(pod.getPostStartHook(container)).toStrictEqual(["http-get", "http://:8080/started"]);
+      expect(pod.getPreStopHook(container)).toStrictEqual(["tcp-socket :8080"]);
+    });
+
+    it("returns no items for a container without hooks", () => {
+      const pod = getDummyPod();
+      const container: Container = { name: "main", lifecycle: { stopSignal: "SIGUSR1" } };
+
+      expect(pod.getPostStartHook(container)).toStrictEqual([]);
+      expect(pod.getPreStopHook(container)).toStrictEqual([]);
+      expect(pod.getPostStartHook({ name: "bare" })).toStrictEqual([]);
+    });
+  });
 });

@@ -21,6 +21,7 @@ import type {
   ContainerWithType,
   EphemeralContainer,
   EphemeralContainerWithType,
+  LifecycleHandler,
   ObjectFieldSelector,
   PodSecurityContext,
   Probe,
@@ -96,6 +97,13 @@ export interface PodContainerStatus {
   containerID?: string;
   started?: boolean;
   volumeMounts?: VolumeMountStatus[];
+
+  /**
+   * The signal the container is stopped with: the `lifecycle.stopSignal` of its spec, the one of
+   * its image, or the default of the container runtime. Requires the `ContainerStopSignals` feature
+   * gate.
+   */
+  stopSignal?: string;
 }
 
 export interface VolumeMountStatus {
@@ -989,23 +997,53 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
     return this.getProbe(container, container.startupProbe);
   }
 
-  private getProbe(container: Container, probe: Probe | undefined): string[] {
-    const probeItems: string[] = [];
+  /**
+   * The action of the `postStart` hook of a container, formatted like a probe, or an empty list
+   * when the container has none.
+   */
+  getPostStartHook(container: Container): string[] {
+    return this.getHandlerItems(container, container.lifecycle?.postStart);
+  }
 
+  /**
+   * The action of the `preStop` hook of a container, formatted like a probe, or an empty list
+   * when the container has none.
+   */
+  getPreStopHook(container: Container): string[] {
+    return this.getHandlerItems(container, container.lifecycle?.preStop);
+  }
+
+  private getProbe(container: Container, probe: Probe | undefined): string[] {
     if (!probe) {
-      return probeItems;
+      return [];
     }
 
     const {
-      httpGet,
-      exec,
-      tcpSocket,
       initialDelaySeconds = 0,
       timeoutSeconds = 0,
       periodSeconds = 0,
       successThreshold = 0,
       failureThreshold = 0,
     } = probe;
+
+    return [
+      ...this.getHandlerItems(container, probe),
+      `delay=${initialDelaySeconds}s`,
+      `timeout=${timeoutSeconds}s`,
+      `period=${periodSeconds}s`,
+      `#success=${successThreshold}`,
+      `#failure=${failureThreshold}`,
+    ];
+  }
+
+  private getHandlerItems(container: Container, handler: Probe | LifecycleHandler | undefined): string[] {
+    const items: string[] = [];
+
+    if (!handler) {
+      return items;
+    }
+
+    const { httpGet, exec, tcpSocket } = handler;
 
     // HTTP Request
     if (httpGet) {
@@ -1016,28 +1054,40 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
           : // Try and find the port number associated witht the name or fallback to the name itself
             container.ports?.find((containerPort) => containerPort.name === port)?.containerPort || port;
 
-      probeItems.push("http-get", `${scheme.toLowerCase()}://${host}:${resolvedPort}${path}`);
+      items.push("http-get", `${scheme.toLowerCase()}://${host}:${resolvedPort}${path}`);
     }
 
     // Command
     if (exec?.command) {
-      probeItems.push(`exec [${exec.command.join(" ")}]`);
+      items.push(`exec [${exec.command.join(" ")}]`);
     }
 
     // TCP Probe
     if (tcpSocket?.port) {
-      probeItems.push(`tcp-socket :${tcpSocket.port}`);
+      items.push(`tcp-socket :${tcpSocket.port}`);
     }
 
-    probeItems.push(
-      `delay=${initialDelaySeconds}s`,
-      `timeout=${timeoutSeconds}s`,
-      `period=${periodSeconds}s`,
-      `#success=${successThreshold}`,
-      `#failure=${failureThreshold}`,
-    );
+    // gRPC Probe
+    if ("grpc" in handler && handler.grpc) {
+      const { port, service, mode } = handler.grpc;
 
-    return probeItems;
+      items.push(`grpc :${port}`);
+
+      if (service) {
+        items.push(`service=${service}`);
+      }
+
+      if (mode) {
+        items.push(`mode=${mode}`);
+      }
+    }
+
+    // Sleep
+    if ("sleep" in handler && handler.sleep) {
+      items.push(`sleep ${handler.sleep.seconds}s`);
+    }
+
+    return items;
   }
 
   getNodeName(): string | undefined {
