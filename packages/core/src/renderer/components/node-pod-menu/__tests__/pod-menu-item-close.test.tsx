@@ -4,6 +4,7 @@
  */
 
 import { fireEvent, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { Menu } from "../../menu";
 import { renderFor } from "../../test-utils/renderFor";
@@ -36,7 +37,7 @@ describe("pod-menu-item inside a menu", () => {
           tooltip="Pod Logs"
           toolbar={false}
           containers={containers}
-          annotations={[]}
+          annotations={{}}
           statuses={[]}
           onMenuItemClick={onMenuItemClick}
         />

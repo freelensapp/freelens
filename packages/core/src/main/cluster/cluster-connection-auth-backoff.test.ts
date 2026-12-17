@@ -3,11 +3,9 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForTempInjectable from "../../common/app-paths/directory-for-temp/directory-for-temp.injectable";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import createCanIInjectable from "../../common/cluster/create-can-i.injectable";
-import createRequestNamespaceListPermissionsInjectable from "../../common/cluster/create-request-namespace-list-permissions.injectable";
-import createListNamespacesInjectable from "../../common/cluster/list-namespaces.injectable";
 import { ClusterMetadataKey } from "../../common/cluster-types";
 import writeJsonSyncInjectable from "../../common/fs/write-json-sync.injectable";
 import normalizedPlatformInjectable from "../../common/vars/normalized-platform.injectable";
@@ -20,7 +18,10 @@ import { Kubectl } from "../kubectl/kubectl";
 import kubectlDownloadingNormalizedArchInjectable from "../kubectl/normalized-arch.injectable";
 import broadcastConnectionUpdateInjectable from "./broadcast-connection-update.injectable";
 import clusterConnectionInjectable from "./cluster-connection.injectable";
-import kubeAuthProxyServerInjectable from "./kube-auth-proxy-server.injectable";
+import createCanIInjectable from "./create-can-i.injectable";
+import createRequestNamespaceListPermissionsInjectable from "./create-request-namespace-list-permissions.injectable";
+import freelensK8sProxyManagerInjectable from "./freelens-k8s-proxy-manager.injectable";
+import createListNamespacesInjectable from "./list-namespaces.injectable";
 import prometheusHandlerInjectable from "./prometheus-handler/prometheus-handler.injectable";
 
 import type { Mock } from "vitest";
@@ -28,7 +29,7 @@ import type { Mock } from "vitest";
 import type { Cluster } from "../../common/cluster/cluster";
 import type { KubeconfigManager } from "../kubeconfig-manager/kubeconfig-manager";
 import type { ClusterConnection } from "./cluster-connection.injectable";
-import type { KubeAuthProxyServer } from "./kube-auth-proxy-server.injectable";
+import type { FreelensK8sProxyManager } from "./freelens-k8s-proxy-manager.injectable";
 
 /**
  * Creates an error object that passes the isRequestError() type guard, like the
@@ -59,7 +60,7 @@ describe("ClusterConnection auth failure backoff", () => {
   let clusterConnection: ClusterConnection;
   let detectMock: Mock;
   let broadcastMock: Mock;
-  let proxyServerMock: KubeAuthProxyServer;
+  let proxyManagerMock: FreelensK8sProxyManager;
 
   const setup = ({ execPlugin = false } = {}) => {
     vi.useFakeTimers();
@@ -84,14 +85,14 @@ describe("ClusterConnection auth failure backoff", () => {
       setupPrometheus: vi.fn(),
     }));
 
-    proxyServerMock = {
+    proxyManagerMock = {
       getApiTarget: vi.fn().mockResolvedValue({}),
-      ensureAuthProxyUrl: vi.fn().mockResolvedValue("https://127.0.0.1:9999/test"),
+      ensureFreelensK8sProxyUrl: vi.fn().mockResolvedValue("https://127.0.0.1:9999/test"),
       restart: vi.fn().mockResolvedValue(undefined),
       ensureRunning: vi.fn().mockResolvedValue(undefined),
       stop: vi.fn(),
     };
-    di.override(kubeAuthProxyServerInjectable, () => proxyServerMock);
+    di.override(freelensK8sProxyManagerInjectable, () => proxyManagerMock);
 
     detectMock = vi.fn();
     di.override(clusterVersionDetectorInjectable, () => ({

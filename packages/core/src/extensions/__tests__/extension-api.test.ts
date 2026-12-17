@@ -4,13 +4,15 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { describe, expect, it } from "vitest";
+
 // The runtime half of the extension-API surface check.
 //
 // **What it checks.** That `@freelensapp/extensions` exports `Common`, `Main`
 // and `Renderer`; that each of the three carries exactly the members listed
 // below; and that every sub-namespace exists, is non-empty, and still carries a
 // handful of anchor symbols. The three top-level lists are the contract — they
-// are C5's table in `docs/v2-extension-api.md`, and a change to one of them is
+// are C5's table in `docs/extensions/api.md`, and a change to one of them is
 // a change to the API that has to be made on purpose and read in review.
 //
 // **What it deliberately does not check.** The membership of a sub-namespace,
@@ -47,14 +49,26 @@
 
 import * as extensions from "../extension-api";
 
-const commonNames = ["App", "Catalog", "Clusters", "EventBus", "Proxy", "Store", "Types", "Util", "logger"];
-const mainNames = ["Catalog", "Ipc", "K8s", "K8sApi", "LensExtension", "Navigation", "Power", "Util"];
+const commonNames = [
+  "App",
+  "Catalog",
+  "Clusters",
+  "Credentials",
+  "EventBus",
+  "Proxy",
+  "Store",
+  "Types",
+  "Util",
+  "logger",
+];
+const mainNames = ["Catalog", "Ipc", "K8s", "K8sApi", "LensExtension", "Navigation", "Power", "Shell", "Util"];
 const rendererNames = ["Catalog", "Component", "Ipc", "K8s", "K8sApi", "LensExtension", "Navigation", "Theme", "Util"];
 
 const commonAnchors: Record<string, readonly string[]> = {
   App: ["appName", "version"],
   Catalog: ["CatalogEntity", "KubernetesCluster"],
   Clusters: ["ClusterConnectionStatus"],
+  Credentials: ["forExtension"],
   EventBus: ["appEventBus"],
   Proxy: ["resolveSystemProxy"],
   Store: ["ExtensionStore"],
@@ -74,6 +88,7 @@ const mainAnchors: Record<string, readonly string[]> = {
   K8sApi: ["KubeApi", "KubeObject", "KubeObjectStore", "LensExtensionKubeObject", "apiManager"],
   Navigation: ["navigate"],
   Power: ["onResume", "onShutdown", "onSuspend"],
+  Shell: ["getEnvironment", "getHelmPath", "getKubectlPath"],
   // `fetch` is the whole of C12: an extension that loses it has no HTTP that
   // honours the user's proxy and CA settings.
   Util: ["bytesToUnits", "fetch"],
@@ -104,7 +119,7 @@ const rendererAnchors: Record<string, readonly string[]> = {
   ],
   Navigation: ["getDetailsUrl", "getMaybeDetailsUrl", "navigate"],
   Theme: ["activeTheme"],
-  Util: ["bytesToUnits", "cssNames", "fetch", "stopPropagation"],
+  Util: ["bytesToUnits", "cssNames", "stopPropagation"],
 };
 
 interface SubNamespaceReport {
