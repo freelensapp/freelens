@@ -59,8 +59,7 @@
 
     &.status {
       @include workloads-mixins.pod-status-colors;
-      // Wide enough for SchedulingGated, the longest status.
-      flex-grow: 1;
+      flex-grow: 0.7;
     }
 
     &.logs {

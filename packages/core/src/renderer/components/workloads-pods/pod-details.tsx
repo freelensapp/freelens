@@ -21,7 +21,6 @@ import { PodDetailsContainers } from "./details/containers/pod-details-container
 import { PodDetailsEphemeralContainers } from "./details/containers/pod-details-ephemeral-containers";
 import { PodDetailsInitContainers } from "./details/containers/pod-details-init-containers";
 import { PodVolumes } from "./details/volumes/view";
-import { getPodStatusMessage } from "./get-pod-status-message";
 import { PodDetailsAffinities } from "./pod-details-affinities";
 import { PodDetailsSecrets } from "./pod-details-secrets";
 import { PodDetailsTolerations } from "./pod-details-tolerations";
@@ -67,13 +66,12 @@ class NonInjectedPodDetails extends React.Component<PodDetailsProps & Dependenci
     const priorityClassName = pod.getPriorityClassName();
     const runtimeClassName = pod.getRuntimeClassName();
     const serviceAccountName = pod.getServiceAccountName();
-    const statusMessage = getPodStatusMessage(pod);
     const schedulingGates = pod.getSchedulingGates();
 
     return (
       <div className="PodDetails">
         <DrawerItem name="Status">
-          <span className={cssNames("status", kebabCase(statusMessage))}>{statusMessage}</span>
+          <span className={cssNames("status", kebabCase(pod.getStatusMessage()))}>{pod.getStatusMessage()}</span>
         </DrawerItem>
         <DrawerItem name="Scheduler" hidden={!schedulerName || schedulerName === "default-scheduler"}>
           {schedulerName}

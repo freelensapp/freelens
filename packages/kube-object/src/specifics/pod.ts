@@ -936,16 +936,6 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
     return this.spec?.schedulingGates ?? [];
   }
 
-  /**
-   * Whether the scheduler holds the Pod back because of its scheduling gates: the `PodScheduled`
-   * condition is `False` with the reason `SchedulingGated`.
-   */
-  isSchedulingGated(): boolean {
-    return this.getConditions().some(
-      ({ type, status, reason }) => type === "PodScheduled" && status === "False" && reason === "SchedulingGated",
-    );
-  }
-
   hasIssues() {
     const phase = this.getStatusPhase();
 

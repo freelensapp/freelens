@@ -7,7 +7,6 @@
 import { podListLayoutColumnInjectionToken } from "@freelensapp/list-layout";
 import { getInjectable } from "@ogre-tools/injectable";
 import { kebabCase } from "es-toolkit";
-import { getPodStatusMessage } from "../get-pod-status-message";
 import { COLUMN_PRIORITY } from "./column-priority";
 
 const columnId = "status";
@@ -19,17 +18,13 @@ export const podsStatusColumnInjectable = getInjectable({
     kind: "Pod",
     apiVersion: "v1",
     priority: COLUMN_PRIORITY.STATUS,
-    content: (pod) => {
-      const statusMessage = getPodStatusMessage(pod);
-
-      return {
-        title: statusMessage,
-        className: kebabCase(statusMessage),
-      };
-    },
+    content: (pod) => ({
+      title: pod.getStatusMessage(),
+      className: kebabCase(pod.getStatusMessage()),
+    }),
     header: { title: "Status", className: "status", sortBy: columnId, id: columnId },
-    sortingCallBack: (pod) => getPodStatusMessage(pod),
-    searchFilter: (pod) => getPodStatusMessage(pod),
+    sortingCallBack: (pod) => pod.getStatusMessage(),
+    searchFilter: (pod) => pod.getStatusMessage(),
   }),
   injectionToken: podListLayoutColumnInjectionToken,
 });

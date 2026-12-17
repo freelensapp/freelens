@@ -753,19 +753,5 @@ describe("Pods", () => {
       expect(pod.getTopologySpreadConstraints()).toStrictEqual([]);
       expect(pod.getSchedulingGates()).toStrictEqual([]);
     });
-
-    it.each([
-      [{ type: "PodScheduled", status: "False", reason: "SchedulingGated" }, true],
-      [{ type: "PodScheduled", status: "False", reason: "Unschedulable" }, false],
-      [{ type: "PodScheduled", status: "True" }, false],
-      [{ type: "Ready", status: "False", reason: "SchedulingGated" }, false],
-    ])("tells whether the condition %j holds the pod back: %s", (condition, expected) => {
-      const pod = getDummyPod();
-
-      assert(pod.status);
-      pod.status.conditions = [condition];
-
-      expect(pod.isSchedulingGated()).toBe(expected);
-    });
   });
 });

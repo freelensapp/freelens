@@ -8,7 +8,6 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { renderFor } from "../../test-utils/renderFor";
-import { getPodStatusMessage } from "../get-pod-status-message";
 import { PodDetails } from "../pod-details";
 import { PodDetailsTopologySpreadConstraints } from "../pod-details-topology-spread-constraints";
 
@@ -188,7 +187,7 @@ describe("topology spread constraints and scheduling gates", () => {
     expect(getItem(document.body, "Label Selector")).toHaveTextContent("All");
   });
 
-  it("shows the scheduling gates of a gated pod and SchedulingGated as its status", () => {
+  it("shows the scheduling gates of a gated pod, which stays Pending", () => {
     const render = renderFor(getDiForUnitTesting());
     const pod = createPod(
       { schedulingGates: [{ name: "example.com/quota" }, { name: "example.com/approval" }] },
@@ -201,9 +200,7 @@ describe("topology spread constraints and scheduling gates", () => {
 
     expect(gates).toHaveTextContent("example.com/quota");
     expect(gates).toHaveTextContent("example.com/approval");
-    expect(getItem(document.body, "Status")).toHaveTextContent("SchedulingGated");
-    expect(getPodStatusMessage(pod)).toBe("SchedulingGated");
-    expect(pod.getStatusMessage()).toBe("Pending");
+    expect(getItem(document.body, "Status")).toHaveTextContent("Pending");
   });
 
   it("hides the constraints and the gates of a pod with neither", () => {
@@ -222,28 +219,5 @@ describe("topology spread constraints and scheduling gates", () => {
     render(<PodDetailsTopologySpreadConstraints workload={createDeployment({})} />);
 
     expect(screen.queryByText("Topology Spread Constraints")).not.toBeInTheDocument();
-  });
-});
-
-describe("getPodStatusMessage", () => {
-  it("keeps the status of a pod that is gated but already being deleted", () => {
-    const pod = createPod({ schedulingGates: [{ name: "example.com/quota" }] }, gatedStatus, {
-      deletionTimestamp: "2026-12-17T00:00:00Z",
-      finalizers: ["example.com/finalizer"],
-    });
-
-    expect(getPodStatusMessage(pod)).toBe("Finalizing");
-  });
-
-  it("keeps Pending for a pod the scheduler cannot place", () => {
-    const pod = createPod(
-      {},
-      {
-        ...pendingStatus,
-        conditions: [{ type: "PodScheduled", status: "False", reason: "Unschedulable" }],
-      },
-    );
-
-    expect(getPodStatusMessage(pod)).toBe("Pending");
   });
 });
