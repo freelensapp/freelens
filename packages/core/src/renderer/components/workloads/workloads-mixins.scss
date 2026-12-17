@@ -46,6 +46,7 @@ $pod-status-color-list: (
   restarted: $pod-status-restarted-color,
   evicted: $pod-status-evicted-color,
   waiting: $pod-status-pending-color,
+  scheduling-gated: $pod-status-pending-color,
   succeeded: $pod-status-succeeded-color,
   failed: $pod-status-failed-color,
   terminating: $pod-status-terminating-color,

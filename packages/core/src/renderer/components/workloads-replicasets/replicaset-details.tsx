@@ -18,6 +18,7 @@ import { PodDetailsAffinities } from "../workloads-pods/pod-details-affinities";
 import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsStatuses } from "../workloads-pods/pod-details-statuses";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "../workloads-pods/pod-details-topology-spread-constraints";
 import podStoreInjectable from "../workloads-pods/store.injectable";
 import replicaSetStoreInjectable from "./store.injectable";
 
@@ -94,6 +95,7 @@ class NonInjectedReplicaSetDetails extends React.Component<ReplicaSetDetailsProp
         <DrawerItem name="Replicas">{`${availableReplicas || 0} current / ${replicas || 0} desired`}</DrawerItem>
         <PodDetailsTolerations workload={replicaSet} />
         <PodDetailsAffinities workload={replicaSet} />
+        <PodDetailsTopologySpreadConstraints workload={replicaSet} />
         <DrawerItem name="Pod Status" className="pod-status">
           <PodDetailsStatuses pods={childPods} />
         </DrawerItem>

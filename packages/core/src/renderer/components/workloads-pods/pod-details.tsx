@@ -21,9 +21,11 @@ import { PodDetailsContainers } from "./details/containers/pod-details-container
 import { PodDetailsEphemeralContainers } from "./details/containers/pod-details-ephemeral-containers";
 import { PodDetailsInitContainers } from "./details/containers/pod-details-init-containers";
 import { PodVolumes } from "./details/volumes/view";
+import { getPodStatusMessage } from "./get-pod-status-message";
 import { PodDetailsAffinities } from "./pod-details-affinities";
 import { PodDetailsSecrets } from "./pod-details-secrets";
 import { PodDetailsTolerations } from "./pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "./pod-details-topology-spread-constraints";
 
 import type { Logger } from "@freelensapp/logger";
 
@@ -65,14 +67,21 @@ class NonInjectedPodDetails extends React.Component<PodDetailsProps & Dependenci
     const priorityClassName = pod.getPriorityClassName();
     const runtimeClassName = pod.getRuntimeClassName();
     const serviceAccountName = pod.getServiceAccountName();
+    const statusMessage = getPodStatusMessage(pod);
+    const schedulingGates = pod.getSchedulingGates();
 
     return (
       <div className="PodDetails">
         <DrawerItem name="Status">
-          <span className={cssNames("status", kebabCase(pod.getStatusMessage()))}>{pod.getStatusMessage()}</span>
+          <span className={cssNames("status", kebabCase(statusMessage))}>{statusMessage}</span>
         </DrawerItem>
         <DrawerItem name="Scheduler" hidden={!schedulerName || schedulerName === "default-scheduler"}>
           {schedulerName}
+        </DrawerItem>
+        <DrawerItem name="Scheduling Gates" hidden={schedulingGates.length === 0} labelsOnly>
+          {schedulingGates.map(({ name }) => (
+            <Badge key={name} label={name} />
+          ))}
         </DrawerItem>
         <DrawerItem name="Node" hidden={!nodeName}>
           <LinkToNode name={nodeName} />
@@ -109,6 +118,7 @@ class NonInjectedPodDetails extends React.Component<PodDetailsProps & Dependenci
 
         <PodDetailsTolerations workload={pod} />
         <PodDetailsAffinities workload={pod} />
+        <PodDetailsTopologySpreadConstraints workload={pod} />
 
         {requests.length > 0 && (
           <DrawerItem name="Requests" labelsOnly>

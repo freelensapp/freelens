@@ -18,6 +18,7 @@ import { PodDetailsAffinities } from "../workloads-pods/pod-details-affinities";
 import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsStatuses } from "../workloads-pods/pod-details-statuses";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "../workloads-pods/pod-details-topology-spread-constraints";
 import podStoreInjectable from "../workloads-pods/store.injectable";
 import daemonSetStoreInjectable from "./store.injectable";
 
@@ -94,6 +95,7 @@ class NonInjectedDaemonSetDetails extends React.Component<DaemonSetDetailsProps 
         <DrawerItem name="Strategy Type">{spec.updateStrategy.type}</DrawerItem>
         <PodDetailsTolerations workload={daemonSet} />
         <PodDetailsAffinities workload={daemonSet} />
+        <PodDetailsTopologySpreadConstraints workload={daemonSet} />
         <DrawerItem name="Pod Status" className="pod-status">
           <PodDetailsStatuses pods={childPods} />
         </DrawerItem>
