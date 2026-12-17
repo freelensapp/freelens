@@ -62,6 +62,10 @@ export class DaemonSet extends KubeObject<NamespaceScopedMetadata, DaemonSetStat
     return this.spec.template.spec?.tolerations ?? [];
   }
 
+  getTopologySpreadConstraints() {
+    return this.spec.template.spec?.topologySpreadConstraints ?? [];
+  }
+
   getAffinity() {
     return this.spec.template.spec?.affinity;
   }

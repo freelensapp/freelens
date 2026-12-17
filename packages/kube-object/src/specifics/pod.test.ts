@@ -6,7 +6,7 @@
 
 import assert from "node:assert";
 import { describe, expect, it } from "vitest";
-import { Pod, type PodContainerStatus } from "./pod";
+import { Pod, type PodContainerStatus, type TopologySpreadConstraint } from "./pod";
 
 import type { Container } from "../types/container";
 
@@ -720,6 +720,52 @@ describe("Pods", () => {
       expect(pod.getPostStartHook(container)).toStrictEqual([]);
       expect(pod.getPreStopHook(container)).toStrictEqual([]);
       expect(pod.getPostStartHook({ name: "bare" })).toStrictEqual([]);
+    });
+  });
+
+  describe("scheduling", () => {
+    it("returns the topology spread constraints and scheduling gates of the spec", () => {
+      const pod = getDummyPod();
+      const constraints: TopologySpreadConstraint[] = [
+        {
+          maxSkew: 1,
+          topologyKey: "topology.kubernetes.io/zone",
+          whenUnsatisfiable: "DoNotSchedule",
+          labelSelector: { matchLabels: { app: "web" } },
+          minDomains: 2,
+          nodeAffinityPolicy: "Ignore",
+          nodeTaintsPolicy: "Honor",
+          matchLabelKeys: ["pod-template-hash"],
+        },
+        { maxSkew: 2, topologyKey: "kubernetes.io/hostname", whenUnsatisfiable: "ScheduleAnyway" },
+      ];
+
+      pod.spec.topologySpreadConstraints = constraints;
+      pod.spec.schedulingGates = [{ name: "example.com/quota" }];
+
+      expect(pod.getTopologySpreadConstraints()).toStrictEqual(constraints);
+      expect(pod.getSchedulingGates()).toStrictEqual([{ name: "example.com/quota" }]);
+    });
+
+    it("returns no constraints and no gates for a spec without them", () => {
+      const pod = getDummyPod();
+
+      expect(pod.getTopologySpreadConstraints()).toStrictEqual([]);
+      expect(pod.getSchedulingGates()).toStrictEqual([]);
+    });
+
+    it.each([
+      [{ type: "PodScheduled", status: "False", reason: "SchedulingGated" }, true],
+      [{ type: "PodScheduled", status: "False", reason: "Unschedulable" }, false],
+      [{ type: "PodScheduled", status: "True" }, false],
+      [{ type: "Ready", status: "False", reason: "SchedulingGated" }, false],
+    ])("tells whether the condition %j holds the pod back: %s", (condition, expected) => {
+      const pod = getDummyPod();
+
+      assert(pod.status);
+      pod.status.conditions = [condition];
+
+      expect(pod.isSchedulingGated()).toBe(expected);
     });
   });
 });

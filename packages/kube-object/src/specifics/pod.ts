@@ -12,6 +12,7 @@ import type { RequireExactlyOne } from "@freelensapp/type-fest";
 import type {
   Affinity,
   KubeObjectMetadata,
+  LabelSelector,
   LocalObjectReference,
   NamespaceScopedMetadata,
   Toleration,
@@ -586,7 +587,55 @@ export interface Sysctl {
   value: string;
 }
 
-export interface TopologySpreadConstraint {}
+/**
+ * What the scheduler does with a Pod that does not satisfy a topology spread constraint.
+ */
+export type UnsatisfiableConstraintAction = "DoNotSchedule" | "ScheduleAnyway";
+
+/**
+ * Whether the scheduler takes the node affinity or the node taints of a Pod into account when it
+ * counts the skew of a topology spread constraint.
+ */
+export type NodeInclusionPolicy = "Honor" | "Ignore";
+
+export interface TopologySpreadConstraint {
+  /**
+   * The highest difference allowed between the number of matching Pods in any two topology domains.
+   */
+  maxSkew: number;
+  /**
+   * The key of the node labels whose values make up the topology domains.
+   */
+  topologyKey: string;
+  whenUnsatisfiable: UnsatisfiableConstraintAction;
+  /**
+   * The Pods counted in each topology domain.
+   */
+  labelSelector?: LabelSelector;
+  /**
+   * The minimum number of eligible domains. Only allowed with `whenUnsatisfiable: DoNotSchedule`.
+   */
+  minDomains?: number;
+  /**
+   * @default "Honor"
+   */
+  nodeAffinityPolicy?: NodeInclusionPolicy;
+  /**
+   * @default "Ignore"
+   */
+  nodeTaintsPolicy?: NodeInclusionPolicy;
+  /**
+   * Keys of the labels of the incoming Pod whose values are added to `labelSelector`.
+   */
+  matchLabelKeys?: string[];
+}
+
+/**
+ * A gate that keeps a Pod from being scheduled while it is present.
+ */
+export interface PodSchedulingGate {
+  name: string;
+}
 
 export type OSName = "linux" | "windows";
 
@@ -620,6 +669,7 @@ export interface PodSpec {
   restartPolicy?: "Always" | "OnFailure" | "Never";
   runtimeClassName?: string;
   schedulerName?: string;
+  schedulingGates?: PodSchedulingGate[];
   securityContext?: PodSecurityContext;
   serviceAccount?: string;
   serviceAccountName?: string;
@@ -876,6 +926,24 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
 
   getAffinity(): Affinity {
     return this.spec?.affinity ?? {};
+  }
+
+  getTopologySpreadConstraints(): TopologySpreadConstraint[] {
+    return this.spec?.topologySpreadConstraints ?? [];
+  }
+
+  getSchedulingGates(): PodSchedulingGate[] {
+    return this.spec?.schedulingGates ?? [];
+  }
+
+  /**
+   * Whether the scheduler holds the Pod back because of its scheduling gates: the `PodScheduled`
+   * condition is `False` with the reason `SchedulingGated`.
+   */
+  isSchedulingGated(): boolean {
+    return this.getConditions().some(
+      ({ type, status, reason }) => type === "PodScheduled" && status === "False" && reason === "SchedulingGated",
+    );
   }
 
   hasIssues() {
