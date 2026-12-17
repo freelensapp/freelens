@@ -17,10 +17,12 @@ import React, { Fragment } from "react";
 import { Badge } from "../badge";
 import { DrawerItem, DrawerTitle } from "../drawer";
 import getDetailsUrlInjectable from "../kube-detail-params/get-details-url.injectable";
-import { KubeObjectConditionsDrawer } from "../kube-object-conditions";
+import { sortConditions } from "../kube-object-conditions";
+import { getClassName, getTooltip } from "../kube-object-conditions/components";
 import podStoreInjectable from "../workloads-pods/store.injectable";
 
 import type { StorageClassApi } from "@freelensapp/kube-api";
+import type { Condition } from "@freelensapp/kube-object";
 import type { Logger } from "@freelensapp/logger";
 
 import type { GetDetailsUrl } from "../kube-detail-params/get-details-url.injectable";
@@ -33,6 +35,20 @@ import type { PodStore } from "../workloads-pods/store";
  */
 function isInfeasible(status: string | undefined) {
   return status?.endsWith("Infeasible") ?? false;
+}
+
+/**
+ * `Unused` is `False` for every claim that a pod uses, which is the normal
+ * state of the claim rather than a failure, so it keeps the neutral badge
+ * instead of the error color that the shared conditions give every `False`
+ * condition. Every other condition is colored as for any other kind.
+ */
+function getConditionClassName(condition: Condition) {
+  if (condition.type === "Unused" && condition.status === "False") {
+    return cssNames(condition.type, condition.reason);
+  }
+
+  return getClassName(condition);
 }
 
 export interface PersistentVolumeClaimDetailsProps extends KubeObjectDetailsProps<PersistentVolumeClaim> {}
@@ -72,6 +88,7 @@ class NonInjectedPersistentVolumeClaimDetails extends React.Component<
       allocatedResourceStatuses,
       currentVolumeAttributesClassName,
       modifyVolumeStatus,
+      conditions,
     } = volumeClaim.status ?? {};
     const resizeStatus = allocatedResourceStatuses?.storage;
     const pods = podStore.getPodsByPersistentVolumeClaim(volumeClaim);
@@ -126,7 +143,18 @@ class NonInjectedPersistentVolumeClaimDetails extends React.Component<
           ))}
         </DrawerItem>
         <DrawerItem name="Status">{volumeClaim.getStatus()}</DrawerItem>
-        <KubeObjectConditionsDrawer object={volumeClaim} />
+        <DrawerItem name="Conditions" className="conditions" hidden={!conditions?.length} labelsOnly>
+          {sortConditions([...(conditions ?? [])])?.map((condition) => (
+            <Badge
+              key={condition.type}
+              label={condition.type}
+              disabled={condition.status === "False"}
+              tooltip={getTooltip(condition, `drawer-${volumeClaim.getId()}-condition-${condition.type}`)}
+              tooltipFormatters={{ tableView: true }}
+              className={getConditionClassName(condition)}
+            />
+          ))}
+        </DrawerItem>
 
         <DrawerTitle>Selector</DrawerTitle>
 

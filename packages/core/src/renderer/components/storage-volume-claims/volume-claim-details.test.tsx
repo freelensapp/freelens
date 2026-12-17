@@ -87,6 +87,10 @@ const boundClaim: KubeJsonApiDataFor<PersistentVolumeClaim> = {
 const valueOf = (result: RenderResult, name: string) =>
   result.getByText(name, { selector: ".DrawerItem > .name" }).nextSibling;
 
+// The tooltip of a condition repeats its type, so look in the badges only.
+const conditionBadge = (result: RenderResult, type: string) =>
+  result.getByText(type, { selector: ".conditions .value > div" });
+
 describe("<PersistentVolumeClaimDetails />", () => {
   let render: DiRender;
 
@@ -151,6 +155,55 @@ describe("<PersistentVolumeClaimDetails />", () => {
 
     expect(conditions).toHaveTextContent("ControllerResizeError");
     expect(conditions).toHaveTextContent("Unused");
+  });
+
+  it("shows the Unused condition of a claim that no pod uses without an error", () => {
+    const claim = new PersistentVolumeClaim(boundClaim);
+    const result = render(<PersistentVolumeClaimDetails object={claim} />);
+    const unused = conditionBadge(result, "Unused");
+
+    expect(unused).toHaveClass("Unused");
+    expect(unused).not.toHaveClass("error");
+  });
+
+  it("shows the Unused condition of a claim that a pod uses as neutral, not as an error", () => {
+    const claim = new PersistentVolumeClaim({
+      ...boundClaim,
+      status: {
+        ...boundClaim.status,
+        conditions: [
+          {
+            type: "Unused",
+            status: "False",
+            lastTransitionTime: "2026-12-17T09:00:00Z",
+          },
+        ],
+      },
+    });
+    const result = render(<PersistentVolumeClaimDetails object={claim} />);
+    const unused = conditionBadge(result, "Unused");
+
+    expect(unused).toHaveClass("Unused");
+    expect(unused).not.toHaveClass("error");
+  });
+
+  it("shows any other condition that is False as an error, as for other kinds", () => {
+    const claim = new PersistentVolumeClaim({
+      ...boundClaim,
+      status: {
+        ...boundClaim.status,
+        conditions: [
+          {
+            type: "Resizing",
+            status: "False",
+            lastTransitionTime: "2026-12-17T09:00:00Z",
+          },
+        ],
+      },
+    });
+    const result = render(<PersistentVolumeClaimDetails object={claim} />);
+
+    expect(conditionBadge(result, "Resizing")).toHaveClass("error");
   });
 
   it("shows an unknown resize status as it is", () => {
