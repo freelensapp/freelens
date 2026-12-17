@@ -1,0 +1,45 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+.list {
+  :global(.TableCell) {
+    &.name {
+      flex-grow: 1.5;
+    }
+
+    &.signer {
+      flex-grow: 2;
+    }
+
+    &.requestor {
+      flex-grow: 2;
+    }
+
+    &.requestedDuration {
+      flex: 0.6;
+    }
+
+    &.state {
+      flex: 0.8;
+    }
+
+    &.age {
+      flex: 0.4;
+    }
+  }
+}
+
+.pending {
+  color: var(--colorWarning);
+}
+
+.approved {
+  color: var(--colorOk);
+}
+
+.denied,
+.failed {
+  color: var(--colorError);
+}
