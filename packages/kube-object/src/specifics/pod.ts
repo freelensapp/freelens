@@ -105,6 +105,18 @@ export interface PodContainerStatus {
    * gate.
    */
   stopSignal?: string;
+
+  /**
+   * The compute resources the node allocated to the container: the requests of its spec when the
+   * Pod was admitted, and again after every resize the node admitted.
+   */
+  allocatedResources?: Partial<Record<string, string>>;
+
+  /**
+   * The requests and limits the container runs with. They differ from the ones of the spec while a
+   * resize is pending or in progress, and after one the node could not apply.
+   */
+  resources?: ResourceRequirements;
 }
 
 export interface VolumeMountStatus {
@@ -730,6 +742,18 @@ export interface PodStatus {
   containerStatuses?: PodContainerStatus[];
   qosClass?: "Guaranteed" | "Burstable" | "BestEffort";
   ephemeralContainerStatuses?: PodContainerStatus[];
+
+  /**
+   * The requests the node allocated to the Pod, `spec.overhead` included. With no pod-level
+   * resources in the spec, the sum of the requests of the containers.
+   */
+  allocatedResources?: Partial<Record<string, string>>;
+
+  /**
+   * The requests and limits applied at the level of the Pod. With no pod-level resources in the
+   * spec, the ones the containers add up to, as the node reports them.
+   */
+  resources?: ResourceRequirements;
 }
 
 export type ContainersType = "containers" | "initContainers" | "ephemeralContainers";
@@ -904,6 +928,17 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
 
   getConditions() {
     return this.status?.conditions ?? [];
+  }
+
+  /**
+   * The `PodResizePending` and `PodResizeInProgress` conditions that are `True`: a resize of the
+   * resources of the Pod or of its containers that the node has not applied yet, with the reason
+   * (`Deferred`, `Infeasible` or, for one in progress, `Error`) and the message of the node.
+   */
+  getResizeConditions(): PodCondition[] {
+    return this.getConditions().filter(
+      ({ type, status }) => (type === "PodResizePending" || type === "PodResizeInProgress") && status === "True",
+    );
   }
 
   getVolumes() {

@@ -754,4 +754,50 @@ describe("Pods", () => {
       expect(pod.getSchedulingGates()).toStrictEqual([]);
     });
   });
+
+  describe("resources in the status", () => {
+    it("keeps the resources the node allocated and applied to the Pod and its containers", () => {
+      const pod = getDummyPod({ running: 1 });
+
+      pod.status!.allocatedResources = { cpu: "100m", memory: "64Mi" };
+      pod.status!.resources = { requests: { cpu: "100m" }, limits: { cpu: "200m" } };
+      pod.status!.containerStatuses![0].allocatedResources = { cpu: "100m" };
+      pod.status!.containerStatuses![0].resources = { requests: { cpu: "100m" }, limits: { cpu: "200m" } };
+
+      const [status] = pod.getContainerStatuses();
+
+      expect(pod.status?.allocatedResources).toStrictEqual({ cpu: "100m", memory: "64Mi" });
+      expect(pod.status?.resources).toStrictEqual({ requests: { cpu: "100m" }, limits: { cpu: "200m" } });
+      expect(status.allocatedResources).toStrictEqual({ cpu: "100m" });
+      expect(status.resources).toStrictEqual({ requests: { cpu: "100m" }, limits: { cpu: "200m" } });
+    });
+
+    it("returns the resize conditions that are true", () => {
+      const pod = getDummyPod();
+
+      pod.status!.conditions = [
+        { type: "Ready", status: "True" },
+        {
+          type: "PodResizePending",
+          status: "True",
+          reason: "Deferred",
+          message: "Node didn't have enough resource: cpu",
+        },
+        { type: "PodResizeInProgress", status: "False" },
+      ];
+
+      expect(pod.getResizeConditions()).toStrictEqual([
+        {
+          type: "PodResizePending",
+          status: "True",
+          reason: "Deferred",
+          message: "Node didn't have enough resource: cpu",
+        },
+      ]);
+    });
+
+    it("returns no resize conditions for a Pod that is not being resized", () => {
+      expect(getDummyPod().getResizeConditions()).toStrictEqual([]);
+    });
+  });
 });
