@@ -9,28 +9,50 @@ import { KubeObject } from "../kube-object";
 import type { KubeObjectStatus, LabelSelector, NamespaceScopedMetadata } from "../api-types";
 import type { PodSpec } from "./pod";
 
+export type PodFailurePolicyAction = "FailJob" | "FailIndex" | "Ignore" | "Count";
+
+export type PodFailurePolicyOnExitCodesOperator = "In" | "NotIn";
+
+export interface PodFailurePolicyOnExitCodesRequirement {
+  containerName?: string;
+  operator: PodFailurePolicyOnExitCodesOperator;
+  values: number[];
+}
+
+export interface PodFailurePolicyOnPodConditionsPattern {
+  type: string;
+  status: string;
+}
+
+export interface PodFailurePolicyRule {
+  action: PodFailurePolicyAction;
+  onExitCodes?: PodFailurePolicyOnExitCodesRequirement;
+  onPodConditions?: PodFailurePolicyOnPodConditionsPattern[];
+}
+
+export interface PodFailurePolicy {
+  rules: PodFailurePolicyRule[];
+}
+
+export interface SuccessPolicyRule {
+  succeededIndexes?: string;
+  succeededCount?: number;
+}
+
+export interface SuccessPolicy {
+  rules: SuccessPolicyRule[];
+}
+
+export type JobCompletionMode = "NonIndexed" | "Indexed";
+
+export type PodReplacementPolicy = "TerminatingOrFailed" | "Failed";
+
 export interface JobSpec {
   parallelism?: number;
   completions?: number;
   activeDeadlineSeconds?: number;
-  podFailurePolicy?: {
-    action: string;
-    onExitCodes?: {
-      containerName?: string;
-      operator: string;
-      values: number[];
-    }[];
-    onPodConditions?: {
-      type: string;
-      status: string;
-    }[];
-  }[];
-  successPolicy?: {
-    rules: {
-      succeededIndexes: string;
-      succeededCount: number;
-    }[];
-  };
+  podFailurePolicy?: PodFailurePolicy;
+  successPolicy?: SuccessPolicy;
   backoffLimit?: number;
   backoffLimitPerIndex?: number;
   maxFailedIndexes?: number;
@@ -45,9 +67,9 @@ export interface JobSpec {
     spec: PodSpec;
   };
   ttlSecondsAfterFinished?: number;
-  completionMode?: string;
+  completionMode?: JobCompletionMode;
   suspend?: boolean;
-  podReplacementPolicy?: string;
+  podReplacementPolicy?: PodReplacementPolicy;
   managedBy?: string;
 }
 
