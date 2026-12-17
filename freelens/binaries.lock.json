@@ -1,30 +1,30 @@
 {
   "freelens-k8s-proxy": {
-    "version": "2.0.2",
+    "version": "2.1.0",
     "artifacts": {
       "darwin/x64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-darwin-amd64",
-        "sha256": "81a8a57c8c02458ee05ec37a1cc68458c9398f9d1691fd075a65986cb6effbfe"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.1.0/freelens-k8s-proxy-darwin-amd64",
+        "sha256": "503e1d5c244fcaf6451f54b81a5851f213efdb0b66342264d4e8d8e334caeffb"
       },
       "darwin/arm64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-darwin-arm64",
-        "sha256": "c8c1bce84aca8641f0c7a6c8ff8fe23a1a81b3a54af4a25206662582981511c5"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.1.0/freelens-k8s-proxy-darwin-arm64",
+        "sha256": "64a622bf2a06b04a076c2e6b845db29f3b02a6f9ddf2a7df90659375c6656bca"
       },
       "linux/x64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-linux-amd64",
-        "sha256": "93e12b5630a15e4a54803e8526cf0423f3d7c81ffaffedb702e05ad9f6e0083a"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.1.0/freelens-k8s-proxy-linux-amd64",
+        "sha256": "25b282539f4e2e34eaf262d4ce9fafaca0eaa5dacdfd44b3918a85738b0539d1"
       },
       "linux/arm64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-linux-arm64",
-        "sha256": "7dea0d474b5331033cab239ef6ea1ac09c014f32249958310973ebb01fc4a005"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.1.0/freelens-k8s-proxy-linux-arm64",
+        "sha256": "5ff12bdcc7eb363f4ffcf56fe549887a630f09884325ec06819aec63fdeaf0f1"
       },
       "windows/x64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-windows-amd64.exe",
-        "sha256": "9a9a7817c6d01152e8d2e3b1031a79b4e1ed48089a2cb23710d634420f18f550"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.1.0/freelens-k8s-proxy-windows-amd64.exe",
+        "sha256": "094691a9288bcdaa8d7b544faa81b5bca30beec35b92c6370852973ef6f07efa"
       },
       "windows/arm64": {
-        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.0.2/freelens-k8s-proxy-windows-arm64.exe",
-        "sha256": "5cc7f122dbe8887ee56a40bc1f8d01db605857939c21a27d90b2394611a97351"
+        "url": "https://github.com/freelensapp/freelens-k8s-proxy/releases/download/v2.1.0/freelens-k8s-proxy-windows-arm64.exe",
+        "sha256": "e2049dd8b7eaafe52432935f06d38b1f10aa0a683624e498fd396e66e07163a2"
       }
     }
   },
