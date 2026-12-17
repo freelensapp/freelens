@@ -49,6 +49,9 @@ const getItem = (container: HTMLElement, name: string) =>
 const getValueOf = (container: HTMLElement, name: string) =>
   getItem(container, name)?.querySelector(".value")?.textContent ?? null;
 
+const getStatusOf = (container: HTMLElement) =>
+  getItem(container, "Status")?.querySelector(".value .badge")?.textContent ?? null;
+
 describe("<JobDetails />", () => {
   let render: DiRender;
 
@@ -172,9 +175,13 @@ describe("<JobDetails />", () => {
     let container: HTMLElement;
 
     beforeEach(() => {
-      const job = createJob({ completions: 1, parallelism: 1 }, { active: 1 });
+      const job = createJob({ completions: 1, parallelism: 1 }, { active: 1, startTime: "2026-01-01T00:00:00Z" });
 
       ({ container } = render(<JobDetails object={job} />));
+    });
+
+    it("shows the Job as running while it has no conditions", () => {
+      expect(getStatusOf(container)).toBe("Running");
     });
 
     it.each([
@@ -194,6 +201,20 @@ describe("<JobDetails />", () => {
     it("shows the pods statuses without terminating pods", () => {
       expect(getValueOf(container, "Pods Statuses")).toBe("1 Active / 0 Succeeded / 0 Failed");
     });
+  });
+
+  it("shows a Job that has not started as pending", () => {
+    const job = createJob({});
+    const { container } = render(<JobDetails object={job} />);
+
+    expect(getStatusOf(container)).toBe("Pending");
+  });
+
+  it("shows the backoff limit that the API server defaults with a backoff limit per index as unlimited", () => {
+    const job = createJob({ backoffLimit: 2147483647, backoffLimitPerIndex: 1, completionMode: "Indexed" });
+    const { container } = render(<JobDetails object={job} />);
+
+    expect(getValueOf(container, "Backoff Limit")).toBe("unlimited");
   });
 
   it("shows a TTL after finished of zero", () => {
