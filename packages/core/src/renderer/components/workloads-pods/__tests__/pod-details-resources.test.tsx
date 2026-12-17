@@ -118,15 +118,7 @@ describe("<PodDetails /> resources", () => {
       },
     );
 
-    expect(itemNames(container)).toStrictEqual([
-      "Requests",
-      "Allocated Requests",
-      "Applied Requests",
-      "Limits",
-      "Applied Limits",
-      "Resize",
-    ]);
-    expect(itemValue(container, "Allocated Requests")).toBe("cpu=100mmemory=64Mi");
+    expect(itemNames(container)).toStrictEqual(["Requests", "Applied Requests", "Limits", "Applied Limits", "Resize"]);
     expect(itemValue(container, "Applied Requests")).toBe("cpu=100mmemory=64Mi");
     expect(itemValue(container, "Applied Limits")).toBe("cpu=200mmemory=128Mi");
     expect(itemValue(container, "Resize")).toBe(

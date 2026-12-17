@@ -56,7 +56,11 @@ function ResourceListItem({ name, list }: { name: string; list: ResourceList | u
  * shows the spec alone.
  */
 export function PodDetailsResources({ spec, applied, allocated, overhead }: PodDetailsResourcesProps) {
-  const showAllocated = allocated !== undefined && !sameResourceLists([spec?.requests, overhead], allocated);
+  // Until the node admits a resize, what it allocated is what it applied, so one row says both.
+  const showAllocated =
+    allocated !== undefined &&
+    !sameResourceLists([spec?.requests, overhead], allocated) &&
+    !(applied?.requests && sameResourceLists(applied.requests, allocated));
   const showAppliedRequests = applied !== undefined && !sameResourceLists(spec?.requests, applied.requests);
   const showAppliedLimits = applied !== undefined && !sameResourceLists(spec?.limits, applied.limits);
 

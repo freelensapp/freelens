@@ -366,7 +366,7 @@ describe("pod-details-container", () => {
       expect(itemNames(container)).toStrictEqual([]);
     });
 
-    it("shows the allocated and applied resources of a resize the node has not admitted", () => {
+    it("shows the applied resources of a resize the node has not admitted, which are also the allocated ones", () => {
       const { container } = renderContainer(
         {
           name: "main",
@@ -378,15 +378,8 @@ describe("pod-details-container", () => {
         },
       );
 
-      expect(itemNames(container)).toStrictEqual([
-        "Requests",
-        "Allocated Requests",
-        "Applied Requests",
-        "Limits",
-        "Applied Limits",
-      ]);
+      expect(itemNames(container)).toStrictEqual(["Requests", "Applied Requests", "Limits", "Applied Limits"]);
       expect(itemValue(container, "Requests")).toBe("cpu=3500mmemory=64Mi");
-      expect(itemValue(container, "Allocated Requests")).toBe("cpu=100mmemory=64Mi");
       expect(itemValue(container, "Applied Requests")).toBe("cpu=100mmemory=64Mi");
       expect(itemValue(container, "Limits")).toBe("cpu=3500mmemory=128Mi");
       expect(itemValue(container, "Applied Limits")).toBe("cpu=200mmemory=128Mi");
