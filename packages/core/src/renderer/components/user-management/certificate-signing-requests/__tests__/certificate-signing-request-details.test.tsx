@@ -39,14 +39,16 @@ const metadata = {
   selfLink: "/apis/certificates.k8s.io/v1/certificatesigningrequests/csr-abcde",
 };
 
+const pendingKubeletRequestSpec: CertificateSigningRequestSpec = {
+  request: btoa(kubeletClientRequest),
+  signerName: "kubernetes.io/kube-apiserver-client-kubelet",
+};
+
 const pendingKubeletRequest: CertificateSigningRequestData = {
   apiVersion: "certificates.k8s.io/v1",
   kind: "CertificateSigningRequest",
   metadata,
-  spec: {
-    request: btoa(kubeletClientRequest),
-    signerName: "kubernetes.io/kube-apiserver-client-kubelet",
-  },
+  spec: pendingKubeletRequestSpec,
 };
 
 const issuedServerRequest: CertificateSigningRequestData = {
@@ -204,7 +206,7 @@ describe("CertificateSigningRequestDetails", () => {
   it("says so when the request cannot be read", () => {
     renderDetails({
       ...pendingKubeletRequest,
-      spec: { ...pendingKubeletRequest.spec, request: btoa("not a request") },
+      spec: { ...pendingKubeletRequestSpec, request: btoa("not a request") },
     });
 
     expect(result.getByText("The request could not be read as a PEM encoded PKCS#10 request")).toBeInTheDocument();
