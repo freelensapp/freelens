@@ -53,6 +53,10 @@ export interface PersistentVolumeSpec {
   mountOptions?: string[];
   claimRef?: ObjectReference;
   persistentVolumeReclaimPolicy?: string; // Delete,
+  /**
+   * The name of the VolumeAttributesClass the volume belongs to.
+   */
+  volumeAttributesClassName?: string;
   nfs?: {
     path: string;
     server: string;
@@ -61,7 +65,15 @@ export interface PersistentVolumeSpec {
 
 export interface PersistentVolumeStatus {
   phase: string;
+  /**
+   * A human-readable message with the details of why the volume is in its phase.
+   */
+  message?: string;
   reason?: string;
+  /**
+   * The time the volume last moved to another phase.
+   */
+  lastPhaseTransitionTime?: string;
 }
 
 export class PersistentVolume extends KubeObject<ClusterScopedMetadata, PersistentVolumeStatus, PersistentVolumeSpec> {

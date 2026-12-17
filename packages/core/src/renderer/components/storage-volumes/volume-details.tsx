@@ -17,6 +17,7 @@ import { observer } from "mobx-react";
 import React from "react";
 import { Badge } from "../badge";
 import { DrawerItem, DrawerTitle } from "../drawer";
+import { DurationAbsoluteTimestamp } from "../events";
 import getDetailsUrlInjectable from "../kube-detail-params/get-details-url.injectable";
 
 import type { PersistentVolumeClaimApi, StorageClassApi } from "@freelensapp/kube-api";
@@ -58,7 +59,9 @@ class NonInjectedPersistentVolumeDetails extends React.Component<PersistentVolum
       flexVolume,
       mountOptions,
       nfs,
+      volumeAttributesClassName,
     } = volume.spec;
+    const { message, lastPhaseTransitionTime } = volume.status ?? {};
 
     const storageClassDetailsUrl = getDetailsUrl(
       storageClassApi.formatUrlForNotListing({
@@ -79,8 +82,17 @@ class NonInjectedPersistentVolumeDetails extends React.Component<PersistentVolum
             {storageClassName}
           </Link>
         </DrawerItem>
+        <DrawerItem name="Volume Attributes Class" hidden={!volumeAttributesClassName}>
+          {volumeAttributesClassName}
+        </DrawerItem>
         <DrawerItem name="Status" labelsOnly>
           <Badge label={volume.getStatus()} />
+        </DrawerItem>
+        <DrawerItem name="Status Message" hidden={!message}>
+          {message}
+        </DrawerItem>
+        <DrawerItem name="Last Phase Transition" hidden={!lastPhaseTransitionTime}>
+          <DurationAbsoluteTimestamp timestamp={lastPhaseTransitionTime} />
         </DrawerItem>
 
         {nfs && (
