@@ -22,7 +22,7 @@ import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsStatuses } from "../workloads-pods/pod-details-statuses";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
 import podStoreInjectable from "../workloads-pods/store.injectable";
-import { getStatusClass, getStatusText } from "./jobs";
+import { formatBackoffLimit, getStatusClass, getStatusText } from "./jobs";
 import jobStoreInjectable from "./store.injectable";
 
 import type { JobStatus, PodFailurePolicyRule, SuccessPolicyRule } from "@freelensapp/kube-object";
@@ -146,7 +146,7 @@ class NonInjectedJobDetails extends React.Component<JobDetailsProps & Dependenci
           <BadgeBoolean value={!job.spec.suspend} />
         </DrawerItem>
         <DrawerItem name="Backoff Limit" hidden={job.spec.backoffLimit === undefined}>
-          {job.spec.backoffLimit}
+          {formatBackoffLimit(job.spec.backoffLimit ?? 0)}
         </DrawerItem>
         <DrawerItem name="Backoff Limit Per Index" hidden={job.spec.backoffLimitPerIndex === undefined}>
           {job.spec.backoffLimitPerIndex}

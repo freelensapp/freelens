@@ -82,4 +82,27 @@ describe("<CronJobDetails />", () => {
     expect(getValueOf(container, "Backoff Limit")).toBeNull();
     expect(getValueOf(container, "TTL Seconds After Finished")).toBeNull();
   });
+
+  it("shows the parallelism and the completions that the job template sets", () => {
+    const cronJob = createCronJob({ parallelism: 2, completions: 4 });
+    const { container } = render(<CronJobDetails object={cronJob} />);
+
+    expect(getValueOf(container, "Parallelism")).toBe("2");
+    expect(getValueOf(container, "Completions")).toBe("4");
+  });
+
+  it("does not show the parallelism and the completions that the job template leaves out", () => {
+    const cronJob = createCronJob({});
+    const { container } = render(<CronJobDetails object={cronJob} />);
+
+    expect(getValueOf(container, "Parallelism")).toBeNull();
+    expect(getValueOf(container, "Completions")).toBeNull();
+  });
+
+  it("shows a backoff limit of the largest int32 as unlimited", () => {
+    const cronJob = createCronJob({ backoffLimit: 2147483647, backoffLimitPerIndex: 1, completionMode: "Indexed" });
+    const { container } = render(<CronJobDetails object={cronJob} />);
+
+    expect(getValueOf(container, "Backoff Limit")).toBe("unlimited");
+  });
 });
