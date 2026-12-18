@@ -207,26 +207,6 @@ overrides:
   # code. The original package is abandoned with a known CVE, so a dependency
   # that starts to pull it in gets the maintained rewrite the app uses instead.
   http-proxy: npm:http-proxy-3@^2.0.2
-  # These packages still peer mobx 6 and have no release for mobx 7, so their
-  # peer is rewritten to mobx 7. The value is a range, not `catalog:`, because
-  # knip reads the `:peer` suffix as part of the name and reports `mobx:peer`
-  # as an unresolved catalog reference. Each must stay safe on mobx 7:
-  # - @ogre-tools/injectable-react imports neither mobx nor mobx-react, in its
-  #   build or in its typings;
-  # - @ogre-tools/injectable-extension-for-mobx uses only `computed`,
-  #   `createAtom` and `runInAction`, and types with `IComputedValue` only,
-  #   all of which mobx 7 keeps unchanged;
-  # - mobx-utils works for `now`, `fromResource` and `fromPromise`. Its
-  #   classes are built with legacy decorators: `createViewModel` and
-  #   `fromStream` throw on mobx 7 (`Reflect.ownKeys called on non-object`
-  #   from `makeObservable(this)`), because the removed `observable.ref` /
-  #   `action.bound` are skipped and leave no annotations behind. Do not use
-  #   `createViewModel`, `fromStream` or `toStream`.
-  # A new package that peers mobx 6 warns about an unmet peer: check it the
-  # same way before adding it here.
-  '@ogre-tools/injectable-extension-for-mobx>mobx:peer': ^7
-  '@ogre-tools/injectable-react>mobx:peer': ^7
-  mobx-utils>mobx:peer: ^7
   # @ogre-tools/injectable-react peers mobx-react ^9. Left alone, pnpm
   # auto-installs a second mobx-react 9 for every package that lacks a direct
   # mobx-react, and the MobX family must stay a singleton. Pointing the
@@ -234,6 +214,24 @@ overrides:
   # resolving to anything newer than the pin.
   mobx-react: 'catalog:'
   tmp@^0.2.0: ^0.2.7
+
+peerDependencyRules:
+  # These rules silence peers that still ask for mobx 6 and have no release
+  # for mobx 7. Each package they cover must stay safe on mobx 7:
+  # - @ogre-tools/injectable-react (mobx ^6) imports neither mobx nor
+  #   mobx-react, in its build or in its typings;
+  # - @ogre-tools/injectable-extension-for-mobx (mobx ^6) uses only `computed`,
+  #   `createAtom` and `runInAction`, and types with `IComputedValue` only,
+  #   all of which mobx 7 keeps unchanged;
+  # - mobx-utils (mobx ^6) works for `now`, `fromResource` and `fromPromise`.
+  #   Its classes are built with legacy decorators: `createViewModel` and
+  #   `fromStream` throw on mobx 7 (`Reflect.ownKeys called on non-object`
+  #   from `makeObservable(this)`), because the removed `observable.ref` /
+  #   `action.bound` are skipped and leave no annotations behind. Do not use
+  #   `createViewModel`, `fromStream` or `toStream`.
+  # Check any new package these rules start to cover the same way.
+  allowedVersions:
+    mobx: '7'
 
 patchedDependencies:
   '@async-fn/vitest': patches/@async-fn__vitest.patch
