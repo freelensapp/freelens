@@ -53,7 +53,7 @@ catalog:
   turbo: 2.11.16
   vite: 8.4.4
   # Electron
-  electron: 44.13.2
+  electron: 44.13.3
   '@electron/notarize': 3.1.2
   electron-devtools-installer: 4.0.0
   # Types and utilities
