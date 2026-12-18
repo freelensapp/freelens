@@ -279,6 +279,12 @@ export interface KubeApiWatchOptions<Object extends KubeObject, Data extends Kub
   timeout?: number;
 
   /**
+   * Additional query parameters of the watch request, such as a field selector.
+   * They are kept when the watch restarts its own request.
+   */
+  query?: KubeApiQueryParams;
+
+  /**
    * Called each time the watch request is accepted, including the requests
    * that restart it: the connection works, even before the first event, which
    * a resource that seldom changes may not send for a long time.
@@ -898,7 +904,7 @@ export class KubeApi<
 
     // Create AbortController for this request
     const abortController = new WrappedAbortController(opts?.abortController);
-    const watchUrl = this.getWatchUrl(namespace);
+    const watchUrl = this.getWatchUrl(namespace, opts?.query);
 
     // A watch that keeps failing is retried with a new `watchId` by whoever
     // watches, so its failures are told apart by namespace, not by `watchId`.

@@ -684,6 +684,21 @@ describe("KubeApi", () => {
         ]);
       });
 
+      it("requests the watch with the query it is given", async () => {
+        const stopFilteredWatch = api.watch({
+          namespace: "kube-system",
+          query: { fieldSelector: "metadata.name=foobar" },
+        });
+
+        await flushPromises();
+
+        expect(fetchMock.mock.lastCall?.[0]).toBe(
+          "http://127.0.0.1:9999/api-kube/api/v1/namespaces/kube-system/pods?watch=1&fieldSelector=metadata.name%3Dfoobar&timeoutSeconds=600",
+        );
+
+        stopFilteredWatch();
+      });
+
       describe("when the request resolves with a stream", () => {
         beforeEach(async () => {
           await fetchMock.resolveSpecific(
