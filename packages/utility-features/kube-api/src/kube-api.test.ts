@@ -725,7 +725,13 @@ describe("KubeApi", () => {
             object: {
               apiVersion: "v1",
               kind: "Pod",
-              metadata: { name: "foobar", namespace: "kube-system", resourceVersion: "2", uid: "123456" },
+              metadata: {
+                name: "foobar",
+                namespace: "kube-system",
+                resourceVersion: "2",
+                uid: "123456",
+                selfLink: "/api/v1/namespaces/kube-system/pods/foobar",
+              },
             },
           },
           "some-object-key",
