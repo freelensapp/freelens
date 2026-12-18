@@ -132,6 +132,14 @@ export const listPageSize = 500;
 export interface KubeApiListOptions {
   namespace?: string;
   reqInit?: RequestInit;
+
+  /**
+   * The key the list records its resourceVersion under, instead of the
+   * namespace and of all namespaces, which are the positions of the watches
+   * of the list. A read for a watch of its own, such as one object by field
+   * selector, keeps them apart with the same key as its watch.
+   */
+  resourceVersionKey?: string;
 }
 
 export interface IKubePreferredVersion {
@@ -662,7 +670,7 @@ export class KubeApi<
    * A `limit` or a `continue` of the caller makes one request, which returns that page only.
    */
   async list(
-    { namespace = "", reqInit }: KubeApiListOptions = {},
+    { namespace = "", reqInit, resourceVersionKey }: KubeApiListOptions = {},
     query?: KubeApiQueryParams,
   ): Promise<Object[] | null> {
     await this.checkPreferredVersion();
@@ -672,13 +680,38 @@ export class KubeApi<
       query?.limit !== undefined || query?.continue !== undefined
         ? await this.request.get(url, { query }, reqInit)
         : await this.requestAllPages(url, query, reqInit);
-    const parsed = this.parseResponse(res, namespace);
+    const parsed =
+      resourceVersionKey === undefined
+        ? this.parseResponse(res, namespace)
+        : this.parseResponseUnderKey(res, namespace, resourceVersionKey);
 
     if (Array.isArray(parsed)) {
       return parsed;
     }
 
     throw new Error(`GET multiple request to ${url} returned not an array: ${JSON.stringify(parsed)}`);
+  }
+
+  private parseResponseUnderKey(res: unknown, namespace: string, resourceVersionKey: string) {
+    // parseResponse, which subclasses override, records the resourceVersion of
+    // a list under the namespace and all namespaces. Put those back: nothing
+    // runs between reading them and restoring them, so no watch event is lost.
+    const kept = [namespace, ""].map((key) => [key, this.resourceVersions.get(key)] as const);
+    const parsed = this.parseResponse(res, namespace);
+
+    for (const [key, version] of kept) {
+      if (version === undefined) {
+        this.resourceVersions.delete(key);
+      } else {
+        this.resourceVersions.set(key, version);
+      }
+    }
+
+    if (isJsonApiDataList(res, isPartialJsonApiData)) {
+      this.setResourceVersion(resourceVersionKey, res.metadata.resourceVersion);
+    }
+
+    return parsed;
   }
 
   /**

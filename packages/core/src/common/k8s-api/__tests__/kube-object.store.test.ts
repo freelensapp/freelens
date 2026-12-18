@@ -1562,11 +1562,11 @@ describe("KubeObjectStore", () => {
       expect(watch).toHaveBeenCalledTimes(2);
 
       expect(list).toHaveBeenCalledExactlyOnceWith(
-        { namespace: "default", reqInit: expect.any(Object) },
+        { namespace: "default", resourceVersionKey: "object/default/some-object", reqInit: expect.any(Object) },
         { fieldSelector: "metadata.name=some-object" },
       );
       expect(store.items[0].metadata.resourceVersion).toBe("3");
-      expect(setResourceVersion).toHaveBeenCalledWith("object/default/some-object", "1");
+      expect(setResourceVersion).not.toHaveBeenCalledWith("default", expect.anything());
     });
   });
 

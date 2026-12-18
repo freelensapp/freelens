@@ -701,8 +701,14 @@ export class KubeObjectStore<
       onLoadFailure,
       requiresStoreLoaded: false,
       reload: async (signal) => {
+        // The read records its resourceVersion under the key of the object
+        // watch, which resumes from it, so that no change of the object since
+        // is lost, while the positions of the list watches stay where they are.
         const items =
-          (await this.api.list({ namespace: objectNamespace, reqInit: { signal } }, { fieldSelector })) ?? [];
+          (await this.api.list(
+            { namespace: objectNamespace, resourceVersionKey, reqInit: { signal } },
+            { fieldSelector },
+          )) ?? [];
 
         if (signal.aborted) return;
 
@@ -711,14 +717,6 @@ export class KubeObjectStore<
           name,
           objectNamespace,
         );
-
-        // The watch resumes from the resourceVersion of the read that replaced
-        // the object, so that no change of it since is lost.
-        const reloaded = this.api.getResourceVersion(objectNamespace);
-
-        if (reloaded) {
-          this.api.setResourceVersion(resourceVersionKey, reloaded);
-        }
       },
     });
 

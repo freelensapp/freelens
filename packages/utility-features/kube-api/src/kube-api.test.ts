@@ -1569,6 +1569,29 @@ describe("KubeApi", () => {
       expect(requestedUrls()).toEqual([firstPage, pageAfter("token-1"), pageAfter("token-2")]);
     });
 
+    it("records the resource version of a list with a key of its own under the key only", async () => {
+      api.setResourceVersion("", "7");
+
+      const request = api.list({ resourceVersionKey: "object//a" });
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { resourceVersion: "100" }));
+
+      expect(await names(request)).toEqual(["a"]);
+      expect(api.getResourceVersion("object//a")).toBe("100");
+      expect(api.getResourceVersion("")).toBe("7");
+    });
+
+    it("leaves unset the resource version of the namespace that a list with a key of its own does not record", async () => {
+      const request = api.list({ namespace: "", resourceVersionKey: "object//a" });
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { resourceVersion: "100" }));
+      await request;
+
+      expect(api.getResourceVersion("")).toBeUndefined();
+    });
+
     it("records the resource version of the list only once the last page has arrived, and the watch starts from it", async () => {
       const request = api.list();
 
