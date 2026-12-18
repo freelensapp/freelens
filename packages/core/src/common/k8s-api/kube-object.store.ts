@@ -699,6 +699,8 @@ export class KubeObjectStore<
         const items =
           (await this.api.list({ namespace: objectNamespace, reqInit: { signal } }, { fieldSelector })) ?? [];
 
+        if (signal.aborted) return;
+
         this.replaceWatchedObject(
           items.find((item) => item.getName() === name && (item.getNs() ?? "") === objectNamespace),
           name,
@@ -736,6 +738,8 @@ export class KubeObjectStore<
       reload: async (signal) => {
         const namespaces = namespace ? [namespace] : this.dependencies.context.contextNamespaces;
         const items = await this.loadItems({ namespaces, reqInit: { signal } });
+
+        if (signal.aborted) return;
 
         this.mergeItems(items, { merge: Boolean(namespace), namespaces });
       },
