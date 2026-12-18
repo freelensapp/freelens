@@ -5,8 +5,9 @@
  */
 
 import { JsonApiErrorParsed } from "@freelensapp/json-api";
+import { parseKubeApi } from "@freelensapp/kube-api";
 import { getInjectable } from "@ogre-tools/injectable";
-import { untracked } from "mobx";
+import { compareStructural, reaction, untracked } from "mobx";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import { asyncComputed } from "../../../common/utils/async-computed";
 import kubeDetailsStackInjectable from "../kube-detail-params/kube-details-stack.injectable";
@@ -40,6 +41,50 @@ const currentKubeObjectInDetailsInjectable = getInjectable({
     // Only the latest evaluation may change `lastSeen`: an obsolete one that settles late must not
     // bring back the object of a path the details have left.
     let latestEvaluation = 0;
+
+    // Details opened directly, such as through a reference of another object,
+    // can otherwise hold the only object of the store: nothing has listed the
+    // resource, so no watch of the list exists either. Watch the object itself
+    // while its details are open. A watch that already lists the resource
+    // duplicates little: the field selector keeps this one to the object.
+    let unsubscribeObject: (() => void) | undefined;
+    let subscribedPath: string | undefined;
+
+    reaction(
+      () => {
+        const path = urlParam.get();
+        const store = apiManager.getStore(path);
+
+        return { path, hasObject: Boolean(path && store?.getByPath(path)) };
+      },
+      ({ path }) => {
+        if (path !== subscribedPath) {
+          unsubscribeObject?.();
+          unsubscribeObject = undefined;
+          subscribedPath = undefined;
+        }
+
+        if (!path || subscribedPath === path) {
+          return;
+        }
+
+        const store = apiManager.getStore(path);
+        const object = store?.getByPath(path);
+        const parsed = parseKubeApi(path);
+
+        if (!store || !object || !parsed?.name) {
+          return;
+        }
+
+        subscribedPath = path;
+        unsubscribeObject = store.subscribeObject({
+          name: parsed.name,
+          namespace: parsed.namespace,
+          resourceVersion: object.metadata.resourceVersion,
+        });
+      },
+      { fireImmediately: true, equals: compareStructural },
+    );
 
     return asyncComputed({
       betweenUpdates: "show-latest-value",
