@@ -280,11 +280,17 @@ export interface KubeApiWatchOptions<Object extends KubeObject, Data extends Kub
 
   /**
    * Additional query parameters of the watch request, such as a field selector.
-   * They are kept when the watch restarts its own request. A `resourceVersion`
-   * key whose value is `undefined` starts from the current state instead of
-   * the resourceVersion recorded for the namespace.
+   * They are kept when the watch restarts its own request.
    */
   query?: KubeApiQueryParams;
+
+  /**
+   * The key the watch keeps the resourceVersion it resumes from under, instead
+   * of the namespace. A resourceVersion is the position of one watch stream;
+   * streams independent of the list of the resource need keys of their own,
+   * or one stream rewinds another or skips events it has not seen.
+   */
+  resourceVersionKey?: string;
 
   /**
    * Called each time the watch request is accepted, including the requests
@@ -884,10 +890,10 @@ export class KubeApi<
     });
   }
 
-  getWatchUrl(namespace?: string, query: KubeApiQueryParams = {}) {
+  getWatchUrl(namespace?: string, query: KubeApiQueryParams = {}, resourceVersionKey?: string) {
     return this.formatUrlForListing(namespace, {
       watch: 1,
-      resourceVersion: this.getResourceVersion(namespace),
+      resourceVersion: this.getResourceVersion(resourceVersionKey ?? namespace),
       ...query,
     });
   }
@@ -906,12 +912,12 @@ export class KubeApi<
 
     // Create AbortController for this request
     const abortController = new WrappedAbortController(opts?.abortController);
-    const watchUrl = this.getWatchUrl(namespace, opts?.query);
+    const watchUrl = this.getWatchUrl(namespace, opts?.query, opts?.resourceVersionKey);
 
     // A watch that keeps failing is retried with a new `watchId` by whoever
     // watches, so its failures are told apart by namespace, not by `watchId`.
     const failures = getWatchFailures(this);
-    const failuresKey = namespace ?? "";
+    const failuresKey = opts?.resourceVersionKey ?? namespace ?? "";
     // Set when the watch aborts its own request to start it again, which does
     // not stop the watch.
     let restarting = false;
@@ -1052,7 +1058,7 @@ export class KubeApi<
             }
 
             logWorking();
-            this.modifyWatchEvent(event);
+            this.modifyWatchEvent(event, opts?.resourceVersionKey);
             callback(event, null);
           } catch (ignore) {
             // ignore parse errors
@@ -1129,7 +1135,7 @@ export class KubeApi<
     };
   }
 
-  protected modifyWatchEvent(event: IKubeWatchEvent<KubeJsonApiData<KubeObjectMetadata>>) {
+  protected modifyWatchEvent(event: IKubeWatchEvent<KubeJsonApiData<KubeObjectMetadata>>, resourceVersionKey?: string) {
     if (event.type === "ERROR") {
       return;
     }
@@ -1140,8 +1146,12 @@ export class KubeApi<
 
     assert(resourceVersion, "watch events failed to return resourceVersion from kube api");
 
-    this.setResourceVersion(namespace, resourceVersion);
-    this.setResourceVersion("", resourceVersion);
+    if (resourceVersionKey === undefined) {
+      this.setResourceVersion(namespace, resourceVersion);
+      this.setResourceVersion("", resourceVersion);
+    } else {
+      this.setResourceVersion(resourceVersionKey, resourceVersion);
+    }
   }
 }
 

@@ -80,6 +80,7 @@ const currentKubeObjectInDetailsInjectable = getInjectable({
         unsubscribeObject = store.subscribeObject({
           name: parsed.name,
           namespace: parsed.namespace,
+          resourceVersion: object.metadata.resourceVersion,
         });
       },
       { fireImmediately: true, equals: compareStructural },

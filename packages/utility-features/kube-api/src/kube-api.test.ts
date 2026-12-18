@@ -685,11 +685,9 @@ describe("KubeApi", () => {
       });
 
       it("requests the watch with the query it is given", async () => {
-        api.setResourceVersion("kube-system", "42");
-
         const stopFilteredWatch = api.watch({
           namespace: "kube-system",
-          query: { fieldSelector: "metadata.name=foobar", resourceVersion: undefined },
+          query: { fieldSelector: "metadata.name=foobar" },
         });
 
         await flushPromises();
@@ -699,6 +697,43 @@ describe("KubeApi", () => {
         );
 
         stopFilteredWatch();
+      });
+
+      it("requests the watch from the resourceVersion of the key it is given", async () => {
+        api.setResourceVersion("some-object-key", "42");
+
+        const stopKeyedWatch = api.watch({
+          namespace: "kube-system",
+          resourceVersionKey: "some-object-key",
+        });
+
+        await flushPromises();
+
+        expect(fetchMock.mock.lastCall?.[0]).toBe(
+          "http://127.0.0.1:9999/api-kube/api/v1/namespaces/kube-system/pods?watch=1&resourceVersion=42&timeoutSeconds=600",
+        );
+
+        stopKeyedWatch();
+      });
+
+      it("keeps the resourceVersion of an event of a keyed watch under the key only", () => {
+        api.setResourceVersion("kube-system", "1");
+
+        api["modifyWatchEvent"](
+          {
+            type: "MODIFIED",
+            object: {
+              apiVersion: "v1",
+              kind: "Pod",
+              metadata: { name: "foobar", namespace: "kube-system", resourceVersion: "2", uid: "123456" },
+            },
+          },
+          "some-object-key",
+        );
+
+        expect(api.getResourceVersion("some-object-key")).toBe("2");
+        expect(api.getResourceVersion("kube-system")).toBe("1");
+        expect(api.getResourceVersion("")).toBeUndefined();
       });
 
       describe("when the request resolves with a stream", () => {

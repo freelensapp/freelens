@@ -73,6 +73,11 @@ export interface KubeObjectStoreSubscribeObjectParams extends KubeObjectStoreSub
   name: string;
   namespace?: string;
 
+  /**
+   * The resourceVersion of the object the caller already has. Watching from it
+   * catches every change since that object was read.
+   */
+  resourceVersion?: string;
 }
 
 export interface MergeItemsOptions {
@@ -664,6 +669,7 @@ export class KubeObjectStore<
   subscribeObject({
     name,
     namespace,
+    resourceVersion,
     onLoadFailure,
     abortController = new AbortController(),
   }: KubeObjectStoreSubscribeObjectParams): Disposer {
@@ -678,13 +684,19 @@ export class KubeObjectStore<
 
     const objectNamespace = this.api.isNamespaced ? (namespace ?? "default") : "";
     const fieldSelector = `metadata.name=${name}`;
+    // The resourceVersions of the namespace are the positions of its list
+    // watch. The events of the object must not move them, and the position of
+    // the object watch must not move with them.
+    const resourceVersionKey = `object/${objectNamespace}/${name}`;
+
+    if (resourceVersion) {
+      this.api.setResourceVersion(resourceVersionKey, resourceVersion);
+    }
 
     this.watchResource({
       namespace: objectNamespace,
-      // Without a resourceVersion the API server starts the watch with the
-      // current state of the object. That is enough for a single object: a
-      // restarted watch cannot lose a change that happened since the last one.
-      query: { fieldSelector, resourceVersion: undefined },
+      query: { fieldSelector },
+      resourceVersionKey,
       abortController,
       onLoadFailure,
       requiresStoreLoaded: false,
@@ -699,6 +711,14 @@ export class KubeObjectStore<
           name,
           objectNamespace,
         );
+
+        // The watch resumes from the resourceVersion of the read that replaced
+        // the object, so that no change of it since is lost.
+        const reloaded = this.api.getResourceVersion(objectNamespace);
+
+        if (reloaded) {
+          this.api.setResourceVersion(resourceVersionKey, reloaded);
+        }
       },
     });
 
@@ -742,6 +762,7 @@ export class KubeObjectStore<
   private watchResource({
     namespace,
     query,
+    resourceVersionKey,
     abortController,
     onLoadFailure,
     requiresStoreLoaded,
@@ -749,6 +770,7 @@ export class KubeObjectStore<
   }: {
     namespace: string;
     query?: KubeApiQueryParams;
+    resourceVersionKey?: string;
     abortController: AbortController;
     onLoadFailure?: OnLoadFailure;
     requiresStoreLoaded: boolean;
@@ -840,6 +862,7 @@ export class KubeObjectStore<
       this.api.watch({
         namespace,
         query,
+        resourceVersionKey,
         abortController,
         callback,
         onConnect,
@@ -884,7 +907,7 @@ export class KubeObjectStore<
             .then((body) => {
               if (signal.aborted) return;
 
-              const resourceVersion = this.api.getResourceVersion(namespace);
+              const resourceVersion = this.api.getResourceVersion(resourceVersionKey ?? namespace);
               const repeated = isKubeStatusData(body) && resourceVersion === statusFailedFrom;
 
               if (isKubeStatusData(body)) statusFailedFrom = resourceVersion;

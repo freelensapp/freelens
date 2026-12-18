@@ -148,6 +148,7 @@ describe("details of a kube object that is deleted", () => {
       expect(subscribeObject).toHaveBeenCalledExactlyOnceWith({
         name: "some-pod",
         namespace: "some-namespace",
+        resourceVersion: "some-resource-version",
       });
     });
 
