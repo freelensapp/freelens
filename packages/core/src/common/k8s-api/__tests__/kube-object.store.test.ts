@@ -1506,16 +1506,16 @@ describe("KubeObjectStore", () => {
       return { store, watch, watchSignals, watchCallbacks, list, setResourceVersion };
     };
 
-    it("watches only the object, from the resourceVersion the caller already read", () => {
+    it("watches only the object, from its current state", () => {
       const { store, watch, setResourceVersion } = createObjectStore();
 
-      store.subscribeObject({ name: "some-object", namespace: "default", resourceVersion: "42" });
+      store.subscribeObject({ name: "some-object", namespace: "default" });
 
-      expect(setResourceVersion).toHaveBeenCalledWith("default", "42");
+      expect(setResourceVersion).not.toHaveBeenCalled();
       expect(watch).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           namespace: "default",
-          query: { fieldSelector: "metadata.name=some-object" },
+          query: { fieldSelector: "metadata.name=some-object", resourceVersion: undefined },
         }),
       );
     });
@@ -1525,7 +1525,7 @@ describe("KubeObjectStore", () => {
       const initial = new KubeObject(objectData("some-object", "1"));
 
       store.items.replace([initial]);
-      store.subscribeObject({ name: "some-object", namespace: "default", resourceVersion: "1" });
+      store.subscribeObject({ name: "some-object", namespace: "default" });
 
       watchCallbacks[0]({ type: "MODIFIED", object: objectData("some-object", "2") }, null);
       store["updateFromEventsBuffer"]();
@@ -1552,7 +1552,7 @@ describe("KubeObjectStore", () => {
 
       list.mockResolvedValue([new KubeObject(reloaded)]);
       store.items.replace([new KubeObject(objectData("some-object", "1"))]);
-      store.subscribeObject({ name: "some-object", namespace: "default", resourceVersion: "1" });
+      store.subscribeObject({ name: "some-object", namespace: "default" });
 
       vi.useFakeTimers();
       watchCallbacks[0](null, new Response(null, { status: 410 }));

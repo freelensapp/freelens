@@ -280,7 +280,9 @@ export interface KubeApiWatchOptions<Object extends KubeObject, Data extends Kub
 
   /**
    * Additional query parameters of the watch request, such as a field selector.
-   * They are kept when the watch restarts its own request.
+   * They are kept when the watch restarts its own request. A `resourceVersion`
+   * key whose value is `undefined` starts from the current state instead of
+   * the resourceVersion recorded for the namespace.
    */
   query?: KubeApiQueryParams;
 

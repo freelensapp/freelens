@@ -73,11 +73,6 @@ export interface KubeObjectStoreSubscribeObjectParams extends KubeObjectStoreSub
   name: string;
   namespace?: string;
 
-  /**
-   * The resourceVersion of the object the caller already has. Watching from it
-   * catches every change since that object was read.
-   */
-  resourceVersion?: string;
 }
 
 export interface MergeItemsOptions {
@@ -669,7 +664,6 @@ export class KubeObjectStore<
   subscribeObject({
     name,
     namespace,
-    resourceVersion,
     onLoadFailure,
     abortController = new AbortController(),
   }: KubeObjectStoreSubscribeObjectParams): Disposer {
@@ -685,13 +679,12 @@ export class KubeObjectStore<
     const objectNamespace = this.api.isNamespaced ? (namespace ?? "default") : "";
     const fieldSelector = `metadata.name=${name}`;
 
-    if (resourceVersion) {
-      this.api.setResourceVersion(objectNamespace, resourceVersion);
-    }
-
     this.watchResource({
       namespace: objectNamespace,
-      query: { fieldSelector },
+      // Without a resourceVersion the API server starts the watch with the
+      // current state of the object. That is enough for a single object: a
+      // restarted watch cannot lose a change that happened since the last one.
+      query: { fieldSelector, resourceVersion: undefined },
       abortController,
       onLoadFailure,
       requiresStoreLoaded: false,

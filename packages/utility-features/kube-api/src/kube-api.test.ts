@@ -685,9 +685,11 @@ describe("KubeApi", () => {
       });
 
       it("requests the watch with the query it is given", async () => {
+        api.setResourceVersion("kube-system", "42");
+
         const stopFilteredWatch = api.watch({
           namespace: "kube-system",
-          query: { fieldSelector: "metadata.name=foobar" },
+          query: { fieldSelector: "metadata.name=foobar", resourceVersion: undefined },
         });
 
         await flushPromises();
