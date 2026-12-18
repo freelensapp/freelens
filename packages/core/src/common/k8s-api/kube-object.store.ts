@@ -69,6 +69,17 @@ export interface KubeObjectStoreSubscribeParams {
   abortController?: AbortController;
 }
 
+export interface KubeObjectStoreSubscribeObjectParams extends KubeObjectStoreSubscribeParams {
+  name: string;
+  namespace?: string;
+
+  /**
+   * The resourceVersion of the object the caller already has. Watching from it
+   * catches every change since that object was read.
+   */
+  resourceVersion?: string;
+}
+
 export interface MergeItemsOptions {
   merge?: boolean;
   updateStore?: boolean;
@@ -650,24 +661,115 @@ export class KubeObjectStore<
     return () => abortController.abort();
   }
 
+  /**
+   * Watches one object by name, for a view that has only that object. The
+   * field selector keeps the watch from listing and sending every object of
+   * the resource.
+   */
+  subscribeObject({
+    name,
+    namespace,
+    resourceVersion,
+    onLoadFailure,
+    abortController = new AbortController(),
+  }: KubeObjectStoreSubscribeObjectParams): Disposer {
+    if (abortController.signal.aborted || this.watchingController.signal.aborted) {
+      return noop;
+    }
+
+    this.watchingController.signal.addEventListener("abort", () => abortController.abort(), {
+      once: true,
+      signal: abortController.signal,
+    });
+
+    const objectNamespace = this.api.isNamespaced ? (namespace ?? "default") : "";
+    const fieldSelector = `metadata.name=${name}`;
+
+    if (resourceVersion) {
+      this.api.setResourceVersion(objectNamespace, resourceVersion);
+    }
+
+    this.watchResource({
+      namespace: objectNamespace,
+      query: { fieldSelector },
+      abortController,
+      onLoadFailure,
+      requiresStoreLoaded: false,
+      reload: async (signal) => {
+        const items =
+          (await this.api.list({ namespace: objectNamespace, reqInit: { signal } }, { fieldSelector })) ?? [];
+
+        this.replaceWatchedObject(
+          items.find((item) => item.getName() === name && (item.getNs() ?? "") === objectNamespace),
+          name,
+          objectNamespace,
+        );
+      },
+    });
+
+    return () => abortController.abort();
+  }
+
+  @action
+  private replaceWatchedObject(item: K | undefined, name: string, namespace: string) {
+    const items = this.items.filter(
+      (existing) => existing.getName() !== name || (existing.getNs() ?? "") !== namespace,
+    );
+
+    if (item) {
+      items.push(item);
+    }
+
+    this.items.replace(this.sortItems(items));
+  }
+
   private watchNamespace(namespace: string, abortController: AbortController, opts: KubeObjectStoreSubscribeParams) {
     if (!this.api.getResourceVersion(namespace)) {
       return;
     }
 
+    this.watchResource({
+      namespace,
+      abortController,
+      onLoadFailure: opts.onLoadFailure,
+      requiresStoreLoaded: true,
+      reload: async (signal) => {
+        const namespaces = namespace ? [namespace] : this.dependencies.context.contextNamespaces;
+        const items = await this.loadItems({ namespaces, reqInit: { signal } });
+
+        this.mergeItems(items, { merge: Boolean(namespace), namespaces });
+      },
+    });
+  }
+
+  private watchResource({
+    namespace,
+    query,
+    abortController,
+    onLoadFailure,
+    requiresStoreLoaded,
+    reload,
+  }: {
+    namespace: string;
+    query?: KubeApiQueryParams;
+    abortController: AbortController;
+    onLoadFailure?: OnLoadFailure;
+    requiresStoreLoaded: boolean;
+    reload: (signal: AbortSignal) => Promise<void>;
+  }) {
     let timedRetry: NodeJS.Timeout;
     let cancelReconnect: Disposer | undefined;
     // Failures in a row since the watch last connected.
     let failures = 0;
     // The resourceVersion of the last watch that failed with a 500 Status.
     let statusFailedFrom: string | undefined;
-    // The error of a failed list, kept until a list succeeds.
+    // The error of a failed reload, kept until one succeeds.
     let reloadError: Error | undefined;
     const signal = abortController.signal;
     const { watchReconnect } = this.dependencies;
 
-    // The error belongs to the watch: when its subscription ends, no list will
-    // succeed to remove it, and the callbacks below return on the abort.
+    // The error belongs to the watch: when its subscription ends, no reload
+    // will succeed to remove it, and the callbacks below return on the abort.
     signal.addEventListener(
       "abort",
       () => {
@@ -691,19 +793,17 @@ export class KubeObjectStore<
       }
     };
 
-    // A new list gives a resourceVersion the API server still has. Only a list
-    // that succeeded replaces the items: the storage may still be failing,
-    // and loadAll would empty the store on a failed list, as a view that
-    // cannot load shows nothing, while the watch has only lost its place.
-    // A failed list is retried as a failed watch is, and reported once until a
-    // list succeeds, so that the subscriber does not collect one per retry.
+    // A new read gives a resourceVersion the API server still has. Only a
+    // read that succeeded replaces the items: the storage may still be
+    // failing, and replacing them on a failed read would empty the store,
+    // while the watch has only lost its place. A failed read is retried as a
+    // failed watch is, and reported once until one succeeds, so that the
+    // subscriber does not collect one per retry.
     const reloadAndWatch = () => {
       if (signal.aborted) return;
 
-      const namespaces = namespace ? [namespace] : this.dependencies.context.contextNamespaces;
-
-      void this.loadItems({ namespaces, reqInit: { signal } }).then(
-        (items) => {
+      void reload(signal).then(
+        () => {
           if (signal.aborted) return;
 
           if (reloadError) {
@@ -711,7 +811,6 @@ export class KubeObjectStore<
             reloadError = undefined;
           }
 
-          this.mergeItems(items, { merge: Boolean(namespace), namespaces });
           startNewWatch();
         },
         (error: unknown) => {
@@ -719,7 +818,7 @@ export class KubeObjectStore<
 
           if (!reloadError) {
             reloadError = new Error(`Failed to load ${this.api.apiBase}`, { cause: error });
-            opts.onLoadFailure?.(reloadError);
+            onLoadFailure?.(reloadError);
           }
 
           // Again after each failure, for a load of the store that cleared it meanwhile.
@@ -743,6 +842,7 @@ export class KubeObjectStore<
 
       this.api.watch({
         namespace,
+        query,
         abortController,
         callback,
         onConnect,
@@ -753,7 +853,13 @@ export class KubeObjectStore<
       // The fetch of an aborted watch rejects with a DOMException, which is
       // not the `{ type: "aborted" }` shape node-fetch used; without checking
       // the signal the abort would be retried.
-      if (signal.aborted || !this.isLoaded || (error as Record<string, unknown> | null)?.type === "aborted") return;
+      if (
+        signal.aborted ||
+        (requiresStoreLoaded && !this.isLoaded) ||
+        (error as Record<string, unknown> | null)?.type === "aborted"
+      ) {
+        return;
+      }
 
       if (error instanceof Response) {
         if (error.status === 404 || error.status === 401) {
@@ -770,10 +876,10 @@ export class KubeObjectStore<
           // from a revision it no longer has with a 500 instead of a 410, and
           // the same resourceVersion then fails on every retry. Such a 500 has
           // a Status body. A 500 freelens-proxy sends itself while the cluster
-          // is unreachable is plain text: keep the retry for it, as a list
+          // is unreachable is plain text: keep the retry for it, as a read
           // failing then would empty the store. A 500 Status can be transient
-          // too, a timeout of the storage for example, when a list would fail
-          // as well: list again only when it repeats for the same
+          // too, a timeout of the storage for example, when a read would fail
+          // as well: read again only when it repeats for the same
           // resourceVersion.
           void error
             .json()
