@@ -684,6 +684,64 @@ describe("KubeApi", () => {
         ]);
       });
 
+      it("requests the watch with the query it is given", async () => {
+        const stopFilteredWatch = api.watch({
+          namespace: "kube-system",
+          query: { fieldSelector: "metadata.name=foobar" },
+        });
+
+        await flushPromises();
+
+        expect(fetchMock.mock.lastCall?.[0]).toBe(
+          "http://127.0.0.1:9999/api-kube/api/v1/namespaces/kube-system/pods?watch=1&fieldSelector=metadata.name%3Dfoobar&timeoutSeconds=600",
+        );
+
+        stopFilteredWatch();
+      });
+
+      it("requests the watch from the resourceVersion of the key it is given", async () => {
+        api.setResourceVersion("some-object-key", "42");
+
+        const stopKeyedWatch = api.watch({
+          namespace: "kube-system",
+          resourceVersionKey: "some-object-key",
+        });
+
+        await flushPromises();
+
+        expect(fetchMock.mock.lastCall?.[0]).toBe(
+          "http://127.0.0.1:9999/api-kube/api/v1/namespaces/kube-system/pods?watch=1&resourceVersion=42&timeoutSeconds=600",
+        );
+
+        stopKeyedWatch();
+      });
+
+      it("keeps the resourceVersion of an event of a keyed watch under the key only", () => {
+        api.setResourceVersion("kube-system", "1");
+
+        api["modifyWatchEvent"](
+          {
+            type: "MODIFIED",
+            object: {
+              apiVersion: "v1",
+              kind: "Pod",
+              metadata: {
+                name: "foobar",
+                namespace: "kube-system",
+                resourceVersion: "2",
+                uid: "123456",
+                selfLink: "/api/v1/namespaces/kube-system/pods/foobar",
+              },
+            },
+          },
+          "some-object-key",
+        );
+
+        expect(api.getResourceVersion("some-object-key")).toBe("2");
+        expect(api.getResourceVersion("kube-system")).toBe("1");
+        expect(api.getResourceVersion("")).toBeUndefined();
+      });
+
       describe("when the request resolves with a stream", () => {
         beforeEach(async () => {
           await fetchMock.resolveSpecific(
@@ -1509,6 +1567,29 @@ describe("KubeApi", () => {
 
       expect(await names(request)).toEqual(["a", "b", "c", "d", "e"]);
       expect(requestedUrls()).toEqual([firstPage, pageAfter("token-1"), pageAfter("token-2")]);
+    });
+
+    it("records the resource version of a list with a key of its own under the key only", async () => {
+      api.setResourceVersion("", "7");
+
+      const request = api.list({ resourceVersionKey: "object//a" });
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { resourceVersion: "100" }));
+
+      expect(await names(request)).toEqual(["a"]);
+      expect(api.getResourceVersion("object//a")).toBe("100");
+      expect(api.getResourceVersion("")).toBe("7");
+    });
+
+    it("leaves unset the resource version of the namespace that a list with a key of its own does not record", async () => {
+      const request = api.list({ namespace: "", resourceVersionKey: "object//a" });
+
+      await flushPromises();
+      await respond(firstPage, podList(["a"], { resourceVersion: "100" }));
+      await request;
+
+      expect(api.getResourceVersion("")).toBeUndefined();
     });
 
     it("records the resource version of the list only once the last page has arrived, and the watch starts from it", async () => {

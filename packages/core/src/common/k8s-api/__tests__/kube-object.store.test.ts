@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KubeObjectStore } from "../kube-object.store";
 
 import type { FetchRequestInit as RequestInit } from "@freelensapp/json-api";
-import type { KubeApi, KubeApiWatchOptions } from "@freelensapp/kube-api";
+import type { KubeApi, KubeApiWatchCallback, KubeApiWatchOptions } from "@freelensapp/kube-api";
 import type { KubeJsonApiDataFor } from "@freelensapp/kube-object";
 
 import type { KubeObjectStoreLoadingParams, KubeObjectStoreOptions } from "../kube-object.store";
@@ -1465,6 +1465,108 @@ describe("KubeObjectStore", () => {
 
         expect(watchReconnect.schedule).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("subscribeObject", () => {
+    const objectData = (name: string, resourceVersion: string, uid = `${name}-uid`) => ({
+      apiVersion: "v1",
+      kind: "Foo",
+      metadata: {
+        name,
+        resourceVersion,
+        uid,
+        namespace: "default",
+        selfLink: `/api/v1/namespaces/default/foos/${name}`,
+      },
+    });
+
+    const createObjectStore = () => {
+      const watchSignals: AbortSignal[] = [];
+      const watchCallbacks: Array<KubeApiWatchCallback<KubeJsonApiDataFor<KubeObject>>> = [];
+      const watch = vi.fn((opts: KubeApiWatchOptions<KubeObject, KubeJsonApiDataFor<KubeObject>>) => {
+        const controller = new WrappedAbortController(opts.abortController);
+
+        watchSignals.push(controller.signal);
+        watchCallbacks.push(opts.callback as KubeApiWatchCallback<KubeJsonApiDataFor<KubeObject>>);
+
+        return () => controller.abort();
+      });
+      const list = vi.fn(async () => [] as KubeObject[]);
+      const setResourceVersion = vi.fn();
+      const store = new FakeKubeObjectStore(() => [], {
+        isNamespaced: true,
+        objectConstructor: KubeObject,
+        getResourceVersion: () => "1",
+        list,
+        setResourceVersion,
+        watch,
+      });
+
+      return { store, watch, watchSignals, watchCallbacks, list, setResourceVersion };
+    };
+
+    it("watches only the object, from the resourceVersion the caller already read", () => {
+      const { store, watch, setResourceVersion } = createObjectStore();
+
+      store.subscribeObject({ name: "some-object", namespace: "default", resourceVersion: "42" });
+
+      expect(setResourceVersion).toHaveBeenCalledWith("object/default/some-object", "42");
+      expect(watch).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          namespace: "default",
+          query: { fieldSelector: "metadata.name=some-object" },
+          resourceVersionKey: "object/default/some-object",
+        }),
+      );
+    });
+
+    it("updates the object from a watch event before the store is otherwise loaded", () => {
+      const { store, watchCallbacks } = createObjectStore();
+      const initial = new KubeObject(objectData("some-object", "1"));
+
+      store.items.replace([initial]);
+      store.subscribeObject({ name: "some-object", namespace: "default" });
+
+      watchCallbacks[0]({ type: "MODIFIED", object: objectData("some-object", "2") }, null);
+      store["updateFromEventsBuffer"]();
+
+      expect(store.items).toHaveLength(1);
+      expect(store.items[0]).not.toBe(initial);
+      expect(store.items[0].metadata.resourceVersion).toBe("2");
+    });
+
+    it("aborts the object watch when the subscription is disposed", () => {
+      const { store, watchSignals } = createObjectStore();
+      const unsubscribe = store.subscribeObject({ name: "some-object", namespace: "default" });
+
+      expect(watchSignals[0].aborted).toBe(false);
+
+      unsubscribe();
+
+      expect(watchSignals[0].aborted).toBe(true);
+    });
+
+    it("reloads only the object after the watch resourceVersion is too old", async () => {
+      const { store, watch, watchCallbacks, list, setResourceVersion } = createObjectStore();
+      const reloaded = objectData("some-object", "3");
+
+      list.mockResolvedValue([new KubeObject(reloaded)]);
+      store.items.replace([new KubeObject(objectData("some-object", "1"))]);
+      store.subscribeObject({ name: "some-object", namespace: "default" });
+
+      vi.useFakeTimers();
+      watchCallbacks[0](null, new Response(null, { status: 410 }));
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(watch).toHaveBeenCalledTimes(2);
+
+      expect(list).toHaveBeenCalledExactlyOnceWith(
+        { namespace: "default", resourceVersionKey: "object/default/some-object", reqInit: expect.any(Object) },
+        { fieldSelector: "metadata.name=some-object" },
+      );
+      expect(store.items[0].metadata.resourceVersion).toBe("3");
+      expect(setResourceVersion).not.toHaveBeenCalledWith("default", expect.anything());
     });
   });
 
