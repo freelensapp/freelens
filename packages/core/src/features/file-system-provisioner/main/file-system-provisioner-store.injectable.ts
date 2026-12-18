@@ -19,17 +19,22 @@ const fileSystemProvisionerStoreInjectable = getInjectable({
     const createPersistentStorage = di.inject(createPersistentStorageInjectable);
     const storeMigrationVersion = di.inject(storeMigrationVersionInjectable);
 
-    const store = createPersistentStorage({
-      configName: "lens-filesystem-provisioner-store",
-      accessPropertiesByDotNotation: false, // To make dots safe in cluster context names
-      projectVersion: storeMigrationVersion,
-      fromStore: action(({ extensions = {} }) => {
-        registeredExtensions.replace(object.entries(extensions));
-      }),
-      toJSON: () => ({
-        extensions: Object.fromEntries(registeredExtensions),
-      }),
-    });
+    const store = createPersistentStorage(
+      {
+        configName: "lens-filesystem-provisioner-store",
+        accessPropertiesByDotNotation: false, // To make dots safe in cluster context names
+        projectVersion: storeMigrationVersion,
+        fromStore: action(({ extensions = {} }) => {
+          registeredExtensions.replace(object.entries(extensions));
+        }),
+        toJSON: () => ({
+          extensions: Object.fromEntries(registeredExtensions),
+        }),
+      },
+      {
+        recoverCorruptedFile: true,
+      },
+    );
 
     return {
       load: () => store.loadAndStartSyncing(),

@@ -36,6 +36,13 @@ export interface PersistentStorageSyncOptions {
    * listens on its sync channel, on every load.
    */
   readonly onLoaded?: (filePath: string) => void;
+
+  /**
+   * Whether to move a file its deserializer cannot parse aside before opening
+   * the store. Core stores use this so one damaged file cannot abort startup;
+   * extension stores keep conf's failure behavior.
+   */
+  readonly recoverCorruptedFile?: boolean;
 }
 
 export type CreatePersistentStorage = <T extends object>(
@@ -57,7 +64,7 @@ const createPersistentStorageInjectable = getInjectable({
 
     return <T extends object>(
       rawParams: PersistentStorageParams<T>,
-      { syncChannelName, onLoaded }: PersistentStorageSyncOptions = {},
+      { syncChannelName, onLoaded, recoverCorruptedFile = false }: PersistentStorageSyncOptions = {},
     ) => {
       const { fromStore, toJSON, syncOptions, migrations, defaults, cwd = directoryForUserData, ...params } = rawParams;
       const displayName = kebabCase(params.configName).toUpperCase();
@@ -75,12 +82,14 @@ const createPersistentStorageInjectable = getInjectable({
 
         logger.info(`[${displayName}]: LOADING ...`);
 
-        const recovery = recoverCorruptedConfigFile({ cwd, ...params });
+        if (recoverCorruptedFile) {
+          const recovery = recoverCorruptedConfigFile({ cwd, ...params });
 
-        if (recovery) {
-          logger.warn(
-            `[${displayName}]: corrupted configuration file ${recovery.filePath} was moved to ${recovery.backupPath}; loading defaults`,
-          );
+          if (recovery) {
+            logger.warn(
+              `[${displayName}]: corrupted configuration file ${recovery.filePath} was moved to ${recovery.backupPath}; loading defaults`,
+            );
+          }
         }
 
         const config = getConfigurationFileModel<T & Record<string, unknown>>({

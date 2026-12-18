@@ -33,6 +33,7 @@ const createCorePersistentStorageInjectable = getInjectable({
 
       const storage = createPersistentStorage(params, {
         syncChannelName: getCorePersistentStorageSyncChannelName(configName),
+        recoverCorruptedFile: true,
       });
       const { promise: whenLoaded, resolve: markLoaded } = Promise.withResolvers<void>();
 
