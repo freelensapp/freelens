@@ -14,6 +14,7 @@ import directoryForUserDataInjectable from "../../../common/app-paths/directory-
 import getBasenameOfPathInjectable from "../../../common/path/get-basename.injectable";
 import getConfigurationFileModelInjectable from "../../../main/get-configuration-file-model/get-configuration-file-model.injectable";
 import { persistentStorageIpcChannelPrefixesInjectionToken } from "../common/channel-prefix";
+import { recoverCorruptedConfigFile } from "./recover-corrupted-config-file";
 import { persistStateToConfigInjectionToken } from "./save-to-file";
 
 import type { MessageChannel } from "@freelensapp/messaging";
@@ -73,6 +74,14 @@ const createPersistentStorageInjectable = getInjectable({
         stopSyncing();
 
         logger.info(`[${displayName}]: LOADING ...`);
+
+        const recovery = recoverCorruptedConfigFile({ cwd, ...params });
+
+        if (recovery) {
+          logger.warn(
+            `[${displayName}]: corrupted configuration file ${recovery.filePath} was moved to ${recovery.backupPath}; loading defaults`,
+          );
+        }
 
         const config = getConfigurationFileModel<T & Record<string, unknown>>({
           projectName: "lens",
