@@ -35,7 +35,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
           install_args: yq
 
       - name: Check if package version matches
@@ -156,7 +156,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
           install_args: yq pnpm
 
       - name: Setup node
@@ -1055,7 +1055,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
           install_args: yq
 
       - name: Download runtime package lists
