@@ -5,6 +5,7 @@
  */
 
 import { when } from "mobx";
+import { clusterFrameFocusMessage } from "../../../components/cluster-manager/split-view/focus-message";
 import { requestSetClusterFrameId } from "../../../ipc";
 
 import type { Logger } from "@freelensapp/logger";
@@ -41,6 +42,11 @@ export const initClusterFrame =
     catalogEntityRegistry.init();
 
     logger.info(`${logPrefix} Init dashboard, clusterId=${hostedCluster.id}, frameToken=${frameToken}`);
+
+    // Lets the root frame focus this frame's split pane; clicks inside an iframe never reach it.
+    window.addEventListener("pointerdown", () => window.parent.postMessage(clusterFrameFocusMessage, "*"), {
+      capture: true,
+    });
 
     await requestSetClusterFrameId(hostedCluster.id);
     await when(() => hostedCluster.ready.get()); // cluster.activate() is done at this point
