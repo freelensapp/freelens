@@ -139,11 +139,6 @@ jobs:
       # because the Renovate manager that bumps it strips the "v" on every
       # bump; it is re-added where this is consumed.
       SYFT_VERSION: 1.58.0 # datasource=github-releases depName=anchore/syft
-      # A release builds everything from scratch: turbo runs every task rather
-      # than restore its output from a cache, so a stale or broken cache cannot
-      # reach a release, such as an unsigned Windows app directory before the
-      # installers are packed from it.
-      TURBO_FORCE: "true"
 
     steps:
       - name: Checkout
