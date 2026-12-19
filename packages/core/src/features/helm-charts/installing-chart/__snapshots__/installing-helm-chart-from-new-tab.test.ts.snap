@@ -31,9 +31,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -669,9 +671,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -1822,9 +1826,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -2853,9 +2859,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -4143,9 +4151,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -5402,9 +5412,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -6656,9 +6668,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -7910,9 +7924,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -9186,9 +9202,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -10476,9 +10494,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -11730,9 +11750,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -13039,9 +13061,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -14150,9 +14174,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -15231,9 +15257,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -16355,9 +16383,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -17822,9 +17852,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -18905,9 +18937,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -20213,9 +20247,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -21519,9 +21555,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -22773,9 +22811,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -24027,9 +24067,11 @@ exports[`installing helm chart from new tab > given tab for installing chart was
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i

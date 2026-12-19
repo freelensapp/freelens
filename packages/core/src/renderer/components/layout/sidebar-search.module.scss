@@ -18,11 +18,12 @@
   cursor: pointer;
 
   &:hover {
-    background: var(--sidebarLogoBackground);
+    border-color: var(--primary);
   }
 
   &:focus-visible {
-    box-shadow: 0 0 0 2px var(--focus-color, var(--blue));
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 }
 

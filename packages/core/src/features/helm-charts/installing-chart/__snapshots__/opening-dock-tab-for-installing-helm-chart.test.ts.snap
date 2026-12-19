@@ -31,9 +31,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -803,9 +805,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -1743,9 +1747,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -2741,9 +2747,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -3888,9 +3896,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -5045,9 +5055,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -6192,9 +6204,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -7343,9 +7357,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -8500,9 +8516,11 @@ exports[`opening dock tab for installing helm chart > given application is start
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i

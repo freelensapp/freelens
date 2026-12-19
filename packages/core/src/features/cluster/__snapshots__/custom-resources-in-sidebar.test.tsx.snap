@@ -30,9 +30,11 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
           />
         </div>
         <button
-          aria-label="Open the command palette"
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
           class="sidebarSearch"
           data-testid="sidebar-search"
+          title="Open the command palette"
           type="button"
         >
           <i
@@ -747,9 +749,11 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
           />
         </div>
         <button
-          aria-label="Open the command palette"
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
           class="sidebarSearch"
           data-testid="sidebar-search"
+          title="Open the command palette"
           type="button"
         >
           <i
@@ -1501,9 +1505,11 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
           />
         </div>
         <button
-          aria-label="Open the command palette"
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
           class="sidebarSearch"
           data-testid="sidebar-search"
+          title="Open the command palette"
           type="button"
         >
           <i
@@ -2218,9 +2224,11 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
           />
         </div>
         <button
-          aria-label="Open the command palette"
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
           class="sidebarSearch"
           data-testid="sidebar-search"
+          title="Open the command palette"
           type="button"
         >
           <i
@@ -2972,9 +2980,11 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
           />
         </div>
         <button
-          aria-label="Open the command palette"
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
           class="sidebarSearch"
           data-testid="sidebar-search"
+          title="Open the command palette"
           type="button"
         >
           <i
@@ -3772,9 +3782,11 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
           />
         </div>
         <button
-          aria-label="Open the command palette"
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
           class="sidebarSearch"
           data-testid="sidebar-search"
+          title="Open the command palette"
           type="button"
         >
           <i
@@ -4526,9 +4538,11 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
           />
         </div>
         <button
-          aria-label="Open the command palette"
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
           class="sidebarSearch"
           data-testid="sidebar-search"
+          title="Open the command palette"
           type="button"
         >
           <i
@@ -5311,9 +5325,11 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
           />
         </div>
         <button
-          aria-label="Open the command palette"
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
           class="sidebarSearch"
           data-testid="sidebar-search"
+          title="Open the command palette"
           type="button"
         >
           <i

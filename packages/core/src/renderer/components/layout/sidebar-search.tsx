@@ -8,7 +8,10 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import isMacInjectable from "../../../common/vars/is-mac.injectable";
 import { CommandDialog } from "../command-palette/command-dialog";
 import commandOverlayInjectable from "../command-palette/command-overlay.injectable";
-import { getCommandPaletteShortcut } from "../command-palette/command-palette-shortcut";
+import {
+  getCommandPaletteAriaKeyShortcuts,
+  getCommandPaletteShortcut,
+} from "../command-palette/command-palette-shortcut";
 import styles from "./sidebar-search.module.scss";
 
 import type { CommandOverlay } from "../command-palette/command-overlay.injectable";
@@ -23,7 +26,10 @@ const NonInjectedSidebarSearch = ({ commandOverlay, isMac }: Dependencies) => (
     type="button"
     className={styles.sidebarSearch}
     onClick={() => commandOverlay.open(<CommandDialog />)}
-    aria-label="Open the command palette"
+    // The icon renders its name as text, so the label keeps it out of the accessible name.
+    aria-label="Search"
+    aria-keyshortcuts={getCommandPaletteAriaKeyShortcuts(isMac)}
+    title="Open the command palette"
     data-testid="sidebar-search"
   >
     <Icon material="search" small />

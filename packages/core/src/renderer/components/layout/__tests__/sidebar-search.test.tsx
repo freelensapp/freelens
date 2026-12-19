@@ -38,15 +38,20 @@ describe("<SidebarSearch/> in the cluster sidebar", () => {
       expect(search.nextElementSibling?.querySelector('[data-testid^="sidebar-item-"]')).not.toBeNull();
     });
 
-    it("is a button named after what it does", () => {
-      const search = rendered.getByRole("button", { name: "Open the command palette" });
+    it("is a button named after its visible label", () => {
+      const search = rendered.getByRole("button", { name: "Search" });
 
       expect(search).toBe(rendered.getByTestId("sidebar-search"));
       expect(search).toHaveAttribute("type", "button");
+      expect(search).toHaveAttribute("title", "Open the command palette");
     });
 
     it("shows the Ctrl shortcut of the command palette", () => {
       expect(rendered.getByTestId("sidebar-search")).toHaveTextContent("Shift+Ctrl+P");
+    });
+
+    it("announces the Control shortcut of the command palette", () => {
+      expect(rendered.getByTestId("sidebar-search")).toHaveAttribute("aria-keyshortcuts", "Shift+Control+P");
     });
 
     it("does not show the command palette yet", () => {
@@ -71,6 +76,10 @@ describe("<SidebarSearch/> in the cluster sidebar", () => {
 
     it("shows the Cmd shortcut of the command palette", () => {
       expect(rendered.getByTestId("sidebar-search")).toHaveTextContent("Shift+Cmd+P");
+    });
+
+    it("announces the Meta shortcut of the command palette", () => {
+      expect(rendered.getByTestId("sidebar-search")).toHaveAttribute("aria-keyshortcuts", "Shift+Meta+P");
     });
   });
 });

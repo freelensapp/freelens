@@ -31,9 +31,11 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -824,9 +826,11 @@ exports[`workload overview > when navigating to workload overview > when the ove
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i

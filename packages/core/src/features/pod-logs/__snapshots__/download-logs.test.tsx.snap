@@ -31,9 +31,11 @@ exports[`download logs options in logs dock tab > opening pod logs > when logs a
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
@@ -1119,9 +1121,11 @@ exports[`download logs options in logs dock tab > opening pod logs > when logs n
             />
           </div>
           <button
-            aria-label="Open the command palette"
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
             class="sidebarSearch"
             data-testid="sidebar-search"
+            title="Open the command palette"
             type="button"
           >
             <i
