@@ -72,26 +72,15 @@
   :global(.Select__option) {
     background-color: transparent;
     padding: 10px 18px;
-
-    &:hover {
-      background-color: var(--menuSelectedOptionBgc);
-      border-left: 4px solid var(--blue);
-      padding-left: 14px;
-    }
-
-    &:global(.Select__option--is-focused) {
-      background-color: var(--menuSelectedOptionBgc);
-      border-left: 4px solid var(--blue);
-      padding-left: 14px;
-    }
   }
 
-  // The light theme of Select makes a hovered or focused option white, for the blue background it
-  // gives it, while the palette draws that option on --menuSelectedOptionBgc, a light gray there.
-  :global(.Select.theme-light) :global(.Select__option) {
+  // Highlighted as a row of the sidebar is. The selector names the menu so that it outweighs the
+  // light theme of Select, which makes the option white whatever the theme puts on the accent.
+  :global(.Select) :global(.Select__menu) :global(.Select__option) {
     &:hover,
     &:global(.Select__option--is-focused) {
-      color: var(--textColorAccent);
+      background-color: var(--primary);
+      color: var(--sidebarActiveColor);
     }
   }
 
