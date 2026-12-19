@@ -11,12 +11,37 @@ import { reaction, runInAction } from "mobx";
 import { injectableDifferencingRegistratorWith } from "../../../common/utils/registrator-helper";
 import { extensionRegistratorInjectionToken } from "../extension-registrator-injection-token";
 
+import type { DiContainerForInjection } from "@ogre-tools/injectable";
+
 import type { LensExtensionInstance } from "../../installed-extension";
 
 export interface Extension {
   register: () => void;
   deregister: () => void;
 }
+
+type InjectableWithInstantiationClosure = { instantiate: unknown };
+
+const isInjectableWithInstantiationClosure = (value: unknown): value is InjectableWithInstantiationClosure =>
+  typeof value === "object" && value !== null && "instantiate" in value;
+
+const throwWhenDeregisteredInjectableIsInstantiated = () => {
+  throw new Error("Tried to instantiate a deregistered injectable.");
+};
+
+const releaseInstantiationClosure = (injectable: InjectableWithInstantiationClosure) => {
+  Object.defineProperty(injectable, "instantiate", {
+    value: throwWhenDeregisteredInjectableIsInstantiated,
+  });
+};
+
+const releaseInstantiationClosures = (injectables: Iterable<unknown>) => {
+  for (const injectable of injectables) {
+    if (isInjectableWithInstantiationClosure(injectable)) {
+      releaseInstantiationClosure(injectable);
+    }
+  }
+};
 
 // An extension's own view of the host's DI container: injecting this creates
 // the view, and `deregister()` releases it.
@@ -41,6 +66,30 @@ const extensionInjectable = getInjectable({
 
       instantiate: (childDi) => {
         const reactionDisposer = disposer();
+        const registeredInjectables = new Set<InjectableWithInstantiationClosure>();
+
+        // @ogre-tools/injectable keeps a deregistered injectable reachable from
+        // its container. Releasing the instantiate closure is what lets the
+        // extension instance and the registrations built from it be collected.
+        const registrationDi = Object.create(childDi, {
+          register: {
+            value: (...injectables: Parameters<DiContainerForInjection["register"]>) => {
+              for (const injectable of injectables) {
+                if (isInjectableWithInstantiationClosure(injectable)) {
+                  registeredInjectables.add(injectable);
+                }
+              }
+
+              childDi.register(...injectables);
+            },
+          },
+          deregister: {
+            value: (...injectables: Parameters<DiContainerForInjection["deregister"]>) => {
+              childDi.deregister(...injectables);
+              releaseInstantiationClosures(injectables);
+            },
+          },
+        }) as DiContainerForInjection;
 
         return {
           register: () => {
@@ -56,7 +105,7 @@ const extensionInjectable = getInjectable({
                 const injectables = extensionRegistrator(instance);
                 // One per registrator: it deregisters what it registered and the
                 // registrator no longer lists.
-                const injectableDifferencingRegistrator = injectableDifferencingRegistratorWith(childDi);
+                const injectableDifferencingRegistrator = injectableDifferencingRegistratorWith(registrationDi);
 
                 if (Array.isArray(injectables)) {
                   runInAction(() => {
@@ -81,6 +130,8 @@ const extensionInjectable = getInjectable({
             runInAction(() => {
               parentDi.deregister(extensionInjectable);
             });
+
+            releaseInstantiationClosures([extensionInjectable, ...registeredInjectables]);
           },
         };
       },
