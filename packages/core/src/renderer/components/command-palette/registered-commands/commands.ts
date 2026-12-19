@@ -55,4 +55,18 @@ export interface CommandRegistration {
   isActive?: (context: CommandContext) => boolean;
 }
 
-export type RegisteredCommand = Required<Omit<CommandRegistration, "scope">>;
+/**
+ * A command that Freelens registers itself, which the palette may also find by
+ * other names. Not part of the extension API.
+ */
+export interface InternalCommandRegistration extends CommandRegistration {
+  /**
+   * Lowercase names that find the command when one starts with the typed
+   * text, such as the short names of the resource a page lists.
+   *
+   * @default []
+   */
+  aliases?: string[];
+}
+
+export type RegisteredCommand = Required<Omit<InternalCommandRegistration, "scope">>;

@@ -22,6 +22,7 @@ const volumeAttachmentsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToVolumeAttachmentsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "volumeattachments", group: "storage.k8s.io" },
       orderNumber: 40,
     };
   },

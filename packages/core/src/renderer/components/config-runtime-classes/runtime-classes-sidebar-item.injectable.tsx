@@ -23,6 +23,7 @@ const runtimeClassesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToRuntimeClassesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "runtimeclasses", group: "node.k8s.io" },
       orderNumber: 70,
     };
   },

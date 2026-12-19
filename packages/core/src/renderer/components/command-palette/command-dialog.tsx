@@ -13,6 +13,7 @@ import { IpcRendererNavigationEvents } from "../../../common/ipc/navigation-even
 import activeEntityInjectable from "../../api/catalog/entity/active.injectable";
 import navigateInjectable from "../../navigation/navigate.injectable";
 import { Select } from "../select";
+import { matchesCommandOption, withExactAliasMatchesFirst } from "./command-matching";
 import commandOverlayInjectable from "./command-overlay.injectable";
 import registeredCommandsInjectable from "./registered-commands/registered-commands.injectable";
 
@@ -80,7 +81,7 @@ const NonInjectedCommandDialog = observer(({ commands, activeEntity, closeComman
       value: command,
       label: typeof command.title === "string" ? command.title : command.title(context),
     }))
-    .collect((items) => Array.from(items));
+    .collect((items) => withExactAliasMatchesFirst(Array.from(items), searchValue));
 
   return (
     <Select
@@ -93,6 +94,7 @@ const NonInjectedCommandDialog = observer(({ commands, activeEntity, closeComman
       }}
       menuIsOpen
       options={activeCommands}
+      filterOption={matchesCommandOption}
       autoFocus={true}
       escapeClearsValue={false}
       data-test-id="command-palette-search"

@@ -23,6 +23,7 @@ const cronJobsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToCronJobsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "cronjobs", group: "batch" },
       orderNumber: 80,
     };
   },
