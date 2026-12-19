@@ -363,10 +363,11 @@ describe("printer columns of custom resources registered by extensions", () => {
       );
     });
 
-    it("logs the error with the extension's name, the kind and the column", () => {
+    it("logs the error with the extension's name, the kind, the column and the component stack", () => {
       expect(loggerStub.error).toHaveBeenCalledWith(
         '[EXTENSIONS]: throwing-extension: the column "Ready" of FluxInstance failed to render, its value is shown instead',
         expect.objectContaining({ message: "some error" }),
+        expect.stringMatching(/^Component stack:\n/),
       );
     });
   });

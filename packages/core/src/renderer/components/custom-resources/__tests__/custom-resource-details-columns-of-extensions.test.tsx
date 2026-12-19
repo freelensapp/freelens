@@ -202,12 +202,13 @@ describe("<CustomResourceDetails /> with the columns of extensions", () => {
       });
     });
 
-    it("logs the error with the extension's name, the kind and the column", () => {
+    it("logs the error with the extension's name, the kind, the column and the component stack", () => {
       render(<CustomResourceDetails crd={crd} object={getFluxInstance(`${group}/v1`)} />);
 
       expect(logger.error).toHaveBeenCalledWith(
         '[EXTENSIONS]: flux-extension: the column "Ready" of FluxInstance failed to render, its value is shown instead',
         expect.objectContaining({ message: "some error" }),
+        expect.stringMatching(/^Component stack:\n/),
       );
     });
   });

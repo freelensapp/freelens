@@ -1106,6 +1106,10 @@ In place of the component it renders:
   its own, the `Component` of `clusterFrameComponents`, and the element the
   `renderCell` of `additionalCategoryColumns` returns.
 
+The `Render` of a `customResourceColumns` column has a boundary of its own,
+described with the field below, which shows the value of the column in its
+place.
+
 `renderCell` is a callback the catalog's table calls from its own render: an
 error the call throws leaves the cell empty, and is logged the same way, as
 `a render callback of "additionalCategoryColumns" threw and is skipped`, with
@@ -1204,7 +1208,8 @@ items through `kubeObjectDetailItems`.
 
 Each `Render` renders inside an error boundary of the host's. A component that
 throws gets the host's rendering of the value in its place, and the host logs
-the error with the extension's name, the kind and the column; the rest of the
+the error with the extension's name, the kind, the column and the component
+stack; the rest of the
 details and the list render as before. When two enabled extensions name the
 same column of the same kind and version, the host uses the registration of the
 extension registered first and logs a warning naming both.
@@ -1266,9 +1271,7 @@ not a registration: not an object, with no `kind`, with an `apiVersions` that is
 empty or not an array of strings, or with a `columns` entry `columnsFor` would
 reject. The host logs the error with the extension's name, the entry's index and
 its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
-is not an array is rejected whole, as `customResources` is. A registered component that throws
-while it renders is replaced by the host's error view or by nothing, as
-described above, and logged with the extension's name and the component stack.
+is not an array is rejected whole, as `customResources` is.
 
 ---
 
