@@ -6,46 +6,17 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { Options } from "conf";
-
-type StoreOptions = Options<Record<string, unknown>>;
-type Deserialize = NonNullable<StoreOptions["deserialize"]>;
-
 export interface RecoverCorruptedConfigFileParams {
   readonly cwd: string;
   readonly configName: string;
-  readonly fileExtension?: string;
-  readonly encryptionKey?: StoreOptions["encryptionKey"];
-  readonly deserialize?: StoreOptions["deserialize"];
+  readonly fileExtension?: unknown;
+  readonly encryptionKey?: unknown;
+  readonly serialize?: unknown;
+  readonly deserialize?: unknown;
 }
 
-export interface RecoveredCorruptedConfigFile {
-  readonly filePath: string;
-  readonly backupPath: string;
-}
-
-const defaultDeserialize: Deserialize = (value) => JSON.parse(value.replace(/^\uFEFF/, ""));
-
-const resolveConfigFilePath = (cwd: string, configName: string, fileExtension: string | undefined) => {
-  const extensionOption = fileExtension ?? "json";
-  const extension = typeof extensionOption === "string" ? extensionOption.replace(/^\.+/, "") : "";
-  const extensionWithDot = extension === "" ? "" : `.${extension}`;
-  const name = `${configName}${extensionWithDot}`;
-
-  if (name.includes("\0")) {
-    return undefined;
-  }
-
-  const resolvedCwd = path.resolve(cwd);
-  const filePath = path.resolve(resolvedCwd, name);
-  const relative = path.relative(resolvedCwd, filePath);
-
-  if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-    return undefined;
-  }
-
-  return filePath;
-};
+export type ConfigFileRecovery =
+  { readonly filePath: string; readonly backupPath: string } | { readonly filePath: string; readonly error: unknown };
 
 const backupPathFor = (filePath: string) => {
   const timestamp = new Date().toISOString().replaceAll(":", "-").replaceAll(".", "-");
@@ -60,29 +31,40 @@ const backupPathFor = (filePath: string) => {
   }
 };
 
+const isValidJson = (contents: string) => {
+  try {
+    // `conf` skips a byte order mark, which a text editor may save the file with.
+    JSON.parse(contents.replace(/^﻿/, ""));
+
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 /**
- * Moves an unencrypted store file aside when its own deserializer cannot read
- * it, so that `conf` starts the store from its defaults. Returns the paths for
- * logging. Files that are missing, unreadable, encrypted, or invalid for any
- * other reason are left for `conf` to handle as before.
+ * Moves a store file that is not valid JSON aside, so that `conf` starts the
+ * store from its defaults. `conf`'s own `clearInvalidConfig` overwrites such a
+ * file with the defaults, which leaves nothing to restore the store from.
+ *
+ * Only a plain JSON store in `<cwd>/<configName>.json` is checked, which every
+ * application store is; any other store, and a file that is missing or cannot
+ * be read, is left for `conf` to handle. When the file cannot be moved, the
+ * error is returned and `conf` fails on the file as it would without this.
  */
 export const recoverCorruptedConfigFile = ({
   cwd,
   configName,
   fileExtension,
   encryptionKey,
-  deserialize = defaultDeserialize,
-}: RecoverCorruptedConfigFileParams): RecoveredCorruptedConfigFile | undefined => {
-  if (encryptionKey !== undefined) {
+  serialize,
+  deserialize,
+}: RecoverCorruptedConfigFileParams): ConfigFileRecovery | undefined => {
+  if ([fileExtension, encryptionKey, serialize, deserialize].some((option) => option !== undefined)) {
     return undefined;
   }
 
-  const filePath = resolveConfigFilePath(cwd, configName, fileExtension);
-
-  if (!filePath) {
-    return undefined;
-  }
-
+  const filePath = path.resolve(cwd, `${configName}.json`);
   let contents: string;
 
   try {
@@ -91,18 +73,17 @@ export const recoverCorruptedConfigFile = ({
     return undefined;
   }
 
-  try {
-    deserialize(contents);
+  if (isValidJson(contents)) {
     return undefined;
-  } catch (error) {
-    if ((error as Error | undefined)?.name !== "SyntaxError") {
-      return undefined;
-    }
   }
 
   const backupPath = backupPathFor(filePath);
 
-  fs.renameSync(filePath, backupPath);
+  try {
+    fs.renameSync(filePath, backupPath);
+  } catch (error) {
+    return { filePath, error };
+  }
 
   return { filePath, backupPath };
 };

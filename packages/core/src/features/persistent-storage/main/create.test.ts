@@ -61,6 +61,7 @@ describe("creating persistent storage in main", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     fs.rmSync(cwd, { recursive: true, force: true });
   });
 
@@ -93,6 +94,29 @@ describe("creating persistent storage in main", () => {
     expect(fromStore).toHaveBeenCalledWith({ value: "from-file" });
     expect(fs.readdirSync(cwd).filter((name) => name.startsWith("some-store.json.broken-"))).toEqual([]);
     expect(loggerMock.warn).not.toHaveBeenCalled();
+  });
+
+  it("loads a core store file that starts with a byte order mark without backing it up", async () => {
+    fs.writeFileSync(filePath, `﻿${JSON.stringify({ value: "from-file" })}`);
+
+    await loadStorage();
+
+    expect(fromStore).toHaveBeenCalledWith({ value: "from-file" });
+    expect(fs.readdirSync(cwd).filter((name) => name.startsWith("some-store.json.broken-"))).toEqual([]);
+    expect(loggerMock.warn).not.toHaveBeenCalled();
+  });
+
+  it("logs and keeps the conf error when a corrupt core store file cannot be moved aside", async () => {
+    const renameError = Object.assign(new Error("some rename error"), { code: "EBUSY" });
+
+    fs.writeFileSync(filePath, "{invalid");
+    vi.spyOn(fs, "renameSync").mockImplementation(() => {
+      throw renameError;
+    });
+
+    await expect(loadStorage()).rejects.toThrow(SyntaxError);
+    expect(loggerMock.error).toHaveBeenCalledWith(expect.stringContaining(filePath), renameError);
+    expect(fs.readFileSync(filePath, "utf-8")).toBe("{invalid");
   });
 
   it("keeps the conf error for a corrupt extension store file", () => {

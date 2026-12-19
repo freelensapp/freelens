@@ -35,7 +35,11 @@ const createCorePersistentStorageInjectable = getInjectable({
         syncChannelName: getCorePersistentStorageSyncChannelName(configName),
         recoverCorruptedFile: true,
       });
-      const { promise: whenLoaded, resolve: markLoaded } = Promise.withResolvers<void>();
+      const { promise: whenLoaded, resolve: markLoaded, reject: markFailed } = Promise.withResolvers<void>();
+
+      // Nothing may ever ask for the state, and an unobserved rejection would
+      // be reported as unhandled; the load itself still throws to its caller.
+      whenLoaded.catch(() => undefined);
 
       storages.set(configName, {
         whenLoaded,
@@ -45,7 +49,13 @@ const createCorePersistentStorageInjectable = getInjectable({
       return {
         loadAndStartSyncing: () => {
           // conf reads the file synchronously, so the state is loaded here.
-          storage.loadAndStartSyncing();
+          try {
+            storage.loadAndStartSyncing();
+          } catch (error) {
+            markFailed(error);
+            throw error;
+          }
+
           markLoaded();
 
           return Promise.resolve();

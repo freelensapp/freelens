@@ -38,8 +38,8 @@ export interface PersistentStorageSyncOptions {
   readonly onLoaded?: (filePath: string) => void;
 
   /**
-   * Whether to move a file its deserializer cannot parse aside before opening
-   * the store. Core stores use this so one damaged file cannot abort startup;
+   * Whether to move a file that is not valid JSON aside before opening the
+   * store. Core stores use this so one damaged file cannot abort startup;
    * extension stores keep conf's failure behavior.
    */
   readonly recoverCorruptedFile?: boolean;
@@ -85,9 +85,14 @@ const createPersistentStorageInjectable = getInjectable({
         if (recoverCorruptedFile) {
           const recovery = recoverCorruptedConfigFile({ cwd, ...params });
 
-          if (recovery) {
+          if (recovery && "backupPath" in recovery) {
             logger.warn(
               `[${displayName}]: corrupted configuration file ${recovery.filePath} was moved to ${recovery.backupPath}; loading defaults`,
+            );
+          } else if (recovery) {
+            logger.error(
+              `[${displayName}]: corrupted configuration file ${recovery.filePath} could not be moved aside`,
+              recovery.error,
             );
           }
         }
