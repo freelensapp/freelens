@@ -149,14 +149,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: brew install bash coreutils
-
-      - name: Add coreutils to PATH (macOS)
-        if: runner.os == 'macOS'
-        run: echo "/usr/local/opt/coreutils/libexec/gnubin" >> $GITHUB_PATH
-
       # yq and pnpm come from mise so that their versions have a single source
       # (mise.toml) and the downloads are verified against mise.lock. It also
       # settles the Windows runners, where winget/choco is not on every image (in
