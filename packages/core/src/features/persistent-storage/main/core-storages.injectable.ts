@@ -7,7 +7,8 @@ import { getInjectable } from "@ogre-tools/injectable";
 
 export interface RegisteredCorePersistentStorage {
   /**
-   * Resolves once main has loaded the store from its file.
+   * Settles with the first load of the store from its file: resolves once main
+   * has loaded it, and rejects with the error the load failed with.
    */
   readonly whenLoaded: Promise<void>;
   readonly toJSON: () => object;
