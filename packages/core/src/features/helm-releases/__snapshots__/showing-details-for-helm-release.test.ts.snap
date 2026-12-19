@@ -30,6 +30,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -1051,6 +1078,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -2347,6 +2401,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -3705,6 +3786,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -5063,6 +5171,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -6703,6 +6838,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -8343,6 +8505,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -9983,6 +10172,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -11623,6 +11839,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -13265,6 +13508,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -14905,6 +15175,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -16262,6 +16559,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -17622,6 +17946,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -18918,6 +19269,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -20276,6 +20654,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -21634,6 +22039,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -22992,6 +23424,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -24632,6 +25091,33 @@ exports[`showing details for helm release > given application is started > when 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-label="Open the command palette"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
