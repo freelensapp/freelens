@@ -23,7 +23,7 @@ const storageClassesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToStorageClassesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "storageclasses", group: "storage.k8s.io" },
+      resource: route.resource,
       orderNumber: 30,
     };
   },

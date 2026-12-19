@@ -22,7 +22,7 @@ const customResourceDefinitionsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToCustomResourceDefinitionsInjectable),
       isActive: di.inject(routeIsActiveInjectable, customResourceDefinitionsRoute),
       isVisible: customResourceDefinitionsRoute.isEnabled,
-      resource: { apiName: "customresourcedefinitions", group: "apiextensions.k8s.io" },
+      resource: customResourceDefinitionsRoute.resource,
       orderNumber: 0,
     };
   },

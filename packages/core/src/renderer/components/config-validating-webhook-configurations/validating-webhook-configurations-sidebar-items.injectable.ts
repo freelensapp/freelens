@@ -23,7 +23,7 @@ const validatingWebhookConfigurationsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToValidatingWebhookConfigurationsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "validatingwebhookconfigurations", group: "admissionregistration.k8s.io" },
+      resource: route.resource,
       orderNumber: 100,
     };
   },

@@ -23,7 +23,7 @@ const clusterRoleBindingsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToClusterRoleBindingsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "clusterrolebindings", group: "rbac.authorization.k8s.io" },
+      resource: route.resource,
       orderNumber: 40,
     };
   },

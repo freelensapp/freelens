@@ -23,7 +23,7 @@ const priorityClassesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToPriorityClassesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "priorityclasses", group: "scheduling.k8s.io" },
+      resource: route.resource,
       orderNumber: 70,
     };
   },

@@ -23,7 +23,7 @@ const rolesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToRolesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "roles", group: "rbac.authorization.k8s.io" },
+      resource: route.resource,
       orderNumber: 30,
     };
   },

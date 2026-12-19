@@ -22,7 +22,7 @@ const endpointSlicesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToEndpointSlicesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "endpointslices", group: "discovery.k8s.io" },
+      resource: route.resource,
       orderNumber: 20,
     };
   },
