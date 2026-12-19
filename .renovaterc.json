@@ -127,6 +127,19 @@
       "enabled": true
     },
     {
+      "description": "One PR for sigstore and the packages of it that the marketplace uses directly, tuf-js among them: the catalog keeps them on the versions sigstore resolves, so that the lockfile has one copy of each.",
+      "groupName": "sigstore",
+      "groupSlug": "sigstore",
+      "matchDepNames": [
+        "sigstore",
+        "@sigstore/bundle",
+        "@sigstore/protobuf-specs",
+        "@sigstore/tuf",
+        "@sigstore/verify",
+        "tuf-js"
+      ]
+    },
+    {
       "description": "Bundle.",
       "groupName": "electron-builder bundle",
       "matchDepNames": ["electron-builder", "electron-builder-squirrel-windows"]
