@@ -37,6 +37,7 @@ const requestKubeApiResourcesForInjectable = getInjectable({
               group,
               version,
               namespaced: resource.namespaced,
+              ...(resource.shortNames?.length ? { shortNames: resource.shortNames } : {}),
             })),
           };
         } catch (error) {

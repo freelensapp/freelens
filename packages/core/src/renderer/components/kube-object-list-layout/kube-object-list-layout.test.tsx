@@ -416,6 +416,94 @@ describe("kube-object-list-layout", () => {
       });
     });
 
+    describe("given loads of the store that fail", () => {
+      const deniedIn = (namespace: string) => ({
+        kind: "Status",
+        apiVersion: "v1",
+        status: "Failure",
+        code: 403,
+        reason: "Forbidden",
+        message: `pods is forbidden: User "someone" cannot list resource "pods" in the namespace "${namespace}"`,
+      });
+      const listDenying =
+        (...denied: string[]) =>
+        async ({ namespace }: { namespace?: string } = {}) => {
+          if (namespace !== undefined && denied.includes(namespace)) {
+            throw deniedIn(namespace);
+          }
+
+          return [];
+        };
+      let list: Mock;
+
+      const renderPods = (props: { subscribeStores?: boolean } = {}) =>
+        render(
+          <div>
+            <KubeObjectListLayout
+              className="Pods"
+              store={podStore}
+              tableId="workloads_pods"
+              renderHeaderTitle="Pods"
+              renderTableContents={(pod) => [<div key={pod.getName()}>{pod.getName()}</div>]}
+              {...props}
+            />
+          </div>,
+        );
+      // As a subscription of another view would load it: the errors are the
+      // store's, whoever started the load.
+      const loadPods = (namespaces: string[]) =>
+        act(async () => {
+          await podStore.loadAll({ namespaces, onLoadFailure: () => {} });
+        });
+
+      beforeEach(() => {
+        list = vi.fn(listDenying("denied", "also-denied"));
+        vi.spyOn(podStore.api, "list").mockImplementation(list as typeof podStore.api.list);
+      });
+
+      it("shows no warning while the store has no load errors", async () => {
+        result = renderPods();
+        await loadPods(["default"]);
+
+        expect(result.queryByTestId("kube-object-list-layout-load-errors")).not.toBeInTheDocument();
+      });
+
+      it("shows the errors of the store in a warning, as the store has them", async () => {
+        result = renderPods();
+        await loadPods(["default", "denied", "also-denied"]);
+
+        const warning = result.getByTestId("kube-object-list-layout-load-errors");
+
+        expect(podStore.loadErrors).toHaveLength(2);
+        expect(warning).toBeInTheDocument();
+        expect(result.container).toHaveTextContent(
+          'Failed to load /api/v1/pods: pods is forbidden: User "someone" cannot list resource "pods" in the namespace "denied"',
+        );
+        expect(result.container).toHaveTextContent(
+          'Failed to load /api/v1/pods: pods is forbidden: User "someone" cannot list resource "pods" in the namespace "also-denied"',
+        );
+      });
+
+      it("hides the warning once a load succeeds", async () => {
+        result = renderPods();
+        await loadPods(["default", "denied"]);
+
+        expect(result.getByTestId("kube-object-list-layout-load-errors")).toBeInTheDocument();
+
+        await loadPods(["default"]);
+
+        expect(result.queryByTestId("kube-object-list-layout-load-errors")).not.toBeInTheDocument();
+      });
+
+      it("shows no warning for a store it does not load itself", async () => {
+        result = renderPods({ subscribeStores: false });
+        await loadPods(["default", "denied"]);
+
+        expect(podStore.loadErrors).toHaveLength(1);
+        expect(result.queryByTestId("kube-object-list-layout-load-errors")).not.toBeInTheDocument();
+      });
+    });
+
     describe("given the cluster does not answer", () => {
       const renderPods = () =>
         render(

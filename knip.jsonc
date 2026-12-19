@@ -41,7 +41,10 @@
         // which builds the path with join() where knip cannot see it
         "vitest.electron-stub.ts",
         // probes compiled by `type:check:environments` only, with no importer
-        "scripts/type-check-environments/expected-failures/**/*.ts"
+        "scripts/type-check-environments/expected-failures/**/*.ts",
+        // run by claude.yaml from a copy of main taken with `git show`, which
+        // the GitHub Actions plugin cannot resolve to the file
+        ".github/scripts/claude-usage.mjs"
       ],
       // Trunk runs SVGO, so no dependency turns on the plugin that finds
       // svgo.config.js.
@@ -247,6 +250,13 @@
       "typescript": {
         "config": ["tsconfig.json"]
       }
+    },
+
+    "packages/generate-license": {
+      // build output: knip maps the `../dist/index.js` import of the bin and
+      // the `main` field to src/index.ts through the tsconfig's outDir, so the
+      // file check reports the compiled file once a build has run
+      "ignore": ["dist/**"]
     },
 
     "packages/resource-templates": {

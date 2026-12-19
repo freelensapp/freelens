@@ -6,12 +6,12 @@
 
 import { KubeObject } from "@freelensapp/kube-object";
 import { noop, WrappedAbortController } from "@freelensapp/utilities";
-import { observe } from "mobx";
+import { observe, reaction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KubeObjectStore } from "../kube-object.store";
 
 import type { FetchRequestInit as RequestInit } from "@freelensapp/json-api";
-import type { KubeApi, KubeApiWatchOptions } from "@freelensapp/kube-api";
+import type { KubeApi, KubeApiWatchCallback, KubeApiWatchOptions } from "@freelensapp/kube-api";
 import type { KubeJsonApiDataFor } from "@freelensapp/kube-object";
 
 import type { KubeObjectStoreLoadingParams, KubeObjectStoreOptions } from "../kube-object.store";
@@ -509,6 +509,226 @@ describe("KubeObjectStore", () => {
 
     expect(store.items).toHaveLength(count + 1);
     expect(store.isLoaded).toBe(true);
+  });
+
+  describe("loadErrors", () => {
+    // What a list rejects with when the API server answers with a Status
+    const denied = (namespace: string) => ({
+      kind: "Status",
+      apiVersion: "v1",
+      status: "Failure",
+      code: 403,
+      reason: "Forbidden",
+      message: `pods is forbidden: User "someone" cannot list resource "pods" in the namespace "${namespace}"`,
+    });
+    const object = (name: string, namespace?: string) =>
+      new KubeObject({
+        apiVersion: "v1",
+        kind: "Foo",
+        metadata: { name, namespace, uid: name, resourceVersion: "1", selfLink: `/foo/${name}` },
+      });
+    const listDenying =
+      (...deniedNamespaces: string[]) =>
+      async ({ namespace }: { namespace?: string }) => {
+        if (namespace !== undefined && deniedNamespaces.includes(namespace)) {
+          throw denied(namespace);
+        }
+
+        return [object(`in-${namespace}`, namespace)];
+      };
+
+    it("is empty before the first load", () => {
+      const store = new RealLoadItemsKubeObjectStore({ isNamespaced: true, list: vi.fn() }, () => false);
+
+      expect(store.loadErrors).toEqual([]);
+    });
+
+    it("holds the error of one denied namespace of several, with the rejection as its cause, and the store is loaded", async () => {
+      const onLoadFailure = vi.fn();
+      const store = new RealLoadItemsKubeObjectStore(
+        { isNamespaced: true, apiBase: "/api/v1/pods", list: vi.fn(listDenying("b")) },
+        () => false,
+      );
+
+      await store.loadAll({ namespaces: ["a", "b", "c"], onLoadFailure });
+
+      expect(store.loadErrors).toHaveLength(1);
+      expect(store.loadErrors[0]).toBeInstanceOf(Error);
+      expect(store.loadErrors[0].message).toBe("Failed to load /api/v1/pods");
+      expect(store.loadErrors[0].cause).toEqual(denied("b"));
+      expect((store.loadErrors[0].cause as { code: number }).code).toBe(403);
+      // the same error the callback got
+      expect(onLoadFailure).toHaveBeenCalledExactlyOnceWith(store.loadErrors[0]);
+      // a partial failure is not a failed store
+      expect(store.items.map((item) => item.getName())).toEqual(["in-a", "in-c"]);
+      expect(store.isLoaded).toBe(true);
+      expect(store.failedLoading).toBe(false);
+    });
+
+    it("holds one error for each denied namespace", async () => {
+      const store = new RealLoadItemsKubeObjectStore(
+        { isNamespaced: true, list: vi.fn(listDenying("a", "c")) },
+        () => false,
+      );
+
+      await store.loadAll({ namespaces: ["a", "b", "c"], onLoadFailure: noop });
+
+      expect(store.loadErrors.map((error) => error.cause)).toEqual([denied("a"), denied("c")]);
+    });
+
+    it("holds the error of a denied cluster-scoped list", async () => {
+      const onLoadFailure = vi.fn();
+      const forbidden = { ...denied(""), message: 'nodes is forbidden: User "someone" cannot list resource "nodes"' };
+      const store = new RealLoadItemsKubeObjectStore({
+        isNamespaced: false,
+        apiBase: "/api/v1/nodes",
+        list: vi.fn().mockRejectedValue(forbidden),
+      });
+
+      await store.loadAll({ onLoadFailure });
+
+      expect(store.loadErrors).toHaveLength(1);
+      expect(store.loadErrors[0].message).toBe("Failed to load /api/v1/nodes");
+      expect(store.loadErrors[0].cause).toBe(forbidden);
+      expect(onLoadFailure).toHaveBeenCalledExactlyOnceWith(store.loadErrors[0]);
+      expect(store.isLoaded).toBe(true);
+      expect(store.failedLoading).toBe(false);
+    });
+
+    it("holds the error a load without onLoadFailure failed with, which still fails the store", async () => {
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(noop);
+      const store = new RealLoadItemsKubeObjectStore(
+        { isNamespaced: true, apiBase: "/api/v1/pods", list: vi.fn(listDenying("b")) },
+        () => false,
+      );
+
+      await store.loadAll({ namespaces: ["a", "b"] });
+
+      expect(store.loadErrors).toHaveLength(1);
+      expect(store.loadErrors[0].message).toBe("Failed to load /api/v1/pods");
+      expect(store.loadErrors[0].cause).toEqual(denied("b"));
+      expect(store.failedLoading).toBe(true);
+
+      warnSpy.mockRestore();
+    });
+
+    it("adds nothing for an aborted load", async () => {
+      const onLoadFailure = vi.fn();
+      const controller = new AbortController();
+      const list = vi.fn(async () => {
+        controller.abort();
+        throw denied("a");
+      });
+      const store = new RealLoadItemsKubeObjectStore({ isNamespaced: true, list }, () => false);
+
+      await store.loadAll({
+        namespaces: ["a"],
+        reqInit: { signal: controller.signal } as RequestInit,
+        onLoadFailure,
+      });
+
+      expect(store.loadErrors).toEqual([]);
+      expect(onLoadFailure).not.toHaveBeenCalled();
+    });
+
+    it("adds nothing for an aborted cluster-scoped load", async () => {
+      const list = vi.fn().mockRejectedValue(new DOMException("signal is aborted without reason", "AbortError"));
+      const store = new RealLoadItemsKubeObjectStore({ isNamespaced: false, list });
+
+      await store.loadAll({ onLoadFailure: noop });
+
+      expect(store.loadErrors).toEqual([]);
+    });
+
+    it("adds nothing for a load that a newer load has replaced, but still reports to its caller", async () => {
+      let rejectFirst: (reason: unknown) => void = noop;
+      const list = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise((_resolve, reject) => {
+              rejectFirst = reject;
+            }),
+        )
+        .mockResolvedValueOnce([object("second")]);
+      const store = new RealLoadItemsKubeObjectStore({ isNamespaced: false, list });
+      const firstOnLoadFailure = vi.fn();
+
+      const first = store.loadAll({ onLoadFailure: firstOnLoadFailure });
+
+      await store.loadAll({ onLoadFailure: noop });
+      rejectFirst(denied(""));
+      await first;
+
+      expect(firstOnLoadFailure).toHaveBeenCalledTimes(1);
+      expect(store.loadErrors).toEqual([]);
+    });
+
+    it("is cleared by a reload that succeeds", async () => {
+      const list = vi.fn(listDenying("b"));
+      const store = new RealLoadItemsKubeObjectStore({ isNamespaced: true, list }, () => false);
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+
+      expect(store.loadErrors).toHaveLength(1);
+
+      list.mockImplementation(listDenying());
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+
+      expect(store.loadErrors).toEqual([]);
+    });
+
+    it("is replaced as soon as a load starts, by the errors of that load", async () => {
+      const list = vi.fn(listDenying("b", "c"));
+      const store = new RealLoadItemsKubeObjectStore({ isNamespaced: true, list }, () => false);
+      const seen: (readonly Error[])[] = [];
+      const dispose = reaction(
+        () => store.loadErrors,
+        (loadErrors) => seen.push(loadErrors),
+      );
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+      await store.loadAll({ namespaces: ["a", "c"], onLoadFailure: noop });
+
+      dispose();
+
+      // observable: empty when the second load starts, then its own error
+      expect(seen.map((loadErrors) => loadErrors.map((error) => error.cause))).toEqual([
+        [denied("b")],
+        [],
+        [denied("c")],
+      ]);
+    });
+
+    it("follows a change of namespaces, as the selection reloads the store", async () => {
+      const list = vi.fn(listDenying("b"));
+      const store = new RealLoadItemsKubeObjectStore({ isNamespaced: true, list }, () => false);
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+
+      expect(store.loadErrors).toHaveLength(1);
+
+      // the selection no longer has the denied namespace
+      const reload = store.loadAll({ namespaces: ["a"], onLoadFailure: noop });
+
+      expect(store.loadErrors).toEqual([]);
+
+      await reload;
+
+      expect(store.loadErrors).toEqual([]);
+    });
+
+    it("cannot be changed through what it returns", async () => {
+      const store = new RealLoadItemsKubeObjectStore(
+        { isNamespaced: true, list: vi.fn(listDenying("b")) },
+        () => false,
+      );
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+      (store.loadErrors as Error[]).length = 0;
+
+      expect(store.loadErrors).toHaveLength(1);
+    });
   });
 
   describe("updateFromEventsBuffer", () => {
@@ -1157,6 +1377,68 @@ describe("KubeObjectStore", () => {
         expect(onLoadFailure).toHaveBeenCalledTimes(1);
       });
 
+      it("holds the error of a list again that fails until a list succeeds", async () => {
+        const { watchReconnect, scheduled } = createWatchReconnect();
+        const { store, watch, loadItems, watchCallbacks } = createWatchedStore(watchReconnect);
+        const onLoadFailure = vi.fn();
+        const timedOut = new Error("etcdserver: request timed out");
+
+        await store.loadAll({});
+        store.subscribe({ onLoadFailure });
+
+        loadItems.mockImplementation(() => {
+          throw timedOut;
+        });
+        watchCallbacks[0](null, new Response(statusBody(410, "too old resource version: 1 (2)"), { status: 410 }));
+        scheduled[0].reconnect();
+        await vi.waitFor(() => expect(scheduled).toHaveLength(2));
+
+        expect(store.loadErrors).toHaveLength(1);
+        expect(store.loadErrors[0].cause).toBe(timedOut);
+        expect(onLoadFailure).toHaveBeenCalledExactlyOnceWith(store.loadErrors[0]);
+
+        // a load of the store meanwhile replaces it, and the next failure adds it again, once
+        loadItems.mockImplementationOnce(() => []);
+        await store.loadAll({});
+        expect(store.loadErrors).toEqual([]);
+
+        scheduled[1].reconnect();
+        await vi.waitFor(() => expect(scheduled).toHaveLength(3));
+
+        expect(store.loadErrors).toHaveLength(1);
+        expect(onLoadFailure).toHaveBeenCalledTimes(1);
+
+        loadItems.mockImplementation(() => []);
+        scheduled[2].reconnect();
+        await vi.waitFor(() => expect(watch).toHaveBeenCalledTimes(2));
+
+        expect(store.loadErrors).toEqual([]);
+      });
+
+      it("removes the error of a list that fails when the subscription ends", async () => {
+        const { watchReconnect, scheduled } = createWatchReconnect();
+        const { store, loadItems, watchCallbacks } = createWatchedStore(watchReconnect);
+        const timedOut = new Error("etcdserver: request timed out");
+
+        await store.loadAll({});
+
+        const unsubscribe = store.subscribe({ onLoadFailure: vi.fn() });
+
+        loadItems.mockImplementation(() => {
+          throw timedOut;
+        });
+        watchCallbacks[0](null, new Response(statusBody(410, "too old resource version: 1 (2)"), { status: 410 }));
+        scheduled[0].reconnect();
+        await vi.waitFor(() => expect(scheduled).toHaveLength(2));
+
+        expect(store.loadErrors).toHaveLength(1);
+        expect(store.loadErrors[0].cause).toBe(timedOut);
+
+        unsubscribe();
+
+        expect(store.loadErrors).toEqual([]);
+      });
+
       it("does not restart a watch disposed while the body of its 500 is read", async () => {
         const { watchReconnect } = createWatchReconnect();
         const { store, watchCallbacks } = createWatchedStore(watchReconnect);
@@ -1183,6 +1465,108 @@ describe("KubeObjectStore", () => {
 
         expect(watchReconnect.schedule).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("subscribeObject", () => {
+    const objectData = (name: string, resourceVersion: string, uid = `${name}-uid`) => ({
+      apiVersion: "v1",
+      kind: "Foo",
+      metadata: {
+        name,
+        resourceVersion,
+        uid,
+        namespace: "default",
+        selfLink: `/api/v1/namespaces/default/foos/${name}`,
+      },
+    });
+
+    const createObjectStore = () => {
+      const watchSignals: AbortSignal[] = [];
+      const watchCallbacks: Array<KubeApiWatchCallback<KubeJsonApiDataFor<KubeObject>>> = [];
+      const watch = vi.fn((opts: KubeApiWatchOptions<KubeObject, KubeJsonApiDataFor<KubeObject>>) => {
+        const controller = new WrappedAbortController(opts.abortController);
+
+        watchSignals.push(controller.signal);
+        watchCallbacks.push(opts.callback as KubeApiWatchCallback<KubeJsonApiDataFor<KubeObject>>);
+
+        return () => controller.abort();
+      });
+      const list = vi.fn(async () => [] as KubeObject[]);
+      const setResourceVersion = vi.fn();
+      const store = new FakeKubeObjectStore(() => [], {
+        isNamespaced: true,
+        objectConstructor: KubeObject,
+        getResourceVersion: () => "1",
+        list,
+        setResourceVersion,
+        watch,
+      });
+
+      return { store, watch, watchSignals, watchCallbacks, list, setResourceVersion };
+    };
+
+    it("watches only the object, from the resourceVersion the caller already read", () => {
+      const { store, watch, setResourceVersion } = createObjectStore();
+
+      store.subscribeObject({ name: "some-object", namespace: "default", resourceVersion: "42" });
+
+      expect(setResourceVersion).toHaveBeenCalledWith("object/default/some-object", "42");
+      expect(watch).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          namespace: "default",
+          query: { fieldSelector: "metadata.name=some-object" },
+          resourceVersionKey: "object/default/some-object",
+        }),
+      );
+    });
+
+    it("updates the object from a watch event before the store is otherwise loaded", () => {
+      const { store, watchCallbacks } = createObjectStore();
+      const initial = new KubeObject(objectData("some-object", "1"));
+
+      store.items.replace([initial]);
+      store.subscribeObject({ name: "some-object", namespace: "default" });
+
+      watchCallbacks[0]({ type: "MODIFIED", object: objectData("some-object", "2") }, null);
+      store["updateFromEventsBuffer"]();
+
+      expect(store.items).toHaveLength(1);
+      expect(store.items[0]).not.toBe(initial);
+      expect(store.items[0].metadata.resourceVersion).toBe("2");
+    });
+
+    it("aborts the object watch when the subscription is disposed", () => {
+      const { store, watchSignals } = createObjectStore();
+      const unsubscribe = store.subscribeObject({ name: "some-object", namespace: "default" });
+
+      expect(watchSignals[0].aborted).toBe(false);
+
+      unsubscribe();
+
+      expect(watchSignals[0].aborted).toBe(true);
+    });
+
+    it("reloads only the object after the watch resourceVersion is too old", async () => {
+      const { store, watch, watchCallbacks, list, setResourceVersion } = createObjectStore();
+      const reloaded = objectData("some-object", "3");
+
+      list.mockResolvedValue([new KubeObject(reloaded)]);
+      store.items.replace([new KubeObject(objectData("some-object", "1"))]);
+      store.subscribeObject({ name: "some-object", namespace: "default" });
+
+      vi.useFakeTimers();
+      watchCallbacks[0](null, new Response(null, { status: 410 }));
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(watch).toHaveBeenCalledTimes(2);
+
+      expect(list).toHaveBeenCalledExactlyOnceWith(
+        { namespace: "default", resourceVersionKey: "object/default/some-object", reqInit: expect.any(Object) },
+        { fieldSelector: "metadata.name=some-object" },
+      );
+      expect(store.items[0].metadata.resourceVersion).toBe("3");
+      expect(setResourceVersion).not.toHaveBeenCalledWith("default", expect.anything());
     });
   });
 

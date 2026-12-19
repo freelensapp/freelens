@@ -22,6 +22,7 @@ const validatingAdmissionPolicyBindingsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToValidatingAdmissionPolicyBindingsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "validatingadmissionpolicybindings", group: "admissionregistration.k8s.io" },
       orderNumber: 120,
     };
   },

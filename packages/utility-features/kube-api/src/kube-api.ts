@@ -132,6 +132,14 @@ export const listPageSize = 500;
 export interface KubeApiListOptions {
   namespace?: string;
   reqInit?: RequestInit;
+
+  /**
+   * The key the list records its resourceVersion under, instead of the
+   * namespace and of all namespaces, which are the positions of the watches
+   * of the list. A read for a watch of its own, such as one object by field
+   * selector, keeps them apart with the same key as its watch.
+   */
+  resourceVersionKey?: string;
 }
 
 export interface IKubePreferredVersion {
@@ -277,6 +285,20 @@ export interface KubeApiWatchOptions<Object extends KubeObject, Data extends Kub
    * timeout in seconds
    */
   timeout?: number;
+
+  /**
+   * Additional query parameters of the watch request, such as a field selector.
+   * They are kept when the watch restarts its own request.
+   */
+  query?: KubeApiQueryParams;
+
+  /**
+   * The key the watch keeps the resourceVersion it resumes from under, instead
+   * of the namespace. A resourceVersion is the position of one watch stream;
+   * streams independent of the list of the resource need keys of their own,
+   * or one stream rewinds another or skips events it has not seen.
+   */
+  resourceVersionKey?: string;
 
   /**
    * Called each time the watch request is accepted, including the requests
@@ -648,7 +670,7 @@ export class KubeApi<
    * A `limit` or a `continue` of the caller makes one request, which returns that page only.
    */
   async list(
-    { namespace = "", reqInit }: KubeApiListOptions = {},
+    { namespace = "", reqInit, resourceVersionKey }: KubeApiListOptions = {},
     query?: KubeApiQueryParams,
   ): Promise<Object[] | null> {
     await this.checkPreferredVersion();
@@ -658,13 +680,38 @@ export class KubeApi<
       query?.limit !== undefined || query?.continue !== undefined
         ? await this.request.get(url, { query }, reqInit)
         : await this.requestAllPages(url, query, reqInit);
-    const parsed = this.parseResponse(res, namespace);
+    const parsed =
+      resourceVersionKey === undefined
+        ? this.parseResponse(res, namespace)
+        : this.parseResponseUnderKey(res, namespace, resourceVersionKey);
 
     if (Array.isArray(parsed)) {
       return parsed;
     }
 
     throw new Error(`GET multiple request to ${url} returned not an array: ${JSON.stringify(parsed)}`);
+  }
+
+  private parseResponseUnderKey(res: unknown, namespace: string, resourceVersionKey: string) {
+    // parseResponse, which subclasses override, records the resourceVersion of
+    // a list under the namespace and all namespaces. Put those back: nothing
+    // runs between reading them and restoring them, so no watch event is lost.
+    const kept = [namespace, ""].map((key) => [key, this.resourceVersions.get(key)] as const);
+    const parsed = this.parseResponse(res, namespace);
+
+    for (const [key, version] of kept) {
+      if (version === undefined) {
+        this.resourceVersions.delete(key);
+      } else {
+        this.resourceVersions.set(key, version);
+      }
+    }
+
+    if (isJsonApiDataList(res, isPartialJsonApiData)) {
+      this.setResourceVersion(resourceVersionKey, res.metadata.resourceVersion);
+    }
+
+    return parsed;
   }
 
   /**
@@ -876,10 +923,10 @@ export class KubeApi<
     });
   }
 
-  getWatchUrl(namespace?: string, query: KubeApiQueryParams = {}) {
+  getWatchUrl(namespace?: string, query: KubeApiQueryParams = {}, resourceVersionKey?: string) {
     return this.formatUrlForListing(namespace, {
       watch: 1,
-      resourceVersion: this.getResourceVersion(namespace),
+      resourceVersion: this.getResourceVersion(resourceVersionKey ?? namespace),
       ...query,
     });
   }
@@ -898,12 +945,12 @@ export class KubeApi<
 
     // Create AbortController for this request
     const abortController = new WrappedAbortController(opts?.abortController);
-    const watchUrl = this.getWatchUrl(namespace);
+    const watchUrl = this.getWatchUrl(namespace, opts?.query, opts?.resourceVersionKey);
 
     // A watch that keeps failing is retried with a new `watchId` by whoever
     // watches, so its failures are told apart by namespace, not by `watchId`.
     const failures = getWatchFailures(this);
-    const failuresKey = namespace ?? "";
+    const failuresKey = opts?.resourceVersionKey ?? namespace ?? "";
     // Set when the watch aborts its own request to start it again, which does
     // not stop the watch.
     let restarting = false;
@@ -1044,7 +1091,7 @@ export class KubeApi<
             }
 
             logWorking();
-            this.modifyWatchEvent(event);
+            this.modifyWatchEvent(event, opts?.resourceVersionKey);
             callback(event, null);
           } catch (ignore) {
             // ignore parse errors
@@ -1121,7 +1168,7 @@ export class KubeApi<
     };
   }
 
-  protected modifyWatchEvent(event: IKubeWatchEvent<KubeJsonApiData<KubeObjectMetadata>>) {
+  protected modifyWatchEvent(event: IKubeWatchEvent<KubeJsonApiData<KubeObjectMetadata>>, resourceVersionKey?: string) {
     if (event.type === "ERROR") {
       return;
     }
@@ -1132,8 +1179,12 @@ export class KubeApi<
 
     assert(resourceVersion, "watch events failed to return resourceVersion from kube api");
 
-    this.setResourceVersion(namespace, resourceVersion);
-    this.setResourceVersion("", resourceVersion);
+    if (resourceVersionKey === undefined) {
+      this.setResourceVersion(namespace, resourceVersion);
+      this.setResourceVersion("", resourceVersion);
+    } else {
+      this.setResourceVersion(resourceVersionKey, resourceVersion);
+    }
   }
 }
 

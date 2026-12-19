@@ -23,6 +23,7 @@ const replicaSetsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToReplicasetsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "replicasets", group: "apps" },
       orderNumber: 60,
     };
   },

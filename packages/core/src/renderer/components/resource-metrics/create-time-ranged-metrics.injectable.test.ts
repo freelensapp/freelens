@@ -3,19 +3,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { autorun, computed, observable, runInAction } from "mobx";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const asyncComputedMock = vi.fn((options: unknown) => options);
+import type { IObservableValue } from "mobx";
+
 const nowMock = vi.fn();
-
-vi.mock("../../../common/utils/async-computed", async (importOriginal) => {
-  const actual = await importOriginal<object>();
-
-  return {
-    ...actual,
-    asyncComputed: (options: unknown) => asyncComputedMock(options),
-  };
-});
 
 vi.mock("mobx-utils", async (importOriginal) => {
   const actual = await importOriginal<object>();
@@ -39,7 +32,6 @@ type AssertFalse<T extends false> = T;
 
 describe("createTimeRangedMetricsInjectable", () => {
   beforeEach(() => {
-    asyncComputedMock.mockClear();
     nowMock.mockClear();
   });
 
@@ -71,17 +63,15 @@ describe("createTimeRangedMetricsInjectable", () => {
           timestamps: {
             get: timestampsGet,
           },
+          value: {
+            get: () => ({ duration: 100 }),
+          },
         }) as never,
     );
 
     di.inject(injectable, {
       object,
-    });
-    const asyncComputedConfiguration = asyncComputedMock.mock.calls[0]?.[0] as {
-      getValueFromObservedPromise: () => Promise<unknown>;
-    };
-
-    await asyncComputedConfiguration.getValueFromObservedPromise();
+    }).value.get();
 
     expect(request).toHaveBeenCalledWith({
       object,
@@ -91,11 +81,6 @@ describe("createTimeRangedMetricsInjectable", () => {
     });
     expect(nowMock).not.toHaveBeenCalled();
     expect(timestampsGet).toHaveBeenCalled();
-    expect(asyncComputedMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        betweenUpdates: "show-latest-value",
-      }),
-    );
   });
 
   it("keys instances by object identity", () => {
@@ -123,6 +108,9 @@ describe("createTimeRangedMetricsInjectable", () => {
           timestamps: {
             get: () => ({ start: 2000, end: 2100, range: 100 }),
           },
+          value: {
+            get: () => ({ duration: 100 }),
+          },
         }) as never,
     );
 
@@ -138,5 +126,62 @@ describe("createTimeRangedMetricsInjectable", () => {
 
     expect(metricsForObjectAAgain).toBe(metricsForObjectA);
     expect(metricsForObjectB).not.toBe(metricsForObjectA);
+  });
+
+  describe("while the view is shown and a refresh runs", () => {
+    let duration: IObservableValue<number>;
+    let end: IObservableValue<number>;
+    let signals: AbortSignal[];
+    let dispose: () => void;
+
+    beforeEach(() => {
+      const di = getDiForUnitTesting();
+      const injectable = createTimeRangedMetricsInjectable<{ object: TestObject }, TestObject, unknown>({
+        id: "test-time-ranged-metrics-refresh",
+        getObject: ({ object }) => object,
+        getObjectId: (resource) => resource.getId(),
+        request: ({ signal }) => {
+          signals.push(signal);
+
+          return new Promise(() => {});
+        },
+      });
+
+      duration = observable.box(3600);
+      end = observable.box(10_000);
+      signals = [];
+
+      di.register(injectable);
+      di.override(
+        selectedMetricsTimeRangeInjectable,
+        () =>
+          ({
+            timestamps: computed(() => ({ start: end.get() - duration.get(), end: end.get(), range: duration.get() })),
+            value: computed(() => ({ duration: duration.get() })),
+          }) as never,
+      );
+
+      const metrics = di.inject(injectable, { object: { getId: () => "resource-id" } });
+
+      dispose = autorun(() => metrics.value.get());
+    });
+
+    afterEach(() => {
+      dispose();
+    });
+
+    it("sends nothing when the minute ticks", () => {
+      runInAction(() => end.set(10_060));
+
+      expect(signals).toHaveLength(1);
+      expect(signals[0].aborted).toBe(false);
+    });
+
+    it("replaces the refresh, and cancels it, when the user selects another time range", () => {
+      runInAction(() => duration.set(86_400));
+
+      expect(signals).toHaveLength(2);
+      expect(signals[0].aborted).toBe(true);
+    });
   });
 });

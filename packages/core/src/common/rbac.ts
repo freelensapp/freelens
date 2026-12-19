@@ -20,6 +20,7 @@ export type KubeResource =
   | "persistentvolumeclaims"
   | "persistentvolumes"
   | "storageclasses"
+  | "volumeattachments"
   | "pods"
   | "daemonsets"
   | "deployments"
@@ -42,6 +43,7 @@ export type KubeResource =
   | "rolebindings"
   | "clusterrolebindings"
   | "serviceaccounts"
+  | "certificatesigningrequests"
   | "mutatingadmissionpolicies"
   | "mutatingadmissionpolicybindings"
   | "mutatingwebhookconfigurations"
@@ -55,6 +57,8 @@ export interface KubeApiResource {
   version: string; // the version of the group that serves it
   apiName: string;
   namespaced: boolean;
+  /** The short names that discovery reports for the resource, such as `deploy`; absent when it reports none. */
+  shortNames?: string[];
 }
 
 export interface KubeApiResourceDescriptor {
@@ -72,6 +76,11 @@ export interface KubeApiResourceData {
 }
 
 export const apiResourceRecord: Record<KubeResource, KubeApiResourceData> = {
+  certificatesigningrequests: {
+    kind: "CertificateSigningRequest",
+    group: "certificates.k8s.io",
+    namespaced: false,
+  },
   clusterroles: {
     kind: "ClusterRole",
     group: "rbac.authorization.k8s.io",
@@ -279,6 +288,11 @@ export const apiResourceRecord: Record<KubeResource, KubeApiResourceData> = {
   },
   storageclasses: {
     kind: "StorageClass",
+    group: "storage.k8s.io",
+    namespaced: false,
+  },
+  volumeattachments: {
+    kind: "VolumeAttachment",
     group: "storage.k8s.io",
     namespaced: false,
   },

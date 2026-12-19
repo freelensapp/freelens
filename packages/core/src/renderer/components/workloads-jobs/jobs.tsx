@@ -37,10 +37,6 @@ enum columnId {
 }
 
 export function getStatusText(obj: Job) {
-  const conditions = obj.getConditions();
-  if (!conditions || !conditions.length) {
-    return "Unknown";
-  }
   if (obj.hasCondition("Complete")) {
     return "Complete";
   } else if (obj.hasCondition("Failed")) {
@@ -54,11 +50,20 @@ export function getStatusText(obj: Job) {
     return "Suspended";
   } else if (obj.hasCondition("FailureTarget")) {
     return "FailureTarget";
+  } else if (!obj.status?.startTime) {
+    return "Pending";
   }
   return "Running";
 }
 
 export type JobStatus = ReturnType<typeof getStatusText>;
+
+// The API server defaults backoffLimit to the largest int32 when backoffLimitPerIndex is set.
+const unlimitedBackoffLimit = 2147483647;
+
+export function formatBackoffLimit(backoffLimit: number) {
+  return backoffLimit === unlimitedBackoffLimit ? "unlimited" : String(backoffLimit);
+}
 
 export function getStatusClass(obj: Job) {
   const status = getStatusText(obj);

@@ -13,28 +13,31 @@ import sidebarNavigationCommandsInjectable from "./sidebar-navigation-commands.i
 import type { IComputedValue } from "mobx";
 
 import type { LensRendererExtension } from "../../../../extensions/lens-renderer-extension";
-import type { CommandRegistration, RegisteredCommand } from "./commands";
+import type { CommandRegistration, InternalCommandRegistration, RegisteredCommand } from "./commands";
 
 interface Dependencies {
   extensions: IComputedValue<LensRendererExtension[]>;
-  sidebarNavigationCommands: IComputedValue<CommandRegistration[]>;
+  sidebarNavigationCommands: IComputedValue<InternalCommandRegistration[]>;
   internalCommands: CommandRegistration[];
 }
 
 const instantiateRegisteredCommands = ({ extensions, sidebarNavigationCommands, internalCommands }: Dependencies) =>
   computed(() => {
     const result = new Map<string, RegisteredCommand>();
-    const commands = [
+    const aliasedCommands = new Set(sidebarNavigationCommands.get());
+    const commands: InternalCommandRegistration[] = [
       ...internalCommands,
       ...extensions.get().flatMap((e) => e.commands),
-      ...sidebarNavigationCommands.get(),
+      ...aliasedCommands,
     ];
 
-    for (const { scope, isActive = () => true, ...command } of commands) {
+    for (const registration of commands) {
+      const { scope, isActive = () => true, aliases = [], ...command } = registration;
+
       void scope;
 
       if (!result.has(command.id)) {
-        result.set(command.id, { ...command, isActive });
+        result.set(command.id, { ...command, isActive, aliases: aliasedCommands.has(registration) ? aliases : [] });
       }
     }
 

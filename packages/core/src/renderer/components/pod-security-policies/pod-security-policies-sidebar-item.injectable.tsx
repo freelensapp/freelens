@@ -23,6 +23,7 @@ const podSecurityPoliciesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToPodSecurityPoliciesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "podsecuritypolicies", group: "policy" },
       orderNumber: 60,
     };
   },

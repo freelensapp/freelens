@@ -10,6 +10,15 @@ import type { StrictReactNode } from "@freelensapp/utilities";
 
 import type { IComputedValue } from "mobx";
 
+/**
+ * The Kubernetes API resource that the page of a sidebar item lists, as its
+ * route checks it: the plural name and the API group, `""` for the core group.
+ */
+export interface SidebarItemResource {
+  apiName: string;
+  group: string;
+}
+
 export interface SidebarItemRegistration {
   id?: undefined;
   parentId: string | null;
@@ -41,6 +50,12 @@ export interface SidebarItemRegistration {
    * item without one comes after the items with one.
    */
   orderNumberInBlock?: number;
+  /**
+   * The API resource that the page of the item lists, for an item whose page
+   * lists one kind of resource. The command palette finds the item by the
+   * names of the resource too, such as `deploy` or `deployments.apps`.
+   */
+  resource?: SidebarItemResource;
 }
 
 export interface SidebarItemDeclaration {
@@ -58,6 +73,8 @@ export interface SidebarItemDeclaration {
   isHiddenInTree: IComputedValue<boolean>;
   /** The key of the saved order that places the item, when it is not its id. */
   orderKey?: string;
+  /** The API resource that the page of the item lists, when it lists one kind of resource. */
+  resource?: SidebarItemResource;
   children: SidebarItemDeclaration[];
 }
 

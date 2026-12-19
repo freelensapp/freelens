@@ -6,6 +6,7 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import certificateSigningRequestDetailItemInjectable from "./certificate-signing-request-detail-item.injectable";
 import clusterRoleBindingDetailItemInjectable from "./cluster-role-binding-detail-item.injectable";
 import clusterRoleDetailItemInjectable from "./cluster-role-detail-item.injectable";
 import configMapDetailItemInjectable from "./config-map-detail-item.injectable";
@@ -50,10 +51,16 @@ import validatingAdmissionPolicyDetailItemInjectable from "./validating-admissio
 import validatingAdmissionPolicyBindingDetailItemInjectable from "./validating-admission-policy-bindings-details-item.injectable";
 import validatingWebhookConfigurationDetailItemInjectable from "./validating-webhook-configurations-details-item.injectable";
 import verticalPodAutoscalerDetailItemInjectable from "./vertical-pod-autoscaler-detail-item.injectable";
+import volumeAttachmentDetailItemInjectable from "./volume-attachment-detail-item.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(certificateSigningRequestDetailItemInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(clusterRoleBindingDetailItemInjectable);
   } catch (e) {
@@ -271,6 +278,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(verticalPodAutoscalerDetailItemInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(volumeAttachmentDetailItemInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
