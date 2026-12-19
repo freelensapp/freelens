@@ -5,7 +5,7 @@
  */
 
 import { createFsFromVolume, Volume } from "memfs";
-import fsInjectable from "../common/fs/fs.injectable";
+import fsInjectable from "../main/fs/fs.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 import type {
@@ -14,6 +14,11 @@ import type {
   writeJsonSync as writeJsonSyncImpl,
 } from "fs-extra";
 
+/**
+ * Creates one in-memory disk, and returns a function that puts it behind `fs`
+ * of a main container. A frame has no `fs`: it gets what main reads, the
+ * stores of extensions included.
+ */
 export const getOverrideFsWithFakes = () => {
   const root = createFsFromVolume(Volume.fromJSON({}));
 

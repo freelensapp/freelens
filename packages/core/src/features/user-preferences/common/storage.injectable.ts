@@ -9,7 +9,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import { action } from "mobx";
 import { toJS } from "../../../common/utils";
 import storeMigrationVersionInjectable from "../../../common/vars/store-migration-version.injectable";
-import createPersistentStorageInjectable from "../../persistent-storage/common/create.injectable";
+import { createCorePersistentStorageInjectionToken } from "../../persistent-storage/common/core-storage";
 import persistentStorageMigrationsInjectable from "../../persistent-storage/common/migrations.injectable";
 import { migrateLegacyThemePreferences } from "./migrate-legacy-theme-preferences";
 import { userPreferencesMigrationInjectionToken } from "./migrations-token";
@@ -25,7 +25,7 @@ export interface UserStoreModel {
 const userPreferencesPersistentStorageInjectable = getInjectable({
   id: "user-preferences-persistent-storage",
   instantiate: (di) => {
-    const createPersistentStorage = di.inject(createPersistentStorageInjectable);
+    const createPersistentStorage = di.inject(createCorePersistentStorageInjectionToken);
     const logger = di.inject(prefixedLoggerInjectable, "USER-PREFERENCES");
     const descriptors = di.inject(userPreferenceDescriptorsInjectable);
     const state = di.inject(userPreferencesStateInjectable);

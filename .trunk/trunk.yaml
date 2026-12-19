@@ -2,18 +2,18 @@
 # To learn more about the format of this file, see https://docs.trunk.io/reference/trunk-yaml
 version: 0.1
 cli:
-  version: 1.29.0
+  version: 1.31.0
 # Trunk provides extensibility via plugins. (https://docs.trunk.io/plugins)
 plugins:
   sources:
     - id: trunk
-      ref: v1.11.0
+      ref: v1.12.0
       uri: https://github.com/trunk-io/plugins
 # Many linters and tools depend on runtimes - configure them here. (https://docs.trunk.io/runtimes)
 runtimes:
   enabled:
     - go@1.21.0
-    - node@24.23.0! # datasource=node-version depName=node
+    - node@24.24.0! # datasource=node-version depName=node
     - python@3.14.4
 # actionlint comes from the maintained fork of kjanat, which continues the
 # releases of rhysd/actionlint after 1.7.12 with the same names of the files,
@@ -44,6 +44,15 @@ lint:
         - cjs
         - mjs
   definitions:
+    # actionlint runs shellcheck on every `run:` script of a workflow whenever
+    # it finds shellcheck on PATH, so what it reports depends on the machine.
+    # An empty -shellcheck= turns that check off.
+    - name: actionlint
+      commands:
+        - name: lint
+          output: actionlint
+          run: actionlint -shellcheck= -format "{{json .}}" ${target}
+          success_codes: [0, 1]
     # shfmt ignores .editorconfig when it is given any formatting flag, and
     # the plugin passes `-s`, so it would indent with tabs regardless of
     # indent_style. Run it without flags; `simplify = true` in .editorconfig
@@ -114,7 +123,7 @@ lint:
       run_timeout: 1m
   enabled:
     - actionlint@1.17.1
-    - biome@2.6.8! # datasource=npm depName=@biomejs/biome
+    - biome@2.6.11! # datasource=npm depName=@biomejs/biome
     - git-diff-check
     - shellcheck@0.12.0
     - shfmt@3.15.0

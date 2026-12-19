@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+export * from "./certificate-signing-request";
 export * from "./cluster";
 export * from "./cluster-role";
 export * from "./cluster-role-binding";
@@ -52,3 +53,4 @@ export * from "./validating-admission-policy";
 export * from "./validating-admission-policy-binding";
 export * from "./validating-webhook-configuration";
 export * from "./vertical-pod-autoscaler";
+export * from "./volume-attachment";

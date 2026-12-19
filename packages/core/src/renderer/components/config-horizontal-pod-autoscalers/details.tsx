@@ -20,12 +20,18 @@ import { Table, TableCell, TableHead, TableRow } from "../table";
 import { getMetricName } from "./get-metric-name";
 import getHorizontalPodAutoscalerMetrics from "./get-metrics.injectable";
 
-import type { HorizontalPodAutoscalerMetricSpec, HorizontalPodAutoscalerMetricTarget } from "@freelensapp/kube-object";
+import type {
+  HorizontalPodAutoscalerMetricSpec,
+  HorizontalPodAutoscalerMetricTarget,
+  HorizontalPodAutoscalerSpec,
+} from "@freelensapp/kube-object";
 import type { Logger } from "@freelensapp/logger";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { GetDetailsUrl } from "../kube-detail-params/get-details-url.injectable";
 import type { KubeObjectDetailsProps } from "../kube-object-details";
+
+type HorizontalPodAutoscalerScalingRules = NonNullable<NonNullable<HorizontalPodAutoscalerSpec["behavior"]>["scaleUp"]>;
 
 export interface HpaDetailsProps extends KubeObjectDetailsProps<HorizontalPodAutoscaler> {}
 
@@ -103,6 +109,63 @@ class NonInjectedHorizontalPodAutoscalerDetails extends React.Component<HpaDetai
     );
   }
 
+  renderScalingRules(title: string, testId: string, rules: HorizontalPodAutoscalerScalingRules | undefined) {
+    if (!rules) {
+      return null;
+    }
+
+    const { stabilizationWindowSeconds, selectPolicy, tolerance, policies = [] } = rules;
+
+    return (
+      <div data-testid={testId}>
+        <DrawerTitle size="sub-title">{title}</DrawerTitle>
+        <DrawerItem name="Stabilization Window" hidden={stabilizationWindowSeconds === undefined}>
+          {`${stabilizationWindowSeconds}s`}
+        </DrawerItem>
+        <DrawerItem name="Select Policy" hidden={selectPolicy === undefined}>
+          {selectPolicy}
+        </DrawerItem>
+        <DrawerItem name="Tolerance" hidden={tolerance === undefined}>
+          {tolerance}
+        </DrawerItem>
+        {policies.length > 0 && (
+          <div className="policies" data-testid={`${testId}-policies`}>
+            <Table>
+              <TableHead flat>
+                <TableCell className="type">Type</TableCell>
+                <TableCell className="value">Value</TableCell>
+                <TableCell className="period">Period</TableCell>
+              </TableHead>
+              {policies.map(({ type, value, periodSeconds }, index) => (
+                <TableRow key={index}>
+                  <TableCell className="type">{type}</TableCell>
+                  <TableCell className="value">{value}</TableCell>
+                  <TableCell className="period">{`${periodSeconds}s`}</TableCell>
+                </TableRow>
+              ))}
+            </Table>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  renderBehavior() {
+    const { scaleUp, scaleDown } = this.props.object.spec.behavior ?? {};
+
+    if (!scaleUp && !scaleDown) {
+      return null;
+    }
+
+    return (
+      <div data-testid="hpa-behavior">
+        <DrawerTitle>Behavior</DrawerTitle>
+        {this.renderScalingRules("Scale Up", "hpa-behavior-scale-up", scaleUp)}
+        {this.renderScalingRules("Scale Down", "hpa-behavior-scale-down", scaleDown)}
+      </div>
+    );
+  }
+
   render() {
     const { object: hpa, apiManager, getDetailsUrl, logger } = this.props;
 
@@ -139,6 +202,8 @@ class NonInjectedHorizontalPodAutoscalerDetails extends React.Component<HpaDetai
             <div className="metrics">{this.renderMetrics()}</div>
           </>
         )}
+
+        {this.renderBehavior()}
       </div>
     );
   }

@@ -6,9 +6,9 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import { temporaryFile } from "tempy";
-import removePathInjectable from "../../common/fs/remove.injectable";
-import writeFileInjectable from "../../common/fs/write-file.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
+import removePathInjectable from "../fs/remove.injectable";
+import writeFileInjectable from "../fs/write-file.injectable";
 import execHelmInjectable, { proxyKubeconfigHelmOptions } from "./exec-helm/exec-helm.injectable";
 
 import type { ClusterHelmTarget } from "./exec-helm/exec-helm.injectable";

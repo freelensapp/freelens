@@ -65,6 +65,7 @@ const createMockResponse = (
   statusCode: number,
   body: ReadableStream<Uint8Array> | null,
   text: () => Promise<string>,
+  headers: Record<string, string> = {},
 ): Mocked<Response> => {
   const res = {
     arrayBuffer: unsupported("arrayBuffer"),
@@ -74,7 +75,7 @@ const createMockResponse = (
     bytes: unsupported("bytes"),
     clone: vi.fn(() => res),
     formData: unsupported("formData"),
-    headers: new Headers(),
+    headers: new Headers(headers),
     json: vi.fn(async () => JSON.parse(await res.text())),
     ok: 200 <= statusCode && statusCode < 300,
     redirected: 300 <= statusCode && statusCode < 400,
@@ -91,8 +92,12 @@ const createMockResponse = (
   return res;
 };
 
-export const createMockResponseFromString = (url: string, data: string, statusCode = 200) =>
-  createMockResponse(url, statusCode, null, async () => data);
+export const createMockResponseFromString = (
+  url: string,
+  data: string,
+  statusCode = 200,
+  headers: Record<string, string> = {},
+) => createMockResponse(url, statusCode, null, async () => data, headers);
 
 export const createMockResponseFromStream = (url: string, stream: MockResponseStream, statusCode = 200) =>
   createMockResponse(url, statusCode, stream.stream, async () => {

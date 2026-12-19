@@ -67,6 +67,7 @@ import { registerInjectables as registerRenderDelayInjectables } from "./render-
 import { registerInjectables as registerStatusBarInjectables } from "./status-bar/register-injectables";
 import { registerInjectables as registerStorageInjectables } from "./storage/register-injectables";
 import { registerInjectables as registerStorageClassesInjectables } from "./storage-classes/register-injectables";
+import { registerInjectables as registerStorageVolumeAttachmentsInjectables } from "./storage-volume-attachments/register-injectables";
 import { registerInjectables as registerStorageVolumeClaimsInjectables } from "./storage-volume-claims/register-injectables";
 import { registerInjectables as registerStorageVolumesInjectables } from "./storage-volumes/register-injectables";
 import { registerInjectables as registerTableInjectables } from "./table/register-injectables";
@@ -388,6 +389,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerStorageClassesInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerStorageVolumeAttachmentsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

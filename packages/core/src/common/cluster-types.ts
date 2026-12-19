@@ -102,6 +102,12 @@ export interface ClusterPreferences extends ClusterPrometheusPreferences {
    */
   icon?: string | null;
   iconShortName?: string | null;
+  /**
+   * The accent color of the cluster, a hex color, which overrides the accent color of the
+   * preferences in both theme types while the cluster is shown. Unset keeps the accent of the
+   * preferences.
+   */
+  accentColor?: string;
   httpsProxy?: string;
   hiddenMetrics?: string[];
   nodeShellImage?: string;

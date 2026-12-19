@@ -53,7 +53,7 @@ jobs:
       # older one, without the Go symbol capture the scan needs (see Create
       # SBOM). Stored without the leading "v" for the same reason as
       # GRYPE_VERSION in security-scan.
-      SYFT_VERSION: 1.57.2 # datasource=github-releases depName=anchore/syft
+      SYFT_VERSION: 1.58.0 # datasource=github-releases depName=anchore/syft
 
     steps: &test-integration-steps
       # First, so that a job that fails before its tests still uploads the name
@@ -87,7 +87,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.11.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
           install_args: yq pnpm
 
       - name: Setup node
@@ -185,6 +185,40 @@ jobs:
           restore-keys: |
             ${{ matrix.runs-on }}-${{ matrix.arch }}-apt-
 
+      # Docker Hub refuses anonymous pulls at times, with "unauthorized:
+      # incorrect username or password", and mirror.gcr.io serves the same
+      # images. The image of the node is pulled by the Docker of the runner,
+      # which falls back to Docker Hub when the mirror fails; the images of the
+      # tests are pulled by the containerd of the node, which reads its mirrors
+      # from certs.d only when config_path is set (see the next step).
+      - name: Pull Docker Hub images through mirror.gcr.io (Linux)
+        if: runner.os == 'Linux' && github.event_name != 'schedule'
+        shell: bash
+        run: |
+          daemon=/etc/docker/daemon.json
+          { sudo cat "$daemon" 2>/dev/null || echo '{}'; } |
+            yq -p json -o json '.["registry-mirrors"] = ["https://mirror.gcr.io"]' > "${RUNNER_TEMP}/daemon.json"
+          sudo install -m 644 "${RUNNER_TEMP}/daemon.json" "$daemon"
+          sudo systemctl restart docker
+          docker info --format '{{json .RegistryConfig.Mirrors}}'
+          # The 401 names a wrong username or password, which Docker Hub gives
+          # only to a client that sends credentials, and Docker sends those of
+          # docker.io to its mirror too. The registries the runner has
+          # credentials for are listed, never the credentials, and the pulls go
+          # out anonymously.
+          if [ -f ~/.docker/config.json ]; then
+            yq -p json -o json -I 0 '{"auths": (.auths // {} | keys), "credsStore": .credsStore, "credHelpers": (.credHelpers // {} | keys)}' ~/.docker/config.json
+          fi
+          docker logout
+          cat > "${RUNNER_TEMP}/kind.yaml" <<'EOF'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          containerdConfigPatches:
+            - |-
+              [plugins."io.containerd.cri.v1.images".registry]
+                config_path = "/etc/containerd/certs.d"
+          EOF
+
       # Only the integration tests talk to a cluster, so the nightly scan run
       # skips it - as it does every other test-only step below.
       - name: Start KinD cluster (Linux)
@@ -194,7 +228,23 @@ jobs:
           cluster_name: freelens
           version: v${{ env.kind_version }}
           node_image: kindest/node:v${{ env.kubernetes_version }}
+          config: ${{ runner.temp }}/kind.yaml
           wait: 5m
+
+      # containerd reads certs.d on every pull, so the node needs no restart.
+      - name: Pull the images of the tests through mirror.gcr.io (Linux)
+        if: runner.os == 'Linux' && github.event_name != 'schedule'
+        shell: bash
+        run: |
+          for node in $(docker ps --filter label=io.x-k8s.kind.cluster=freelens --format '{{.Names}}'); do
+            docker exec -i "$node" sh -c 'mkdir -p /etc/containerd/certs.d/docker.io && cat > /etc/containerd/certs.d/docker.io/hosts.toml' <<'EOF'
+          server = "https://registry-1.docker.io"
+
+          [host."https://mirror.gcr.io"]
+            capabilities = ["pull", "resolve"]
+          EOF
+            echo "${node}: docker.io through mirror.gcr.io"
+          done
 
       - name: Install pnpm dependencies
         id: install-pnpm
@@ -553,32 +603,18 @@ jobs:
     steps: *test-integration-steps
 
   # The one check the branch rules require of the integration tests, rather
-  # than the jobs of the matrix, whose names change with it. It leaves out the
-  # macOS and Windows job, which a pull request skips.
+  # than the jobs of the matrix, whose names change with it, and the summary of
+  # the run. It waits for the macOS and Windows job too, for the summary, but
+  # does not check its result: a pull request skips that job. The comment on a
+  # pull request comes from the Test report workflow, see "Test Reports" in
+  # AGENTS.md.
   integration-tests:
     name: integration tests
-
-    needs: test-integration
-    if: always()
-
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 5
-
-    steps:
-      - name: Check the result of the matrix
-        run: test "${RESULT}" = success
-        env:
-          RESULT: ${{ needs.test-integration.result }}
-
-  # The summary of the run. The comment on a pull request comes from the Test
-  # report workflow, see "Test Reports" in AGENTS.md.
-  report:
-    name: report
 
     needs:
       - test-integration
       - test-integration-macos-windows
-    if: ${{ !cancelled() && github.event_name != 'schedule' }}
+    if: always()
 
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5
@@ -589,6 +625,7 @@ jobs:
 
     steps:
       - name: Checkout
+        if: github.event_name != 'schedule'
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -598,18 +635,21 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Setup node
+        if: github.event_name != 'schedule'
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
 
       - name: Download the reports of the tests
+        if: github.event_name != 'schedule'
         uses: actions/download-artifact@v8
         with:
           pattern: junit-*
           path: reports
 
       - name: Summary of the reports
+        if: github.event_name != 'schedule'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -617,6 +657,13 @@ jobs:
         run: |
           gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" --jq '.jobs[] | [.name, .html_url] | @tsv' > jobs.tsv
           node .github/scripts/test-report.mjs reports jobs.tsv "Integration tests" >> "${GITHUB_STEP_SUMMARY}"
+
+      # Last, and always, so that a failed summary does not skip it.
+      - name: Check the result of the matrix
+        if: always()
+        run: test "${RESULT}" = success
+        env:
+          RESULT: ${{ needs.test-integration.result }}
 
   security-scan:
     name: security scan
@@ -644,7 +691,7 @@ jobs:
       # "v" because that manager's extractVersionTemplate strips it on every
       # bump; grype's installer needs the exact tag, so the "v" is re-added
       # where this is consumed rather than kept here (it would not survive).
-      GRYPE_VERSION: 0.122.1 # datasource=github-releases depName=anchore/grype
+      GRYPE_VERSION: 0.124.0 # datasource=github-releases depName=anchore/grype
 
     steps:
       - name: Checkout
@@ -655,7 +702,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.11.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
           install_args: yq
 
       - name: Download SBOMs
@@ -937,7 +984,7 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.11.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
           install_args: yq
 
       - name: Download merged vulnerability report

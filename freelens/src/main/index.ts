@@ -4,6 +4,9 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+// Before every other import: see ../common/fault-signal-guard.ts.
+import "../common/install-fault-signal-guard";
+
 import { applicationFeature, startApplicationInjectionToken } from "@freelensapp/application";
 import { applicationFeatureForElectronMain } from "@freelensapp/application-for-electron-main";
 import {

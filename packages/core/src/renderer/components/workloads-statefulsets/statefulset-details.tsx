@@ -18,6 +18,7 @@ import { PodDetailsAffinities } from "../workloads-pods/pod-details-affinities";
 import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsStatuses } from "../workloads-pods/pod-details-statuses";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "../workloads-pods/pod-details-topology-spread-constraints";
 import podStoreInjectable from "../workloads-pods/store.injectable";
 import statefulSetStoreInjectable from "./store.injectable";
 
@@ -66,6 +67,8 @@ class NonInjectedStatefulSetDetails extends React.Component<StatefulSetDetailsPr
     const selectors = statefulSet.getSelectors();
     const nodeSelector = statefulSet.getNodeSelectors();
     const childPods = statefulSetStore.getChildPods(statefulSet);
+    const hasVolumeClaimTemplates = (statefulSet.spec.volumeClaimTemplates ?? []).length > 0;
+    const { whenDeleted, whenScaled } = statefulSet.getPersistentVolumeClaimRetentionPolicy();
 
     return (
       <div className="StatefulSetDetails">
@@ -90,8 +93,15 @@ class NonInjectedStatefulSetDetails extends React.Component<StatefulSetDetailsPr
             ))}
           </DrawerItem>
         )}
+        {statefulSet.spec.ordinals && <DrawerItem name="Start Ordinal">{statefulSet.getStartOrdinal()}</DrawerItem>}
+        {hasVolumeClaimTemplates && (
+          <DrawerItem name="PVC Retention Policy">
+            {`${whenDeleted} when deleted, ${whenScaled} when scaled`}
+          </DrawerItem>
+        )}
         <PodDetailsTolerations workload={statefulSet} />
         <PodDetailsAffinities workload={statefulSet} />
+        <PodDetailsTopologySpreadConstraints workload={statefulSet} />
         <DrawerItem name="Pod Status" className="pod-status">
           <PodDetailsStatuses pods={childPods} />
         </DrawerItem>

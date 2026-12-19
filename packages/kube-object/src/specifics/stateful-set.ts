@@ -10,12 +10,37 @@ import type { LabelSelector, NamespaceScopedMetadata } from "../api-types";
 import type { PersistentVolumeClaimTemplateSpec } from "../types/persistent-volume-claim-template-spec";
 import type { PodTemplateSpec } from "../types/pod-template-spec";
 
+/**
+ * What happens to the PersistentVolumeClaims of a StatefulSet: `Retain` keeps them, `Delete` deletes them.
+ */
+export type PersistentVolumeClaimRetentionPolicyType = "Retain" | "Delete";
+
+export interface StatefulSetPersistentVolumeClaimRetentionPolicy {
+  /**
+   * What happens to the claims when the StatefulSet is deleted. `Retain` when unset.
+   */
+  whenDeleted?: PersistentVolumeClaimRetentionPolicyType;
+  /**
+   * What happens to the claims of the replicas removed when the StatefulSet is scaled down. `Retain` when unset.
+   */
+  whenScaled?: PersistentVolumeClaimRetentionPolicyType;
+}
+
+export interface StatefulSetOrdinals {
+  /**
+   * The number of the first replica. The replicas are numbered from it, `start` to `start + replicas - 1`.
+   */
+  start: number;
+}
+
 export interface StatefulSetSpec {
   serviceName: string;
   replicas: number;
   selector: LabelSelector;
   template: PodTemplateSpec;
   volumeClaimTemplates: PersistentVolumeClaimTemplateSpec[];
+  persistentVolumeClaimRetentionPolicy?: StatefulSetPersistentVolumeClaimRetentionPolicy;
+  ordinals?: StatefulSetOrdinals;
 }
 
 export interface StatefulSetStatus {
@@ -51,6 +76,10 @@ export class StatefulSet extends KubeObject<NamespaceScopedMetadata, StatefulSet
     return this.spec.template.spec?.tolerations ?? [];
   }
 
+  getTopologySpreadConstraints() {
+    return this.spec.template.spec?.topologySpreadConstraints ?? [];
+  }
+
   getAffinity() {
     return this.spec.template.spec?.affinity ?? {};
   }
@@ -61,6 +90,22 @@ export class StatefulSet extends KubeObject<NamespaceScopedMetadata, StatefulSet
 
   getReplicas() {
     return this.spec.replicas || 0;
+  }
+
+  /**
+   * The PVC retention policy, each field `Retain` when unset, as the API server defaults it.
+   */
+  getPersistentVolumeClaimRetentionPolicy(): Required<StatefulSetPersistentVolumeClaimRetentionPolicy> {
+    const { whenDeleted = "Retain", whenScaled = "Retain" } = this.spec.persistentVolumeClaimRetentionPolicy ?? {};
+
+    return { whenDeleted, whenScaled };
+  }
+
+  /**
+   * The number of the first replica, 0 when `ordinals` is unset.
+   */
+  getStartOrdinal() {
+    return this.spec.ordinals?.start ?? 0;
   }
 
   getImages() {

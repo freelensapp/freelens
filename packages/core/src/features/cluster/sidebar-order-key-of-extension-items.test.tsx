@@ -5,8 +5,8 @@
 
 import { sidebarItemsInjectable } from "@freelensapp/cluster-sidebar";
 import { beforeEach, describe, expect, it } from "vitest";
-import directoryForLensLocalStorageInjectable from "../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
+import directoryForLensLocalStorageInjectable from "../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 
 import type { ApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 
@@ -16,8 +16,8 @@ describe("cluster - the key of the saved order of the sidebar items of an extens
   beforeEach(() => {
     applicationBuilder = getApplicationBuilder();
     applicationBuilder.setEnvironmentToClusterFrame();
-    applicationBuilder.beforeWindowStart(({ windowDi }) => {
-      windowDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    applicationBuilder.beforeApplicationStart(({ mainDi }) => {
+      mainDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
     });
     applicationBuilder.extensions.enable({
       id: "some-extension-id",

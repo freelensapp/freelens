@@ -74,13 +74,16 @@ export type AttemptInstall = (request: InstallRequest, cleanup?: Disposer) => Pr
  * an unverifiable download rather than a corrupt one -- but it is not a reason
  * to go ahead unchecked.
  */
-function checksumFailure({ data, checksum, fileName }: InstallRequest, logger: Logger): string | undefined {
+async function checksumFailure(
+  { data, checksum, fileName }: InstallRequest,
+  logger: Logger,
+): Promise<string | undefined> {
   if (!checksum) {
     return undefined;
   }
 
   try {
-    const mismatch = verifyInstallChecksum(data, checksum);
+    const mismatch = await verifyInstallChecksum(data, checksum);
 
     if (!mismatch) {
       return undefined;
@@ -116,7 +119,7 @@ const attemptInstall =
     // the archive. A tarball which is not what its source vouched for must not
     // reach node-tar, and must not be the thing whose name, version and
     // description the confirmation below puts in front of the user.
-    const failure = checksumFailure(request, logger);
+    const failure = await checksumFailure(request, logger);
 
     if (failure) {
       dispose();

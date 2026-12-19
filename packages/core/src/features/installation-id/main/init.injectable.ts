@@ -6,10 +6,10 @@
 import { beforeApplicationIsLoadingInjectionToken } from "@freelensapp/application";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import readFileInjectable from "../../../common/fs/read-file.injectable";
-import writeFileInjectable from "../../../common/fs/write-file.injectable";
 import { getInjectablesForInitializable } from "../../../common/initializable-state/create";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
+import readFileInjectable from "../../../main/fs/read-file.injectable";
+import writeFileInjectable from "../../../main/fs/write-file.injectable";
 import { installationIdInitializable } from "../common/token";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

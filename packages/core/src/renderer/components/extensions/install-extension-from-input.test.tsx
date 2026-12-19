@@ -5,14 +5,13 @@
 
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import statInjectable from "../../../common/fs/stat.injectable";
+import requestPathKindInjectable from "../../../features/path-kind/renderer/request-path-kind.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import installFromDirectoryInjectable from "./attempt-install/install-from-directory.injectable";
 import installFromFileInjectable from "./attempt-install/install-from-file.injectable";
 import installFromUrlInjectable from "./attempt-install/install-from-url.injectable";
 import attemptInstallByInfoInjectable from "./attempt-install-by-info.injectable";
 import installExtensionFromInputInjectable from "./install-extension-from-input.injectable";
-import type { Stats } from "node:fs";
 
 import type { Mock } from "vitest";
 
@@ -24,9 +23,9 @@ describe("installExtensionFromInput", () => {
   let installFromFileMock: Mock;
   let installFromDirectoryMock: Mock;
   let attemptInstallByInfoMock: Mock;
-  let statMock: Mock;
+  let requestPathKindMock: Mock;
 
-  const statsOf = (isDirectory: boolean) => ({ isDirectory: () => isDirectory }) as Stats;
+  const kindOf = (isDirectory: boolean) => ({ kind: isDirectory ? "directory" : "file" });
 
   beforeEach(() => {
     const di = getDiForUnitTesting();
@@ -35,15 +34,13 @@ describe("installExtensionFromInput", () => {
     installFromFileMock = vi.fn(async () => {});
     installFromDirectoryMock = vi.fn(async () => {});
     attemptInstallByInfoMock = vi.fn(async () => {});
-    statMock = vi.fn(async () => {
-      throw new Error("ENOENT");
-    });
+    requestPathKindMock = vi.fn(async () => ({ kind: "missing" }));
 
     di.override(installFromUrlInjectable, () => installFromUrlMock);
     di.override(installFromFileInjectable, () => installFromFileMock);
     di.override(installFromDirectoryInjectable, () => installFromDirectoryMock);
     di.override(attemptInstallByInfoInjectable, () => attemptInstallByInfoMock);
-    di.override(statInjectable, () => statMock);
+    di.override(requestPathKindInjectable, () => requestPathKindMock);
     di.override(showErrorNotificationInjectable, () => vi.fn());
 
     installExtensionFromInput = di.inject(installExtensionFromInputInjectable);
@@ -55,7 +52,7 @@ describe("installExtensionFromInput", () => {
       await installExtensionFromInput(input);
 
       expect(installFromUrlMock).toHaveBeenCalledWith(input, undefined);
-      expect(statMock).not.toHaveBeenCalled();
+      expect(requestPathKindMock).not.toHaveBeenCalled();
     },
   );
 
@@ -73,7 +70,7 @@ describe("installExtensionFromInput", () => {
   it("installs a Windows drive path to a directory in place rather than downloading it", async () => {
     const input = "D:\\a\\freelens\\packages\\fixture-extension";
 
-    statMock.mockResolvedValue(statsOf(true));
+    requestPathKindMock.mockResolvedValue(kindOf(true));
 
     await installExtensionFromInput(input);
 
@@ -84,7 +81,7 @@ describe("installExtensionFromInput", () => {
   it("installs a Windows drive path to a tarball from the file rather than downloading it", async () => {
     const input = "C:\\Users\\me\\Downloads\\my-extension-0.1.0.tgz";
 
-    statMock.mockResolvedValue(statsOf(false));
+    requestPathKindMock.mockResolvedValue(kindOf(false));
 
     await installExtensionFromInput(input);
 
@@ -93,7 +90,7 @@ describe("installExtensionFromInput", () => {
   });
 
   it("installs a POSIX path to a directory in place", async () => {
-    statMock.mockResolvedValue(statsOf(true));
+    requestPathKindMock.mockResolvedValue(kindOf(true));
 
     await installExtensionFromInput("/home/me/my-extension");
 
@@ -107,6 +104,19 @@ describe("installExtensionFromInput", () => {
     expect(attemptInstallByInfoMock).toHaveBeenCalledWith({
       name: "@freelensapp/some-extension",
       version: "1.2.3",
+      checksum: undefined,
+    });
+  });
+
+  it("resolves a package name when main cannot look at the path", async () => {
+    requestPathKindMock.mockResolvedValue({ error: "EACCES: permission denied", code: "EACCES" });
+
+    await installExtensionFromInput("some-extension");
+
+    expect(installFromFileMock).not.toHaveBeenCalled();
+    expect(attemptInstallByInfoMock).toHaveBeenCalledWith({
+      name: "some-extension",
+      version: undefined,
       checksum: undefined,
     });
   });

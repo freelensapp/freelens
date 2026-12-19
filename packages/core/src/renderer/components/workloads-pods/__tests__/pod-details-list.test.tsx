@@ -51,9 +51,12 @@ const podsOnNode = (count: number) =>
 
 describe("<PodDetailsList />", () => {
   let render: DiRender;
+  let metrics: { cpu: number; memory: number };
 
   beforeEach(() => {
     const di = getDiForUnitTesting();
+
+    metrics = { cpu: 0, memory: 0 };
 
     di.override(storesAndApisCanBeCreatedInjectable, () => true);
     di.override(
@@ -61,12 +64,35 @@ describe("<PodDetailsList />", () => {
       () =>
         ({
           isLoaded: true,
-          getPodKubeMetrics: () => ({ cpu: 0, memory: 0 }),
+          getPodKubeMetrics: () => metrics,
           loadKubeMetrics: async () => {},
         }) as unknown as PodStore,
     );
 
     render = renderFor(di);
+  });
+
+  describe("given pods without metrics", () => {
+    beforeEach(() => {
+      metrics = { cpu: NaN, memory: NaN };
+    });
+
+    it("shows N/A for their CPU and memory", () => {
+      const result = render(<PodDetailsList pods={podsOnNode(1)} owner={node} />);
+      const row = result.container.querySelector(".PodDetailsList .TableRow");
+
+      expect(row?.querySelector(".cpu")?.textContent).toBe("N/A");
+      expect(row?.querySelector(".memory")?.textContent).toBe("N/A");
+    });
+
+    it("shows N/A for their CPU and memory against the capacity of the node", () => {
+      const result = render(<PodDetailsList pods={podsOnNode(1)} owner={node} maxCpu={4} maxMemory={8 * 1024 ** 3} />);
+      const row = result.container.querySelector(".PodDetailsList .TableRow");
+
+      expect(row?.querySelector(".cpu")?.textContent).toBe("N/A");
+      expect(row?.querySelector(".memory")?.textContent).toBe("N/A");
+      expect(row?.querySelector(".LineProgress")).toBeNull();
+    });
   });
 
   it("shows up to 20 pods as the rows of a plain table", () => {

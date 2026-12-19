@@ -13,7 +13,7 @@ const loadInstalledExtensionsStorageInjectable = getInjectable({
     run: () => {
       const storage = di.inject(installedExtensionsPersistentStorageInjectable);
 
-      storage.loadAndStartSyncing();
+      return storage.loadAndStartSyncing();
     },
   }),
   injectionToken: beforeFrameStartsSecondInjectionToken,

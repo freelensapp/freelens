@@ -4,11 +4,11 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import getDirnameOfPathInjectable from "../../common/path/get-dirname.injectable";
 import bundledBinaryPathInjectable from "../../common/utils/bundled-binary-path.injectable";
 import baseBundledBinariesDirectoryInjectable from "../../common/vars/base-bundled-binaries-dir.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
 import bundledKubectlBinaryPathInjectable from "../kubectl/bundled-binary-path.injectable";
+import getDirnameOfPathInjectable from "../path/get-dirname.injectable";
 
 import type { Cluster } from "../../common/cluster/cluster";
 import type { Kubectl, KubectlProgressOptions } from "../kubectl/kubectl";

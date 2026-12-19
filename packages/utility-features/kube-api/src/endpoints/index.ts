@@ -7,6 +7,7 @@
 // Kubernetes apis
 // Docs: https://kubernetes.io/docs/reference/kubernetes-api/
 
+export * from "./certificate-signing-request.api";
 export * from "./cluster.api";
 export * from "./cluster-role.api";
 export * from "./cluster-role-binding.api";
@@ -55,3 +56,4 @@ export * from "./validating-admission-policy.api";
 export * from "./validating-admission-policy-binding.api";
 export * from "./validating-webhook-configuration.api";
 export * from "./vertical-pod-autoscaler.api";
+export * from "./volume-attachment.api";

@@ -11,14 +11,9 @@ import userCreateResourceTemplatesInjectable from "./user-templates.injectable";
 
 import type { GroupBase } from "react-select";
 
-export interface RawTemplate {
-  label: string;
-  value: string;
-}
-export interface RawTemplates {
-  label: string;
-  options: RawTemplate[];
-}
+import type { RawTemplate } from "../../../../features/user-resource-templates/common/channels";
+
+export type { RawTemplate, RawTemplates } from "../../../../features/user-resource-templates/common/channels";
 
 const createResourceTemplatesInjectable = getInjectable({
   id: "create-resource-templates",

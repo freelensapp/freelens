@@ -6,7 +6,25 @@
 
 @use "../vars" as *;
 
+$volume-claim-condition-colors: (
+  Resizing: var(--colorInfo),
+  FileSystemResizePending: var(--colorInfo),
+  ModifyingVolume: var(--colorInfo),
+  ControllerResizeError: var(--colorError),
+  NodeResizeError: var(--colorError),
+  ModifyVolumeError: var(--colorError),
+);
+
 .PersistentVolumeClaimDetails {
+  .conditions {
+    @each $condition, $color in $volume-claim-condition-colors {
+      .#{$condition} {
+        color: white;
+        background: $color;
+      }
+    }
+  }
+
   .pods {
     a {
       padding-right: $padding;

@@ -383,14 +383,26 @@ export class FreelensProxy {
         return;
       }
 
-      // The target cut off a response whose headers have gone out already,
-      // as freelens-k8s-proxy does to its watches when it exits. The client
-      // sees its response end, and restarts a watch.
+      // The target cut off a response whose headers have gone out already, as
+      // freelens-k8s-proxy does to its watches when it exits, and as a
+      // connection reset in the middle of a download does to any response.
       if (res.headersSent) {
         this.dependencies.logger.debug(`[FREELENS-PROXY]: target ended the response early: ${describeError(error)}`, {
           url: req.url,
         });
-        res.end();
+
+        if (isLongRunningRequest(req.url ?? "")) {
+          // A watch or a followed log has no length to fall short of: its
+          // client takes the end of the response for the end of the stream,
+          // and starts it again.
+          res.end();
+        } else {
+          // Any other response, ended, would reach the client as a whole one
+          // with part of its body. Destroyed, it fails the transfer on the
+          // client: a reset of the stream over HTTP/2, a closed connection
+          // over HTTP/1.1.
+          res.destroy(error);
+        }
 
         return;
       }

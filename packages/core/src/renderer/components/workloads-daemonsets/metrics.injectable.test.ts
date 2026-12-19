@@ -22,11 +22,18 @@ describe("daemon-set-metrics injectable", () => {
     } as unknown as DaemonSet;
 
     di.override(requestPodMetricsForDaemonSetsInjectable, () => requestPodMetricsForDaemonSets);
-    di.override(selectedMetricsTimeRangeInjectable, () => ({
-      timestamps: {
-        get: () => ({ start: 5000, end: 5100, range: 100 }),
-      },
-    }));
+    di.override(
+      selectedMetricsTimeRangeInjectable,
+      () =>
+        ({
+          timestamps: {
+            get: () => ({ start: 5000, end: 5100, range: 100 }),
+          },
+          value: {
+            get: () => ({ duration: 100, customStart: undefined, customEnd: undefined }),
+          },
+        }) as never,
+    );
 
     const metrics = di.inject(daemonSetMetricsInjectable, { daemonSet });
 
@@ -36,6 +43,7 @@ describe("daemon-set-metrics injectable", () => {
       start: 5000,
       end: 5100,
       range: 100,
+      signal: expect.any(AbortSignal),
     });
   });
 });

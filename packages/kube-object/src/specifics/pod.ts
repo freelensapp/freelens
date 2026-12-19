@@ -12,6 +12,7 @@ import type { RequireExactlyOne } from "@freelensapp/type-fest";
 import type {
   Affinity,
   KubeObjectMetadata,
+  LabelSelector,
   LocalObjectReference,
   NamespaceScopedMetadata,
   Toleration,
@@ -21,6 +22,7 @@ import type {
   ContainerWithType,
   EphemeralContainer,
   EphemeralContainerWithType,
+  LifecycleHandler,
   ObjectFieldSelector,
   PodSecurityContext,
   Probe,
@@ -96,6 +98,25 @@ export interface PodContainerStatus {
   containerID?: string;
   started?: boolean;
   volumeMounts?: VolumeMountStatus[];
+
+  /**
+   * The signal the container is stopped with: the `lifecycle.stopSignal` of its spec, the one of
+   * its image, or the default of the container runtime. Requires the `ContainerStopSignals` feature
+   * gate.
+   */
+  stopSignal?: string;
+
+  /**
+   * The compute resources the node allocated to the container: the requests of its spec when the
+   * Pod was admitted, and again after every resize the node admitted.
+   */
+  allocatedResources?: Partial<Record<string, string>>;
+
+  /**
+   * The requests and limits the container runs with. They differ from the ones of the spec while a
+   * resize is pending or in progress, and after one the node could not apply.
+   */
+  resources?: ResourceRequirements;
 }
 
 export interface VolumeMountStatus {
@@ -578,7 +599,55 @@ export interface Sysctl {
   value: string;
 }
 
-export interface TopologySpreadConstraint {}
+/**
+ * What the scheduler does with a Pod that does not satisfy a topology spread constraint.
+ */
+export type UnsatisfiableConstraintAction = "DoNotSchedule" | "ScheduleAnyway";
+
+/**
+ * Whether the scheduler takes the node affinity or the node taints of a Pod into account when it
+ * counts the skew of a topology spread constraint.
+ */
+export type NodeInclusionPolicy = "Honor" | "Ignore";
+
+export interface TopologySpreadConstraint {
+  /**
+   * The highest difference allowed between the number of matching Pods in any two topology domains.
+   */
+  maxSkew: number;
+  /**
+   * The key of the node labels whose values make up the topology domains.
+   */
+  topologyKey: string;
+  whenUnsatisfiable: UnsatisfiableConstraintAction;
+  /**
+   * The Pods counted in each topology domain.
+   */
+  labelSelector?: LabelSelector;
+  /**
+   * The minimum number of eligible domains. Only allowed with `whenUnsatisfiable: DoNotSchedule`.
+   */
+  minDomains?: number;
+  /**
+   * @default "Honor"
+   */
+  nodeAffinityPolicy?: NodeInclusionPolicy;
+  /**
+   * @default "Ignore"
+   */
+  nodeTaintsPolicy?: NodeInclusionPolicy;
+  /**
+   * Keys of the labels of the incoming Pod whose values are added to `labelSelector`.
+   */
+  matchLabelKeys?: string[];
+}
+
+/**
+ * A gate that keeps a Pod from being scheduled while it is present.
+ */
+export interface PodSchedulingGate {
+  name: string;
+}
 
 export type OSName = "linux" | "windows";
 
@@ -612,6 +681,7 @@ export interface PodSpec {
   restartPolicy?: "Always" | "OnFailure" | "Never";
   runtimeClassName?: string;
   schedulerName?: string;
+  schedulingGates?: PodSchedulingGate[];
   securityContext?: PodSecurityContext;
   serviceAccount?: string;
   serviceAccountName?: string;
@@ -672,6 +742,18 @@ export interface PodStatus {
   containerStatuses?: PodContainerStatus[];
   qosClass?: "Guaranteed" | "Burstable" | "BestEffort";
   ephemeralContainerStatuses?: PodContainerStatus[];
+
+  /**
+   * The requests the node allocated to the Pod, `spec.overhead` included. With no pod-level
+   * resources in the spec, the sum of the requests of the containers.
+   */
+  allocatedResources?: Partial<Record<string, string>>;
+
+  /**
+   * The requests and limits applied at the level of the Pod. With no pod-level resources in the
+   * spec, the ones the containers add up to, as the node reports them.
+   */
+  resources?: ResourceRequirements;
 }
 
 export type ContainersType = "containers" | "initContainers" | "ephemeralContainers";
@@ -848,6 +930,17 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
     return this.status?.conditions ?? [];
   }
 
+  /**
+   * The `PodResizePending` and `PodResizeInProgress` conditions that are `True`: a resize of the
+   * resources of the Pod or of its containers that the node has not applied yet, with the reason
+   * (`Deferred`, `Infeasible` or, for one in progress, `Error`) and the message of the node.
+   */
+  getResizeConditions(): PodCondition[] {
+    return this.getConditions().filter(
+      ({ type, status }) => (type === "PodResizePending" || type === "PodResizeInProgress") && status === "True",
+    );
+  }
+
   getVolumes() {
     return this.spec?.volumes ?? [];
   }
@@ -868,6 +961,14 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
 
   getAffinity(): Affinity {
     return this.spec?.affinity ?? {};
+  }
+
+  getTopologySpreadConstraints(): TopologySpreadConstraint[] {
+    return this.spec?.topologySpreadConstraints ?? [];
+  }
+
+  getSchedulingGates(): PodSchedulingGate[] {
+    return this.spec?.schedulingGates ?? [];
   }
 
   hasIssues() {
@@ -989,23 +1090,53 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
     return this.getProbe(container, container.startupProbe);
   }
 
-  private getProbe(container: Container, probe: Probe | undefined): string[] {
-    const probeItems: string[] = [];
+  /**
+   * The action of the `postStart` hook of a container, formatted like a probe, or an empty list
+   * when the container has none.
+   */
+  getPostStartHook(container: Container): string[] {
+    return this.getHandlerItems(container, container.lifecycle?.postStart);
+  }
 
+  /**
+   * The action of the `preStop` hook of a container, formatted like a probe, or an empty list
+   * when the container has none.
+   */
+  getPreStopHook(container: Container): string[] {
+    return this.getHandlerItems(container, container.lifecycle?.preStop);
+  }
+
+  private getProbe(container: Container, probe: Probe | undefined): string[] {
     if (!probe) {
-      return probeItems;
+      return [];
     }
 
     const {
-      httpGet,
-      exec,
-      tcpSocket,
       initialDelaySeconds = 0,
       timeoutSeconds = 0,
       periodSeconds = 0,
       successThreshold = 0,
       failureThreshold = 0,
     } = probe;
+
+    return [
+      ...this.getHandlerItems(container, probe),
+      `delay=${initialDelaySeconds}s`,
+      `timeout=${timeoutSeconds}s`,
+      `period=${periodSeconds}s`,
+      `#success=${successThreshold}`,
+      `#failure=${failureThreshold}`,
+    ];
+  }
+
+  private getHandlerItems(container: Container, handler: Probe | LifecycleHandler | undefined): string[] {
+    const items: string[] = [];
+
+    if (!handler) {
+      return items;
+    }
+
+    const { httpGet, exec, tcpSocket } = handler;
 
     // HTTP Request
     if (httpGet) {
@@ -1016,28 +1147,40 @@ export class Pod extends KubeObject<NamespaceScopedMetadata, PodStatus, PodSpec>
           : // Try and find the port number associated witht the name or fallback to the name itself
             container.ports?.find((containerPort) => containerPort.name === port)?.containerPort || port;
 
-      probeItems.push("http-get", `${scheme.toLowerCase()}://${host}:${resolvedPort}${path}`);
+      items.push("http-get", `${scheme.toLowerCase()}://${host}:${resolvedPort}${path}`);
     }
 
     // Command
     if (exec?.command) {
-      probeItems.push(`exec [${exec.command.join(" ")}]`);
+      items.push(`exec [${exec.command.join(" ")}]`);
     }
 
     // TCP Probe
     if (tcpSocket?.port) {
-      probeItems.push(`tcp-socket :${tcpSocket.port}`);
+      items.push(`tcp-socket :${tcpSocket.port}`);
     }
 
-    probeItems.push(
-      `delay=${initialDelaySeconds}s`,
-      `timeout=${timeoutSeconds}s`,
-      `period=${periodSeconds}s`,
-      `#success=${successThreshold}`,
-      `#failure=${failureThreshold}`,
-    );
+    // gRPC Probe
+    if ("grpc" in handler && handler.grpc) {
+      const { port, service, mode } = handler.grpc;
 
-    return probeItems;
+      items.push(`grpc :${port}`);
+
+      if (service) {
+        items.push(`service=${service}`);
+      }
+
+      if (mode) {
+        items.push(`mode=${mode}`);
+      }
+    }
+
+    // Sleep
+    if ("sleep" in handler && handler.sleep) {
+      items.push(`sleep ${handler.sleep.seconds}s`);
+    }
+
+    return items;
   }
 
   getNodeName(): string | undefined {

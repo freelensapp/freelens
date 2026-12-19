@@ -435,6 +435,113 @@ function through the API and change a cluster's status the way the host does.
 than the host's fails silently, as [C3](#c3-host-provided-singletons)
 describes: it does not fire where it should, and nothing reports it.
 
+### `KubeObjectStore.loadErrors` holds the errors of the last load
+
+`loadAll` of a `K8sApi.KubeObjectStore` loads a namespaced kind with one list
+for each namespace, and a cluster-scoped kind, or every namespace, with one
+list. Given `onLoadFailure`, it loads what it can: a list that fails, such as
+the one of a namespace the user may not read, goes to the callback, and the
+store is loaded all the same, with `isLoaded` `true` and `failedLoading`
+`false`. Without `onLoadFailure`, the first list that fails fails the load,
+and `failedLoading` is `true`. A list in the host, and the subscription of a
+store that it starts, loads with `onLoadFailure`.
+
+**Guarantee.** `store.loadErrors` is a read-only array of the errors of the
+last load of the store, observable through the host's mobx
+([C3](#c3-host-provided-singletons)), whoever started that load:
+
+- Each is an `Error` whose `cause` is what the request rejected with, so what
+  the rejection carries of the answer stays readable from it.
+- A load with `onLoadFailure` holds one for each list that failed, the same
+  objects the callback gets. A load without it holds the one error it failed
+  with.
+- A load replaces them when it starts, so a load that succeeds clears them. A
+  store that follows the selected namespaces loads again when they change,
+  which replaces them as well.
+- An aborted load adds none, and neither does a load that a newer one has
+  replaced.
+- The watch of a subscribed store lists again when the API server no longer
+  has its place. A list of it that fails adds its error until one succeeds,
+  or until the subscription ends.
+
+`Renderer.Component.KubeObjectListLayout` shows the `loadErrors` of the stores
+it subscribes, its `store` and its `dependentStores`, as the warning of its
+header, so a view of an extension and the list it shows see the same errors.
+
+```tsx
+import { Renderer } from "@freelensapp/extensions";
+import { observer } from "mobx-react";
+
+// `Example`, a `Renderer.K8sApi.LensExtensionKubeObject` of the extension
+type ExampleStore = Renderer.K8sApi.KubeObjectStore<Example>;
+
+const ExampleLoadErrors = observer(({ store }: { store: ExampleStore }) => (
+  <>
+    {store.loadErrors.map((error, index) => (
+      <p key={index}>{error.message}</p>
+    ))}
+  </>
+));
+```
+
+`packages/core/src/common/k8s-api/__tests__/kube-object.store.test.ts` covers
+the store and
+`packages/core/src/renderer/components/kube-object-list-layout/kube-object-list-layout.test.tsx`
+the warning of the list.
+
+**Failure mode.** A view that reads `failedLoading` alone takes a load that
+failed in part for one that succeeded, and a list the user may not read for an
+empty one. `loadErrors` read outside a reaction is the state at that moment
+and does not change with the next load. A store-like object of an extension's
+own given to `KubeObjectListLayout` shows no warning unless it has
+`loadErrors` too.
+
+### `Renderer.K8sApi.requestMetrics` can be dropped with a signal
+
+`Renderer.K8sApi.requestMetrics(query, params)` asks the host's metrics route
+for the range queries of `query`, which the route runs against the cluster's
+Prometheus. Its `params` are a `Renderer.K8sApi.RequestMetricsOptions`: the
+`RequestMetricsParams` of the range, and an optional `signal`.
+
+**Guarantee.** An aborted `signal` drops the request:
+
+- The promise rejects, as an aborted `fetch` does.
+- The route cancels the queries it sent to Prometheus for the request, and
+  closes their requests, rather than running them to the end for nobody. A
+  dropped request leaves no log and does not mark the cluster's metrics as
+  unavailable.
+- A request with a signal is never shared. Two identical requests without one
+  that are in flight together get the answer of a single request to the route;
+  a request with a signal always sends its own, because the signal of either
+  would otherwise drop both.
+
+A view that asks for the same metrics again, as on a timer, aborts the signal
+of the request it no longer waits for, so the queries of an answer nobody shows
+do not keep running beside the new ones:
+
+```ts
+import { Renderer } from "@freelensapp/extensions";
+
+let controller: AbortController | undefined;
+
+async function refresh(query: Record<string, Partial<Record<string, string>>>) {
+  controller?.abort();
+  controller = new AbortController();
+
+  return Renderer.K8sApi.requestMetrics(query, { signal: controller.signal });
+}
+```
+
+`packages/core/src/common/k8s-api/endpoints/metrics.api/request-metrics.injectable.test.ts`
+covers the signal and the sharing, and
+`packages/core/src/main/routes/metrics/add-metrics-route.test.ts` the
+cancelling of the queries.
+
+**Failure mode.** A request without a signal cannot be dropped: its queries run
+until Prometheus answers or cuts them, whether anything still waits for them or
+not. A rejection of an aborted request handled as a failure shows an error for
+a request the view dropped itself.
+
 ### `Credentials` keeps an extension's values encrypted at rest
 
 `Common.Credentials.forExtension(extension)` returns the credentials of an
@@ -782,6 +889,107 @@ swatch shows.
 
 `packages/core/src/extensions/__tests__/extension-api-generic-components.test.tsx`
 covers the components as an extension reaches them.
+
+### The resource stack and the file picker take a path of the extension's
+
+Two members of the API read or write files at a path the extension names:
+the resource stack of `K8sApi.createResourceStack(cluster, name)` and
+`Renderer.Component.FilePicker` with `uploadDir`. The path may be anywhere the
+user can reach, such as a folder the extension ships or one it wrote; it is not
+held to a directory of the host. Main reads and writes the files in both
+processes, so neither needs Node in the renderer.
+
+- **`kubectlApplyFolder(folderPath, templateContext?, extraArgs?)`** and
+  **`kubectlDeleteFolder`** read the regular files directly in `folderPath`,
+  following symbolic links, as UTF-8 text, in the order the directory lists
+  them. Anything else in the folder, a directory, a named pipe, a socket or a
+  device, is left out, and a symbolic link that points nowhere fails the call.
+  The folder is an absolute path of an existing directory: from `Renderer`, a
+  relative one is refused; from `Main`, it resolves against the working
+  directory of main. A file whose name ends in `.hb` is rendered with
+  Handlebars in the process of the caller, so `templateContext` may hold any
+  value. Every resource gets the labels `app.kubernetes.io/name` (the `name`
+  of the stack), `app.kubernetes.io/managed-by` and
+  `app.kubernetes.io/created-by: resource-stack`, and kubectl selects them by
+  the first unless `extraArgs` has `-l` or `--label`.
+- **`FilePicker` with `uploadDir`** writes each picked file directly into
+  `uploadDir` under its own name, replacing a regular file of that name, and
+  calls `handler` with the paths, in the order of the files. `uploadDir` is an
+  absolute path of an existing directory, which the picker does not create. A
+  name that is empty, `.`, `..` or has a `/` or `\` in it is refused, and so is
+  a name whose path is not a regular file, so that every file the picker writes
+  is a regular file directly in `uploadDir`. The names a file dialog gives are
+  plain names. Without `uploadDir`, the picker hands the `File` objects to
+  `handler` and writes nothing.
+
+**Failure mode.** Both stack methods reject with the error of reading the
+folder, including a folder that is refused. The picker calls no `handler` when
+a file cannot be written, and shows the error on its icon; the files written
+before the failing one stay.
+
+### `Store.ExtensionStore` keeps the state of a file in main
+
+`Common.Store.ExtensionStore` keeps its model in a JSON file,
+`<cwd>/<configName>.<fileExtension>`, and the same class works in both
+processes. Main reads and writes the file; a frame, the root frame or the frame
+of a cluster, opens no file and gets the state from main.
+
+- **In main**, `loadExtension(extension)` opens the file with all the options
+  of `ExtensionStoreParams`: it runs `migrations` (`projectVersion` defaults to
+  the version of the extension), fills in `defaults`, validates against
+  `schema`, and calls `fromStore` with the result before it returns. Every
+  change of `toJSON()` is written to the file and sent to every frame.
+- **In a frame**, `loadExtension(extension)` asks main for the state, and the
+  frame waits for the answer, so `fromStore` has run with it when
+  `loadExtension()` returns, as in main. Code that reads the store right after
+  the call, or a subclass that sets a flag around `super.loadExtension()` to
+  tell the load from a later sync, sees the loaded state. The answer is the
+  state of main's store on the same file when main has loaded one. Otherwise it
+  is the file as it is, read without writing it: no migration runs, no version
+  is recorded, a missing file is not created, and `defaults` are filled in for
+  the answer only. When main loads its store on that file later, it migrates
+  the file and sends its state to the frames, which call `fromStore` with it.
+  Main does not wait for its extensions to activate, so either part may load
+  first.
+- **After the load**, a change of `toJSON()` in a frame is sent to main, and
+  main applies it to its store on the same file, writes it and sends it to
+  every frame. A change from main calls `fromStore` in every frame. A frame
+  listens for main's changes before anything main sends after its answer can
+  reach it, so it misses none. `load()` loads again, in the same way.
+
+Which options apply where:
+
+| Options                                                                                                                              | In main                | In a frame                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `defaults`, `schema`, `fileExtension`, `accessPropertiesByDotNotation`, `clearInvalidConfig`, `encryptionKey`, `encryptionAlgorithm` | as `conf` applies them | sent to main, which reads the file with them when it has no store on it                           |
+| `projectVersion`, `projectSuffix`, `configFileMode`                                                                                  | as `conf` applies them | sent to main; a read without writing has no use for them                                          |
+| `migrations`, `beforeEachMigration`, `serialize`, `deserialize`, `ajvOptions`, and any other                                         | as `conf` applies them | not sent: they apply in main only, and a frame that reads before main loads gets the file as JSON |
+
+So the main part of an extension declares the migrations and the functions of
+its stores; those its renderer part declares have no effect.
+
+A store that only the renderer part of an extension creates, with no store of
+main on the same file, is read and never written: a change stays in the frame
+that made it, and the next load reads the file again.
+
+**`cwd`.** The directory of the file is `rawParams.cwd` when it is given, and
+`<directory for user data>/extension-store/<storeName>` otherwise. `cwd()` is
+protected, so a subclass may override it, and the result is used as it is. It
+may be any directory the user can reach; it is not held to a directory of the
+host. In a frame it is an absolute path, and `configName` and `fileExtension`
+are plain names, not empty, not `.` or `..`, and without `/`, `\` or NUL, so
+the file is always directly in `cwd`; a leading dot of `fileExtension` is
+dropped, as `conf` does. Main checks this before it touches the file system.
+In main, `conf` applies its own rules.
+
+**Failure mode.** In main, `loadExtension()` throws the error of `conf`. In a
+frame, it throws an `Error` with the message of main when main refuses the
+request or cannot read the file: a request that breaks the rules above,
+something at the path of the file that is not a regular file (a directory, a
+named pipe, a device), a file that is not JSON while `clearInvalidConfig` is
+off, or a key that does not decrypt it. Main refuses what is not a regular file
+without reading it, so a named pipe does not block it. The store then has the state it had before the call, and does not
+sync.
 
 ---
 
@@ -1368,11 +1576,30 @@ The host's own HTTP, `K8sApi.KubeJsonApi` and `KubeApi`'s `reqInit` among it,
 keeps request and response types of its own, which are **structural**, so
 neither `undici` nor a DOM type is imposed on an extension through them.
 
+A request of `K8sApi.KubeJsonApi` or of a `KubeApi` that is answered with a
+status outside 2xx rejects with one of the shapes that "What a failed request
+rejects with" in
+[Reaching a catalog cluster](./migrating-from-v1.md#reaching-a-catalog-cluster)
+describes. `K8sApi.getStatusCode(error)`, in `Main` and in `Renderer`, gives
+the status code of each of them: the `code` of the error the client rejects
+with, which is the `code` of the Kubernetes `Status` in the body or else the
+HTTP status of the response, and the `code` of the `Status` a GET answered 403
+rejects with. It follows the `cause` chain of an `Error`, which is how a
+`KubeObjectStore` reports a failed load. It gives `undefined` for a value
+without a status code: the text of a 403 body, the error of a request that got
+no answer, an aborted request, and anything else. It is the stable way to tell
+a denied request from a resource that is not served and from a failure.
+
 **Failure mode.** `globalThis.fetch` in main exists but knows nothing about the
 user's proxy or custom CAs, so an extension using it simply fails on corporate
 networks. A bundled library left to its own default `fetch` in main, or given a
 client of the extension's own, fails the same way. `res instanceof Response` is
 not a reliable check on a response of `Main.Util.fetch`.
+
+An extension that reads the status code of a failed request from anything but
+`K8sApi.getStatusCode` or the public `code` and `status` of the error, such as
+a private field of the error or the text of its message, misreads the failure
+when that changes, without a type error.
 
 `Main.Util.fetch` in a renderer entry type-checks and throws, because `Main` is
 `undefined` there ([C2](#c2-the-runtime-global-api)); renderer code uses the

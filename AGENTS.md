@@ -325,6 +325,47 @@ DOM _type_ names such as `HTMLElement` still resolve in the main program,
 because `@types/react` declares empty stand-ins for them; values such as
 `document` and `window` do not.
 
+### Node in the renderer bundle
+
+The type check and the Biome rule below look only at some of our own files:
+not at npm packages, not at the other workspace packages, and not at our files
+without a context segment in their path. Node reaches the renderer through
+those unnoticed, so the production build of the renderer checks the bundle
+itself.
+
+Every Node builtin the renderer imports resolves through
+`runtimeRequireExternalsPlugin` in `freelens/electron.vite.config.ts`. At the
+end of the build, the plugin takes the modules left in the bundle after tree
+shaking that import a builtin, the bundles of the workers of the renderer
+included, and checks them against two lists in `scripts/`:
+
+- `renderer-node-packages.jsonc`, the npm packages that may still import a
+  builtin. The plugin maps the importers under `node_modules` to their package
+  and compares the packages with the list. **The list may only shrink**, as
+  the legacy lists do: a package that is not on it fails the build, and so
+  does a listed package that no longer imports a builtin, until it is removed
+  from the list.
+- `renderer-forbidden-builtins.jsonc`, the builtins that no module of the
+  bundle may import at all, a file of our own, of another workspace package or
+  of an npm package. A builtin is named once, without `node:` and without a
+  subpath, and covers every spelling: `path` also forbids `node:path`,
+  `path/posix` and `path/win32`. **The list may only grow**: add a builtin once
+  the renderer no longer imports it, so that it cannot come back.
+
+The error names each package, or each module that imports a forbidden builtin,
+with the chain of importers from the first file of our own, for example
+`…/request-remove-context.injectable.ts → proper-lockfile → signal-exit → assert`,
+or the file alone when it imports the builtin itself. The fix is in that file:
+move the work to main, or use something that does not need Node. Never add a
+package to the first list or remove a builtin from the second.
+
+The check runs in `pnpm build`, not in `pnpm build:dev` or the development
+server. It counts a module that imports a builtin and is in the bundle, even
+when tree shaking removed the code of the module that uses the builtin. A
+forbidden builtin counts even when nothing uses what it exports, as with a bare
+`import "node:path"`. An import whose bindings are all unused never reaches the
+bundler, because the TypeScript transform drops it.
+
 ### The editor
 
 VS Code uses the root `tsconfig.json`, which has DOM and Node together, for
@@ -418,7 +459,8 @@ layouts of `download-artifact`, a directory per artifact and, when the pattern
 matches a single artifact, as for the integration tests of a pull request, that
 one extracted into the path itself. It runs in:
 
-- the `report` job of each of the two workflows, for the summary of the run;
+- the `unit tests` and `integration tests` jobs, the required check of the
+  matrix of each workflow, for the summary of the run;
 - `test-report.yaml`, a `workflow_run` workflow, for the comment on the pull
   request, one per workflow, which each run edits rather than adding a new
   one. The run of a pull request of a fork has a token that cannot comment,
@@ -432,12 +474,15 @@ text. The script puts every value it takes from the XML into a code span:
 GitHub renders neither Markdown, HTML nor a mention there, while an HTML entity
 or a `<code>` element would still let `[text](url)` link and `@team` notify.
 The pull request is looked up by the head of the run, not taken from an
-artifact, and a run whose commit is no longer the head of an open pull request
-does not comment.
+artifact, and a run whose commit is no longer the head of its pull request
+does not comment. The pull request may be closed already: auto-merge merges it
+as soon as the required checks pass, before the run of `test-report.yaml` that
+the end of the tests started looks it up, and its head is still the commit of
+the run.
 
 A `workflow_run` workflow runs from the default branch only, so a change of
-`test-report.yaml` takes effect once it is merged; the `report` jobs run in the
-pull request itself.
+`test-report.yaml` takes effect once it is merged; the summaries of the runs
+come from the pull request itself.
 
 ## Dependency Injection System
 
@@ -675,6 +720,11 @@ does not pin it can break the application without failing the build: the
 bundle is written, and the renderer fails to parse it at runtime, which only
 the integration tests notice. So the catalog never runs ahead of vite, and no
 `overrides` entry forces the catalog's rolldown on vite.
+
+electron-vite pins a minor of rolldown of its own, which can lag behind the
+one vite pins. It calls rolldown only to bundle `electron.vite.config.ts`, so
+the `electron-vite>rolldown` entry of `overrides` keeps it on the catalog's
+rolldown, the one vite builds with, whatever minor electron-vite pins.
 
 `rolldown.dts.config.mjs` checks it: the `rolldown-follows-vite` plugin fails
 the declaration bundle when the rolldown that vite or electron-vite resolves is
@@ -959,9 +1009,14 @@ it writes on GitHub is a potential trigger for it.
 comment or PR review comment), a **newly opened** issue (body or title), or a
 **submitted** PR review contains the string `@claude`, and its author has
 write access to the repository (the admin, maintain or write role). The
-workflow condition pre-filters on OWNER, MEMBER or COLLABORATOR, which does not
-imply write access, and the first step of the run checks the actual
-permission; a run triggered by anyone else fails there. The check is a plain
+workflow condition pre-filters on OWNER, MEMBER, COLLABORATOR or CONTRIBUTOR,
+none of which implies write access, and the first step of the run checks the
+actual permission; a run triggered by anyone else fails there. CONTRIBUTOR is
+in the list because the `author_association` of a payload can hide a private
+membership of the organization, and then gives CONTRIBUTOR for a member who
+has committed to the repository. A mention that the pre-filter turns away
+starts only the `log-rejected-trigger` job, which logs the event and the
+`author_association` it carried. The check is a plain
 `contains(github.event.comment.body, '@claude')` substring test, so the string
 fires the workflow wherever it appears — including inside a code span, a fenced
 block, a quoted line, or a URL. Markdown formatting is not an escape.
@@ -997,6 +1052,51 @@ says otherwise. Accepted levels are `low`, `medium`, `high`, `xhigh` and
    while a run is in flight; each occurrence starts another concurrent job.
 5. **Push first.** The workflow checks out the remote ref (the PR head, or the
    default branch for issues), so anything not pushed is invisible to it.
+
+## Usage of the Workflow Agent
+
+After the agent of the `claude` job, in both of its modes, the step "Report
+the usage of the agent" writes what the run used to the log of the job, and
+as a footer below `<!-- claude-usage -->` to the comment that the action
+keeps up to date during the run:
+
+- the result of the run, its turns and its duration;
+- the tokens of each model, input, cache read, cache write and output, and
+  their cost at API prices, which the subscription does not charge but which
+  says how heavy the run was;
+- the use of each window of the plan, as Claude Code reports it at the first
+  answer of the session, and again when the run reports a later state.
+
+Everything comes from `execution_file`, an output of
+`anthropics/claude-code-action` that holds every message of the session, and
+`.github/scripts/claude-usage.mjs` turns it into the log and the footer. No
+other Claude Code runs for it. `/usage` is not available: it needs a scope
+that the token of `claude setup-token` does not have. A later state of the
+plan is therefore known only when the session reports one after its first
+answer; without it the log says that there was no later report.
+
+The repository is public, so the log and the footer are too. Both show only
+the usage of the run and of the plan, nothing of the account: the script
+prints the fields it names, never a message as a whole, as the messages of
+the session also carry its configuration. The one exception is the
+`rate_limit_info` of an event, which the log also shows as it came: it holds
+the limits only, and shows which windows the session reported when one is
+missing from the lines above it.
+
+The comment of the action is the first comment of `claude[bot]` on the issue
+or the pull request whose body links the run, an issue comment or a reply in
+the thread of a review comment. Editing it never starts the workflow, which
+subscribes only to the creation of a comment. A rerun of the step replaces
+its footer rather than adding a second one.
+
+The script runs after the agent, which can write to the checkout, so the
+step uses the copy of `main` that "Use the latest agent rules" takes before
+the agent starts, as it does for the hook of the tool log: the checkout may
+also be the head of a fork. Until the script is on `main`, the step only
+says so. The execution file is written by the action after the agent, but
+it holds what the session produced, so its values are escaped before they
+go into the footer, and none of them can turn into Markdown, HTML or a
+mention there. The step never fails the job.
 
 ## GitHub Actions (Claude Code Action) Rules
 

@@ -19,8 +19,7 @@ export type ExtensionCredentialsRequest =
  * wrapping Electron adds to an error thrown in a handler.
  */
 export type ExtensionCredentialsResponse =
-  | { status: "fulfilled"; value?: boolean | string | string[] }
-  | { status: "rejected"; name: string; message: string };
+  { status: "fulfilled"; value?: boolean | string | string[] } | { status: "rejected"; name: string; message: string };
 
 export const extensionCredentialsChannel = getRequestChannel<ExtensionCredentialsRequest, ExtensionCredentialsResponse>(
   "extension-credentials",

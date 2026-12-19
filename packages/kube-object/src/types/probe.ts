@@ -5,6 +5,7 @@
  */
 
 import type { ExecAction } from "./exec-action";
+import type { GrpcAction } from "./grpc-action";
 import type { HttpGetAction } from "./http-get-action";
 import type { TcpSocketAction } from "./tcp-socket-action";
 
@@ -22,6 +23,8 @@ export interface Probe {
    * @minimum 1
    */
   failureThreshold?: number;
+
+  grpc?: GrpcAction;
 
   httpGet?: HttpGetAction;
 

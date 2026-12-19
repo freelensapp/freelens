@@ -28,6 +28,20 @@ pnpm type:check:environments
 files the check uses. See "Runtime Environments in Type-Checking" in
 `AGENTS.md`.
 
+## renderer-node-packages.jsonc
+
+The npm packages of the renderer bundle that import a Node builtin. The
+production build of the renderer in `freelens/electron.vite.config.ts` fails
+on a package that is not on it and on a listed one that no longer imports a
+builtin. See "Node in the renderer bundle" in `AGENTS.md`.
+
+## renderer-forbidden-builtins.jsonc
+
+The Node builtins that no module of the renderer bundle may import, ours or a
+package's. The production build of the renderer in
+`freelens/electron.vite.config.ts` fails on a module that imports one. The list
+may only grow. See "Node in the renderer bundle" in `AGENTS.md`.
+
 ## vite-plugin-standard-decorators.mjs
 
 A Vite plugin that lowers standard decorators, which MobX 7 requires and Oxc

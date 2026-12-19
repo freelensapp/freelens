@@ -10,7 +10,7 @@ import requestMetricsInjectable from "./request-metrics.injectable";
 import type { Deployment } from "@freelensapp/kube-object";
 
 import type { MetricData } from "../metrics.api";
-import type { RequestMetricsParams } from "./request-metrics.injectable";
+import type { RequestMetricsOptions } from "./request-metrics.injectable";
 
 export interface DeploymentPodMetricData {
   cpuUsage: MetricData;
@@ -26,7 +26,7 @@ export type RequestPodMetricsForDeployments = (
   deployments: Deployment[],
   namespace: string,
   selector?: string,
-  params?: RequestMetricsParams,
+  params?: RequestMetricsOptions,
 ) => Promise<DeploymentPodMetricData>;
 
 const requestPodMetricsForDeploymentsInjectable = getInjectable({

@@ -22,6 +22,11 @@ export interface ReplicaSetStatus extends KubeObjectStatus {
   readyReplicas?: number;
   availableReplicas?: number;
   observedGeneration?: number;
+  /**
+   * The Pods of the ReplicaSet that are shutting down. Unset when the
+   * `DeploymentReplicaSetTerminatingReplicas` feature of the cluster is off.
+   */
+  terminatingReplicas?: number;
 }
 
 export class ReplicaSet extends KubeObject<NamespaceScopedMetadata, ReplicaSetStatus, ReplicaSetSpec> {
@@ -47,6 +52,10 @@ export class ReplicaSet extends KubeObject<NamespaceScopedMetadata, ReplicaSetSt
     return this.spec.template?.spec?.tolerations ?? [];
   }
 
+  getTopologySpreadConstraints() {
+    return this.spec.template?.spec?.topologySpreadConstraints ?? [];
+  }
+
   getAffinity() {
     return this.spec.template?.spec?.affinity;
   }
@@ -65,6 +74,10 @@ export class ReplicaSet extends KubeObject<NamespaceScopedMetadata, ReplicaSetSt
 
   getReady() {
     return this.status?.readyReplicas ?? 0;
+  }
+
+  getTerminating() {
+    return this.status?.terminatingReplicas ?? 0;
   }
 
   getImages() {

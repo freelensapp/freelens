@@ -28,11 +28,18 @@ describe("node-metrics injectable", () => {
     });
 
     di.override(requestClusterMetricsByNodeNamesInjectable, () => requestClusterMetricsByNodeNames);
-    di.override(selectedMetricsTimeRangeInjectable, () => ({
-      timestamps: {
-        get: () => ({ start: 100, end: 200, range: 100 }),
-      },
-    }));
+    di.override(
+      selectedMetricsTimeRangeInjectable,
+      () =>
+        ({
+          timestamps: {
+            get: () => ({ start: 100, end: 200, range: 100 }),
+          },
+          value: {
+            get: () => ({ duration: 100, customStart: undefined, customEnd: undefined }),
+          },
+        }) as never,
+    );
 
     const metrics = di.inject(nodeMetricsInjectable, {
       node,
@@ -44,6 +51,7 @@ describe("node-metrics injectable", () => {
       start: 100,
       end: 200,
       range: 100,
+      signal: expect.any(AbortSignal),
       metrics: [
         "memoryUsage",
         "workloadMemoryUsage",

@@ -8,6 +8,8 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import { observer } from "mobx-react";
 import { useEffect, useRef, useState } from "react";
 import { computeDefaultShortName, limitGraphemeLengthOf } from "../../../common/catalog/helpers";
+import { accentColorOptions } from "../../themes/accent-colors";
+import activeThemeInjectable from "../../themes/active.injectable";
 import { iconColors } from "../avatar/icon-colors";
 import { ColorSwatch, ColorSwatchGroup, CustomColorSwatch } from "../color-swatch/color-swatch";
 import { Input } from "../input";
@@ -15,11 +17,14 @@ import { SubTitle } from "../layout/sub-title";
 import { readIconFile } from "./read-icon-file";
 
 import type { ShowNotification } from "@freelensapp/notifications";
+import type { ReadonlyDeep } from "@freelensapp/type-fest";
 
+import type { IComputedValue } from "mobx";
 import type { ChangeEvent } from "react";
 
 import type { KubernetesCluster } from "../../../common/catalog-entities";
 import type { Cluster } from "../../../common/cluster/cluster";
+import type { LensTheme } from "../../themes/lens-theme";
 
 export const maxIconShortNameLength = 3;
 
@@ -147,6 +152,68 @@ export const ClusterIconColorSetting = withInjectables<Dependencies, ClusterIcon
     getProps: (di, props) => ({
       ...props,
       showErrorNotification: di.inject(showErrorNotificationInjectable),
+    }),
+  },
+);
+
+interface AccentColorDependencies {
+  activeTheme: IComputedValue<ReadonlyDeep<LensTheme>>;
+}
+
+const NonInjectedClusterAccentColorSetting = observer(
+  ({ cluster, activeTheme }: ClusterIconAppearanceSettingProps & AccentColorDependencies) => {
+    const chosen = cluster.preferences.accentColor || undefined;
+    const isCustom = chosen !== undefined && !accentColorOptions.some((option) => option.value === chosen);
+
+    const pickColor = (color: string | undefined) => {
+      cluster.preferences.accentColor = color;
+    };
+
+    return (
+      <>
+        <SubTitle title="Accent Color" />
+        <ColorSwatchGroup label="Accent color">
+          <ColorSwatch
+            tooltip="Keep the accent color of the preferences"
+            selected={chosen === undefined}
+            onClick={() => chosen !== undefined && pickColor(undefined)}
+            data-testid="cluster-accent-color-default"
+          >
+            Default
+          </ColorSwatch>
+          {accentColorOptions.map((option) => (
+            <ColorSwatch
+              key={option.value}
+              color={option.value}
+              tooltip={option.label}
+              aria-label={option.label}
+              selected={chosen === option.value}
+              onClick={() => pickColor(option.value)}
+              data-testid={`cluster-accent-color-${option.label.toLowerCase()}`}
+            />
+          ))}
+          <CustomColorSwatch
+            value={isCustom ? chosen : undefined}
+            initialColor={chosen ?? activeTheme.get().colors.primary}
+            onChange={pickColor}
+            data-testid="cluster-accent-color-custom"
+          />
+        </ColorSwatchGroup>
+      </>
+    );
+  },
+);
+
+/**
+ * The accent color of the cluster, which overrides the accent color of the preferences, in both
+ * theme types, while the cluster is shown.
+ */
+export const ClusterAccentColorSetting = withInjectables<AccentColorDependencies, ClusterIconAppearanceSettingProps>(
+  NonInjectedClusterAccentColorSetting,
+  {
+    getProps: (di, props) => ({
+      ...props,
+      activeTheme: di.inject(activeThemeInjectable),
     }),
   },
 );

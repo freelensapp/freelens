@@ -8,7 +8,6 @@ import "@testing-library/jest-dom/vitest";
 
 import { Node } from "@freelensapp/kube-object";
 import { fireEvent } from "@testing-library/react";
-import directoryForLensLocalStorageInjectable from "../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import { renderFor } from "../test-utils/renderFor";
 import { NodeDetailsImages } from "./details-images";
@@ -43,7 +42,6 @@ describe("<NodeDetailsImages />", () => {
   beforeEach(() => {
     const di = getDiForUnitTesting();
 
-    di.override(directoryForLensLocalStorageInjectable, () => "some-directory-for-lens-local-storage");
     render = renderFor(di);
   });
 

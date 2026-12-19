@@ -6,8 +6,8 @@
 
 import { CoreV1Api } from "@kubernetes/client-node";
 import * as yaml from "js-yaml";
-import { defaultYamlDumpOptions } from "../../../common/kube-helpers";
 import { apiPrefix } from "../../../common/vars";
+import { defaultYamlDumpOptions } from "../../../common/yaml-dump-options";
 import clusterApiUrlInjectable from "../../../features/cluster/connections/main/api-url.injectable";
 import loadProxyKubeconfigInjectable from "../../cluster/load-proxy-kubeconfig.injectable";
 import { clusterRoute } from "../../router/route";

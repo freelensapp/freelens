@@ -1263,6 +1263,13 @@ the default: the request carries both keys, and the API server does not get
 the patch type alone. Only `content-type` replaces it, which is the spelling the
 host itself uses for its patch requests.
 
+**What a request resolves with.** The body is read by the `content-type` of
+the response. A JSON type (`application/json`, or one with a `+json` suffix)
+is parsed. Any other type, such as the `text/plain` of pod logs, gives the text
+as it is, even when it looks like JSON. A response without a `content-type` is
+parsed when its body parses and gives the text otherwise. An empty body gives
+`{}`.
+
 **What a failed request rejects with.** A request that is answered with a
 status outside 2xx rejects, with one of two shapes, neither of them an `Error`:
 
@@ -1271,16 +1278,75 @@ status outside 2xx rejects, with one of two shapes, neither of them an `Error`:
   text of a body that is not JSON.
 - Every other failure rejects with a `JsonApiErrorParsed`. It has no
   `message`, and its `toString()` gives the messages parsed from the response,
-  one per line: the `message` of a `Status`, or the text of the body. The class
-  is not part of the API, so test for it by its shape, not with `instanceof`.
+  one per line: the `message` of a `Status`, or the text of the body. Its
+  `status` is the HTTP status of the response, and its `code` is the `code` of
+  the `Status` in the body, or that HTTP status when the body has no numeric
+  `code`, such as the text of the error page of a proxy or an empty body. The
+  class is not part of the API, so test for it by its shape, not with
+  `instanceof`.
+
+A response with a JSON `content-type` whose body does not parse rejects with a
+`JsonApiErrorParsed` whatever its status, 2xx included. Its `toString()` gives
+the status and the length of the body. For a status outside 2xx it also quotes
+the first 200 characters of the body, such as the error page of a proxy; a 2xx
+body is never quoted.
+
+A response that the cluster cuts off after its status does not resolve with
+part of its body: the request rejects with the `Error` of reading the body,
+whatever its `content-type`.
+
+A response body is read up to 256 MiB. A larger one, by its `content-length`
+or by the bytes received, is not read to the end: the transfer stops and the
+request rejects with a `JsonApiErrorParsed`, whatever its status and
+`content-type`. Its `toString()` gives the status and the limit. A request
+that may answer with more, such as a list of every object of a kind in a large
+cluster, should narrow it with a namespace, a label or field selector, or
+`limit` and `continue`.
 
 A request that gets no answer at all rejects with the `Error` of the
-underlying `fetch`. The usual `error instanceof Error ? error.message :
-String(error)` therefore shows `[object Object]` for a 403. A formatter that
-handles all three:
+underlying `fetch`, and an aborted request with the `DOMException` of the
+abort. Neither has a status code.
+
+**The status code of a failed request.** `K8sApi.getStatusCode(error)`, in
+`Main` and in `Renderer`, gives the status code of every shape above: the
+`code` of a `JsonApiErrorParsed`, and the `code` of the `Status` a GET answered
+403 rejects with. It follows the `cause` of an `Error`, so it also reads the
+`Error` a `KubeObjectStore` reports a failed load with, whose `cause` is the
+rejection of the request. It gives `undefined` for everything without a
+status code: the text of a 403 that is not a `Status`, the error of a request
+that got no answer, and an aborted request. Decide by the code, not by the text
+of the error:
+
+```ts
+type Failure = "forbidden" | "not-served" | "failed";
+
+function classifyFailure(error: unknown): Failure {
+  switch (Renderer.K8sApi.getStatusCode(error)) {
+    case 401:
+    case 403:
+      return "forbidden";
+    case 404:
+      // On a list of a custom resource: its CRD is not installed
+      return "not-served";
+    default:
+      return "failed";
+  }
+}
+```
+
+The usual `error instanceof Error ? error.message : String(error)` shows
+`[object Object]` for a 403. A formatter that handles all three shapes, with
+the status code when there is one:
 
 ```ts
 function describeError(error: unknown): string {
+  const code = Renderer.K8sApi.getStatusCode(error);
+  const message = describeMessage(error);
+
+  return code === undefined ? message : `${code}: ${message}`;
+}
+
+function describeMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
