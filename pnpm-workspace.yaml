@@ -16,7 +16,7 @@ catalog:
   mobx: 7.1.8
   mobx-react: 10.0.4
   # TypeScript
-  typescript: 7.0.2
+  typescript: 7.1.2
   # Dependency injection (Ogre Tools)
   '@ogre-tools/injectable': 27.0.0
   '@ogre-tools/injectable-extension-for-mobx': 27.0.0
