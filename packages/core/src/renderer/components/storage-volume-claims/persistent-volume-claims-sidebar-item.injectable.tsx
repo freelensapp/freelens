@@ -23,6 +23,7 @@ const persistentVolumeClaimsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToPersistentVolumeClaimsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "persistentvolumeclaims", group: "" },
       orderNumber: 10,
     };
   },

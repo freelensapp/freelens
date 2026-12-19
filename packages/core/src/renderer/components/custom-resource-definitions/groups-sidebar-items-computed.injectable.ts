@@ -81,6 +81,7 @@ const customResourceDefinitionGroupsSidebarItemsComputedInjectable = getInjectab
               group,
               apiName: pluralName,
             }),
+            resource: { apiName: pluralName, group },
             // An enabled extension that registered the resource in its
             // `customResources` lists it under its own entry. The item stays
             // registered, so the command palette and a favorite of it still
