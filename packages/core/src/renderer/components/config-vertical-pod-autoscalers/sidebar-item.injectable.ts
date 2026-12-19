@@ -23,7 +23,7 @@ const verticalPodAutoscalersSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToVerticalPodAutoscalersInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "verticalpodautoscalers", group: "autoscaling.k8s.io" },
+      resource: route.resource,
       orderNumber: 50,
     };
   },

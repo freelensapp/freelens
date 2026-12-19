@@ -22,7 +22,7 @@ const mutatingAdmissionPolicyBindingsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToMutatingAdmissionPolicyBindingsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "mutatingadmissionpolicybindings", group: "admissionregistration.k8s.io" },
+      resource: route.resource,
       orderNumber: 140,
     };
   },

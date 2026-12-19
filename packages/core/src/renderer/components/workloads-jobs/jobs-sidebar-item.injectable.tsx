@@ -23,7 +23,7 @@ const jobsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToJobsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "jobs", group: "batch" },
+      resource: route.resource,
       orderNumber: 70,
     };
   },

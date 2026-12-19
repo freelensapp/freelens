@@ -23,7 +23,7 @@ const horizontalPodAutoscalersSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToHorizontalPodAutoscalersInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "horizontalpodautoscalers", group: "autoscaling" },
+      resource: route.resource,
       orderNumber: 50,
     };
   },

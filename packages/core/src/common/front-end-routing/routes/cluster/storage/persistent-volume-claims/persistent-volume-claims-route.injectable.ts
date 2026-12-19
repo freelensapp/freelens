@@ -4,9 +4,13 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { PersistentVolumeClaim } from "@freelensapp/kube-object";
 import { getInjectable } from "@ogre-tools/injectable";
 import { shouldShowResourceInjectionToken } from "../../../../../../features/cluster/showing-kube-resources/common/allowed-resources-injection-token";
+import { getKubeApiResourceOf } from "../../../../../rbac";
 import { frontEndRouteInjectionToken } from "../../../../front-end-route-injection-token";
+
+const resource = getKubeApiResourceOf(PersistentVolumeClaim);
 
 const persistentVolumeClaimsRouteInjectable = getInjectable({
   id: "persistent-volume-claims-route",
@@ -14,10 +18,8 @@ const persistentVolumeClaimsRouteInjectable = getInjectable({
   instantiate: (di) => ({
     path: "/persistent-volume-claims",
     clusterFrame: true,
-    isEnabled: di.inject(shouldShowResourceInjectionToken, {
-      apiName: "persistentvolumeclaims",
-      group: "",
-    }),
+    resource,
+    isEnabled: di.inject(shouldShowResourceInjectionToken, resource),
   }),
 
   injectionToken: frontEndRouteInjectionToken,

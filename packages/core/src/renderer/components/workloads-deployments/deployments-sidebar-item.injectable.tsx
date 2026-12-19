@@ -23,7 +23,7 @@ const deploymentsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToDeploymentsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
-      resource: { apiName: "deployments", group: "apps" },
+      resource: route.resource,
       orderNumber: 30,
     };
   },

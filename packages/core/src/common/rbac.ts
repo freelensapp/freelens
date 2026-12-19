@@ -4,6 +4,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { parseKubeApi } from "@freelensapp/kube-api";
+
 export type KubeResource =
   | "namespaces"
   | "nodes"
@@ -68,6 +70,19 @@ export interface KubeApiResourceDescriptor {
 
 export const formatKubeApiResource = (desc: KubeApiResourceDescriptor) =>
   desc.group ? `${desc.group}/${desc.apiName}` : desc.apiName;
+
+/**
+ * The resource that a class of kube objects is served as, read from its `apiBase`.
+ */
+export const getKubeApiResourceOf = ({ apiBase }: { readonly apiBase: string }): KubeApiResourceDescriptor => {
+  const parsed = parseKubeApi(apiBase);
+
+  if (!parsed) {
+    throw new Error(`"${apiBase}" is not the API base of a resource`);
+  }
+
+  return { apiName: parsed.resource, group: parsed.apiGroup };
+};
 
 export interface KubeApiResourceData {
   kind: string; // resource type (e.g. "Namespace")

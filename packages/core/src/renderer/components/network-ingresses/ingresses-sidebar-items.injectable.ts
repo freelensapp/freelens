@@ -22,7 +22,7 @@ const ingressesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToIngressesInjectable),
       isActive: di.inject(routeIsActiveInjectable, ingressRoute),
       isVisible: ingressRoute.isEnabled,
-      resource: { apiName: "ingresses", group: "networking.k8s.io" },
+      resource: ingressRoute.resource,
       orderNumber: 30,
     };
   },
