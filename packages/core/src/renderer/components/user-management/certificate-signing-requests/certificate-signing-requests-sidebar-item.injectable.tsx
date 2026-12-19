@@ -22,6 +22,7 @@ const certificateSigningRequestsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToCertificateSigningRequestsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: { apiName: "certificatesigningrequests", group: "certificates.k8s.io" },
       orderNumber: 70,
     };
   },
