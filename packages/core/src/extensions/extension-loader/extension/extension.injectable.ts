@@ -68,28 +68,32 @@ const extensionInjectable = getInjectable({
         const reactionDisposer = disposer();
         const registeredInjectables = new Set<InjectableWithInstantiationClosure>();
 
-        // @ogre-tools/injectable keeps a deregistered injectable reachable from
-        // its container. Releasing the instantiate closure is what lets the
+        // @ogre-tools/injectable 27.0.0 keeps a deregistered injectable reachable
+        // from its container. Releasing the instantiate closure is what lets the
         // extension instance and the registrations built from it be collected.
-        const registrationDi = Object.create(childDi, {
-          register: {
-            value: (...injectables: Parameters<DiContainerForInjection["register"]>) => {
-              for (const injectable of injectables) {
-                if (isInjectableWithInstantiationClosure(injectable)) {
-                  registeredInjectables.add(injectable);
-                }
+        // The fix of the dependency is ogre-works/ogre-tools#52; once a release
+        // has it, this wrapper and the release on `deregister()` can go.
+        const registrationDi: Pick<DiContainerForInjection, "register" | "deregister"> = {
+          register: (...injectables) => {
+            for (const injectable of injectables) {
+              if (isInjectableWithInstantiationClosure(injectable)) {
+                registeredInjectables.add(injectable);
               }
+            }
 
-              childDi.register(...injectables);
-            },
+            childDi.register(...injectables);
           },
-          deregister: {
-            value: (...injectables: Parameters<DiContainerForInjection["deregister"]>) => {
-              childDi.deregister(...injectables);
-              releaseInstantiationClosures(injectables);
-            },
+          deregister: (...injectables) => {
+            childDi.deregister(...injectables);
+
+            for (const injectable of injectables) {
+              if (isInjectableWithInstantiationClosure(injectable)) {
+                registeredInjectables.delete(injectable);
+                releaseInstantiationClosure(injectable);
+              }
+            }
           },
-        }) as DiContainerForInjection;
+        };
 
         return {
           register: () => {

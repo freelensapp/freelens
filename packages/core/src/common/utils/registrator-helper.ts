@@ -15,6 +15,11 @@ import type { DiContainerForInjection, Injectable } from "@ogre-tools/injectable
 // it did not register, so the object to deregister is the registered one, not
 // the one the previous run of the source built.
 //
+// A source must not return an object it returned before and that was
+// deregistered since: the registrations of an extension release the
+// `instantiate` of an injectable when it is deregistered, so registering the
+// same object again gives an injectable that throws when injected.
+//
 // Note on the `di` argument: @ogre-tools 23 prefixes ids registered through the
 // namespaced `di` passed into an injectable's instantiate with the registering
 // injectable's id. For app-lifetime registrations whose ids must stay bare
@@ -23,7 +28,7 @@ import type { DiContainerForInjection, Injectable } from "@ogre-tools/injectable
 // registrations instead pass their extension's child `di` on purpose, so the
 // items are cleaned up when that child container is disposed on disable.
 
-export const injectableDifferencingRegistratorWith = (di: DiContainerForInjection) => {
+export const injectableDifferencingRegistratorWith = (di: Pick<DiContainerForInjection, "register" | "deregister">) => {
   const registered = new Map<string, Injectable<any, any, any>>();
 
   return (injectables: Injectable<any, any, any>[]) => {
