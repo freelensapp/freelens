@@ -86,6 +86,15 @@
     }
   }
 
+  // The light theme of Select makes a hovered or focused option white, for the blue background it
+  // gives it, while the palette draws that option on --menuSelectedOptionBgc, a light gray there.
+  :global(.Select.theme-light) :global(.Select__option) {
+    &:hover,
+    &:global(.Select__option--is-focused) {
+      color: var(--textColorAccent);
+    }
+  }
+
   :global(.Select__menu-notice--no-options) {
     padding: 12px;
   }
