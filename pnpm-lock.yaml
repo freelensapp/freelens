@@ -415,8 +415,8 @@ catalogs:
       specifier: 18.3.2
       version: 18.3.2
     js-yaml:
-      specifier: 5.6.0
-      version: 5.6.0
+      specifier: 5.6.1
+      version: 5.6.1
     jsdom:
       specifier: 31.3.0
       version: 31.3.0
@@ -743,7 +743,7 @@ importers:
         version: 18.3.2
       js-yaml:
         specifier: 'catalog:'
-        version: 5.6.0
+        version: 5.6.1
       mobx:
         specifier: 'catalog:'
         version: 7.1.8
@@ -1200,7 +1200,7 @@ importers:
         version: 18.3.2
       js-yaml:
         specifier: 'catalog:'
-        version: 5.6.0
+        version: 5.6.1
       marked:
         specifier: 'catalog:'
         version: 18.4.2
@@ -5677,8 +5677,8 @@ packages:
     resolution: {integrity: sha512-1td788aAnnZ5qs7V2QIRl1owjtYpbKt749Y3xauqQgwIIGF/xXWz1wMTEBx5O3LK3lXLVuqXPdPxj2BoFHaW9Q==}
     hasBin: true
 
-  js-yaml@5.6.0:
-    resolution: {integrity: sha512-fF1WnlbTX3gxmLf3gjj8qXnXFVMA1E7UcYQeUhI+FwyvAVE5kxaGqJWBIqBVyyxItIGfo3wU3xRzBJxR6iSG1g==}
+  js-yaml@5.6.1:
+    resolution: {integrity: sha512-4JvNA7WykflevZVCbqF7eXF6rlAf6MJnjaHtglP4ZL5IILblKtqDvlrQPoGZ9UayRXn+C8SRMCMj7YV7YJlPrw==}
     hasBin: true
 
   jsbn@1.1.0:
@@ -8048,7 +8048,7 @@ snapshots:
       form-data: 4.0.7
       hpagent: 1.2.0
       isomorphic-ws: 5.0.0(ws@8.23.4)
-      js-yaml: 5.6.0
+      js-yaml: 5.6.1
       openid-client: 6.8.4
       rfc4648: 1.5.4
       socks: 2.8.4
@@ -10130,7 +10130,7 @@ snapshots:
     dependencies:
       argparse: 2.0.1
 
-  js-yaml@5.6.0:
+  js-yaml@5.6.1:
     dependencies:
       argparse: 3.0.3
 
