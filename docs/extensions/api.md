@@ -1127,9 +1127,12 @@ The boundary catches what React catches: an error thrown while the component
 renders, in a lifecycle method or in an effect. An error in an event handler or
 in asynchronous code does not reach it, and stays the extension's to handle.
 An extension needs no boundary of its own around a registered component. One it
-keeps still works and catches first, so the host's boundary sees nothing; an
-extension whose `engines.freelens` range admits a host without these boundaries
-keeps its own for that host. The fields without components,
+keeps still works and catches first, so the host's boundary sees nothing.
+
+Freelens 2.2 adds these boundaries. On an earlier release the same error
+replaces the nearest boundary of the host, often the whole window or the whole
+cluster view, so an extension whose `engines.freelens` range admits an earlier
+release keeps boundaries of its own. The fields without components,
 `appPreferenceTabs`, `commands`, `welcomeMenus`, `kubeObjectHandlers` and
 `customResources`, have no boundary.
 

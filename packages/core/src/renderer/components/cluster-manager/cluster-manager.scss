@@ -57,6 +57,13 @@
     z-index: 1;
   }
 
+  // The error view that replaces a crashed global page of an extension sits
+  // in `main` itself, so it has to stack above `#lens-views` as every page
+  // there does, or it renders under that overlay.
+  main > .ErrorBoundary {
+    z-index: 1;
+  }
+
   #lens-views {
     position: absolute;
     left: 0;
