@@ -86,7 +86,7 @@ catalog:
   '@quantco/pnpm-licenses': 2.4.2
   '@sigstore/bundle': 5.0.1
   '@sigstore/protobuf-specs': 0.5.2
-  '@sigstore/tuf': 5.0.1
+  '@sigstore/tuf': 5.0.2
   '@sigstore/verify': 4.1.5
   '@tailwindcss/postcss': 4.3.5
   '@xterm/addon-fit': 0.11.0
