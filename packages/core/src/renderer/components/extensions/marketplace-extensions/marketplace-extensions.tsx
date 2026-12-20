@@ -84,7 +84,7 @@ const NonInjectedMarketplaceExtensions = observer(({ marketplaceExtensions, down
         >
           <Icon material="cloud_off" size={64} className={styles.iconLarge} />
           <h3 className="font-medium text-2xl mb-2">The marketplace could not be downloaded</h3>
-          <p className={styles.emptyText}>{error}</p>
+          <p className={`${styles.emptyText} my-4`}>{error}</p>
           <p className={styles.emptyText}>Check the connection, and refresh the marketplace with the button above.</p>
         </div>
       ) : filteredExtensions.length === 0 ? (
