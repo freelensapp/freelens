@@ -4,20 +4,35 @@
  */
 
 import { createHash } from "node:crypto";
-import { verify } from "sigstore";
+import { bundleFromJSON } from "@sigstore/bundle";
+import { toSignedEntity, toTrustMaterial, Verifier } from "@sigstore/verify";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import { getDiForUnitTesting } from "../../../../main/getDiForUnitTesting";
 import {
   githubActionsIssuer,
   marketplaceListSignerIdentity,
   unsignedMarketplaceListText,
 } from "../common/marketplace-list-signature";
+import getSigstoreTrustedRootInjectable from "./get-sigstore-trusted-root.injectable";
+import { SigstoreUnreachableError } from "./tuf-fetcher";
 import verifyMarketplaceListInjectable from "./verify-marketplace-list.injectable";
+
+import type { TrustedRoot } from "@sigstore/protobuf-specs";
 
 import type { VerifyMarketplaceList } from "./verify-marketplace-list.injectable";
 
-vi.mock("sigstore", () => ({ verify: vi.fn() }));
+const verifierVerify = vi.fn();
+
+vi.mock("@sigstore/bundle", () => ({ bundleFromJSON: vi.fn((bundle: unknown) => ({ deserialized: bundle })) }));
+vi.mock("@sigstore/verify", () => ({
+  toSignedEntity: vi.fn((bundle: unknown) => ({ signedEntityOf: bundle })),
+  toTrustMaterial: vi.fn((root: unknown) => ({ trustMaterialOf: root })),
+  Verifier: vi.fn(function Verifier() {
+    return { verify: verifierVerify };
+  }),
+}));
+
+const trustedRoot = { mediaType: "application/vnd.dev.sigstore.trustedroot+json;version=0.1" } as TrustedRoot;
 
 const list = {
   apiVersion: "freelens.app/v1",
@@ -39,15 +54,16 @@ const bundleAbout = (digest: string, payloadType = "application/vnd.in-toto+json
 
 describe("verifyMarketplaceList", () => {
   let verifyMarketplaceList: VerifyMarketplaceList;
+  let getSigstoreTrustedRoot: ReturnType<typeof vi.fn<() => Promise<TrustedRoot>>>;
 
   beforeEach(() => {
     const di = getDiForUnitTesting();
 
-    di.override(directoryForUserDataInjectable, () => "/some-directory-for-user-data");
+    getSigstoreTrustedRoot = vi.fn(async () => trustedRoot);
+    di.override(getSigstoreTrustedRootInjectable, () => getSigstoreTrustedRoot);
     di.permitSideEffects(verifyMarketplaceListInjectable);
-    vi.mocked(verify)
-      .mockReset()
-      .mockResolvedValue({} as Awaited<ReturnType<typeof verify>>);
+    verifierVerify.mockReset().mockReturnValue({});
+    vi.mocked(Verifier).mockClear();
 
     verifyMarketplaceList = di.inject(verifyMarketplaceListInjectable);
   });
@@ -60,11 +76,17 @@ describe("verifyMarketplaceList", () => {
     const bundle = bundleAbout(digestOf(unsignedMarketplaceListText(list)));
 
     expect(await verifyMarketplaceList({ ...list, sigstoreBundle: bundle })).toEqual({ isSigned: true });
-    expect(verify).toHaveBeenCalledWith(bundle, {
-      certificateIssuer: githubActionsIssuer,
-      certificateIdentityURI: marketplaceListSignerIdentity,
-      tufCachePath: "/some-directory-for-user-data/sigstore",
-    });
+    expect(bundleFromJSON).toHaveBeenCalledWith(bundle);
+    expect(toSignedEntity).toHaveBeenCalledWith({ deserialized: bundle });
+    expect(toTrustMaterial).toHaveBeenCalledWith(trustedRoot);
+    expect(Verifier).toHaveBeenCalledWith({ trustMaterialOf: trustedRoot });
+    expect(verifierVerify).toHaveBeenCalledWith(
+      { signedEntityOf: { deserialized: bundle } },
+      {
+        subjectAlternativeName: marketplaceListSignerIdentity,
+        extensions: { issuer: githubActionsIssuer },
+      },
+    );
   });
 
   it("does not depend on the order of the fields after the items", async () => {
@@ -75,7 +97,8 @@ describe("verifyMarketplaceList", () => {
 
   it("refuses a list without a signature", async () => {
     expect(await verifyMarketplaceList(list)).toEqual({ isSigned: false, reason: "the list is not signed" });
-    expect(verify).not.toHaveBeenCalled();
+    expect(getSigstoreTrustedRoot).not.toHaveBeenCalled();
+    expect(verifierVerify).not.toHaveBeenCalled();
   });
 
   it("refuses a list changed after it was signed", async () => {
@@ -89,7 +112,9 @@ describe("verifyMarketplaceList", () => {
   });
 
   it("refuses a signature that Sigstore does not verify, such as one of another workflow", async () => {
-    vi.mocked(verify).mockRejectedValue(new Error("certificate identity error"));
+    verifierVerify.mockImplementation(() => {
+      throw new Error("certificate identity error");
+    });
 
     const bundle = bundleAbout(digestOf(unsignedMarketplaceListText(list)));
 
@@ -97,6 +122,49 @@ describe("verifyMarketplaceList", () => {
       isSigned: false,
       reason: "the signature of the list does not verify: certificate identity error",
     });
+  });
+
+  it("reports a trust root of Sigstore that cannot be downloaded as such, and not as a list without a signature", async () => {
+    getSigstoreTrustedRoot.mockRejectedValue(
+      new SigstoreUnreachableError(
+        "https://tuf-repo-cdn.sigstore.dev/14.root.json",
+        new TypeError("fetch failed", { cause: new Error("connect ECONNREFUSED 127.0.0.1:3128") }),
+      ),
+    );
+
+    const bundle = bundleAbout(digestOf(unsignedMarketplaceListText(list)));
+
+    expect(await verifyMarketplaceList({ ...list, sigstoreBundle: bundle })).toEqual({
+      isSigned: false,
+      reason:
+        "the signature of the list cannot be checked: cannot download https://tuf-repo-cdn.sigstore.dev/14.root.json: fetch failed: connect ECONNREFUSED 127.0.0.1:3128",
+    });
+    expect(verifierVerify).not.toHaveBeenCalled();
+  });
+
+  it("refuses a signature when the metadata of Sigstore does not verify", async () => {
+    getSigstoreTrustedRoot.mockRejectedValue(new Error("expired timestamp"));
+
+    const bundle = bundleAbout(digestOf(unsignedMarketplaceListText(list)));
+
+    expect(await verifyMarketplaceList({ ...list, sigstoreBundle: bundle })).toEqual({
+      isSigned: false,
+      reason: "the signature of the list does not verify: expired timestamp",
+    });
+  });
+
+  it("refuses a signature that is not a bundle of Sigstore, without downloading anything", async () => {
+    vi.mocked(bundleFromJSON).mockImplementationOnce(() => {
+      throw new Error("invalid bundle");
+    });
+
+    const bundle = bundleAbout(digestOf(unsignedMarketplaceListText(list)));
+
+    expect(await verifyMarketplaceList({ ...list, sigstoreBundle: bundle })).toEqual({
+      isSigned: false,
+      reason: "the signature of the list does not verify: invalid bundle",
+    });
+    expect(getSigstoreTrustedRoot).not.toHaveBeenCalled();
   });
 
   it("refuses a signature that is not an in-toto attestation", async () => {
