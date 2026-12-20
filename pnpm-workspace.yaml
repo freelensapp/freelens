@@ -82,7 +82,7 @@ catalog:
   '@hapi/subtext': 8.1.6
   '@kubernetes/client-node': 2.0.3
   '@mui/material': 9.6.0
-  '@noble/hashes': 2.5.0
+  '@noble/hashes': 2.5.1
   '@quantco/pnpm-licenses': 2.4.2
   '@sigstore/bundle': 5.0.1
   '@sigstore/protobuf-specs': 0.5.2
