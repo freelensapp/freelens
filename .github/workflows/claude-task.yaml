@@ -23,11 +23,14 @@ on:
         description: Anthropic model to run
         required: true
         type: choice
-        default: claude-opus-5-5
+        default: claude-opus-5-6
         options:
+          - claude-opus-5-6
           - claude-opus-5-5
           - claude-opus-5
           - claude-opus-4-8
+          - claude-sonnet-5-6
+          - claude-sonnet-5-5
           - claude-sonnet-5
           - claude-sonnet-4-6
           - claude-haiku-4-5-20251001
@@ -178,7 +181,7 @@ jobs:
         run: |
           # The model chosen in the form, unless the prompt overrides it with
           # a [model:...] marker.
-          DEFAULT_MODEL="${MODEL_INPUT:-claude-opus-5-5}"
+          DEFAULT_MODEL="${MODEL_INPUT:-claude-opus-5-6}"
           TEXT="${PROMPT_INPUT}"
 
           MODEL_ALIAS=$(printf '%s\n' "$TEXT" \
@@ -190,10 +193,13 @@ jobs:
           case "$MODEL_ALIAS" in
             fable|fable-5.1|claude-fable-5-1)           MODEL_ID="claude-fable-5-1" ;;
             fable-5|claude-fable-5)                     MODEL_ID="claude-fable-5" ;;
-            opus|opus-5.5|claude-opus-5-5)              MODEL_ID="claude-opus-5-5" ;;
+            opus|opus-5.6|claude-opus-5-6)              MODEL_ID="claude-opus-5-6" ;;
+            opus-5.5|claude-opus-5-5)                   MODEL_ID="claude-opus-5-5" ;;
             opus-5|claude-opus-5)                       MODEL_ID="claude-opus-5" ;;
             opus-4|opus-4.8|claude-opus-4-8)            MODEL_ID="claude-opus-4-8" ;;
-            sonnet|sonnet-5|claude-sonnet-5)            MODEL_ID="claude-sonnet-5" ;;
+            sonnet|sonnet-5.6|claude-sonnet-5-6)        MODEL_ID="claude-sonnet-5-6" ;;
+            sonnet-5.5|claude-sonnet-5-5)               MODEL_ID="claude-sonnet-5-5" ;;
+            sonnet-5|claude-sonnet-5)                   MODEL_ID="claude-sonnet-5" ;;
             sonnet-4|sonnet-4.6|claude-sonnet-4-6)      MODEL_ID="claude-sonnet-4-6" ;;
             haiku|haiku-4|haiku-4.5)                    MODEL_ID="claude-haiku-4-5-20251001" ;;
             "")                                          MODEL_ID="$DEFAULT_MODEL" ;;
@@ -240,7 +246,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: ${{ steps.prompt.outputs.text }}
           settings: |
-            {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}]}}
+            {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}], "MessageDisplay": [{"hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}]}}
           claude_args: |-
             --model "${{ steps.parse-model.outputs.model }}"
             --fallback-model claude-opus-5
