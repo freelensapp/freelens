@@ -22,9 +22,9 @@ with `gh`, which returns their source, as in step 1.
 
 | Document                                                                                                                     | Read it for                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| [`migrating-from-v1.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.0.0/docs/extensions/migrating-from-v1.md) | The porting guide: what changed and what replaces it, the "v1→v2 rename table" and the "Checklist" at the end.                            |
-| [`api.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.0.0/docs/extensions/api.md)                             | The normative contracts C1 to C15: what the host guarantees and how a violation fails. C15 is for an extension that runs kubectl or helm. |
-| [`binaries.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.0.0/docs/extensions/binaries.md)                   | Only for an extension that ships executables.                                                                                             |
+| [`migrating-from-v1.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.2.0/docs/extensions/migrating-from-v1.md) | The porting guide: what changed and what replaces it, the "v1→v2 rename table" and the "Checklist" at the end.                            |
+| [`api.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.2.0/docs/extensions/api.md)                             | The normative contracts C1 to C15: what the host guarantees and how a violation fails. C15 is for an extension that runs kubectl or helm. |
+| [`binaries.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.2.0/docs/extensions/binaries.md)                   | Only for an extension that ships executables.                                                                                             |
 | [`AGENTS.md`](https://raw.githubusercontent.com/freelensapp/freelens-example-extension/main/AGENTS.md) of the template       | The build, type-check, test, lint and CI patterns of a v2 extension, each with its reason, and "Rules That Fail Silently".                |
 | [`README.md`](https://raw.githubusercontent.com/freelensapp/freelens-example-extension/main/README.md) of the template       | Installing an extension in Freelens and the development loop.                                                                             |
 | [The source tree](https://github.com/freelensapp/freelens-example-extension/tree/main) of the template                       | The worked example of a v2 extension.                                                                                                     |
@@ -153,7 +153,7 @@ first run, or size the trigger comments to the repository's values.
 
 ## 2. Order of work
 
-1. **Manifest.** Bump `engines.freelens` to `^2.0.0` first: until then the
+1. **Manifest.** Bump `engines.freelens` to `^2.2.0` first: until then the
    host refuses the extension, and nothing else is observable ("Step one: bump
    `engines.freelens`" in `migrating-from-v1.md`). Install the exact
    `@freelensapp/extensions` version that "Source of truth" in the migration
