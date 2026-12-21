@@ -199,8 +199,7 @@ Check the port against:
   through `getStore()` in a component that is not an `observer`, `this.props`
   of an `@observer` class component read outside its `render()`, an
   `AbortController` or a list of watches kept in a ref across runs of an
-  effect, a page, details panel or menu item outside an error boundary, a
-  CommonJS `main`.
+  effect, a CommonJS `main`.
 - The extension's effects that load stores themselves, as an overview or a
   dashboard does. Search for `useRef` holding an `AbortController`, or the
   disposers of `subscribe()`, that an effect's cleanup aborts or releases.
@@ -223,7 +222,8 @@ Check the port against:
   the host, such as `getItems` and `customizeHeader` of
   `KubeObjectListLayout`: each throws
   `[mobx-react] Cannot read "X.props" in a reactive context` when the page
-  renders, and the host shows "App crash". Read the values in `render()` and
+  renders, and the host shows its error view in place of the page. Read the
+  values in `render()` and
   hand them to the callback, or make the component a function component
   ("MobX 7 and mobx-react 10 (standard decorators only)" in
   `migrating-from-v1.md`).
@@ -240,16 +240,15 @@ Check the port against:
   `Renderer.Component.KubeObjectMenuProps` compiles too; make it extend
   `Common.Types.KubeObjectMenuItemProps`, the props the host passes ("CRD
   KubeObject Pattern" and "Renderer Components" in `AGENTS.md`).
-- The error boundary. A v1 extension that keeps an error in its place with a
-  `try`/`catch` around the call of a component, such as the template's former
-  `withErrorPage`, catches only what that call throws: an error that a child
-  throws when React renders it, or that a callback such as
-  `renderTableContents` throws from the host's `KubeObjectListLayout`, replaces
-  the main area, or from a details panel or a menu item the whole cluster view.
-  Copy the template's `src/renderer/components/error-boundary.tsx` and its test,
-  map `clusterPages`, `globalPages`, `kubeObjectDetailItems` and
-  `kubeObjectMenuItems` through its wrappers, and remove the `try`/`catch`
-  wrapper ("Renderer Components" and "Rules That Fail Silently" in
+- The error handling around the registered components. The host renders every
+  component an extension registers inside an error boundary of its own (C6 in
+  `api.md`), so a v1 `try`/`catch` around the call of a component, such as the
+  template's former `withErrorPage`, or a boundary of the extension's own, is
+  dead weight. Remove the wrapper from the registrations without adding a
+  boundary, and the error page it rendered unless something else still shows
+  it, such as a failed load. What an event handler or asynchronous code
+  throws, such as a failed `store.patch` in a menu item's `onClick`, reaches no
+  boundary and stays the extension's to handle ("Renderer Components" in
   `AGENTS.md`).
 - The "Checklist" at the end of `migrating-from-v1.md`, including the two items
   it marks as failing silently.
