@@ -61,7 +61,7 @@ the same kind.
 
 - Build: `vite.config.mjs`, `build/vite-plugin-host-modules.mjs`,
   `build/vite-plugin-standard-decorators.mjs`,
-  `build/vite-plugin-css-module-declarations.mjs`, `svgo.config.mjs`.
+  `build/vite-plugin-css-module-declarations.mjs`.
 - TypeScript, one program per environment: `tsconfig.base.json`,
   `tsconfig.json`, `src/tsconfig.json`, `src/main/tsconfig.json`,
   `src/renderer/tsconfig.json`, `src/common/tsconfig.json`.
