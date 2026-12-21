@@ -193,12 +193,18 @@ jobs:
           case "$MODEL_ALIAS" in
             fable|fable-5.1|claude-fable-5-1)           MODEL_ID="claude-fable-5-1" ;;
             fable-5|claude-fable-5)                     MODEL_ID="claude-fable-5" ;;
+            opus-5.6-1m|opus-1m|claude-opus-5-6-1m)     MODEL_ID="claude-opus-5-6[1m]" ;;
             opus|opus-5.6|claude-opus-5-6)              MODEL_ID="claude-opus-5-6" ;;
+            opus-5.5-1m|claude-opus-5-5-1m)             MODEL_ID="claude-opus-5-5[1m]" ;;
             opus-5.5|claude-opus-5-5)                   MODEL_ID="claude-opus-5-5" ;;
+            opus-5-1m|claude-opus-5-1m)                 MODEL_ID="claude-opus-5[1m]" ;;
             opus-5|claude-opus-5)                       MODEL_ID="claude-opus-5" ;;
             opus-4|opus-4.8|claude-opus-4-8)            MODEL_ID="claude-opus-4-8" ;;
+            sonnet-5.6-1m|sonnet-1m|claude-sonnet-5-6-1m) MODEL_ID="claude-sonnet-5-6[1m]" ;;
             sonnet|sonnet-5.6|claude-sonnet-5-6)        MODEL_ID="claude-sonnet-5-6" ;;
+            sonnet-5.5-1m|claude-sonnet-5-5-1m)         MODEL_ID="claude-sonnet-5-5[1m]" ;;
             sonnet-5.5|claude-sonnet-5-5)               MODEL_ID="claude-sonnet-5-5" ;;
+            sonnet-5-1m|claude-sonnet-5-1m)             MODEL_ID="claude-sonnet-5[1m]" ;;
             sonnet-5|claude-sonnet-5)                   MODEL_ID="claude-sonnet-5" ;;
             sonnet-4|sonnet-4.6|claude-sonnet-4-6)      MODEL_ID="claude-sonnet-4-6" ;;
             haiku|haiku-4|haiku-4.5)                    MODEL_ID="claude-haiku-4-5-20251001" ;;
