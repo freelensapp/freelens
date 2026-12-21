@@ -20,9 +20,9 @@ Fetch the raw URLs; they return Markdown.
 
 | Document                                                                                                                       | Read it for                                                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`api.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.0.0/docs/extensions/api.md)                               | The normative contracts C1 to C15: what the host guarantees and how a violation fails.                                                                 |
-| [`migrating-from-v1.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.0.0/docs/extensions/migrating-from-v1.md)   | The v2 API from an author's side; "Registering things: declarative fields", "Styling and CSS" and "The development loop" apply to a new extension too. |
-| [`binaries.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.0.0/docs/extensions/binaries.md)                     | Only for an extension that ships executables.                                                                                                          |
+| [`api.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.2.0/docs/extensions/api.md)                               | The normative contracts C1 to C15: what the host guarantees and how a violation fails.                                                                 |
+| [`migrating-from-v1.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.2.0/docs/extensions/migrating-from-v1.md)   | The v2 API from an author's side; "Registering things: declarative fields", "Styling and CSS" and "The development loop" apply to a new extension too. |
+| [`binaries.md`](https://raw.githubusercontent.com/freelensapp/freelens/v2.2.0/docs/extensions/binaries.md)                     | Only for an extension that ships executables.                                                                                                          |
 | [`AGENTS.md`](https://raw.githubusercontent.com/freelensapp/freelens-example-extension/main/AGENTS.md) of the template         | The build, type-check, test, lint and CI patterns, each with its reason, and "Rules That Fail Silently".                                               |
 | [`README.md`](https://raw.githubusercontent.com/freelensapp/freelens-example-extension/main/README.md) of the template         | Installing an extension in Freelens and the development loop.                                                                                          |
 | [The source tree](https://github.com/freelensapp/freelens-example-extension/tree/main) of the template                         | The worked example: a CRD in two API versions, with a page, a details panel, a menu item and a preference.                                             |
@@ -61,7 +61,7 @@ the same kind.
 
 - Build: `vite.config.mjs`, `build/vite-plugin-host-modules.mjs`,
   `build/vite-plugin-standard-decorators.mjs`,
-  `build/vite-plugin-css-module-declarations.mjs`, `svgo.config.mjs`.
+  `build/vite-plugin-css-module-declarations.mjs`.
 - TypeScript, one program per environment: `tsconfig.base.json`,
   `tsconfig.json`, `src/tsconfig.json`, `src/main/tsconfig.json`,
   `src/renderer/tsconfig.json`, `src/common/tsconfig.json`.
@@ -85,13 +85,7 @@ the same kind.
   excluded with `!` in its catalog rule, or its lookup fails on the Dependency
   Dashboard).
 - Agent configuration: `CLAUDE.md`, `.claude/settings.json`.
-- Shared components and styles: `src/renderer/components/error-boundary.tsx`,
-  `src/renderer/components/error-boundary.test.tsx`,
-  `src/renderer/components/error-page.tsx`,
-  `src/renderer/components/error-page.module.scss`,
-  `src/renderer/components/error-page.module.d.scss.ts`,
-  `src/renderer/components/error-page.test.tsx`,
-  `src/renderer/components/available-version.tsx`,
+- Shared components and styles: `src/renderer/components/available-version.tsx`,
   `src/renderer/components/available-version.module.scss`,
   `src/renderer/components/available-version.module.d.scss.ts`,
   `src/renderer/components/available-version.test.tsx`
@@ -114,11 +108,9 @@ the same kind.
   preferences store, so drop that with the store.
 - `src/renderer/index.tsx`: the `Renderer.LensExtension` with every
   registration. Replace the `Example` registrations with the extension's own,
-  keeping `extension={this}` on each page, and keep `clusterPages`,
-  `kubeObjectDetailItems` and `kubeObjectMenuItems` mapped through
-  `withPageErrorBoundary`, `withDetailsErrorBoundary` and
-  `withMenuItemErrorBoundary`, so that every entry renders inside the error
-  boundary ("Renderer Components" in `AGENTS.md`). List in `customResources` the
+  keeping `extension={this}` on each page. The host renders every registered
+  component inside an error boundary of its own, so the registrations wrap
+  none ("Renderer Components" in `AGENTS.md`). List in `customResources` the
   models of the custom resources the extension gives a page of its own, and
   only those ("CRD KubeObject Pattern" in `AGENTS.md`).
 - `src/renderer/api/types.ts`: `ExampleKubeObjectCRD`, the CRD metadata with a
@@ -230,11 +222,8 @@ Follow the patterns the template's `AGENTS.md` and the contracts set:
   take the object, and no instance methods, because the objects the host
   passes are not instances of the subclass.
 - "Renderer Components" in `AGENTS.md` for pages, details panels, menu items
-  and preferences: `observer`, the error boundary applied where the
-  registrations are made (a `try`/`catch` around the call of a component
-  misses what a child or a callback of the host's list layout throws later),
-  the extension passed from the registration, details panels and menu items
-  registered with
+  and preferences: `observer`, the extension passed from the registration,
+  details panels and menu items registered with
   `Renderer.K8sApi.detailsFor` and `Renderer.K8sApi.menuItemFor`, menu item
   props from `Common.Types.KubeObjectMenuItemProps`, CSS modules imported for
   their class names, icons through `?raw`.
