@@ -21,9 +21,6 @@ on:
       version:
         description: The version of the bump manual, as "2.1.0"
         required: false
-  release:
-    types:
-      - released
 
 permissions:
   contents: write
@@ -104,8 +101,7 @@ jobs:
           sed -e 's/\x1b\[[0-9;]*m//g' .github/update.log > .github/pr_body.log
           sed -i 's/<release version="[^"]*" date="[^"]*">/<release version="'"$(cat .github/version.log)"'" date="'$(LC_ALL=C date +%Y-%m-%d)'">/' freelens/build/metainfo.xml
         env:
-          # A release runs it without inputs.
-          BUMP: ${{ inputs.bump || 'prerelease' }}
+          BUMP: ${{ inputs.bump }}
           VERSION: ${{ inputs.version }}
 
       - name: Update pnpm dependencies
