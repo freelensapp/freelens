@@ -113,6 +113,13 @@ jobs:
             echo "changes=true" | tee -a $GITHUB_ENV
           fi
 
+      # A new linter version can flag issues that have an autofix, so they go
+      # into the same pull request. The remaining ones show in the next step.
+      - name: Trunk Check fix
+        if: env.changes == 'true'
+        run: trunk check --all --fix --no-progress
+        continue-on-error: true
+
       - name: Trunk Check
         if: env.changes == 'true'
         uses: trunk-io/trunk-action@v2.0.0
