@@ -413,36 +413,43 @@ jobs:
         timeout-minutes: 5
         continue-on-error: true
 
+      # The caches are only restored: the session can change what they hold,
+      # and the workflows of the default branch restore the same keys. Their
+      # prefix is the runner label and its lowercase architecture, as those
+      # workflows name them, so that a run finds what they saved.
       - name: Get pnpm cache directory
         if: needs.parse.outputs.is-fork != 'true'
         shell: bash
+        env:
+          RUNS_ON: ${{ needs.parse.outputs.runs-on }}
         run: |
           pnpm_cache_dir="$(pnpm store path)"
           echo "pnpm_cache_dir=${pnpm_cache_dir}" | tee -a "${GITHUB_ENV}"
+          echo "cache_prefix=${RUNS_ON}-$(tr '[:upper:]' '[:lower:]' <<<"${RUNNER_ARCH}")" | tee -a "${GITHUB_ENV}"
 
-      - name: Use pnpm cache
+      - name: Restore pnpm cache
         if: needs.parse.outputs.is-fork != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.pnpm_cache_dir }}
-          key: ${{ runner.os }}-${{ runner.arch }}-node-${{ hashFiles('pnpm-lock.yaml') }}
+          key: ${{ env.cache_prefix }}-node-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-node-
+            ${{ env.cache_prefix }}-node-
 
-      - name: Use Turborepo cache
+      - name: Restore Turborepo cache
         if: needs.parse.outputs.is-fork != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.TURBOREPO_CACHE }}
-          key: ${{ runner.os }}-${{ runner.arch }}-turborepo-${{ hashFiles('package.json', 'freelens/package.json', 'packages/**/package.json', 'pnpm-lock.yaml','turbo.json','tsconfig*.json','packages/infrastructure/typescript/config/*.json') }}
+          key: ${{ env.cache_prefix }}-turborepo-${{ hashFiles('package.json', 'freelens/package.json', 'packages/**/package.json', 'pnpm-lock.yaml','turbo.json','tsconfig*.json','packages/infrastructure/typescript/config/*.json') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-turborepo-
+            ${{ env.cache_prefix }}-turborepo-
 
       # Turborepo does not cache the binaries, see "Bundled Binary Versions"
       # in AGENTS.md.
-      - name: Use bundled binaries cache
+      - name: Restore bundled binaries cache
         if: needs.parse.outputs.is-fork != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: freelens/binaries
           key: ${{ runner.os }}-${{ runner.arch }}-binaries-${{ hashFiles('freelens/binaries.lock.json') }}

@@ -52,14 +52,17 @@ case "$(yq -p json -r '.hook_event_name // ""' <<<"$input" 2>/dev/null)" in
 esac
 [[ -n $text ]] || exit 0
 
+# An escape character of the text itself would change the colors of the log. It
+# goes first, as removing one from the middle of a "##[" would restore it.
+text=${text//$'\e'/}
+
 # The runner takes "##[" for a command anywhere in a line.
 text=${text//"##["/"## ["}
 
-# The markers are gray. An escape character of the text itself would change the
-# colors of the log.
+# The markers are gray.
 gray=$'\e[90m'
 reset=$'\e[0m'
-text=$(sed -E "s/^([#\$>:]) /${gray}\\1${reset} /" <<<"${text//$'\e'/}")
+text=$(sed -E "s/^([#\$>:]) /${gray}\\1${reset} /" <<<"$text")
 
 # The nearest ancestor that is the script of a step of the runner, or the
 # entry point of the action, which that script replaces with exec. On a runner
