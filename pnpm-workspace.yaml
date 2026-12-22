@@ -79,7 +79,7 @@ catalog:
   '@emotion/react': 11.14.0
   '@emotion/styled': 11.14.1
   '@hapi/call': 9.0.1
-  '@hapi/subtext': 8.1.6
+  '@hapi/subtext': 8.1.7
   '@kubernetes/client-node': 2.0.3
   '@mui/material': 9.6.0
   '@noble/hashes': 2.5.1
