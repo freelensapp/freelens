@@ -4,7 +4,9 @@
  */
 
 import { Pod } from "@freelensapp/kube-object";
+import { podDetailsContainerMetricsInjectionToken } from "@freelensapp/metrics";
 import { disposer } from "@freelensapp/utilities";
+import { getInjectable } from "@ogre-tools/injectable";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
@@ -16,6 +18,10 @@ import type { Container, PodContainerStatus, PodStatus } from "@freelensapp/kube
 
 vi.mock("../pod-container-env", () => ({
   ContainerEnvironment: () => null,
+}));
+
+vi.mock("../pod-details-container-metrics", () => ({
+  PodDetailsContainerMetrics: () => <div data-testid="container-metrics" />,
 }));
 
 describe("pod-details-container", () => {
@@ -401,5 +407,59 @@ describe("pod-details-container", () => {
       expect(itemValue(container, "Applied Requests")).toBe("cpu=100mmemory=64Mi");
       expect(itemValue(container, "Applied Limits")).toBe("cpu=200mmemory=80Mi");
     });
+  });
+});
+
+describe("pod-details-container metrics for init containers", () => {
+  const renderContainer = (containerName: string) => {
+    const di = getDiForUnitTesting();
+
+    di.override(portForwardStoreInjectable, () => ({
+      watch: () => disposer(),
+    }));
+
+    di.register(
+      getInjectable({
+        id: "test-container-metrics",
+        instantiate: () => ({
+          id: "test-container-metrics",
+          Component: () => <div data-testid="container-metrics" />,
+        }),
+        injectionToken: podDetailsContainerMetricsInjectionToken,
+      }),
+    );
+
+    const render = renderFor(di);
+    const pod = new Pod({
+      apiVersion: "v1",
+      kind: "Pod",
+      metadata: {
+        name: "test-pod",
+        namespace: "default",
+        resourceVersion: "1",
+        selfLink: "/api/v1/namespaces/default/pods/test-pod",
+        uid: "pod-uid",
+      },
+      spec: {
+        containers: [{ name: "main" }],
+        initContainers: [{ name: "setup" }],
+      },
+      status: {} as PodStatus,
+    });
+    const container = pod.getAllContainersWithType().find(({ name }) => name === containerName);
+
+    return render(<PodDetailsContainer pod={pod} container={container!} />);
+  };
+
+  it("renders metrics for an init container", () => {
+    renderContainer("setup");
+
+    expect(screen.getByTestId("container-metrics")).toBeInTheDocument();
+  });
+
+  it("still renders metrics for a regular container", () => {
+    renderContainer("main");
+
+    expect(screen.getByTestId("container-metrics")).toBeInTheDocument();
   });
 });

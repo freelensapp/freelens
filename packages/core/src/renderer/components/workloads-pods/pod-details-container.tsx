@@ -150,7 +150,7 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
           {isDefaultContainer && <span className="text-secondary font-normal">{" (default)"}</span>}
         </div>
         {this.props.children}
-        {isMetricVisible && containersType === "containers" && (
+        {isMetricVisible && (
           <>
             {containerMetrics.map((ContainerMetrics) => (
               <ContainerMetrics.Component key={ContainerMetrics.id} container={container} pod={pod} />
