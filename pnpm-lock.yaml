@@ -409,8 +409,8 @@ catalogs:
       specifier: 2.0.2
       version: 2.0.2
     immer:
-      specifier: 11.2.15
-      version: 11.2.15
+      specifier: 11.2.26
+      version: 11.2.26
     joi:
       specifier: 18.3.2
       version: 18.3.2
@@ -587,8 +587,8 @@ catalogs:
       specifier: ^1.54.0
       version: 1.54.0
     immer:
-      specifier: ^11.2.15
-      version: 11.2.15
+      specifier: ^11.2.26
+      version: 11.2.26
     mobx:
       specifier: ^7.1.8
       version: 7.1.8
@@ -737,7 +737,7 @@ importers:
         version: 2.0.2(supports-color@8.1.1)
       immer:
         specifier: 'catalog:'
-        version: 11.2.15
+        version: 11.2.26
       joi:
         specifier: 'catalog:'
         version: 18.3.2
@@ -1194,7 +1194,7 @@ importers:
         version: 2.0.2(supports-color@8.1.1)
       immer:
         specifier: 'catalog:'
-        version: 11.2.15
+        version: 11.2.26
       joi:
         specifier: 'catalog:'
         version: 18.3.2
@@ -1451,7 +1451,7 @@ importers:
         version: 1.54.0
       immer:
         specifier: catalog:extensions
-        version: 11.2.15
+        version: 11.2.26
       mobx:
         specifier: catalog:extensions
         version: 7.1.8
@@ -5527,8 +5527,8 @@ packages:
   immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
 
-  immer@11.2.15:
-    resolution: {integrity: sha512-KbRz5Jw/RH4d3OYZrRLqoSLS6E7/8HP2MN31oxO9ZnLaWgEEHIyR7cByB+JbfTCrir4m3CYsP079x5FVYMN7ug==}
+  immer@11.2.26:
+    resolution: {integrity: sha512-NHZ1azJ8XTJY0eShnZuSFlvWY+jwtmpx1J69sXHssT9Fl9teTT1en/Majtd/2Ya6JlQwdlwBgKXECybMjgPdqw==}
 
   immutable@5.1.5:
     resolution: {integrity: sha512-t7xcm2siw+hlUM68I+UEOK+z84RzmN59as9DZ7P1l0994DKUWV7UXBMQZVxaoMSRQ+PBZbHCOoBt7a2wxOMt+A==}
@@ -10006,7 +10006,7 @@ snapshots:
 
   immediate@3.0.6: {}
 
-  immer@11.2.15: {}
+  immer@11.2.26: {}
 
   immutable@5.1.5: {}
 
