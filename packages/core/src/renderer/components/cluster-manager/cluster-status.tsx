@@ -12,6 +12,7 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import { computed, observable } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import navigateToCatalogInjectable from "../../../common/front-end-routing/routes/catalog/navigate-to-catalog.injectable";
 import navigateToEntitySettingsInjectable from "../../../common/front-end-routing/routes/entity-settings/navigate-to-entity-settings.injectable";
 import { ipcRendererOn } from "../../../common/ipc";
 import requestClusterActivationInjectable from "../../../features/cluster/activation/renderer/request-activation.injectable";
@@ -22,6 +23,7 @@ import type { IClassName } from "@freelensapp/utilities";
 
 import type { Cluster } from "../../../common/cluster/cluster";
 import type { KubeAuthUpdate } from "../../../common/cluster-types";
+import type { NavigateToCatalog } from "../../../common/front-end-routing/routes/catalog/navigate-to-catalog.injectable";
 import type { NavigateToEntitySettings } from "../../../common/front-end-routing/routes/entity-settings/navigate-to-entity-settings.injectable";
 import type { RequestClusterActivation } from "../../../features/cluster/activation/common/request-token";
 import type { CatalogEntityRegistry } from "../../api/catalog/entity/registry";
@@ -32,6 +34,7 @@ export interface ClusterStatusProps {
 }
 
 interface Dependencies {
+  navigateToCatalog: NavigateToCatalog;
   navigateToEntitySettings: NavigateToEntitySettings;
   entityRegistry: CatalogEntityRegistry;
   requestClusterActivation: RequestClusterActivation;
@@ -170,6 +173,9 @@ class NonInjectedClusterStatus extends React.Component<ClusterStatusProps & Depe
           {this.renderStatusIcon()}
           {this.renderAuthenticationOutput()}
           {this.renderReconnectionHelp()}
+          <a className="m-auto interactive" onClick={() => this.props.navigateToCatalog()}>
+            Back to cluster list
+          </a>
         </div>
       </div>
     );
@@ -179,6 +185,7 @@ class NonInjectedClusterStatus extends React.Component<ClusterStatusProps & Depe
 export const ClusterStatus = withInjectables<Dependencies, ClusterStatusProps>(NonInjectedClusterStatus, {
   getProps: (di, props) => ({
     ...props,
+    navigateToCatalog: di.inject(navigateToCatalogInjectable),
     navigateToEntitySettings: di.inject(navigateToEntitySettingsInjectable),
     entityRegistry: di.inject(catalogEntityRegistryInjectable),
     requestClusterActivation: di.inject(requestClusterActivationInjectable),
