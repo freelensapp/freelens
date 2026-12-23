@@ -1276,6 +1276,38 @@ reject. The host logs the error with the extension's name, the entry's index and
 its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
 is not an array is rejected whole, as `customResources` is.
 
+### Two extensions can present the same resource
+
+No extension owns a resource. When two enabled extensions present the same one,
+such as a kind of the Gateway API that a service mesh implements too, the host
+keeps the registrations of both: each has its pages and its sidebar entries,
+and the details of an object show the `kubeObjectDetailItems` of both, the
+higher `priority` first and equal ones in the order of registration. The
+resource leaves the Custom Resources tree when either lists it in
+`customResources`. A link to an object opens its details over the current page,
+whichever extension renders the link.
+
+The API and the store of the resource are shared, one of each per `apiBase`, so
+an extension that follows these rules works next to any other:
+
+- Take the store from the static `getStore()` of the model class, or from
+  `apiManager.getStore()`. Do not call `registerApi()` or `registerStore()` for
+  a resource that has a CRD: the host registers both. `new KubeApi()` registers
+  itself as well, unless it gets `autoRegister: false`.
+- Do not expect the objects of the store to be instances of the extension's
+  model class. Keep the logic of a model in static methods that take the
+  object, and do not test an object with `instanceof`.
+- Give each list a `tableId` that no other extension uses, such as one with the
+  name of the extension in it. The hidden columns and the column widths are
+  saved under it.
+
+**Failure mode.** An API an extension registers replaces the one the host made
+from the CRD, for the host and for every other extension. When two extensions
+register an API and a store for the same `apiBase`, `getApi()` returns the API
+registered last and `getStore()` the store registered first, with no warning,
+so one of them gets objects of the other's class, and a call of an instance
+method of its own throws.
+
 ---
 
 ## C7. The dependency-injection surface
