@@ -20,7 +20,7 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
-    "clean:dist": "pnpm dlx rimraf@6.1.5 dist",
+    "clean:dist": "pnpm dlx rimraf@6.1.6 dist",
     "test:unit": "vitest run -c ../../vitest.config.mts --project @freelensapp/kube-object"
   },
   "dependencies": {
