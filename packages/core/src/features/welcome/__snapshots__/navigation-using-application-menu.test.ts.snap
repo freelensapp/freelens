@@ -699,16 +699,31 @@ exports[`welcome - navigation using application menu > when navigated somewhere 
                       Start-up
                        
                     </div>
-                    <label
-                      class="Switch"
-                      data-testid="switch"
+                    <div
+                      class="flex flex-col gap-2"
                     >
-                      Automatically start Freelens on login
-                      <input
-                        role="switch"
-                        type="checkbox"
-                      />
-                    </label>
+                      <label
+                        class="Switch"
+                        data-testid="switch"
+                      >
+                        Automatically start Freelens on login
+                        <input
+                          role="switch"
+                          type="checkbox"
+                        />
+                      </label>
+                      <label
+                        class="Switch"
+                        data-testid="switch"
+                      >
+                        Show splash screen
+                        <input
+                          checked=""
+                          role="switch"
+                          type="checkbox"
+                        />
+                      </label>
+                    </div>
                   </section>
                 </div>
                 <div
