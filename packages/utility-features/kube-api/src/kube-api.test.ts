@@ -1324,6 +1324,39 @@ describe("KubeApi", () => {
         });
       });
 
+      it("resolves to an empty list when the items of the Kubernetes list are null", async () => {
+        await fetchMock.resolveSpecific(
+          ["http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500"],
+          createMockResponseFromString(
+            "http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500",
+            JSON.stringify({
+              kind: "PartialObjectMetadataList",
+              apiVersion: "meta.k8s.io/v1",
+              metadata: { resourceVersion: "100" },
+              items: null,
+            }),
+          ),
+        );
+
+        expect(await listRequest).toEqual([]);
+        expect(api.getResourceVersion("")).toBe("100");
+      });
+
+      it.each([
+        ["an object with null items that is not a Kubernetes list", { items: null }],
+        ["a Kubernetes list without items", { kind: "PodList", apiVersion: "v1", metadata: {} }],
+      ])("rejects when the request resolves with %s", async (_, body) => {
+        const rejection = expect(listRequest).rejects.toThrow(
+          "GET multiple request to /api/v1/pods returned not an array: null",
+        );
+
+        await fetchMock.resolveSpecific(
+          ["http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500"],
+          createMockResponseFromString("http://127.0.0.1:9999/api-kube/api/v1/pods?limit=500", JSON.stringify(body)),
+        );
+        await rejection;
+      });
+
       it("rejects when the request resolves with an items list that is not a Kubernetes list", async () => {
         const rejection = expect(listRequest).rejects.toThrow(
           "GET multiple request to /api/v1/pods returned not an array: null",
@@ -1640,6 +1673,18 @@ describe("KubeApi", () => {
       await rejection;
       expect(requestedUrls()).toEqual([firstPage, pageAfter("token-1")]);
       expect(api.getResourceVersion("")).toBeUndefined();
+    });
+
+    it("takes a page with null items for an empty one", async () => {
+      const page = (metadata: object) => JSON.stringify({ kind: "PodList", apiVersion: "v1", metadata, items: null });
+      const request = api.list();
+
+      await flushPromises();
+      await respond(firstPage, page({ resourceVersion: "100", continue: "token-1" }));
+      await respond(pageAfter("token-1"), podList(["a"], { token: "token-2" }));
+      await respond(pageAfter("token-2"), page({ resourceVersion: "100" }));
+
+      expect(await names(request)).toEqual(["a"]);
     });
 
     it("rejects when a page with a continue token has no list of items", async () => {
