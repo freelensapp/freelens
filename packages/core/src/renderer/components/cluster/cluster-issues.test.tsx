@@ -4,7 +4,8 @@
  */
 
 import { KubeEvent, Node } from "@freelensapp/kube-object";
-import { computed } from "mobx";
+import { act } from "@testing-library/react";
+import { computed, observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
@@ -21,6 +22,7 @@ import type { KubeEventData } from "@freelensapp/kube-object";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { RenderResult } from "@testing-library/react";
+import type { Mock } from "vitest";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { EventStore } from "../events/store";
@@ -98,6 +100,7 @@ describe("<ClusterIssues />", () => {
   let result: RenderResult;
   let nodes: Node[];
   let warnings: KubeEvent[];
+  let getWarnings: Mock<() => KubeEvent[]>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -105,7 +108,9 @@ describe("<ClusterIssues />", () => {
 
     di = getDiForUnitTesting();
     nodes = [];
-    warnings = [];
+    warnings = observable.array([], { deep: false });
+    // Reads the warnings as the store does, so that the panel follows them.
+    getWarnings = vi.fn(() => warnings.slice());
 
     di.override(activeThemeInjectable, () => computed(() => ({ type: "dark" })) as any);
     di.override(nodeStoreInjectable, () => ({ items: nodes }) as Partial<NodeStore> as NodeStore);
@@ -115,7 +120,7 @@ describe("<ClusterIssues />", () => {
         ({
           isLoaded: true,
           loadAll: async () => [],
-          getWarnings: () => warnings,
+          getWarnings,
         }) as Partial<EventStore> as EventStore,
     );
     di.override(
@@ -175,6 +180,20 @@ describe("<ClusterIssues />", () => {
       );
 
       expect(reasons).toHaveLength(3);
+    });
+
+    it("goes through the events once for all the rows", () => {
+      expect(getRows()).toHaveLength(3);
+      expect(getWarnings).toHaveBeenCalledTimes(1);
+    });
+
+    it("follows the events, going through them once per change", () => {
+      getWarnings.mockClear();
+
+      act(() => runInAction(() => warnings.splice(0, 1)));
+
+      expect(getRows().map(([reason]) => reason)).toEqual(["BackOff", "KubeletHasInsufficientMemory"]);
+      expect(getWarnings).toHaveBeenCalledTimes(1);
     });
   });
 
