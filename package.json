@@ -45,7 +45,7 @@
     "update-kubectl-checksums": "pnpm -r update-kubectl-checksums",
     "dev": "turbo run dev --parallel --",
     "fmt": "pnpm trunk fmt",
-    "knip": "pnpm dlx knip@6.56.2 --dependencies --no-gitignore --no-config-hints",
+    "knip": "pnpm dlx knip@6.58.0 --dependencies --no-gitignore --no-config-hints",
     "knip:check": "pnpm knip:development && pnpm knip:production",
     "knip:development": "pnpm knip --files",
     "knip:production": "pnpm knip --production --strict",
