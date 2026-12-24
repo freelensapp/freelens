@@ -9,7 +9,7 @@ import "./kube-object-list-layout.scss";
 import { Icon } from "@freelensapp/icon";
 import { kubeObjectListLayoutColumnInjectionToken } from "@freelensapp/list-layout";
 import { TooltipPosition } from "@freelensapp/tooltip";
-import { cssNames, hasTypedProperty, isDefined, isObject, isString, noop } from "@freelensapp/utilities";
+import { cssNames, isDefined, isString, noop } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { sortBy } from "es-toolkit/compat";
 import { computed } from "mobx";
@@ -17,6 +17,7 @@ import { observer } from "mobx-react";
 import React from "react";
 import watchReconnectInjectable from "../../k8s/watch-reconnect/watch-reconnect.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
+import { getLoadErrorMessage } from "../../utils/get-load-error-message";
 import { ResourceKindMap, ResourceNames } from "../../utils/rbac";
 import { ItemListLayout } from "../item-object-list/list-layout";
 import kubeSelectedUrlParamInjectable from "../kube-detail-params/kube-selected-url.injectable";
@@ -86,22 +87,6 @@ const renderClusterUnreachable = (unreachable: boolean) =>
       }}
     />
   ) : null;
-
-const getLoadErrorMessage = (error: unknown): string => {
-  if (error instanceof Error) {
-    if (error.cause) {
-      return `${error.message}: ${getLoadErrorMessage(error.cause)}`;
-    }
-
-    return error.message;
-  }
-
-  if (isObject(error) && hasTypedProperty(error, "message", isString)) {
-    return error.message;
-  }
-
-  return `${String(error)}`;
-};
 
 interface LoadErrorsProps {
   stores: SubscribableStore[];

@@ -10,6 +10,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import { compareStructural, reaction, untracked } from "mobx";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import { asyncComputed } from "../../../common/utils/async-computed";
+import { getLoadErrorMessage } from "../../utils/get-load-error-message";
 import kubeDetailsStackInjectable from "../kube-detail-params/kube-details-stack.injectable";
 import kubeDetailsUrlParamInjectable from "../kube-detail-params/kube-details-url.injectable";
 
@@ -122,7 +123,7 @@ const currentKubeObjectInDetailsInjectable = getInjectable({
             return { object: seen, deleted: true };
           }
 
-          return { error: String(error) };
+          return { error: getLoadErrorMessage(error) };
         }
       },
     });
