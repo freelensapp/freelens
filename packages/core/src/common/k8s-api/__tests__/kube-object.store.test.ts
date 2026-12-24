@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { JsonApiErrorParsed } from "@freelensapp/json-api";
 import { KubeObject } from "@freelensapp/kube-object";
 import { noop, WrappedAbortController } from "@freelensapp/utilities";
 import { observe, reaction } from "mobx";
@@ -509,6 +510,122 @@ describe("KubeObjectStore", () => {
 
     expect(store.items).toHaveLength(count + 1);
     expect(store.isLoaded).toBe(true);
+  });
+
+  describe("when a namespaced list fails", () => {
+    const object = (name: string, namespace: string, resourceVersion = "1") =>
+      new KubeObject({
+        apiVersion: "v1",
+        kind: "Foo",
+        metadata: {
+          name,
+          namespace,
+          uid: `${namespace}-${name}`,
+          resourceVersion,
+          selfLink: `/foo/${name}`,
+        },
+      });
+    const status = (code: number, reason: string, message: string) => ({
+      kind: "Status",
+      apiVersion: "v1",
+      status: "Failure",
+      code,
+      reason,
+      message,
+    });
+    const transientErrors: [string, unknown][] = [
+      ["a 500 Status", status(500, "InternalError", "an error on the server")],
+      ["a 502 response", new JsonApiErrorParsed({ message: "Bad Gateway" }, ["Bad Gateway"], 502)],
+      [
+        "a request without an answer",
+        new TypeError("fetch failed", {
+          cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
+        }),
+      ],
+    ];
+
+    it.each(transientErrors)("keeps the objects of the namespace and reports %s", async (_description, error) => {
+      const onLoadFailure = vi.fn();
+      let failA = false;
+      const list = vi.fn(async ({ namespace }: { namespace?: string }) => {
+        if (namespace === "a" && failA) {
+          throw error;
+        }
+
+        return [object(`in-${namespace}`, namespace as string)];
+      });
+      const store = new RealLoadItemsKubeObjectStore(
+        { isNamespaced: true, apiBase: "/api/v1/foos", list },
+        () => false,
+      );
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure });
+      expect(store.items.map((item) => item.getName())).toEqual(["in-a", "in-b"]);
+
+      failA = true;
+      await store.loadAll({ namespaces: ["a"], onLoadFailure });
+
+      expect(store.items.map((item) => item.getName())).toEqual(["in-a", "in-b"]);
+      expect(store.isLoaded).toBe(true);
+      expect(store.failedLoading).toBe(false);
+      expect(store.loadErrors).toHaveLength(1);
+      expect(store.loadErrors[0].cause).toBe(error);
+      expect(onLoadFailure).toHaveBeenCalledExactlyOnceWith(store.loadErrors[0]);
+    });
+
+    it("keeps the objects of the failed namespace while replacing those of the listed ones", async () => {
+      let failA = false;
+      let version = "1";
+      const list = vi.fn(async ({ namespace }: { namespace?: string }) => {
+        if (namespace === "a" && failA) {
+          throw status(500, "InternalError", "an error on the server");
+        }
+
+        return [object(`in-${namespace}`, namespace as string, version)];
+      });
+      const store = new RealLoadItemsKubeObjectStore(
+        { isNamespaced: true, apiBase: "/api/v1/foos", list },
+        () => false,
+      );
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+      failA = true;
+      version = "2";
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+
+      expect(store.items.map((item) => [item.getName(), item.getResourceVersion()])).toEqual([
+        ["in-a", "1"],
+        ["in-b", "2"],
+      ]);
+    });
+
+    it("drops the objects of a namespace whose list is forbidden", async () => {
+      const onLoadFailure = vi.fn();
+      let failA = false;
+      const list = vi.fn(async ({ namespace }: { namespace?: string }) => {
+        if (namespace === "a" && failA) {
+          throw status(403, "Forbidden", "foos is forbidden");
+        }
+
+        return [object(`in-${namespace}`, namespace as string)];
+      });
+      const store = new RealLoadItemsKubeObjectStore(
+        { isNamespaced: true, apiBase: "/api/v1/foos", list },
+        () => false,
+      );
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure });
+      failA = true;
+
+      await store.loadAll({ namespaces: ["a"], onLoadFailure });
+
+      expect(store.items.map((item) => item.getName())).toEqual(["in-b"]);
+      expect(store.isLoaded).toBe(true);
+      expect(store.failedLoading).toBe(false);
+      expect(store.loadErrors).toHaveLength(1);
+      expect(onLoadFailure).toHaveBeenCalledExactlyOnceWith(store.loadErrors[0]);
+    });
   });
 
   describe("loadErrors", () => {
