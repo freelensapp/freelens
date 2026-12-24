@@ -149,9 +149,6 @@ export * from "../../renderer/components/no-items";
 // props, not the hook that keeps the order or the drag-and-drop library.
 export { OrderableItem, type OrderableItemProps } from "../../renderer/components/orderable-list/orderable-item";
 export { OrderableList, type OrderableListProps } from "../../renderer/components/orderable-list/orderable-list";
-// Explicit rather than a star export: the contract is the two cards, the chart
-// that takes the props of the status card, and their props, whatever else the
-// module comes to hold.
 export {
   CapacityCard,
   type CapacityCardLabels,
@@ -166,6 +163,21 @@ export {
 export * from "../../renderer/components/path-picker";
 export * from "../../renderer/components/radio";
 export * from "../../renderer/components/render-delay";
+// Explicit rather than a star export: the contract is the two cards, the chart
+// that takes the props of the status card, and their props, whatever else the
+// module comes to hold.
+export {
+  ResourceMap,
+  type ResourceMapExpand,
+  type ResourceMapGroupBy,
+  type ResourceMapKindRef,
+  type ResourceMapLane,
+  type ResourceMapObjectRef,
+  type ResourceMapProps,
+  type ResourceMapRelated,
+  type ResourceMapRelation,
+  type ResourceMapStyle,
+} from "../../renderer/components/resource-map";
 export * from "../../renderer/components/resource-metrics";
 export * from "../../renderer/components/select";
 export * from "../../renderer/components/slider";

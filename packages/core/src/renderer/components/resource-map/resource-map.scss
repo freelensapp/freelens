@@ -1,0 +1,255 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+@use "../vars" as *;
+@use "@xyflow/react/dist/base.css" as *;
+
+.ResourceMap {
+  // The library turns the pointer off for nodes that can be neither dragged nor selected.
+  .ResourceMapNode,
+  .ResourceMapBead,
+  .ResourceMapGroup .Icon {
+    pointer-events: all;
+  }
+
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--contentColor);
+  border: 1px solid var(--borderColor);
+  color: var(--textColorPrimary);
+
+  --xy-edge-stroke: var(--textColorPrimary);
+  --xy-background-color: transparent;
+  --xy-attribution-background-color: transparent;
+
+  // In the details drawer, a column, the map would otherwise give its height away.
+  flex-shrink: 0;
+
+  .canvas {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .react-flow__attribution a {
+    color: var(--textColorPrimary);
+  }
+
+  .react-flow__edge-path {
+    stroke-opacity: 0.45;
+  }
+
+  .react-flow__edge.uses .react-flow__edge-path {
+    stroke-dasharray: 4 4;
+  }
+
+  .react-flow__handle {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--borderColor);
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: $padding;
+    padding: $padding * 0.5;
+  }
+
+  .toolbar select {
+    max-width: 180px;
+    border: 0;
+    background: var(--contentColor);
+    color: var(--textColorPrimary);
+    font: inherit;
+    font-size: 12px;
+  }
+
+  .empty {
+    margin: auto;
+  }
+
+  .summary {
+    min-height: 2em;
+    padding: $padding * 0.5 $padding;
+    font-size: small;
+
+    .failed {
+      margin-left: $padding * 2;
+      color: var(--colorWarning);
+    }
+  }
+}
+
+.ResourceMapNode {
+  display: grid;
+  grid-template: auto auto / auto 1fr;
+  gap: 0 $padding;
+  padding: 4px $padding;
+  border: 1px solid var(--borderColor);
+  border-left: 4px solid var(--colorVague);
+  background: var(--layoutBackground);
+  color: var(--textColorPrimary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:not(:disabled):hover,
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+  }
+
+  &.ok {
+    border-left-color: var(--colorOk);
+  }
+
+  &.warning {
+    border-left-color: var(--colorWarning);
+  }
+
+  &.error {
+    border-left-color: var(--colorError);
+  }
+
+  &.missing,
+  &.reference,
+  &.unreadable {
+    border-style: dashed;
+    border-left-style: solid;
+  }
+
+  // Stands for several objects.
+  &.pods,
+  &.namespace {
+    box-shadow: 3px 3px 0 0 var(--borderColor);
+  }
+
+  .kind,
+  .status {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .status {
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+  }
+
+  .name {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    color: var(--textColorAccent);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.ResourceMapBead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--textColorPrimary);
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  .bead {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--colorVague);
+    border-radius: 50%;
+    background: var(--layoutBackground);
+    color: var(--textColorAccent);
+    font-size: 10px;
+    font-weight: bold;
+  }
+
+  // The lines go from middle to middle, under the beads.
+  .react-flow__handle {
+    top: 50%;
+    left: 50%;
+    min-width: 0;
+    min-height: 0;
+    width: 0;
+    height: 0;
+    transform: none;
+  }
+
+  .name {
+    width: 100%;
+    overflow: hidden;
+    font-size: 9px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:not(:disabled):hover .bead,
+  &:focus-visible .bead {
+    outline: 2px solid var(--primary);
+  }
+
+  &.ok .bead {
+    border-color: var(--colorOk);
+  }
+
+  &.warning .bead {
+    border-color: var(--colorWarning);
+  }
+
+  &.error .bead {
+    border-color: var(--colorError);
+  }
+
+  &.missing .bead,
+  &.reference .bead,
+  &.unreadable .bead {
+    border-style: dashed;
+  }
+}
+
+.ResourceMapGroup {
+  width: 100%;
+  height: 100%;
+  padding: $padding;
+  border: 1px dashed var(--borderColor);
+  pointer-events: none;
+
+  .title {
+    display: flex;
+    gap: $padding;
+    color: var(--textColorAccent);
+    font-weight: bold;
+  }
+
+  .lane {
+    position: absolute;
+    top: 36px;
+    overflow: hidden;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

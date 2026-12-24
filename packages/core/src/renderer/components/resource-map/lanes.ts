@@ -1,0 +1,126 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import type { GraphView } from "./select-view";
+import type { ResourceMapKindRef } from "./types";
+
+/** A column of the cards. */
+export interface ResourceMapLane {
+  /** The heading of the column. The kinds that are in it by default. */
+  readonly title?: string;
+  /** The kinds that belong to the column, in any version of their group. */
+  readonly kinds: readonly ResourceMapKindRef[];
+}
+
+/** The columns of the built-in kinds, along the way of a request to the pods and on to what the pods use. */
+export const defaultLanes: readonly ResourceMapLane[] = [
+  { kinds: [{ kind: "Ingress", apiVersion: "networking.k8s.io/v1" }] },
+  { kinds: [{ kind: "Service", apiVersion: "v1" }] },
+  {
+    kinds: [
+      { kind: "Deployment", apiVersion: "apps/v1" },
+      { kind: "StatefulSet", apiVersion: "apps/v1" },
+      { kind: "DaemonSet", apiVersion: "apps/v1" },
+      { kind: "ReplicationController", apiVersion: "v1" },
+      { kind: "CronJob", apiVersion: "batch/v1" },
+    ],
+  },
+  {
+    kinds: [
+      { kind: "ReplicaSet", apiVersion: "apps/v1" },
+      { kind: "Job", apiVersion: "batch/v1" },
+    ],
+  },
+  { kinds: [{ kind: "Pod", apiVersion: "v1" }] },
+  {
+    kinds: [
+      { kind: "ConfigMap", apiVersion: "v1" },
+      { kind: "Secret", apiVersion: "v1" },
+      { kind: "PersistentVolumeClaim", apiVersion: "v1" },
+    ],
+  },
+];
+
+const kindKeyOf = ({ kind, apiVersion }: ResourceMapKindRef) =>
+  `${apiVersion.includes("/") ? apiVersion.split("/")[0] : ""}/${kind}`;
+
+export interface PlacedLanes {
+  readonly titles: readonly string[];
+  readonly laneOf: (node: ResourceMapKindRef) => number;
+}
+
+/**
+ * The columns a view needs. A lane without a node anywhere on the map is left out, so a lane is the same column in
+ * every part of the map. A kind that is in no lane, such as a custom resource, gets a column of its own, left of the
+ * lanes it points to and right of those that point to it, rather than one among kinds it was not allowed with.
+ */
+export const placeLanes = (view: GraphView, lanes: readonly ResourceMapLane[]): PlacedLanes => {
+  const listed = new Map(lanes.flatMap((lane, index) => lane.kinds.map((ref) => [kindKeyOf(ref), index] as const)));
+  const keyOf = new Map<string, string | number>();
+  const kinds = new Map<string | number, Set<string>>();
+
+  for (const node of view.nodes) {
+    if (node.type === "namespace") continue;
+
+    const key = listed.get(kindKeyOf(node)) ?? kindKeyOf(node);
+
+    keyOf.set(node.id, key);
+    kinds.set(key, (kinds.get(key) ?? new Set()).add(node.kind));
+  }
+
+  const targets = new Map<string | number, Set<string | number>>([...kinds.keys()].map((key) => [key, new Set()]));
+  const present = [...kinds.keys()].filter((key) => typeof key === "number").sort((a, b) => a - b);
+
+  // The given order holds between the lanes, whatever their objects point to.
+  present.slice(1).forEach((lane, index) => targets.get(present[index])?.add(lane));
+
+  for (const { source, target } of view.edges) {
+    const [from, to] = [keyOf.get(source), keyOf.get(target)];
+
+    if (from === undefined || to === undefined || from === to) continue;
+    if (typeof from === "string" || typeof to === "string") targets.get(from)?.add(to);
+  }
+
+  const distances = new Map<string | number, number>();
+  const visiting = new Set<string | number>();
+  // The longest way to a column without targets. A column being visited closes a circle, which is cut there.
+  const distanceOf = (key: string | number): number => {
+    const known = distances.get(key);
+
+    if (known !== undefined) return known;
+    if (visiting.has(key)) return -1;
+
+    visiting.add(key);
+
+    const distance = Math.max(0, ...[...(targets.get(key) ?? [])].map((target) => distanceOf(target) + 1));
+
+    visiting.delete(key);
+    distances.set(key, distance);
+
+    return distance;
+  };
+
+  // The lanes first, as a circle is cut where it is entered and must not turn their order around.
+  for (const key of [...present, ...[...kinds.keys()].filter((key) => typeof key === "string").sort()]) distanceOf(key);
+
+  const columns = [...Map.groupBy(kinds.keys(), (key) => `${distances.get(key)} ${typeof key}`).values()].sort(
+    ([a], [b]) =>
+      (distances.get(b) as number) - (distances.get(a) as number) ||
+      (typeof a === "string" ? 0 : 1) - (typeof b === "string" ? 0 : 1),
+  );
+  const columnOf = new Map(columns.flatMap((keys, column) => keys.map((key) => [key, column] as const)));
+
+  return {
+    titles: columns.map(
+      ([first, ...rest]) =>
+        (typeof first === "number" && lanes[first].title) ||
+        [first, ...rest]
+          .flatMap((key) => [...(kinds.get(key) as Set<string>)])
+          .sort()
+          .join(", "),
+    ),
+    laneOf: (node) => columnOf.get(listed.get(kindKeyOf(node)) ?? kindKeyOf(node)) ?? 0,
+  };
+};

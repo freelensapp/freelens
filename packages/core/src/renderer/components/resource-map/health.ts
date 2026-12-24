@@ -1,0 +1,109 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import type { KubeObject } from "@freelensapp/kube-object";
+
+import type { Health } from "./types";
+
+interface Condition {
+  readonly type?: string;
+  readonly status?: string;
+  readonly reason?: string;
+}
+
+interface ObjectStatus {
+  readonly phase?: string;
+  readonly conditions?: readonly Condition[];
+  readonly containerStatuses?: readonly {
+    readonly ready?: boolean;
+    readonly state?: { readonly waiting?: { readonly reason?: string } };
+  }[];
+  readonly readyReplicas?: number;
+  readonly numberReady?: number;
+  readonly desiredNumberScheduled?: number;
+}
+
+const failedWaitingReasons = new Set([
+  "CrashLoopBackOff",
+  "CreateContainerConfigError",
+  "CreateContainerError",
+  "ErrImagePull",
+  "ImagePullBackOff",
+  "InvalidImageName",
+  "RunContainerError",
+]);
+
+const replicas = (ready: number, desired: number): { health: Health; status: string } => ({
+  health: ready >= desired ? "ok" : ready > 0 ? "warning" : "error",
+  status: `${ready}/${desired} ready`,
+});
+
+const podHealth = (status: ObjectStatus): { health: Health; status?: string } => {
+  const containers = status.containerStatuses ?? [];
+  const failed = containers
+    .map((container) => container.state?.waiting?.reason)
+    .find((r) => failedWaitingReasons.has(r ?? ""));
+
+  if (failed) return { health: "error", status: failed };
+  if (status.phase === "Failed") return { health: "error", status: "Failed" };
+  if (status.phase === "Succeeded") return { health: "ok", status: "Completed" };
+  if (status.phase === "Running" && containers.every((container) => container.ready)) {
+    return { health: "ok", status: "Running" };
+  }
+
+  return { health: "warning", status: status.phase === "Running" ? "Not ready" : status.phase };
+};
+
+/** The health of an object and its status in a few words, from the fields its kind reports them in. */
+export const healthOf = (object: KubeObject): { health: Health; status?: string } => {
+  const status = (object.status ?? {}) as ObjectStatus;
+  const spec = (object.spec ?? {}) as { replicas?: number };
+
+  switch (object.kind) {
+    case "Pod":
+      return podHealth(status);
+    case "Deployment":
+    case "StatefulSet":
+    case "ReplicaSet":
+      return replicas(status.readyReplicas ?? 0, spec.replicas ?? 1);
+    case "DaemonSet":
+      return replicas(status.numberReady ?? 0, status.desiredNumberScheduled ?? 0);
+    case "Job": {
+      const failed = status.conditions?.find((condition) => condition.type === "Failed" && condition.status === "True");
+
+      return failed ? { health: "error", status: failed.reason ?? "Failed" } : { health: "ok" };
+    }
+  }
+
+  // The convention of custom resources.
+  const ready = status.conditions?.find((condition) => condition.type === "Ready");
+
+  switch (ready?.status) {
+    case "True":
+      return { health: "ok", status: "Ready" };
+    case "False":
+      return { health: "error", status: ready.reason ?? "Not ready" };
+    case "Unknown":
+      return { health: "warning", status: ready.reason ?? "In progress" };
+    default:
+      return { health: "unknown" };
+  }
+};
+
+const rank: Record<Health, number> = { ok: 0, unknown: 1, warning: 2, error: 3 };
+
+export const healthRank = (health: Health) => rank[health];
+
+/** The worst health of the given ones, where `unknown` does not hide that the rest is healthy. */
+export const worstHealth = (healths: Iterable<Health>): Health => {
+  let worst: Health = "unknown";
+
+  for (const health of healths) {
+    if (health === "unknown") continue;
+    if (worst === "unknown" || rank[health] > rank[worst]) worst = health;
+  }
+
+  return worst;
+};

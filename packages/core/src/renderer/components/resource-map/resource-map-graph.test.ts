@@ -1,0 +1,304 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import { KubeObject } from "@freelensapp/kube-object";
+import { describe, expect, it } from "vitest";
+import { buildGraph, nodeId } from "./build-graph";
+import { sharedLabels } from "./grouping";
+import { layoutView, nodeSizes } from "./layout";
+import { reach } from "./reach";
+import { selectView } from "./select-view";
+
+import type { ResourceMapGroupBy } from "./grouping";
+import type { GraphInput } from "./types";
+
+const object = (
+  kind: string,
+  apiVersion: string,
+  name: string,
+  { namespace = "shop", owner, labels, spec, status }: any = {},
+) =>
+  new KubeObject({
+    kind,
+    apiVersion,
+    metadata: {
+      name,
+      namespace,
+      uid: `${kind}-${namespace}-${name}`,
+      resourceVersion: "1",
+      selfLink: `/${kind}/${namespace}/${name}`,
+      labels,
+      ownerReferences: owner && [
+        { apiVersion: owner.apiVersion, kind: owner.kind, name: owner.getName(), uid: owner.getId() },
+      ],
+    },
+    spec,
+    status,
+  } as any);
+
+const running = { phase: "Running", containerStatuses: [{ ready: true }] };
+
+const app = (name: string, { namespace = "shop", pods = 3, podStatus = running as any } = {}) => {
+  const podSpec = { containers: [{ envFrom: [{ secretRef: { name: `${name}-secret` } }] }] };
+  const options = { namespace, labels: { app: name } };
+  const deployment = object("Deployment", "apps/v1", name, {
+    ...options,
+    spec: { replicas: pods, template: { spec: podSpec } },
+    status: { readyReplicas: pods },
+  });
+  const replicaSet = object("ReplicaSet", "apps/v1", `${name}-abc`, {
+    ...options,
+    owner: deployment,
+    spec: { replicas: pods, template: { spec: podSpec } },
+    status: { readyReplicas: pods },
+  });
+
+  return [
+    deployment,
+    replicaSet,
+    ...Array.from({ length: pods }, (_, index) =>
+      object("Pod", "v1", `${name}-abc-${index}`, { ...options, owner: replicaSet, spec: podSpec, status: podStatus }),
+    ),
+    object("Service", "v1", name, { namespace, spec: { selector: { app: name } } }),
+  ];
+};
+
+const build = (objects: KubeObject[], input: Partial<GraphInput> = {}) =>
+  buildGraph({ objects, referenceKinds: new Set(), relations: [], isListed: () => true, ...input });
+
+const options = {
+  hiddenKinds: new Set(["ReplicaSet"]),
+  collapsePods: true,
+  expanded: new Set<string>(),
+  maxNodes: 300,
+};
+const id = (kind: string, apiVersion: string, name: string, namespace = "shop") =>
+  nodeId({ kind, apiVersion, name, namespace });
+const edgesOf = (edges: readonly { source: string; target: string; label: string }[]) =>
+  edges.map(({ source, target, label }) => `${source} ${label} ${target}`).sort();
+
+describe("resource map graph", () => {
+  it("connects a Deployment with its pods over the hidden ReplicaSet, and collapses the pods", () => {
+    const view = selectView(build(app("web")), options);
+
+    expect(view.nodes.map(({ id, status }) => [id, status])).toEqual([
+      ["apps/Deployment/shop/web", "3/3 ready"],
+      ["/Service/shop/web", undefined],
+      ["pods:apps/Deployment/shop/web", "3/3 ready"],
+    ]);
+    expect(edgesOf(view.edges)).toEqual([
+      "/Service/shop/web selects apps/Deployment/shop/web",
+      "apps/Deployment/shop/web owns pods:apps/Deployment/shop/web",
+    ]);
+    expect(view.total).toBe(5);
+  });
+
+  it("shows the pods of an owner the user opened", () => {
+    const view = selectView(build(app("web")), {
+      ...options,
+      expanded: new Set(["pods:apps/Deployment/shop/web"]),
+    });
+
+    expect(view.nodes.filter((node) => node.kind === "Pod")).toHaveLength(3);
+  });
+
+  it("shows the health of the worst pod on the collapsed pods", () => {
+    const waiting = { phase: "Running", containerStatuses: [{ state: { waiting: { reason: "CrashLoopBackOff" } } }] };
+    const view = selectView(build(app("web", { podStatus: waiting })), options);
+
+    expect(view.nodes.find((node) => node.type === "pods")).toMatchObject({ health: "error", status: "0/3 ready" });
+  });
+
+  it("draws a Secret from the references alone, once for the workload and not for each pod", () => {
+    const graph = build(app("web"), { referenceKinds: new Set(["Secret"]) });
+
+    expect(graph.nodes.get(id("Secret", "v1", "web-secret"))).toMatchObject({ placeholder: "reference" });
+    expect(edgesOf(graph.edges).filter((edge) => edge.includes("uses"))).toEqual([
+      "apps/Deployment/shop/web uses /Secret/shop/web-secret",
+    ]);
+  });
+
+  it("tells a listed object that does not exist from one that could not be read", () => {
+    const refs = [
+      { kind: "Deployment", apiVersion: "apps/v1", name: "gone", namespace: "shop" },
+      { kind: "Service", apiVersion: "v1", name: "denied", namespace: "shop" },
+    ];
+    const graph = build([], { refs, isListed: (kind) => kind === "Deployment" });
+
+    expect([...graph.nodes.values()].map(({ name, placeholder }) => [name, placeholder])).toEqual([
+      ["gone", "missing"],
+      ["denied", "unreadable"],
+    ]);
+  });
+
+  it("follows a relation given for a custom resource, across namespaces", () => {
+    const kustomization = object("Kustomization", "kustomize.toolkit.fluxcd.io/v1", "apps", { namespace: "flux" });
+    const ref = { kind: "Deployment", apiVersion: "apps/v1", name: "web", namespace: "shop" };
+    const graph = build([kustomization, ...app("web"), ...app("other")], {
+      relations: [{ kind: "Kustomization", relate: () => [{ ref, label: "manages" }] }],
+    });
+
+    expect(edgesOf(graph.edges)).toContain(
+      "kustomize.toolkit.fluxcd.io/Kustomization/flux/apps manages apps/Deployment/shop/web",
+    );
+
+    const owned = reach(graph, [ref], "owned");
+
+    expect([...owned.nodes.values()].map((node) => node.kind)).toEqual([
+      "Deployment",
+      "ReplicaSet",
+      "Pod",
+      "Pod",
+      "Pod",
+    ]);
+    expect(reach(graph, [ref], "related").nodes.size).toBe(7);
+  });
+
+  it("does not reach other workloads over a Secret they share", () => {
+    const shared = { spec: { template: { spec: { volumes: [{ secret: { secretName: "shared" } }] } } } };
+    const graph = build(
+      [object("Deployment", "apps/v1", "one", shared), object("Deployment", "apps/v1", "two", shared)],
+      { referenceKinds: new Set(["Secret"]) },
+    );
+
+    expect([
+      ...reach(graph, [{ kind: "Deployment", apiVersion: "apps/v1", name: "one", namespace: "shop" }], "related").nodes,
+    ]).toHaveLength(2);
+  });
+
+  it("survives objects that own each other", () => {
+    const one = object("Example", "example.com/v1", "one");
+    const two = object("Example", "example.com/v1", "two", { owner: one });
+
+    one.metadata.ownerReferences = [{ apiVersion: "example.com/v1", kind: "Example", name: "two", uid: two.getId() }];
+
+    const view = selectView(build([one, two]), { ...options, hiddenKinds: new Set() });
+
+    expect(layoutView(view).positions.size).toBe(2);
+    expect(selectView(build([one, two]), { ...options, hiddenKinds: new Set(["Example"]) }).nodes).toEqual([]);
+  });
+
+  const several = build([...app("web"), ...app("api"), ...app("web", { namespace: "other" })]);
+
+  it("keeps every kind in its lane, in every block and namespace", () => {
+    const view = selectView(
+      build([
+        ...app("web"),
+        ...app("api", { namespace: "other" }),
+        object("Ingress", "networking.k8s.io/v1", "shop", {
+          spec: { defaultBackend: { service: { name: "web", port: { number: 80 } } } },
+        }),
+        object("Service", "v1", "alone"),
+        object("CronJob", "batch/v1", "nightly"),
+      ]),
+      { ...options, hiddenKinds: new Set(["ReplicaSet"]) },
+    );
+    const { positions, groups } = layoutView(view);
+
+    for (const { title: namespace, x, lanes } of groups) {
+      expect(lanes.map((lane) => lane.title)).toEqual(["Ingress", "Service", "CronJob, Deployment", "Pod"]);
+
+      for (const node of view.nodes.filter((other) => other.namespace === namespace)) {
+        expect(lanes.find((lane) => lane.title.includes(node.kind))?.x).toBe(positions.get(node.id)!.x - x);
+      }
+    }
+  });
+
+  it("groups the beads by the lanes of their kinds, or by a label they share", () => {
+    const view = selectView(several, options);
+    const groupsBy = (groupBy: ResourceMapGroupBy) =>
+      layoutView(view, { style: "beads", groupBy }).groups.map((group) => group.title);
+
+    expect(sharedLabels(several)).toEqual(["app"]);
+    expect(groupsBy("namespace")).toEqual(["other", "shop"]);
+    expect(groupsBy("kind")).toEqual(["Service", "Deployment", "Pod"]);
+    expect(groupsBy("label:app")).toEqual(["api", "web"]);
+  });
+
+  it("follows the given lanes, and gives a kind in none of them a column by its relations", () => {
+    const view = selectView(
+      build([...app("web"), object("Example", "example.io/v1", "one")], {
+        relations: [
+          {
+            kind: "Example",
+            relate: () => [{ ref: { kind: "Deployment", apiVersion: "apps/v1", name: "web", namespace: "shop" } }],
+          },
+        ],
+      }),
+      { ...options, hiddenKinds: new Set(["ReplicaSet"]) },
+    );
+    const titles = layoutView(view, {
+      lanes: [
+        { title: "Workloads", kinds: [{ kind: "Deployment", apiVersion: "apps/v1" }] },
+        { kinds: [{ kind: "Pod", apiVersion: "v1" }] },
+        // Another kind of the same name, which the Service of the core group is not.
+        { title: "Knative", kinds: [{ kind: "Service", apiVersion: "serving.knative.dev/v1" }] },
+      ],
+    }).groups[0].lanes.map((lane) => lane.title);
+
+    expect(titles).toEqual(["Example, Service", "Workloads", "Pod"]);
+  });
+
+  it("places a card right of what points to it", () => {
+    const view = selectView(several, options);
+    const { positions, groups } = layoutView(view);
+
+    for (const { source, target } of view.edges) {
+      expect(positions.get(source)!.x).toBeLessThan(positions.get(target)!.x);
+    }
+
+    expect(groups.map((group) => group.title)).toEqual(["other", "shop"]);
+  });
+
+  it.each(["cards", "beads"] as const)("places no two %s over each other, and the same nodes always alike", (style) => {
+    const view = selectView(several, { ...options, collapsePods: style === "cards" });
+    const { positions } = layoutView(view, { style });
+    const placed = [...positions.values()];
+    // The names of two beads may touch, the beads may not.
+    const { width, height } = style === "cards" ? nodeSizes.cards : { width: 32, height: 32 };
+
+    placed.forEach((a, index) => {
+      for (const b of placed.slice(index + 1)) {
+        expect(Math.abs(a.x - b.x) >= width || Math.abs(a.y - b.y) >= height).toBe(true);
+      }
+    });
+    expect(layoutView(view, { style }).positions).toEqual(positions);
+  });
+
+  it("shows every pod where the pods are not collapsed, unless there are too many", () => {
+    const pods = (maxNodes: number) =>
+      selectView(several, { ...options, collapsePods: false, maxNodes }).nodes.filter((node) => node.kind === "Pod");
+
+    expect(pods(300)).toHaveLength(9);
+    expect(pods(10)).toHaveLength(3);
+  });
+
+  it("collapses the namespaces of a large cluster, stays below the limit and opens one", () => {
+    const objects = Array.from({ length: 5000 }, (_, index) =>
+      app(`app-${index}`, { namespace: `ns-${index % 200}`, pods: 7 }),
+    ).flat();
+    const start = performance.now();
+    const graph = build(objects);
+    const view = selectView(graph, options);
+
+    layoutView(view);
+
+    const elapsed = performance.now() - start;
+
+    console.log(`${objects.length} objects in ${elapsed.toFixed(0)} ms`);
+    expect(objects).toHaveLength(50_000);
+    expect(view.collapsed).toBe(true);
+    expect(view.nodes).toHaveLength(200);
+    expect(view.total).toBe(45_000);
+    expect(view.omitted).toBe(0);
+    // Generous for a slow runner; a quadratic lookup takes minutes.
+    expect(elapsed).toBeLessThan(5_000);
+
+    const opened = selectView(graph, { ...options, expanded: new Set(["namespace:ns-7"]) });
+
+    expect(opened.nodes.filter((node) => node.namespace === "ns-7")).toHaveLength(75);
+    expect(opened.nodes).toHaveLength(274);
+  });
+});
