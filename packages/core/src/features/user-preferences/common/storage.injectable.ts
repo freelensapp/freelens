@@ -63,6 +63,7 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
         state.kubectlBinariesPath = descriptors.kubectlBinariesPath.fromStore(preferences.kubectlBinariesPath);
         state.localeTimezone = descriptors.localeTimezone.fromStore(preferences.localeTimezone);
         state.openAtLogin = descriptors.openAtLogin.fromStore(preferences.openAtLogin);
+        state.showSplashScreen = descriptors.showSplashScreen.fromStore(preferences.showSplashScreen);
         state.showTrayIcon = descriptors.showTrayIcon.fromStore(preferences.showTrayIcon);
         state.hotbarAutoHide = descriptors.hotbarAutoHide.fromStore(preferences.hotbarAutoHide);
         state.persistentSearch = descriptors.persistentSearch.fromStore(preferences.persistentSearch);
@@ -100,6 +101,7 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
             kubectlBinariesPath: descriptors.kubectlBinariesPath.toStore(state.kubectlBinariesPath),
             localeTimezone: descriptors.localeTimezone.toStore(state.localeTimezone),
             openAtLogin: descriptors.openAtLogin.toStore(state.openAtLogin),
+            showSplashScreen: descriptors.showSplashScreen.toStore(state.showSplashScreen),
             showTrayIcon: descriptors.showTrayIcon.toStore(state.showTrayIcon),
             hotbarAutoHide: descriptors.hotbarAutoHide.toStore(state.hotbarAutoHide),
             persistentSearch: descriptors.persistentSearch.toStore(state.persistentSearch),

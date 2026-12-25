@@ -5,6 +5,7 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import focusApplicationInjectable from "../../electron-app/features/focus-application.injectable";
 import createFirstApplicationWindowInjectable from "./application-window/create-first-application-window.injectable";
 import getCurrentApplicationWindowInjectable from "./application-window/get-current-application-window.injectable";
@@ -17,6 +18,7 @@ const showApplicationWindowInjectable = getInjectable({
     const getApplicationWindow = di.inject(getCurrentApplicationWindowInjectable);
     const createFirstApplicationWindow = di.inject(createFirstApplicationWindowInjectable);
     const splashWindow = di.inject(splashWindowInjectable);
+    const userPreferencesState = di.inject(userPreferencesStateInjectable);
     const focusApplication = di.inject(focusApplicationInjectable);
 
     return async () => {
@@ -37,7 +39,9 @@ const showApplicationWindowInjectable = getInjectable({
         return;
       }
 
-      await splashWindow.start();
+      if (userPreferencesState.showSplashScreen) {
+        await splashWindow.start();
+      }
 
       await applicationWindow.start();
 

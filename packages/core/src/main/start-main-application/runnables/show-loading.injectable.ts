@@ -6,6 +6,7 @@
 
 import { onLoadOfApplicationInjectionToken } from "@freelensapp/application";
 import { getInjectable } from "@ogre-tools/injectable";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import shouldStartHiddenInjectable from "../../electron-app/features/should-start-hidden.injectable";
 import splashWindowInjectable from "../lens-window/splash-window/splash-window.injectable";
 
@@ -15,7 +16,8 @@ const showLoadingInjectable = getInjectable({
   instantiate: (di) => ({
     run: async () => {
       const shouldStartHidden = di.inject(shouldStartHiddenInjectable);
-      const shouldShowLoadingWindow = !shouldStartHidden;
+      const { showSplashScreen } = di.inject(userPreferencesStateInjectable);
+      const shouldShowLoadingWindow = !shouldStartHidden && showSplashScreen;
       const splashWindow = di.inject(splashWindowInjectable);
 
       if (shouldShowLoadingWindow) {

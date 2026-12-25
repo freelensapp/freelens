@@ -19,9 +19,14 @@ interface Dependencies {
 const NonInjectedStartUp = observer(({ state }: Dependencies) => (
   <section id="other">
     <SubTitle title="Start-up" />
-    <Switch checked={state.openAtLogin} onChange={() => (state.openAtLogin = !state.openAtLogin)}>
-      Automatically start Freelens on login
-    </Switch>
+    <div className="flex flex-col gap-2">
+      <Switch checked={state.openAtLogin} onChange={() => (state.openAtLogin = !state.openAtLogin)}>
+        Automatically start Freelens on login
+      </Switch>
+      <Switch checked={state.showSplashScreen} onChange={() => (state.showSplashScreen = !state.showSplashScreen)}>
+        Show splash screen
+      </Switch>
+    </div>
   </section>
 ));
 
