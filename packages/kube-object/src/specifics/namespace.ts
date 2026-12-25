@@ -29,8 +29,11 @@ export class Namespace extends KubeObject<ClusterScopedMetadata, NamespaceStatus
   static readonly apiBase = "/api/v1/namespaces";
 
   getStatus() {
-    if (this.metadata.deletionTimestamp && this.metadata.finalizers?.length) {
-      return "Finalizing";
+    if (this.metadata.deletionTimestamp) {
+      if (this.metadata.finalizers?.length) {
+        return "Finalizing";
+      }
+      return NamespaceStatusKind.TERMINATING;
     }
     return this.status?.phase ?? "-";
   }
