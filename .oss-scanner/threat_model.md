@@ -15,10 +15,14 @@ how we rate severity.
   `contextIsolation` off, so a scripting bug in a renderer page runs with the
   full rights of the application. Each cluster's views load in a cross-origin
   `<clusterId>.renderer.freelens.app` iframe.
-- **freelens-k8s-proxy** is a separate Go process, one per connected cluster,
-  developed in its own repository (`freelensapp/freelens-k8s-proxy`) and bundled
-  here. Reports about it are welcome; the scanner sees only the bundled binary,
-  not its source.
+- **freelens-k8s-proxy** is a separate Go process, one per connected cluster. It
+  loads the user's kubeconfig, adds the credentials to the requests of the local
+  proxy and forwards them to the API server. It is a part of Freelens and **fully
+  in scope**, although it has a repository of its own,
+  `freelensapp/freelens-k8s-proxy`. Its source is in the image of the scanner at
+  `/freelens-k8s-proxy`, outside `/src`, at the version the application bundles.
+  Say in a report which of the two repositories it is about, and make a patch
+  against that one.
 
 The code under `packages/core/src/main`, `.../renderer` and `.../common` is the
 bulk of the application. `freelens/src` wires it into Electron.
@@ -79,6 +83,16 @@ In order of how much it would worry us:
   patching manifests, Helm install/upgrade/rollback/uninstall, port-forwards,
   metrics, and reading a service-account kubeconfig. These act on a cluster with
   the user's credentials.
+- **freelens-k8s-proxy** (`/freelens-k8s-proxy`): an HTTPS server on
+  `127.0.0.1`, with a certificate and a random path prefix that main gives it in
+  the environment. The prefix is all that keeps another local process from using
+  the user's credentials there. Requests go through the proxy handler of
+  `kubectl`, except the upgrades (exec, attach, port-forward), which
+  `upgrade_proxy.go` pipes over a connection of its own: how it checks the
+  certificate of the API server, goes through an HTTP or SOCKS proxy, and copies
+  headers and credentials is our code. The answers of the API server are
+  untrusted. `credential.go` prints the token of the local proxy for `kubectl`
+  and `helm`, and must not reveal it anywhere else.
 - **Kubeconfig handling** (`packages/core/src/main/kube-helpers.ts`,
   `.../kubeconfig-manager/`, `.../catalog-sources/kubeconfig-sync/`,
   `features/add-cluster/`): parsing, syncing and writing kubeconfigs, and the
@@ -103,9 +117,9 @@ In order of how much it would worry us:
 
 ## Out of scope
 
-- Vulnerabilities in `kubectl`, `helm` or Kubernetes itself, and in the bundled
-  binaries' own code; report those upstream. How Freelens downloads, pins and
-  verifies them is in scope.
+- Vulnerabilities in `kubectl`, `helm` or Kubernetes itself, and in the code of
+  the bundled `kubectl` and `helm`; report those upstream. How Freelens
+  downloads, pins and verifies them is in scope.
 - An installed extension behaving maliciously (extensions are trusted code).
 - Anything the user's own kubeconfig already permits: Freelens acts on a cluster
   with the credentials the user gave it, and runs the `exec` plugins that
@@ -186,6 +200,7 @@ FREELENS_INTEGRATION_TESTING_DIR=/tmp/profile dbus-run-session -- \
 The variable names the directory of a throwaway profile, and the DevTools
 protocol listens on port 9223. The unit tests
 (`pnpm test:unit`) run without a cluster or a display and exercise the main and
-renderer logic directly. There is no
+renderer logic directly. In `/freelens-k8s-proxy`, `go test ./...` runs the
+proxy against test servers that stand in for the API server. There is no
 cluster in the image: a small HTTP server that answers as the Kubernetes API,
 with a kubeconfig that points at it, stands in for a hostile one.

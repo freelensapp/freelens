@@ -40,6 +40,27 @@ RUN pnpm install --frozen-lockfile \
 # Also downloads kubectl, helm and freelens-k8s-proxy, checked against freelens/binaries.lock.json.
 RUN pnpm build
 
+# The source of freelens-k8s-proxy, which is a part of Freelens with a repository of its own, at the version that the
+# application bundles. It has its own Go modules and tests, and everything they need is downloaded and compiled here.
+ENV PATH=/usr/local/go/bin:$PATH \
+    GOTOOLCHAIN=local
+RUN set -eu; \
+    proxy_version="$(node -p 'require("./freelens/package.json").config.k8sProxyVersion')"; \
+    git -c advice.detachedHead=false clone --branch "v${proxy_version}" \
+      https://github.com/freelensapp/freelens-k8s-proxy.git /freelens-k8s-proxy; \
+    cd /freelens-k8s-proxy; \
+    archive="go$(tr -d '[:space:]' < .go-version).linux-$(dpkg --print-architecture).tar.gz"; \
+    curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/${archive}" "https://dl.google.com/go/${archive}"; \
+    echo "$(curl --proto '=https' --tlsv1.2 -fsSL "https://dl.google.com/go/${archive}.sha256")  /tmp/${archive}" \
+      | sha256sum -c -; \
+    tar -xzf "/tmp/${archive}" -C /usr/local --no-same-owner; \
+    rm "/tmp/${archive}"; \
+    go mod download; \
+    go build -o /dev/null .; \
+    go vet ./...; \
+    go test -run '^$' ./...
+
 # Chromium refuses to start as root with its sandbox on.
 ENV ELECTRON_DISABLE_SANDBOX=1 \
+    GOPROXY=off \
     pnpm_config_offline=true
