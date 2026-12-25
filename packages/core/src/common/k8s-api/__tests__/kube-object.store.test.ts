@@ -731,6 +731,118 @@ describe("KubeObjectStore", () => {
     });
   });
 
+  describe("load and create deduplication", () => {
+    const data = (uid: string, resourceVersion = "1", name = uid): KubeJsonApiDataFor<KubeObject> => ({
+      apiVersion: "v1",
+      kind: "Test",
+      metadata: { uid, name, resourceVersion, selfLink: `/test/${uid}` },
+    });
+
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((res) => {
+        resolve = res;
+      });
+
+      return { promise, resolve };
+    }
+
+    it("does not insert a duplicate when concurrent load requests return the same object", async () => {
+      const first = deferred<KubeObject | null>();
+      const second = deferred<KubeObject | null>();
+      const get = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      const store = new FakeKubeObjectStore(() => [], { get });
+
+      const firstLoad = store.load({ name: "test" });
+      const secondLoad = store.load({ name: "test" });
+
+      const object = new KubeObject(data("uid-1"));
+      first.resolve(object);
+      await firstLoad;
+
+      second.resolve(new KubeObject(data("uid-1")));
+      const secondResult = await secondLoad;
+
+      expect(store.items).toHaveLength(1);
+      expect(secondResult).toBe(object);
+    });
+
+    it("does not insert a duplicate when loadAll completes while load is pending", async () => {
+      const request = deferred<KubeObject | null>();
+      const listRequest = deferred<KubeObject[]>();
+      const store = new FakeKubeObjectStore(() => [], {
+        get: vi.fn().mockReturnValue(request.promise),
+      });
+
+      store.loadItems = () => listRequest.promise;
+
+      const loading = store.load({ name: "test" });
+      const loadingAll = store.loadAll();
+
+      const listedObject = new KubeObject(data("uid-1"));
+      listRequest.resolve([listedObject]);
+      await loadingAll;
+
+      request.resolve(new KubeObject(data("uid-1")));
+      const result = await loading;
+
+      expect(store.items).toHaveLength(1);
+      expect(store.getById("uid-1")).toBe(listedObject);
+      expect(result).toBe(listedObject);
+    });
+
+    it("preserves a newer object inserted by a watch event while load is pending", async () => {
+      const request = deferred<KubeObject | null>();
+      const store = new FakeKubeObjectStore(() => [], {
+        get: vi.fn().mockReturnValue(request.promise),
+        objectConstructor: KubeObject,
+      });
+
+      const loading = store.load({ name: "test" });
+
+      store["eventsBuffer"].push({
+        type: "MODIFIED",
+        object: data("uid-1", "2"),
+      });
+      store["updateFromEventsBuffer"]();
+
+      const watchedObject = store.getById("uid-1");
+      request.resolve(new KubeObject(data("uid-1", "1")));
+
+      const result = await loading;
+
+      expect(store.items).toHaveLength(1);
+      expect(store.getById("uid-1")).toBe(watchedObject);
+      expect(result).toBe(watchedObject);
+      expect(result.getResourceVersion()).toBe("2");
+    });
+
+    it("does not insert a duplicate when a watch ADDED event arrives before create resolves", async () => {
+      const request = deferred<KubeObject | null>();
+      const store = new FakeKubeObjectStore(() => [], {
+        create: vi.fn().mockReturnValue(request.promise),
+        objectConstructor: KubeObject,
+      });
+
+      const creating = store.create({ name: "test" });
+
+      store["eventsBuffer"].push({
+        type: "ADDED",
+        object: data("uid-1", "1"),
+      });
+      store["updateFromEventsBuffer"]();
+
+      const watchedObject = store.getById("uid-1");
+      request.resolve(new KubeObject(data("uid-1", "1")));
+
+      const result = await creating;
+
+      expect(store.items).toHaveLength(1);
+      expect(result).toBe(watchedObject);
+      expect(store.getById("uid-1")).toBe(watchedObject);
+    });
+  });
+
   describe("updateFromEventsBuffer", () => {
     const data = (uid: string, resourceVersion = "1", name = uid): KubeJsonApiDataFor<KubeObject> => ({
       apiVersion: "v1",
