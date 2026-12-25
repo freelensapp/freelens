@@ -6,6 +6,7 @@
 
 import { getOrInsertWith, interval } from "@freelensapp/utilities";
 import { observable, when } from "mobx";
+import { getErrorMessage } from "../../../../common/utils/get-error-message";
 import {
   compareLogTimestamps,
   getFirstTimestamp,
@@ -70,11 +71,15 @@ export class LogStore {
   constructor(private dependencies: Dependencies) {}
 
   protected handlerError(tabId: TabId, error: any): void {
-    if (error.error && !(error.message || error.reason || error.code)) {
-      error = error.error;
-    }
+    // The API gives the reason in a `Status`. A failed request rejects with an
+    // error that holds it, or with the `Status` itself when the answer is 403.
+    const { reason } = error.error ?? error;
+    // Our proxy answers with plain text, which can have more than one line.
+    const message = `Failed to load logs: ${error.message ?? getErrorMessage(error)}`.trimEnd().split("\n");
 
-    const message = [`Failed to load logs: ${error.message}`, `Reason: ${error.reason} (${error.code})`];
+    if (reason) {
+      message.push(`Reason: ${reason} (${error.code})`);
+    }
 
     this.stopLoadingLogs(tabId);
     this.podLogs.set(tabId, message);
