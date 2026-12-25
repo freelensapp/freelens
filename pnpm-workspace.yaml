@@ -107,7 +107,7 @@ catalog:
   dompurify: 3.5.1
   electron-window-state: 5.0.3
   es-toolkit: 1.54.0
-  fast-xml-parser: 5.12.1
+  fast-xml-parser: 5.12.2
   fs-extra: 11.4.1
   gunzip-maybe: 1.4.2
   handlebars: 4.7.10
