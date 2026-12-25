@@ -16,6 +16,7 @@ import createTerminalTabInjectable from "../../dock/terminal/create-terminal-tab
 import hideDetailsInjectable from "../../kube-detail-params/hide-details.injectable";
 import nodeStoreInjectable from "../../nodes/store.injectable";
 import { type DiRender, renderFor } from "../../test-utils/renderFor";
+import navigateToPodsOnNodeInjectable from "../../workloads-pods/navigate-to-pods-on-node.injectable";
 import { NodeMenu } from "../node-menu";
 
 import type { DiContainer } from "@ogre-tools/injectable";
@@ -49,6 +50,7 @@ describe("pod-node-menu", () => {
   let hideDetailsMock: Mock;
   let patchNodeMock: Mock;
   let showErrorNotificationMock: Mock;
+  let navigateToPodsOnNodeMock: Mock;
 
   beforeEach(() => {
     di = getDiForUnitTesting();
@@ -59,6 +61,7 @@ describe("pod-node-menu", () => {
     hideDetailsMock = vi.fn();
     patchNodeMock = vi.fn(async (node) => node);
     showErrorNotificationMock = vi.fn();
+    navigateToPodsOnNodeMock = vi.fn();
 
     di.override(createTerminalTabInjectable, () => createTerminalTabMock);
     di.override(openConfirmDialogInjectable, () => openConfirmDialogMock);
@@ -67,6 +70,7 @@ describe("pod-node-menu", () => {
     di.override(hideDetailsInjectable, () => hideDetailsMock);
     di.override(nodeStoreInjectable, () => ({ patch: patchNodeMock }) as unknown as NodeStore);
     di.override(showErrorNotificationInjectable, () => showErrorNotificationMock);
+    di.override(navigateToPodsOnNodeInjectable, () => navigateToPodsOnNodeMock);
 
     render = renderFor(di);
   });
@@ -366,5 +370,30 @@ describe("pod-node-menu", () => {
         );
       });
     });
+  });
+
+  it("click on Pods menu should open the pods of the node", () => {
+    // GIVEN
+    const nodeName = "nodeName";
+    const object = {
+      metadata: {
+        name: nodeName,
+        selfLink: "selfLink",
+      },
+      spec: {
+        unschedulable: false,
+      },
+    };
+
+    // WHEN
+    render(<NodeMenu object={object} toolbar={false} />);
+
+    // THEN
+    const menuItem = screen.getAllByTestId("menu-item-testid");
+
+    expect(menuItem[3].querySelectorAll("span")[1]).toHaveTextContent("Pods");
+    fireEvent.click(menuItem[3]);
+
+    expect(navigateToPodsOnNodeMock).toHaveBeenCalledWith(nodeName);
   });
 });
