@@ -64,7 +64,13 @@ const initializeStateInjectable = getInjectable({
         let error: unknown;
 
         try {
-          const answer = await requestFromChannel(writeFrameLocalStorageChannel, { storage, state });
+          // A request to main is cloned, which fails for the whole state when a
+          // value in it has methods of its own, as a port-forward does. Main
+          // writes JSON, so it gets what JSON keeps of the state.
+          const answer = await requestFromChannel(writeFrameLocalStorageChannel, {
+            storage,
+            state: JSON.parse(JSON.stringify(state)),
+          });
 
           if (answer && !answer.callWasSuccessful) {
             error = answer.error;
