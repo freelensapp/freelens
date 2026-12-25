@@ -97,7 +97,7 @@ catalog:
   arg: 5.0.2
   auto-bind: 5.0.1
   chalk: 6.0.1
-  chart.js: 4.6.3
+  chart.js: 4.6.4
   chokidar: 6.0.1
   cli-progress: 3.12.0
   color: 5.0.3
@@ -158,7 +158,7 @@ catalogs:
   extensions:
     '@types/react': ^19.3.4
     '@types/react-dom': ^19.3.0
-    chart.js: ^4.6.3
+    chart.js: ^4.6.4
     conf: ^16.0.0
     es-toolkit: ^1.54.0
     immer: ^11.2.15
