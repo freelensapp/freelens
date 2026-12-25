@@ -67,11 +67,11 @@ const warning = new KubeEvent({
   },
 });
 
-const loadedStore = (kind: string) =>
+const loadedStore = (kind: string, items: unknown[] = []) =>
   ({
     api: { kind, isNamespaced: false, apiBase: `/api/v1/${kind}` },
     isLoaded: true,
-    items: [],
+    items,
     loadAll: async () => [],
     subscribe: () => () => {},
   }) as never;
@@ -83,9 +83,11 @@ describe("<ClusterOverview />", () => {
   let eventApi: KubeEventApi;
   let list: Mock;
   let watch: Mock;
+  let namespaces: { getName: () => string }[];
 
   beforeEach(() => {
     di = getDiForUnitTesting();
+    namespaces = [{ getName: () => "default" }];
 
     di.override(directoryForUserDataInjectable, () => "/some-user-store-path");
     di.override(directoryForKubeConfigsInjectable, () => "/some-kube-configs");
@@ -94,7 +96,7 @@ describe("<ClusterOverview />", () => {
       allNamespaces: ["default"],
       contextNamespaces: ["default"],
       hasSelectedAll: true,
-      isLoadingAll: () => true,
+      isLoadingAll: (namespaces) => namespaces.length > 0,
       isGlobalWatchEnabled: () => true,
     }));
     di.override(subscribeStoresInjectable, (di) => di.inject(kubeWatchApiInjectable).subscribeStores);
@@ -109,7 +111,7 @@ describe("<ClusterOverview />", () => {
     di.override(apiManagerInjectable, () => ({ lookupApiLink: () => "/api/v1/nodes/worker-1" }) as never);
     di.override(kubeSelectedUrlParamInjectable, () => ({ get: () => "" }) as never);
     di.override(toggleKubeDetailsPaneInjectable, () => () => {});
-    di.override(namespaceStoreInjectable, () => loadedStore("Namespace"));
+    di.override(namespaceStoreInjectable, () => loadedStore("Namespace", namespaces));
     di.override(nodeStoreInjectable, () => loadedStore("Node"));
     di.override(podStoreInjectable, () => loadedStore("Pod"));
 
@@ -179,6 +181,32 @@ describe("<ClusterOverview />", () => {
       });
 
       expect(list.mock.calls).toHaveLength(length);
+    });
+  });
+
+  describe("given neither the events nor the namespaces could be loaded", () => {
+    beforeEach(async () => {
+      namespaces = [];
+      list.mockRejectedValue(gone);
+      await renderPage();
+    });
+
+    it("shows why the events could not be loaded", () => {
+      expect(result.getByTestId("cluster-issues-load-error")).toHaveTextContent(
+        "Failed to load /api/v1/events: The provided continue parameter is too old",
+      );
+      expect(result.queryByText("No issues found")).not.toBeInTheDocument();
+    });
+
+    it("shows the error again when trying again fails", async () => {
+      await act(async () => {
+        fireEvent.click(result.getByText("Retry"));
+      });
+
+      expect(result.getByTestId("cluster-issues-load-error")).toHaveTextContent(
+        "Failed to load /api/v1/events: The provided continue parameter is too old",
+      );
+      expect(result.queryByText("No issues found")).not.toBeInTheDocument();
     });
   });
 

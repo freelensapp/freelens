@@ -104,7 +104,12 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
     // from the current namespace.
     await this.props.namespaceStore.loadAll({ namespaces: [] });
     const namespaces = this.props.namespaceStore.items.map((ns) => ns.getName());
-    this.props.eventStore.loadAll({ namespaces });
+
+    // A load of no namespaces asks for nothing and succeeds, which would hide
+    // that the events could not be loaded.
+    if (namespaces.length) {
+      this.props.eventStore.loadAll({ namespaces });
+    }
   }
 
   private retry = () => {
