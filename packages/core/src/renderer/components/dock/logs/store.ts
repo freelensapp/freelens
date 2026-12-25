@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { PodStatusPhase } from "@freelensapp/kube-object";
 import { getOrInsertWith, interval } from "@freelensapp/utilities";
 import { observable, when } from "mobx";
 import {
@@ -29,11 +30,22 @@ import type { IComputedValue } from "mobx";
 
 import type { TabId } from "../dock/store";
 import type { CallForLogs } from "./call-for-logs.injectable";
+import type { FollowLogs } from "./follow-logs.injectable";
 import type { LogTabData } from "./tab-store";
 
 type PodLogLine = string;
 
 const logLinesToLoad = 500;
+
+// The lines that the streams of a tab bring within this time are shown at once.
+const streamedLinesDelay = 250;
+
+/**
+ * At most this many streams are open in a cluster frame. All the frames share
+ * the streams that Chromium allows on its connection to the proxy, 256, with
+ * their watches and requests.
+ */
+export const maxStreams = 20;
 
 // A line can come without the timestamp of the API: see getLeadingTimestamp.
 const timestampAndLine = new RegExp(`^(${logTimestampPattern})(?=\\s|$)(.*)`, "m");
@@ -42,6 +54,7 @@ const timestampsAndSeparator = new RegExp(`^${logTimestampPattern}(?:\\s|$)`, "g
 
 interface Dependencies {
   callForLogs: CallForLogs;
+  followLogs: FollowLogs;
 }
 
 /**
@@ -56,12 +69,35 @@ interface PodLogsCursor {
 interface PodLogs {
   pod: Pod;
   lines: string[];
+  /**
+   * The lines come right after the ones received before, so none is missing.
+   */
+  isContinuation?: boolean;
+}
+
+interface PodLogsStream {
+  pod: Pod;
+  controller: AbortController;
+  /**
+   * The lines received that the tab does not show yet.
+   */
+  received: string;
+  hasShownLines: boolean;
+  /**
+   * Whether the stream has brought anything since the last poll.
+   */
+  isActive: boolean;
 }
 
 export class LogStore {
   protected podLogs = observable.map<TabId, PodLogLine[]>();
   protected refreshers = new Map<TabId, IntervalFn>();
   private readonly requests = new Map<TabId, AbortController>();
+  // The open streams of every tab, by pod id.
+  private readonly streams = new Map<TabId, Map<string, PodLogsStream>>();
+  // The tabs whose last poll failed.
+  private readonly failedPolls = new Set<TabId>();
+  private readonly streamedLinesTimers = new Map<TabId, ReturnType<typeof setTimeout>>();
   private readonly cursors = new Map<TabId, Map<string, PodLogsCursor>>();
   private readonly podColors = new Map<TabId, Map<string, string>>();
   // How many lines every pod has in the tab, by pod id.
@@ -203,10 +239,149 @@ export class LogStore {
     this.refreshers.delete(tabId);
     this.requests.get(tabId)?.abort();
     this.requests.delete(tabId);
+    this.stopStreams(tabId, () => true);
+    this.streams.delete(tabId);
+    this.failedPolls.delete(tabId);
+    clearTimeout(this.streamedLinesTimers.get(tabId));
+    this.streamedLinesTimers.delete(tabId);
+  }
+
+  private stopStreams(tabId: TabId, isStopped: (podId: string, stream: PodLogsStream) => boolean): void {
+    const streams = this.streams.get(tabId);
+
+    for (const [podId, stream] of streams ?? []) {
+      if (isStopped(podId, stream)) {
+        stream.controller.abort();
+        streams?.delete(podId);
+      }
+    }
   }
 
   /**
-   * Function is used to refresher/stream-like requests.
+   * Opens a stream for every pod of the tab that has none, up to `maxStreams`:
+   * the polling alone reads the other pods. It runs only after a
+   * load or a poll, so the stream of a crashed container, which ends at once,
+   * is not opened again before the next poll.
+   */
+  private followPods(
+    tabId: TabId,
+    computedPods: IComputedValue<Pod[]>,
+    logTabData: IComputedValue<LogTabData | undefined>,
+  ): void {
+    const tabData = logTabData.get();
+
+    // The log of the previous container is finished.
+    if (!tabData || tabData.showPrevious) {
+      return;
+    }
+
+    const streams = getOrInsertWith(this.streams, tabId, () => new Map<string, PodLogsStream>());
+
+    let freeStreams = maxStreams;
+
+    for (const { size } of this.streams.values()) {
+      freeStreams -= size;
+    }
+
+    for (const pod of computedPods.get()) {
+      const phase = pod.getStatusPhase();
+
+      if (freeStreams <= 0) {
+        return;
+      }
+
+      if (!streams.has(pod.getId()) && phase !== PodStatusPhase.SUCCEEDED && phase !== PodStatusPhase.FAILED) {
+        const stream = { pod, controller: new AbortController(), received: "", hasShownLines: false, isActive: false };
+
+        freeStreams -= 1;
+        streams.set(pod.getId(), stream);
+        void this.readStream(tabId, stream, tabData.selectedContainer, computedPods);
+      }
+    }
+  }
+
+  private async readStream(
+    tabId: TabId,
+    stream: PodLogsStream,
+    container: string | undefined,
+    computedPods: IComputedValue<Pod[]>,
+  ): Promise<void> {
+    const { pod, controller } = stream;
+    const { signal } = controller;
+
+    try {
+      await this.dependencies.followLogs(
+        { namespace: pod.getNs(), name: pod.getName() },
+        { ...this.getNewLinesParams(this.cursors.get(tabId)?.get(pod.getId())), timestamps: true, container },
+        (lines) => {
+          if (signal.aborted) {
+            return;
+          }
+
+          stream.received += lines;
+          stream.isActive = true;
+          getOrInsertWith(this.streamedLinesTimers, tabId, () =>
+            setTimeout(() => this.showStreamedLines(tabId, computedPods), streamedLinesDelay),
+          );
+        },
+        signal,
+      );
+    } catch {
+      // The next polls read the pod, and show the error if they fail as well.
+    }
+
+    if (!signal.aborted) {
+      this.showStreamedLines(tabId, computedPods);
+      this.streams.get(tabId)?.delete(pod.getId());
+    }
+  }
+
+  private showStreamedLines(tabId: TabId, computedPods: IComputedValue<Pod[]>): void {
+    clearTimeout(this.streamedLinesTimers.get(tabId));
+    this.streamedLinesTimers.delete(tabId);
+
+    const logsOfPods: PodLogs[] = [];
+
+    for (const stream of this.streams.get(tabId)?.values() ?? []) {
+      if (stream.received) {
+        logsOfPods.push({
+          pod: stream.pod,
+          lines: splitLogLines(stream.received),
+          isContinuation: stream.hasShownLines,
+        });
+        stream.received = "";
+        stream.hasShownLines = true;
+      }
+    }
+
+    if (logsOfPods.length > 0) {
+      const cursors = getOrInsertWith(this.cursors, tabId, () => new Map<string, PodLogsCursor>());
+
+      this.addNewLines(tabId, this.mergeNewLines(tabId, cursors, logsOfPods, computedPods.get().length > 1));
+    }
+  }
+
+  /**
+   * Adds newly received lines to the bottom of the tab.
+   */
+  private addNewLines(tabId: TabId, newLines: string[]): void {
+    if (newLines.length > 0) {
+      this.podLogs.set(tabId, this.limitLines(mergeIntoLogs(this.podLogs.get(tabId) ?? [], newLines)));
+    }
+  }
+
+  /**
+   * The parameters that ask a pod for the lines that follow its cursor. A pod
+   * that joined the workload after the last load has none yet.
+   */
+  private getNewLinesParams(cursor: PodLogsCursor | undefined): Partial<PodLogsQuery> {
+    return cursor ? { sinceTime: this.getSinceTime(cursor.timestamp) } : { tailLines: logLinesToLoad };
+  }
+
+  /**
+   * Polls the pods of the tab that have no stream, or one that brings nothing.
+   * Such a stream can be quiet or lost: a connection that breaks without being
+   * closed, as when the computer sleeps, does not end it.
    * Every pod is asked for the lines that follow the last one received from
    * it, so the pods of a combined tab do not have to be in step.
    * @param tabId
@@ -216,13 +391,17 @@ export class LogStore {
     computedPods: IComputedValue<Pod[]>,
     logTabData: IComputedValue<LogTabData | undefined>,
   ): Promise<void> {
-    const oldLogs = this.podLogs.get(tabId);
-
     // A loaded tab keeps polling when it is empty: the first lines of a
     // container that has not written anything yet arrive this way.
-    if (!oldLogs) {
+    if (!this.podLogs.has(tabId)) {
       return;
     }
+
+    const podIds = new Set(computedPods.get().map((pod) => pod.getId()));
+
+    // Before the streams of the pods that left stop, with what they brought last.
+    this.showStreamedLines(tabId, computedPods);
+    this.stopStreams(tabId, (podId) => !podIds.has(podId));
 
     const cursors = getOrInsertWith(this.cursors, tabId, () => new Map<string, PodLogsCursor>());
 
@@ -231,16 +410,28 @@ export class LogStore {
       computedPods,
       logTabData,
       (pod) => {
-        const cursor = cursors.get(pod.getId());
+        const stream = this.streams.get(tabId)?.get(pod.getId());
 
-        // A pod that joined the workload after the last load has no lines yet.
-        return cursor ? { sinceTime: this.getSinceTime(cursor.timestamp) } : { tailLines: logLinesToLoad };
+        if (stream?.isActive) {
+          stream.isActive = false;
+
+          return undefined;
+        }
+
+        return this.getNewLinesParams(cursors.get(pod.getId()));
       },
       (logsOfPods, tagged) => {
-        const newLines = this.mergeNewLines(tabId, cursors, logsOfPods, tagged);
+        const oldLineCounts = new Map(this.lineCounts.get(tabId));
 
-        // Add newly received logs to bottom.
-        this.podLogs.set(tabId, this.limitLines(mergeIntoLogs(this.podLogs.get(tabId) ?? oldLogs, newLines)));
+        this.addNewLines(tabId, this.mergeNewLines(tabId, cursors, logsOfPods, tagged));
+
+        // A stream that did not bring the lines the poll did is lost.
+        const lineCounts = this.lineCounts.get(tabId);
+
+        this.stopStreams(
+          tabId,
+          (podId, stream) => !stream.isActive && lineCounts?.get(podId) !== oldLineCounts.get(podId),
+        );
       },
     );
   }
@@ -249,7 +440,7 @@ export class LogStore {
     tabId: TabId,
     computedPods: IComputedValue<Pod[]>,
     logTabData: IComputedValue<LogTabData | undefined>,
-    getParams: (pod: Pod, podCount: number) => Partial<PodLogsQuery>,
+    getParams: (pod: Pod, podCount: number) => Partial<PodLogsQuery> | undefined,
     onLoad: (logsOfPods: PodLogs[], tagged: boolean) => void,
   ): Promise<void> {
     // Include the wait for Pod data in the limit, not just the HTTP request.
@@ -265,10 +456,22 @@ export class LogStore {
       const { logsOfPods, tagged } = await this.loadLogs(computedPods, logTabData, getParams, controller.signal);
 
       if (!controller.signal.aborted) {
+        this.failedPolls.delete(tabId);
         onLoad(logsOfPods, tagged);
+        this.followPods(tabId, computedPods, logTabData);
       }
     } catch (error) {
-      if (!controller.signal.aborted) {
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      const streams = [...(this.streams.get(tabId)?.values() ?? [])];
+
+      // One failed poll does not replace lines that a stream can still follow.
+      // A load has stopped the streams, so its error always shows.
+      if (streams.some(({ isActive }) => isActive) || (streams.length > 0 && !this.failedPolls.has(tabId))) {
+        this.failedPolls.add(tabId);
+      } else {
         this.handlerError(tabId, error);
       }
     } finally {
@@ -286,14 +489,14 @@ export class LogStore {
    * is a combined logs tab
    * @param logTabData
    * @param getParams request parameters described in IPodLogsQuery interface,
-   * for a pod and the number of pods of the tab
+   * for a pod and the number of pods of the tab; undefined skips the pod
    * @param signal cancels the wait for the pods and the requests
    * @returns The lines of every pod that answered
    */
   private async loadLogs(
     computedPods: IComputedValue<Pod[]>,
     logTabData: IComputedValue<LogTabData | undefined>,
-    getParams: (pod: Pod, podCount: number) => Partial<PodLogsQuery>,
+    getParams: (pod: Pod, podCount: number) => Partial<PodLogsQuery> | undefined,
     signal: AbortSignal,
   ): Promise<{ logsOfPods: PodLogs[]; tagged: boolean }> {
     let target: { pods: Pod[]; tabData: LogTabData } | undefined;
@@ -329,11 +532,17 @@ export class LogStore {
 
     const readNextPod = async (): Promise<void> => {
       for (let pod = queue.shift(); pod && !signal.aborted; pod = queue.shift()) {
+        const params = getParams(pod, pods.length);
+
+        if (!params) {
+          continue;
+        }
+
         try {
           const result = await this.dependencies.callForLogs(
             { namespace: pod.getNs(), name: pod.getName() },
             {
-              ...getParams(pod, pods.length),
+              ...params,
               timestamps: true, // Always setting timestamp to separate old logs from new ones
               container: selectedContainer,
               previous: showPrevious,
@@ -354,7 +563,7 @@ export class LogStore {
     // Only surface an error (and blank out the tab) when every pod failed; a
     // single pod being briefly unreachable (e.g. it just got deleted) shouldn't
     // wipe out the logs still being received from the rest of a combined tab.
-    if (logsOfPods.length === 0 && errors.length > 0) {
+    if (errors.length === pods.length) {
       throw errors[0];
     }
 
@@ -386,7 +595,7 @@ export class LogStore {
       }
     }
 
-    for (const { pod, lines } of logsOfPods) {
+    for (const { pod, lines, isContinuation } of logsOfPods) {
       const podId = pod.getId();
       let cursor = cursors.get(podId);
       const lastTimestamp = cursor?.timestamp;
@@ -427,6 +636,7 @@ export class LogStore {
       const firstTimestamp = getFirstTimestamp(lines);
 
       if (
+        !isContinuation &&
         lastTimestamp !== undefined &&
         firstTimestamp !== undefined &&
         newLines.length > 0 &&

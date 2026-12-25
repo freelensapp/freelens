@@ -4,7 +4,7 @@
  */
 
 import { Pod } from "@freelensapp/kube-object";
-import { computed, observable } from "mobx";
+import { computed, observable, reaction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultMaxCombinedLogsPods } from "../../../../../features/user-preferences/common/preferences-helpers";
 import {
@@ -14,10 +14,11 @@ import {
   podLogColors,
   stripAnsiColors,
 } from "../merge-pod-logs";
-import { LogStore } from "../store";
+import { LogStore, maxStreams } from "../store";
 import { dockerPod } from "./pod.mock";
 
 import type { CallForLogs } from "../call-for-logs.injectable";
+import type { FollowLogs } from "../follow-logs.injectable";
 import type { LogTabData } from "../tab-store";
 
 function deferred<T>() {
@@ -30,6 +31,9 @@ function deferred<T>() {
 
   return { promise, resolve, reject };
 }
+
+// A stream that stays open and never brings a line, so that only the polling does.
+const followSilently: FollowLogs = () => new Promise(() => {});
 
 function createPod(name: string): Pod {
   return new Pod({
@@ -77,7 +81,7 @@ describe("LogStore request lifecycle", () => {
     pod.set(dockerPod);
     observableTabData.set(tabData);
     callForLogs = vi.fn<CallForLogs>().mockResolvedValue(initialLog);
-    store = new LogStore({ callForLogs });
+    store = new LogStore({ callForLogs, followLogs: followSilently });
   });
 
   afterEach(() => {
@@ -336,7 +340,10 @@ describe("LogStore request lifecycle", () => {
 });
 
 describe("LogStore timestamps", () => {
-  const store = new LogStore({ callForLogs: vi.fn<CallForLogs>() });
+  const store = new LogStore({
+    callForLogs: vi.fn<CallForLogs>(),
+    followLogs: followSilently,
+  });
 
   it("splits off the timestamp that the API puts at the start of a line", () => {
     expect(store.splitOutTimestamp("2026-01-01T00:00:00.123456789Z first line")).toEqual([
@@ -389,7 +396,7 @@ describe("LogStore combined logs", () => {
       ["pod-b", "2026-01-01T00:00:03.200000000Z b1"],
     ]);
     callForLogs = vi.fn<CallForLogs>(async ({ name }) => logsOfPods.get(name) ?? "");
-    store = new LogStore({ callForLogs });
+    store = new LogStore({ callForLogs, followLogs: followSilently });
   });
 
   afterEach(() => {
@@ -819,5 +826,382 @@ describe("LogStore combined logs", () => {
 
     expect(callForLogs.mock.calls.map(([, , signal]) => signal?.aborted)).toEqual([true, true]);
     expect(getLogs()).toEqual([]);
+  });
+});
+
+describe("LogStore streaming", () => {
+  const tabId = "logs";
+  const podA = createPod("pod-a");
+  const podB = createPod("pod-b");
+  const pods = observable.box<Pod[]>([], { deep: false });
+  const observableTabData = observable.box<LogTabData>(tabData);
+  const computedPods = computed(() => pods.get());
+  const computedTabData = computed(() => observableTabData.get());
+  const lineOf = (name: string, second: number) =>
+    `${new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString()} ${name} ${second}`;
+  const textOf = (name: string, seconds: number[]) => seconds.map((second) => `${lineOf(name, second)}\n`).join("");
+  const taggedLineOf = (name: string, second: number) => lineOf(name, second).replace(" ", ` [${name}] `);
+
+  interface Stream {
+    name: string;
+    query: Parameters<FollowLogs>[1];
+    send: (lines: string) => void;
+    signal: AbortSignal;
+    end: () => void;
+    fail: (error: Error) => void;
+  }
+
+  let streams: Stream[];
+  let logsOfPods: Map<string, string>;
+  let callForLogs: ReturnType<typeof vi.fn<CallForLogs>>;
+  let store: LogStore;
+
+  const getLogs = () => store.getLogs(tabId).map(stripAnsiColors);
+  const getCallsFor = (name: string) => callForLogs.mock.calls.filter(([params]) => params.name === name);
+  const getStreamsOf = (name: string) => streams.filter((stream) => stream.name === name);
+  const load = () => store.load(tabId, computedPods, computedTabData);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    streams = [];
+    pods.set([podA]);
+    observableTabData.set(tabData);
+    logsOfPods = new Map([
+      ["pod-a", textOf("pod-a", [1, 3])],
+      ["pod-b", textOf("pod-b", [2])],
+    ]);
+    callForLogs = vi.fn<CallForLogs>(async ({ name }) => logsOfPods.get(name) ?? "");
+    store = new LogStore({
+      callForLogs,
+      followLogs: ({ name }, query, send, signal) => {
+        const { promise, resolve, reject } = deferred<void>();
+
+        streams.push({ name, query, send, signal, end: () => resolve(), fail: reject });
+
+        return promise;
+      },
+    });
+  });
+
+  afterEach(() => {
+    store.stopLoadingLogs(tabId);
+    vi.useRealTimers();
+  });
+
+  it("follows the pod from its last line, and shows a new line within a second", async () => {
+    await load();
+
+    expect(streams).toHaveLength(1);
+    expect(streams[0].query).toEqual({
+      sinceTime: "2026-01-01T00:00:03Z",
+      timestamps: true,
+      container: tabData.selectedContainer,
+    });
+
+    streams[0].send(textOf("pod-a", [3, 4]));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+  });
+
+  it("shows the first lines of a container that had written none", async () => {
+    logsOfPods.set("pod-a", "");
+    await load();
+    expect(streams[0].query).toMatchObject({ tailLines: 500 });
+
+    streams[0].send(textOf("pod-a", [1]));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getLogs()).toEqual([lineOf("pod-a", 1)]);
+  });
+
+  it("updates the tab once for the lines that arrive together, also from several pods", async () => {
+    const onLogs = vi.fn();
+
+    pods.set([podA, podB]);
+    await load();
+
+    const dispose = reaction(() => store.getLogs(tabId), onLogs);
+
+    streams[0].send(textOf("pod-a", [3, 4]));
+    streams[1].send(textOf("pod-b", [2, 5]));
+    streams[0].send(textOf("pod-a", [6]));
+    await vi.advanceTimersByTimeAsync(1000);
+    dispose();
+
+    expect(onLogs).toHaveBeenCalledTimes(1);
+    expect(getLogs()).toEqual([
+      taggedLineOf("pod-a", 1),
+      taggedLineOf("pod-b", 2),
+      taggedLineOf("pod-a", 3),
+      taggedLineOf("pod-a", 4),
+      taggedLineOf("pod-b", 5),
+      taggedLineOf("pod-a", 6),
+    ]);
+  });
+
+  it("marks where lines may be missing at the start of a stream only", async () => {
+    await load();
+    streams[0].send(textOf("pod-a", [5]));
+    await vi.advanceTimersByTimeAsync(1000);
+    streams[0].send(textOf("pod-a", [7]));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getLogs()).toEqual([
+      lineOf("pod-a", 1),
+      lineOf("pod-a", 3),
+      missingLinesMarker("2026-01-01T00:00:05.000Z"),
+      lineOf("pod-a", 5),
+      lineOf("pod-a", 7),
+    ]);
+  });
+
+  it("keeps the newest lines, up to the limit of the tab", async () => {
+    await load();
+    streams[0].send(textOf("pod-a", [3, ...Array.from({ length: maxLogLines }, (_, index) => index + 4)]));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getLogs()).toHaveLength(maxLogLines);
+    expect(getLogs()[0]).toBe(lineOf("pod-a", 4));
+  });
+
+  it("does not poll a pod whose stream brings lines, and polls it again once the stream is quiet", async () => {
+    await load();
+    streams[0].send(textOf("pod-a", [3, 4]));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(callForLogs).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(callForLogs).toHaveBeenCalledTimes(2);
+    expect(streams).toHaveLength(1);
+    expect(streams[0].signal.aborted).toBe(false);
+  });
+
+  it("replaces a stream that went dead without ending, once the poll brings lines it did not", async () => {
+    await load();
+    logsOfPods.set("pod-a", textOf("pod-a", [3, 4]));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+    expect(streams.map(({ signal }) => signal.aborted)).toEqual([true, false]);
+    expect(streams[1].query).toMatchObject({ sinceTime: "2026-01-01T00:00:04Z" });
+  });
+
+  it.each([
+    ["ends", "end"],
+    ["fails", "fail"],
+  ] as const)(
+    "shows what a stream brought when it %s, goes on polling and opens a new stream after the next poll",
+    async (_case, completion) => {
+      await load();
+      streams[0].send(textOf("pod-a", [3, 4]));
+      streams[0][completion](new Error("the stream failed"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(streams).toHaveLength(1);
+
+      logsOfPods.set("pod-a", textOf("pod-a", [4, 5]));
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(getLogs()).toEqual([1, 3, 4, 5].map((second) => lineOf("pod-a", second)));
+      expect(streams).toHaveLength(2);
+      expect(streams[1].query).toMatchObject({ sinceTime: "2026-01-01T00:00:05Z" });
+    },
+  );
+
+  it.each(["Succeeded", "Failed"])("does not follow a pod that has %s", async (phase) => {
+    const finishedPod = createPod("pod-a");
+
+    finishedPod.status = { phase } as Pod["status"];
+    pods.set([finishedPod]);
+    await load();
+
+    expect(getLogs()).toHaveLength(2);
+    expect(streams).toHaveLength(0);
+  });
+
+  it("does not follow the log of the previous container", async () => {
+    observableTabData.set({ ...tabData, showPrevious: true });
+    await load();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(streams).toHaveLength(0);
+  });
+
+  it("follows the workload: opens a stream for a pod that joins and aborts the one of a pod that leaves", async () => {
+    pods.set([podA, podB]);
+    await load();
+    streams[0].send(textOf("pod-a", [3, 4]));
+
+    pods.set([podB, createPod("pod-c")]);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(getStreamsOf("pod-a").map(({ signal }) => signal.aborted)).toEqual([true]);
+    expect(getStreamsOf("pod-b").map(({ signal }) => signal.aborted)).toEqual([false]);
+    expect(getStreamsOf("pod-c").map(({ signal }) => signal.aborted)).toEqual([false]);
+
+    streams[0].send(textOf("pod-a", [5]));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(getLogs()).toContain(taggedLineOf("pod-a", 4));
+    expect(getLogs()).not.toContain(taggedLineOf("pod-a", 5));
+  });
+
+  it("aborts the streams when the workload has no pods left", async () => {
+    await load();
+    pods.set([]);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(streams.map(({ signal }) => signal.aborted)).toEqual([true]);
+  });
+
+  it("keeps the tab when the only pod it polls fails, such as one that is still starting", async () => {
+    pods.set([podA, podB]);
+    await load();
+    streams[0].send(textOf("pod-a", [3, 4]));
+    callForLogs.mockRejectedValue(new Error("container is waiting to start"));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(getLogs()).toHaveLength(4);
+    expect(streams.map(({ signal }) => signal.aborted)).toEqual([false, false]);
+  });
+
+  it("keeps the tab when the poll of its only pod fails while the stream is open", async () => {
+    await load();
+    callForLogs.mockRejectedValueOnce(new Error("the request timed out"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    streams[0].send(textOf("pod-a", [3, 4]));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+  });
+
+  it("shows the error after two failed polls in a row while the stream is silent, and recovers on reload", async () => {
+    await load();
+    callForLogs.mockRejectedValue(Object.assign(new Error("not found"), { reason: "NotFound", code: 404 }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(getLogs()).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(getLogs()).toEqual(["Failed to load logs: not found", "Reason: NotFound (404)"]);
+    expect(streams[0].signal.aborted).toBe(true);
+
+    callForLogs.mockResolvedValue(textOf("pod-a", [1, 3, 4]));
+    await store.reload(tabId, computedPods, computedTabData);
+    expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+    expect(streams.map(({ signal }) => signal.aborted)).toEqual([true, false]);
+  });
+
+  it("shows the error of the first failed poll once the stream has ended as well", async () => {
+    await load();
+    streams[0].end();
+    callForLogs.mockRejectedValue(Object.assign(new Error("not found"), { reason: "NotFound", code: 404 }));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(getLogs()).toEqual(["Failed to load logs: not found", "Reason: NotFound (404)"]);
+  });
+
+  it("goes on after one failed poll, and replaces the stream that died with it", async () => {
+    await load();
+    callForLogs.mockRejectedValueOnce(new Error("the request timed out"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    logsOfPods.set("pod-a", textOf("pod-a", [3, 4]));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+    expect(streams.map(({ signal }) => signal.aborted)).toEqual([true, false]);
+  });
+
+  it("does not count a failed poll twice when the stream brings lines in between", async () => {
+    await load();
+    callForLogs.mockRejectedValue(new Error("the request timed out"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    streams[0].send(textOf("pod-a", [3, 4]));
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(callForLogs).toHaveBeenCalledTimes(3);
+    expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+  });
+
+  it("does not count a failed poll when the stream brings lines while it runs", async () => {
+    const response = deferred<string>();
+
+    await load();
+    callForLogs.mockRejectedValueOnce(new Error("the request timed out")).mockReturnValueOnce(response.promise);
+    await vi.advanceTimersByTimeAsync(20_000);
+    streams[0].send(textOf("pod-a", [3, 4]));
+    response.reject(new Error("the request timed out"));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+  });
+
+  it("opens a limited number of streams for all the tabs, and polls the other pods", async () => {
+    const manyPods = Array.from({ length: maxStreams + 2 }, (_, index) => createPod(`pod-${index}`));
+    const namesOf = (from: number, to: number) => manyPods.slice(from, to).map((pod) => pod.getName());
+
+    pods.set(manyPods);
+    await load();
+    await store.load("other-tab", computedPods, computedTabData);
+    store.stopLoadingLogs("other-tab");
+    expect(streams.map(({ name }) => name)).toEqual(namesOf(0, maxStreams));
+
+    const last = `pod-${maxStreams + 1}`;
+
+    logsOfPods.set(last, textOf(last, [1]));
+    pods.set(manyPods.slice(1));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(getLogs()).toContain(taggedLineOf(last, 1));
+    expect(streams.map(({ name }) => name)).toEqual(namesOf(0, maxStreams + 1));
+  });
+
+  it.each([
+    ["stops", () => store.stopLoadingLogs(tabId), [1, 3]],
+    ["is cleared", () => store.clearLogs(tabId), []],
+    ["is reloaded", () => void store.reload(tabId, computedPods, computedTabData), [1, 3]],
+  ])("aborts every stream when the tab %s, and shows none of their late lines", async (_case, leave, seconds) => {
+    await load();
+    streams[0].send(textOf("pod-a", [3, 4]));
+    leave();
+    expect(streams[0].signal.aborted).toBe(true);
+
+    streams[0].send(textOf("pod-a", [5]));
+    streams[0].end();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getLogs()).toEqual(seconds.map((second) => lineOf("pod-a", second)));
+  });
+
+  it("neither loses nor repeats the lines written while older ones are loaded", async () => {
+    logsOfPods.set("pod-a", textOf("pod-a", [3]));
+    await load();
+    streams[0].send(textOf("pod-a", [3, 4]));
+
+    const response = deferred<string>();
+
+    callForLogs.mockReturnValueOnce(response.promise);
+    const loading = load();
+
+    streams[0].send(textOf("pod-a", [5]));
+    response.resolve(textOf("pod-a", [1, 2, 3, 4, 5]));
+    await loading;
+
+    streams[1].send(textOf("pod-a", [5, 6]));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(getLogs()).toEqual([1, 2, 3, 4, 5, 6].map((second) => lineOf("pod-a", second)));
+  });
+
+  it("follows more pods than it sends requests for at the same time, and still polls", async () => {
+    const manyPods = Array.from({ length: maxConcurrentLogRequests * 2 }, (_, index) => createPod(`pod-${index}`));
+
+    pods.set(manyPods);
+    await load();
+    expect(streams).toHaveLength(manyPods.length);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(getCallsFor("pod-9")).toHaveLength(2);
   });
 });
