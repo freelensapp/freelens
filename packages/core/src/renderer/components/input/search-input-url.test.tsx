@@ -5,6 +5,7 @@
 
 import { createPath, historyInjectionToken, observableHistoryInjectionToken } from "@freelensapp/routing";
 import { describe, expect, it } from "vitest";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import { FilterType } from "../item-object-list/page-filters/store";
 import pageFiltersStoreInjectable from "../item-object-list/page-filters/store.injectable";
@@ -50,5 +51,43 @@ describe("<SearchInputUrl />", () => {
     expect(createPath(history.location)).toBe("/namespaces?search=local");
     expect(pageFiltersStore.getValues(FilterType.SEARCH)).toEqual(["local"]);
     expect(result.container.querySelector("input")?.value).toBe("local");
+  });
+});
+
+describe("<SearchInputUrl /> saved searches", () => {
+  it("saves, applies and deletes a pinned search for the current view", async () => {
+    const { fireEvent, screen } = await import("@testing-library/react");
+    const { act } = await import("@testing-library/react");
+    const di = getDiForUnitTesting();
+    const userPreferencesState = di.inject(userPreferencesStateInjectable);
+    const { container } = renderFor(di)(<SearchInputUrl placeholder="Search Pods..." />);
+
+    const input = container.querySelector("input")!;
+
+    act(() => {
+      fireEvent.change(input, { target: { value: "app=nginx" } });
+    });
+
+    // open the saved-searches dropdown and save the current query
+    fireEvent.click(container.querySelector("#saved-searches-toggle")!);
+    fireEvent.click(screen.getByText("Save current search"));
+
+    expect(userPreferencesState.savedSearches.get("Search Pods...")).toEqual(["app=nginx"]);
+
+    // clear, then apply the saved search from the dropdown
+    act(() => {
+      fireEvent.change(input, { target: { value: "" } });
+    });
+
+    fireEvent.click(container.querySelector("#saved-searches-toggle")!);
+    fireEvent.click(screen.getByText("app=nginx"));
+
+    expect(container.querySelector("input")?.value).toBe("app=nginx");
+
+    // delete it
+    fireEvent.click(container.querySelector("#saved-searches-toggle")!);
+    fireEvent.click(screen.getByText("app=nginx").closest("li")!.querySelector(".Icon, i, svg")!);
+
+    expect(userPreferencesState.savedSearches.get("Search Pods...")).toEqual([]);
   });
 });
