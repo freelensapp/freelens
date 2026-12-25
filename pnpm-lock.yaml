@@ -514,8 +514,8 @@ catalogs:
       specifier: 3.3.0
       version: 3.3.0
     tcp-port-used:
-      specifier: 1.0.3
-      version: 1.0.3
+      specifier: 1.0.4
+      version: 1.0.4
     tempy:
       specifier: 3.2.0
       version: 3.2.0
@@ -764,7 +764,7 @@ importers:
         version: 8.1.10
       tcp-port-used:
         specifier: 'catalog:'
-        version: 1.0.3(supports-color@8.1.1)
+        version: 1.0.4(supports-color@8.1.1)
       tempy:
         specifier: 'catalog:'
         version: 3.2.0
@@ -1251,7 +1251,7 @@ importers:
         version: 8.1.10
       tcp-port-used:
         specifier: 'catalog:'
-        version: 1.0.3(supports-color@8.1.1)
+        version: 1.0.4(supports-color@8.1.1)
       tempy:
         specifier: 'catalog:'
         version: 3.2.0
@@ -6794,8 +6794,8 @@ packages:
     resolution: {integrity: sha512-2IlAw0dLp0+kNuJYBrd8mqvIWu7TBJUY3+C0iJW2FvjIKGlzxwVVGN37xrdjvMzCmwxBgDSSYUjJa5LvAvw5Cg==}
     engines: {node: '>=22'}
 
-  tcp-port-used@1.0.3:
-    resolution: {integrity: sha512-4CEQ3qRJYo+mtEbJ+OoQu3dF4TDkwaO3RDVC4UzP5cpAOIUWwuwPjD7sdxDFFqsMUjsXVVYBMlg/boAaloThMA==}
+  tcp-port-used@1.0.4:
+    resolution: {integrity: sha512-6dyUMNDimV9jZFwp10lISffqdL/OSLblmcsczfJHrMyczNvOEk7mULNUYPvA1SCJhos/cSl87vqdSxXJH8gxwQ==}
 
   temp-dir@3.0.0:
     resolution: {integrity: sha512-nHc6S/bwIilKHNRgK/3jlhDoIHcp45YgyiwcAk46Tr0LfEqGBVpmiAyuiuxeVE44m3mXnEeVhaipLOEWmH+Njw==}
@@ -11252,7 +11252,7 @@ snapshots:
 
   tar@8.1.10: {}
 
-  tcp-port-used@1.0.3(supports-color@8.1.1):
+  tcp-port-used@1.0.4(supports-color@8.1.1):
     dependencies:
       debug: 4.3.1(supports-color@8.1.1)
       is2: 2.0.1
