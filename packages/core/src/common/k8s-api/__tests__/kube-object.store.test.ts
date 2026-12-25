@@ -600,6 +600,33 @@ describe("KubeObjectStore", () => {
       ]);
     });
 
+    it("keeps the objects of a second namespace whose list fails while replacing those of the first", async () => {
+      let failB = false;
+      let version = "1";
+      const list = vi.fn(async ({ namespace }: { namespace?: string }) => {
+        if (namespace === "b" && failB) {
+          throw status(500, "InternalError", "an error on the server");
+        }
+
+        return [object(`in-${namespace}`, namespace as string, version)];
+      });
+      const store = new RealLoadItemsKubeObjectStore(
+        { isNamespaced: true, apiBase: "/api/v1/foos", list },
+        () => false,
+      );
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+      failB = true;
+      version = "2";
+
+      await store.loadAll({ namespaces: ["a", "b"], onLoadFailure: noop });
+
+      expect(store.items.map((item) => [item.getName(), item.getResourceVersion()])).toEqual([
+        ["in-a", "2"],
+        ["in-b", "1"],
+      ]);
+    });
+
     it("drops the objects of a namespace whose list is forbidden", async () => {
       const onLoadFailure = vi.fn();
       let failA = false;

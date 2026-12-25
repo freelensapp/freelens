@@ -455,6 +455,8 @@ last load of the store, observable through the host's mobx
 - A load with `onLoadFailure` holds one for each list that failed, the same
   objects the callback gets. A load without it holds the one error it failed
   with.
+- When a list fails, the objects the store already holds for that namespace
+  stay, unless the response is an HTTP 403.
 - A load replaces them when it starts, so a load that succeeds clears them. A
   store that follows the selected namespaces loads again when they change,
   which replaces them as well.
