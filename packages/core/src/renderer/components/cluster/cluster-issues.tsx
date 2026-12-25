@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { Button } from "@freelensapp/button";
 import { Icon } from "@freelensapp/icon";
 import { Spinner } from "@freelensapp/spinner";
 import { cssNames, prevDefault } from "@freelensapp/utilities";
@@ -19,6 +20,7 @@ import { getInvolvedObjectKey } from "../events/store";
 import eventStoreInjectable from "../events/store.injectable";
 import kubeSelectedUrlParamInjectable from "../kube-detail-params/kube-selected-url.injectable";
 import toggleKubeDetailsPaneInjectable from "../kube-detail-params/toggle-details.injectable";
+import { getLoadErrorMessage } from "../kube-object-list-layout/kube-object-list-layout";
 import { SubHeader } from "../layout/sub-header";
 import namespaceStoreInjectable from "../namespaces/store.injectable";
 import nodeStoreInjectable from "../nodes/store.injectable";
@@ -38,6 +40,11 @@ import type { NodeStore } from "../nodes/store";
 
 export interface ClusterIssuesProps {
   className?: string;
+
+  /**
+   * Called when the user asks to load the events again after a failed load.
+   */
+  onRetry?: () => void;
 }
 
 interface Warning {
@@ -88,13 +95,22 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
     this.observableProps = props;
   }
 
-  async componentDidMount() {
+  componentDidMount() {
+    void this.loadEvents();
+  }
+
+  private async loadEvents() {
     // The explicit list of namespaces is required to avoid loading items only
     // from the current namespace.
     await this.props.namespaceStore.loadAll({ namespaces: [] });
     const namespaces = this.props.namespaceStore.items.map((ns) => ns.getName());
     this.props.eventStore.loadAll({ namespaces });
   }
+
+  private retry = () => {
+    this.props.onRetry?.();
+    void this.loadEvents();
+  };
 
   componentDidUpdate() {
     this.observableProps = this.props;
@@ -169,11 +185,28 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
     );
   };
 
+  renderLoadError() {
+    return (
+      <div
+        className={cssNames(styles.loadError, "flex flex-col grow shrink-0 basis-0 gap-2 items-center justify-start")}
+        data-testid="cluster-issues-load-error"
+      >
+        <Icon className={styles.Icon} material="warning" big />
+        <p className={styles.title}>The events could not be loaded</p>
+        {this.props.eventStore.loadErrors.map((error, index) => (
+          <p key={index}>{getLoadErrorMessage(error)}</p>
+        ))}
+        <Button primary label="Retry" onClick={this.retry} />
+      </div>
+    );
+  }
+
   renderContent() {
     const { warnings } = this;
+    const { eventStore } = this.props;
 
-    if (!this.props.eventStore.isLoaded) {
-      return <Spinner center />;
+    if (!eventStore.isLoaded) {
+      return eventStore.failedLoading && !eventStore.isLoading ? this.renderLoadError() : <Spinner center />;
     }
 
     if (!warnings.length) {

@@ -91,7 +91,7 @@ const renderClusterUnreachable = (unreachable: boolean) =>
     />
   ) : null;
 
-const getLoadErrorMessage = (error: unknown): string => {
+export const getLoadErrorMessage = (error: unknown): string => {
   if (error instanceof Error) {
     if (error.cause) {
       return `${error.message}: ${getLoadErrorMessage(error.cause)}`;
