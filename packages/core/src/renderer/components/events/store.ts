@@ -28,7 +28,8 @@ export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
     api: KubeEventApi,
     opts: KubeObjectStoreOptions = {},
   ) {
-    super(dependencies, api, opts);
+    // a busy cluster has hundreds of thousands of events
+    super(dependencies, api, { keepUnchangedItems: true, ...opts });
     autoBind(this);
   }
 

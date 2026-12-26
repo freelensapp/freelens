@@ -1680,6 +1680,76 @@ describe("KubeApi", () => {
       expect(api.getResourceVersion("")).toBe("200");
     });
 
+    describe("with the objects the caller already holds", () => {
+      const heldPod = (name: string) =>
+        new Pod({
+          apiVersion: "v1",
+          kind: "Pod",
+          metadata: {
+            name,
+            namespace: "default",
+            uid: `uid-${name}`,
+            resourceVersion: "1",
+            selfLink: `/api/v1/namespaces/default/pods/${name}`,
+          },
+        } as ConstructorParameters<typeof Pod>[0]);
+      const findUnchangedIn = (held: Pod[]) =>
+        vi.fn((item: unknown) => held.find((pod) => pod.getId() === (item as Pod).metadata.uid));
+
+      it("resolves with those of the unchanged items, on every page, and in the order of the list", async () => {
+        const [b, c, e] = ["b", "c", "e"].map(heldPod);
+        const findUnchanged = findUnchangedIn([e, c, b]);
+        const request = api.list({ findUnchanged });
+
+        await flushPromises();
+        await respond(firstPage, podList(["a", "b"], { token: "token-1" }));
+        await respond(pageAfter("token-1"), podList(["c", "d"], { token: "token-2" }));
+        await respond(pageAfter("token-2"), podList(["e"]));
+
+        const pods = (await request) ?? [];
+
+        expect(pods.map((pod) => pod.getName())).toEqual(["a", "b", "c", "d", "e"]);
+        expect(pods[1]).toBe(b);
+        expect(pods[2]).toBe(c);
+        expect(pods[4]).toBe(e);
+        expect(pods.every((pod) => pod instanceof Pod)).toBe(true);
+        expect(findUnchanged).toHaveBeenCalledTimes(5);
+        expect(api.getResourceVersion("")).toBe("100");
+      });
+
+      it.each([
+        ["for a list of one page", undefined, firstPage],
+        ["for a page the caller asked for", { limit: 2 }, `${base}?limit=2`],
+      ])("resolves with them %s", async (_, query, url) => {
+        const a = heldPod("a");
+        const request = api.list({ findUnchanged: findUnchangedIn([a]) }, query);
+
+        await flushPromises();
+        await respond(url, podList(["a", "b"]));
+
+        const pods = (await request) ?? [];
+
+        expect(pods.map((pod) => pod.getName())).toEqual(["a", "b"]);
+        expect(pods[0]).toBe(a);
+      });
+
+      it("has each of them once when an expired continue token starts the list again", async () => {
+        const a = heldPod("a");
+        const request = api.list({ findUnchanged: findUnchangedIn([a]) });
+
+        await flushPromises();
+        await respond(firstPage, podList(["a"], { token: "token-1", resourceVersion: "100" }));
+        await respond(pageAfter("token-1"), expired, 410);
+        await respond(firstPage, podList(["a", "b"], { token: "token-2", resourceVersion: "200" }));
+        await respond(pageAfter("token-2"), podList(["c"], { resourceVersion: "200" }));
+
+        const pods = (await request) ?? [];
+
+        expect(pods.map((pod) => pod.getName())).toEqual(["a", "b", "c"]);
+        expect(pods[0]).toBe(a);
+      });
+    });
+
     it("rejects when the continue token expires a second time", async () => {
       const request = api.list();
       const rejection = expect(request).rejects.toMatchObject({ code: 410 });
