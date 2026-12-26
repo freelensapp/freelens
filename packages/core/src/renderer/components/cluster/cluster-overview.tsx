@@ -43,10 +43,20 @@ interface Dependencies {
 @observer
 class NonInjectedClusterOverview extends React.Component<Dependencies> {
   private readonly disposers: (() => void)[] = [];
+  private unsubscribeEvents?: () => void;
 
   componentDidMount() {
-    this.disposers.push(this.props.subscribeStores([this.props.podStore, this.props.eventStore, this.props.nodeStore]));
+    this.disposers.push(this.props.subscribeStores([this.props.podStore, this.props.nodeStore]), () =>
+      this.unsubscribeEvents?.(),
+    );
+    this.subscribeEvents();
   }
+
+  // The watch of the events ends when a load of them fails, so loading them again takes a new subscription.
+  private subscribeEvents = () => {
+    this.unsubscribeEvents?.();
+    this.unsubscribeEvents = this.props.subscribeStores([this.props.eventStore]);
+  };
 
   componentWillUnmount() {
     this.disposers.forEach((dispose) => dispose());
@@ -58,7 +68,7 @@ class NonInjectedClusterOverview extends React.Component<Dependencies> {
         {[...this.props.uiBlocks.get()].sort(byOrderNumber).map((block) => (
           <block.Component key={block.id} />
         ))}
-        <ClusterIssues />
+        <ClusterIssues onRetry={this.subscribeEvents} />
       </>
     );
   }
@@ -67,7 +77,8 @@ class NonInjectedClusterOverview extends React.Component<Dependencies> {
     const { eventStore, nodeStore, clusterMetricsAreVisible } = this.props;
     const isMetricsHidden = !clusterMetricsAreVisible.get();
 
-    const isLoaded = nodeStore.isLoaded && eventStore.isLoaded;
+    // Only the issues need the events, and they show the error when the events could not be loaded.
+    const isLoaded = nodeStore.isLoaded && (eventStore.isLoaded || eventStore.failedLoading);
 
     return (
       <TabLayout scrollable>
@@ -77,7 +88,7 @@ class NonInjectedClusterOverview extends React.Component<Dependencies> {
             {!isLoaded ? (
               <Spinner center />
             ) : isMetricsHidden ? (
-              <ClusterIssues className="OnlyClusterIssues" />
+              <ClusterIssues className="OnlyClusterIssues" onRetry={this.subscribeEvents} />
             ) : (
               this.renderWithMetrics()
             )}
