@@ -16,6 +16,7 @@ import pathExistsSyncInjectable from "../../../fs/path-exists-sync.injectable";
 import getAbsolutePathInjectable from "../../../path/get-absolute-path.injectable";
 import applicationWindowStateInjectable from "./application-window-state.injectable";
 import { logFailedLoad } from "./log-failed-load";
+import offerToReloadCrashedWindowInjectable from "./offer-to-reload-crashed-window.injectable";
 import sessionCertificateVerifierInjectable from "./session-certificate-verifier.injectable";
 import setFreelensProxyTokenCookieInjectable from "./set-freelens-proxy-token-cookie.injectable";
 
@@ -66,6 +67,7 @@ const createElectronWindowInjectable = getInjectable({
     const sessionCertificateVerifier = di.inject(sessionCertificateVerifierInjectable);
     const setFreelensProxyTokenCookie = di.inject(setFreelensProxyTokenCookieInjectable);
     const manageZoomOfWebContents = di.inject(manageZoomOfWebContentsInjectable);
+    const offerToReloadCrashedWindow = di.inject(offerToReloadCrashedWindowInjectable);
 
     return (configuration) => {
       const applicationWindowState = di.inject(applicationWindowStateInjectable, {
@@ -120,6 +122,13 @@ const createElectronWindowInjectable = getInjectable({
 
       const stopManagingZoom = manageZoomOfWebContents(browserWindow.webContents);
 
+      const reload = () => {
+        const wc = browserWindow.webContents;
+
+        wc.reload();
+        wc.navigationHistory.clear();
+      };
+
       browserWindow
         .on("focus", () => {
           configuration.onFocus?.();
@@ -140,6 +149,9 @@ const createElectronWindowInjectable = getInjectable({
         })
         .on("did-finish-load", () => {
           logger.info(`[CREATE-ELECTRON-WINDOW]: Window "${configuration.id}" loaded`);
+        })
+        .on("render-process-gone", (_event, details) => {
+          void offerToReloadCrashedWindow(configuration.id, browserWindow, reload, details);
         })
         .setWindowOpenHandler((details) => {
           if (!details.url.includes(".renderer.freelens.app:")) {
@@ -207,12 +219,7 @@ const createElectronWindowInjectable = getInjectable({
           }
         },
 
-        reload: () => {
-          const wc = browserWindow.webContents;
-
-          wc.reload();
-          wc.navigationHistory.clear();
-        },
+        reload,
       };
     };
   },
