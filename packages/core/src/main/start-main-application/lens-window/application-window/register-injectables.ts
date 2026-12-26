@@ -12,6 +12,7 @@ import createElectronWindowInjectable from "./create-electron-window.injectable"
 import createFirstApplicationWindowInjectable from "./create-first-application-window.injectable";
 import createLensWindowInjectable from "./create-lens-window.injectable";
 import getCurrentApplicationWindowInjectable from "./get-current-application-window.injectable";
+import offerToReloadCrashedWindowInjectable from "./offer-to-reload-crashed-window.injectable";
 import sessionCertificateVerifierInjectable from "./session-certificate-verifier.injectable";
 import setFreelensProxyTokenCookieInjectable from "./set-freelens-proxy-token-cookie.injectable";
 import waitUntilBundledExtensionsAreLoadedInjectable from "./wait-until-bundled-extensions-are-loaded.injectable";
@@ -46,6 +47,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(getCurrentApplicationWindowInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(offerToReloadCrashedWindowInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
