@@ -9,6 +9,7 @@ import catalogCategoryRegistryInjectable from "../common/catalog/category-regist
 import requestExtensionDataFolderInjectable from "../features/file-system-provisioner/renderer/request-extension-data-folder.injectable";
 import navigateToPreferencesInjectable from "../features/preferences/common/navigate-to-preferences.injectable";
 import catalogEntityRegistryInjectable from "../renderer/api/catalog/entity/registry.injectable";
+import dockTabsOfExtensionInjectable from "../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
 import { getExtensionRoutePath } from "../renderer/routes/for-extension";
 import getExtensionPageParametersInjectable from "../renderer/routes/get-extension-page-parameters.injectable";
 import navigateToRouteInjectable from "../renderer/routes/navigate-to-route.injectable";
@@ -34,6 +35,11 @@ import type { CatalogEntityDetailRegistration } from "../renderer/components/cat
 import type { CommandRegistration } from "../renderer/components/command-palette/registered-commands/commands";
 import type { CustomResourceRegistration } from "../renderer/components/custom-resource-definitions/custom-resource-registration";
 import type { CustomResourceColumnsRegistration } from "../renderer/components/custom-resources/custom-resource-columns-registration";
+import type { DockTabRegistration } from "../renderer/components/dock/extension-tabs/dock-tab-registration";
+import type {
+  DockTabsOfExtension,
+  ExtensionDockTab,
+} from "../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
 import type { EntitySettingRegistration } from "../renderer/components/entity-settings/extension-registrator.injectable";
 import type { KubeObjectDetailRegistration } from "../renderer/components/kube-object-details/kube-object-detail-registration";
 import type { KubeObjectMenuRegistration } from "../renderer/components/kube-object-menu/kube-object-menu-registration";
@@ -55,6 +61,7 @@ interface LensRendererExtensionDependencies extends LensExtensionDependencies {
   navigateToPreferences: (tabId?: string) => void;
   readonly entityRegistry: CatalogEntityRegistry;
   readonly categoryRegistry: CatalogCategoryRegistry;
+  readonly dockTabsOfExtension: (extensionId: string) => DockTabsOfExtension;
 }
 
 export class LensRendererExtension extends LensExtension {
@@ -94,6 +101,13 @@ export class LensRendererExtension extends LensExtension {
   customResourceColumns: CustomResourceColumnsRegistration[] = [];
 
   /**
+   * The kinds of tabs this extension adds to the dock of the cluster view, next
+   * to the terminals, the resource editors and the logs. `openDockTab` opens a
+   * tab, and an item in the "New tab" menu of the dock does with `menuItem`.
+   */
+  dockTabs: DockTabRegistration[] = [];
+
+  /**
    * @ignore
    */
   declare protected readonly dependencies: LensRendererExtensionDependencies;
@@ -109,6 +123,7 @@ export class LensRendererExtension extends LensExtension {
       entityRegistry: di.inject(catalogEntityRegistryInjectable),
       routes: di.inject(routesInjectable),
       navigateToPreferences: di.inject(navigateToPreferencesInjectable),
+      dockTabsOfExtension: di.inject(dockTabsOfExtensionInjectable),
       logger: di.inject(loggerInjectionToken),
     };
 
@@ -161,6 +176,57 @@ export class LensRendererExtension extends LensExtension {
    */
   navigateToPreferences() {
     this.dependencies.navigateToPreferences(this.sanitizedExtensionId);
+  }
+
+  /**
+   * Opens a tab in the dock, selects it, and opens the dock if it is closed. The
+   * tab stays after a restart, until it is closed.
+   *
+   * This and the other methods of the dock work in a cluster frame only, where
+   * the dock is, and throw in the root frame. They see the tabs of this
+   * extension only; an id of any other tab is ignored.
+   * @param registrationId The `id` of an entry of `dockTabs`
+   * @param options.title The title of the tab, instead of the one of the entry
+   * @returns The id of the tab, which its `Content` gets as `tabId`
+   */
+  openDockTab(registrationId: string, { title }: { title?: string } = {}): string {
+    const registration = this.dockTabs.find(({ id }) => id === registrationId);
+
+    if (!registration) {
+      throw new Error(`The extension "${this.name}" has no "${registrationId}" in its dockTabs`);
+    }
+
+    return this.dockTabsOfThis.open(registration, title);
+  }
+
+  /**
+   * The open tabs of this extension in the dock, in their order. Observable.
+   */
+  getDockTabs(): ExtensionDockTab[] {
+    return this.dockTabsOfThis.get();
+  }
+
+  /**
+   * Selects a tab of this extension, and opens the dock if it is closed.
+   */
+  selectDockTab(tabId: string) {
+    this.dockTabsOfThis.select(tabId);
+  }
+
+  renameDockTab(tabId: string, title: string) {
+    this.dockTabsOfThis.rename(tabId, title);
+  }
+
+  /**
+   * Closes a tab of this extension without asking its `canClose`; `onClose` is
+   * called.
+   */
+  closeDockTab(tabId: string) {
+    this.dockTabsOfThis.close(tabId);
+  }
+
+  private get dockTabsOfThis() {
+    return this.dependencies.dockTabsOfExtension(this.sanitizedExtensionId);
   }
 
   /**

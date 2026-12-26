@@ -63,6 +63,11 @@ export type CommonCustomResourceRegistration = Common.Types.CustomResourceRegist
 export type CommonCustomResourceColumnsRegistration = Common.Types.CustomResourceColumnsRegistration;
 export type CommonCustomResourceColumn = Common.Types.CustomResourceColumn;
 export type CommonCustomResourceColumnProps = Common.Types.CustomResourceColumnProps;
+export type CommonDockTabRegistration = Common.Types.DockTabRegistration;
+export type CommonDockTabComponents = Common.Types.DockTabComponents;
+export type CommonDockTabContentProps = Common.Types.DockTabContentProps;
+export type CommonDockTabIconProps = Common.Types.DockTabIconProps;
+export type CommonExtensionDockTab = Common.Types.ExtensionDockTab;
 // The helper types the signatures of the API are written in.
 export type CommonJsonValue = Common.Types.JsonValue;
 export type CommonPartialDeep = Common.Types.PartialDeep<Renderer.K8sApi.Pod, { recurseIntoArrays: true }>;

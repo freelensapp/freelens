@@ -42,6 +42,13 @@ export type {
   CustomResourceColumnsRegistration,
 } from "../../renderer/components/custom-resources/custom-resource-columns-registration";
 export type {
+  DockTabComponents,
+  DockTabContentProps,
+  DockTabIconProps,
+  DockTabRegistration,
+} from "../../renderer/components/dock/extension-tabs/dock-tab-registration";
+export type { ExtensionDockTab } from "../../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
+export type {
   KubeObjectDetailComponents,
   KubeObjectDetailRegistration,
 } from "../../renderer/components/kube-object-details/kube-object-detail-registration";

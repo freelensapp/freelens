@@ -20,6 +20,7 @@ export enum TabKind {
   INSTALL_CHART = "install-chart",
   UPGRADE_CHART = "upgrade-chart",
   POD_LOGS = "pod-logs",
+  EXTENSION = "extension",
 }
 
 /**
@@ -102,8 +103,12 @@ export interface DockTabCloseEvent {
 
 interface Dependencies {
   readonly storage: StorageLayer<DockStorageState>;
-  readonly tabDataClearers: Record<TabKind, (tabId: TabId) => void>;
+  readonly tabDataClearers: Record<TabKind, (tabId: TabId, tab: DockTab) => void>;
   readonly tabDataValidator: Partial<Record<TabKind, (tabId: TabId) => boolean>>;
+  /**
+   * What to ask before the user closes the tab; nothing for a tab that closes at once.
+   */
+  readonly getCloseGuard: (tab: DockTab) => (() => boolean | Promise<boolean>) | undefined;
 }
 
 export class DockStore implements DockStorageState {
@@ -328,7 +333,7 @@ export class DockStore implements DockStorageState {
     }
 
     this.tabs = this.tabs.filter((tab) => tab.id !== tabId);
-    this.dependencies.tabDataClearers[tab.kind](tab.id);
+    this.dependencies.tabDataClearers[tab.kind](tab.id, tab);
 
     if (this.selectedTabId === tab.id) {
       if (this.tabs.length) {
@@ -342,9 +347,48 @@ export class DockStore implements DockStorageState {
     }
   }
 
+  // The tabs whose guard has not answered yet, so that a second click does not ask again.
+  private readonly askedTabs = new Set<TabId>();
+
+  /**
+   * Closes the tabs for the user: the ones with a guard only after it agrees, one question at a time.
+   */
   @action
   closeTabs(tabs: DockTab[]) {
-    tabs.forEach((tab) => this.closeTab(tab.id));
+    const guarded = tabs.flatMap((tab) => {
+      const canClose = tab.pinned ? undefined : this.dependencies.getCloseGuard(tab);
+
+      return canClose ? [{ id: tab.id, canClose }] : [];
+    });
+    const guardedIds = new Set(guarded.map(({ id }) => id));
+
+    tabs.filter(({ id }) => !guardedIds.has(id)).forEach(({ id }) => this.closeTab(id));
+    void this.askAndCloseTabs(guarded.filter(({ id }) => !this.askedTabs.has(id)));
+  }
+
+  private async askAndCloseTabs(tabs: { id: TabId; canClose: () => boolean | Promise<boolean> }[]) {
+    tabs.forEach(({ id }) => this.askedTabs.add(id));
+
+    for (const { id, canClose } of tabs) {
+      const agreed = await canClose();
+
+      this.askedTabs.delete(id);
+
+      if (agreed) {
+        this.closeTab(id);
+      }
+    }
+  }
+
+  /**
+   * Closes the tab for the user, who may be asked first. `closeTab` never asks.
+   */
+  requestCloseTab(tabId: TabId) {
+    const tab = this.getTabById(tabId);
+
+    if (tab) {
+      this.closeTabs([tab]);
+    }
   }
 
   closeAllTabs() {

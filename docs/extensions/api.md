@@ -1007,7 +1007,7 @@ injectables, scoped to the extension and torn down with it.
 `kubeObjectMenuItems`, `kubeWorkloadsOverviewItems`, `commands`, `welcomeMenus`,
 `catalogEntityDetailItems`, `topBarItems`, `additionalCategoryColumns`,
 `customCategoryViews`, `kubeObjectHandlers`, `customResources`,
-`customResourceColumns`.
+`customResourceColumns`, `dockTabs`.
 
 Every component in a renderer registration is typed with the props the host
 renders it with and nothing more, so a component that requires another prop
@@ -1096,13 +1096,15 @@ In place of the component it renders:
 
 - the host's error view, the one of `Renderer.Component.ErrorBoundary`, for a
   page or a panel: the `Page` of `globalPages` and `clusterPages`, the `View`
-  of `entitySettings` and `customCategoryViews`, and the `Details` of
+  of `entitySettings` and `customCategoryViews`, the `Content` of `dockTabs`, and
+  the `Details` of
   `catalogEntityDetailItems`, `kubeWorkloadsOverviewItems` and
   `kubeObjectDetailItems`;
 - nothing, in a slot too small for the view: the `MenuItem` of
   `kubeObjectMenuItems`, the `Item` (and the deprecated `item`) of
   `statusBarItems`, the `Item` of `topBarItems`, the `Icon` of
-  `clusterPageMenus`, the `Input` and the `Hint` of `appPreferences`, each on
+  `clusterPageMenus` and of `dockTabs`, the `Input` and the `Hint` of
+  `appPreferences`, each on
   its own, the `Component` of `clusterFrameComponents`, and the element the
   `renderCell` of `additionalCategoryColumns` returns.
 
@@ -1223,6 +1225,71 @@ the field, so the columns show as the host shows them, and has no
 `engines.freelens` reads the helper as possibly `undefined` and skips the
 registration without it.
 
+`dockTabs` takes the kinds of tabs the extension adds to the dock of the cluster
+view, next to the terminals, the resource editors and the logs, typed
+`Common.Types.DockTabRegistration`:
+
+```tsx
+dockTabs: Common.Types.DockTabRegistration[] = [
+  {
+    id: "notes",
+    title: "Notes",
+    components: {
+      Content: ({ tabId }) => <Notes extension={this} tabId={tabId} />,
+      Icon: ({ tabId }) => <NotesIcon tabId={tabId} />,
+    },
+    menuItem: { title: "Notes" },
+    canClose: (tabId) =>
+      isEmpty(tabId) || Renderer.Component.ConfirmDialog.confirm({ message: "Close the tab and delete its notes?" }),
+    onClose: (tabId) => deleteNotes(tabId),
+  },
+];
+```
+
+- `id` names the kind, uniquely within the extension. The open tabs are saved
+  with it, so a kind that is renamed leaves its open tabs without content.
+- `title` is the title of a tab opened without one. The second and further ones
+  get a number.
+- `components.Content` is what the tab shows. Only the selected tab of an open
+  dock is mounted, so whatever has to outlive a switch to another tab is kept
+  outside the component, under the `tabId`.
+- `components.Icon` is optional. It is mounted for every tab, selected or not, so
+  it can show the state of its tab, and for the item of the menu, where it gets
+  no `tabId`.
+- `menuItem` adds an item to the "New tab" menu of the dock, which opens a tab of
+  the kind.
+- `canClose` is asked before the user closes the tab, and the tab stays when it
+  returns `false`, or a promise of it. When the user closes several tabs, the
+  ones without a question close at once and the others are asked about one after
+  another.
+- `onClose` is called after the tab is closed, by the user or by the extension.
+
+The extension instance opens the tabs and reaches the ones it has. An id of a
+tab of the host or of another extension is ignored:
+
+- `openDockTab(registrationId, { title? })` opens a tab, selects it, opens the
+  dock, and returns the `tabId`;
+- `getDockTabs()` returns the open tabs as `Common.Types.ExtensionDockTab`: the
+  `id`, the `registrationId`, the `title`, and whether the tab is `selected`. It
+  is observable;
+- `selectDockTab(tabId)` selects a tab and opens the dock;
+- `renameDockTab(tabId, title)` changes the title;
+- `closeDockTab(tabId)` closes a tab without asking its `canClose`.
+
+The dock is in the cluster frame, so these methods throw in the root frame.
+`openDockTab` also throws for an id that is not in `dockTabs`.
+
+The tabs are saved with those of the host, per cluster, and have the same `tabId`
+after a restart. While the extension is disabled, not enabled for the cluster or
+not loaded yet, its tabs stay, with a note in place of their content, and the
+user can close them. `canClose` and `onClose` are not called then, so an extension
+that keeps data of its tabs compares it with `getDockTabs()` when it starts in a
+cluster frame.
+
+Freelens 2.3 adds the field and the methods. An earlier release does not read the
+field and has no such methods, so an extension that declares an older
+`engines.freelens` checks for `openDockTab` before it calls it.
+
 `LensMainExtension` fields: `terminalShellEnvModifier`, a function the host
 calls with the environment of every local shell it opens in a cluster's
 terminal. The
@@ -1236,7 +1303,7 @@ is no field for the application menu or the tray: both are the host's own.
 hooks `onActivate()` / `onDeactivate()`. `LensRendererExtension` adds the two
 methods that navigate: `navigate()` to the extension's own pages and
 `navigateToPreferences()` to its preferences tab, both described in
-[C9](#c9-routing).
+[C9](#c9-routing), and the methods of the dock, described with `dockTabs` above.
 
 Two of these matter more than they look:
 
@@ -1275,6 +1342,9 @@ empty or not an array of strings, or with a `columns` entry `columnsFor` would
 reject. The host logs the error with the extension's name, the entry's index and
 its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
 is not an array is rejected whole, as `customResources` is.
+An error that `canClose` throws, or a promise it rejects, closes the tab, so that a
+failed question cannot keep a tab open for good, and an error of `onClose` changes
+nothing. The host logs both with the extension's name.
 
 ### Two extensions can present the same resource
 
