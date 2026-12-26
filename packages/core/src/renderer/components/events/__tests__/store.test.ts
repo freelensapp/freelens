@@ -8,7 +8,7 @@ import { noop } from "@freelensapp/utilities";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EventStore } from "../store";
 
-import type { KubeEventApi } from "@freelensapp/kube-api";
+import type { KubeApiListOptions, KubeEventApi } from "@freelensapp/kube-api";
 import type { ObjectReference } from "@freelensapp/kube-object";
 
 import type { EventStoreDependencies } from "../store";
@@ -204,5 +204,28 @@ describe("EventStore.loadAll", () => {
     expect(store.limit).toBeUndefined();
     expect(list).toHaveBeenCalledWith(expect.anything(), {});
     expect(store.items).toHaveLength(1500);
+  });
+
+  it("keeps the events that have not changed when the list is read again", async () => {
+    // like KubeApi.list, which resolves with the objects the caller finds unchanged
+    const list = async ({ findUnchanged }: KubeApiListOptions = {}) => {
+      const event = createEvent("event", { kind: "Pod" });
+
+      return [(findUnchanged?.(event) as KubeEvent | undefined) ?? event];
+    };
+    const store = new EventStore(dependencies, {
+      objectConstructor: KubeEvent,
+      isNamespaced: true,
+      list,
+    } as Partial<KubeEventApi> as KubeEventApi);
+
+    await store.loadAll({ namespaces: ["default"] });
+
+    const [event] = store.items;
+
+    await store.loadAll({ namespaces: ["default"] });
+
+    expect(store.items).toHaveLength(1);
+    expect(store.items[0]).toBe(event);
   });
 });

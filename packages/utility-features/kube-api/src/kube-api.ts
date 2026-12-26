@@ -13,6 +13,7 @@ import {
   isJsonApiDataList,
   isKubeStatusData,
   isPartialJsonApiData,
+  KubeObject,
   KubeStatus,
 } from "@freelensapp/kube-object";
 import { isDefined, noop, WrappedAbortController } from "@freelensapp/utilities";
@@ -25,7 +26,6 @@ import type { QueryParams, FetchRequestInit as RequestInit, FetchResponse as Res
 import type {
   KubeJsonApiData,
   KubeJsonApiDataFor,
-  KubeObject,
   KubeObjectConstructor,
   KubeObjectMetadata,
   KubeObjectScope,
@@ -140,6 +140,14 @@ export interface KubeApiListOptions {
    * selector, keeps them apart with the same key as its watch.
    */
   resourceVersionKey?: string;
+
+  /**
+   * Returns the object the caller already holds for an item of the list, when the item has not
+   * changed since. The list resolves with that object instead of a new one, and the copy a page
+   * brings can be freed with the page, so that reading a long list again does not hold all of it
+   * in memory twice.
+   */
+  findUnchanged?: (item: unknown) => KubeObject | undefined;
 }
 
 export interface IKubePreferredVersion {
@@ -615,6 +623,11 @@ export class KubeApi<
 
       return items
         .map((item) => {
+          // the object the caller already holds, see `findUnchanged` of `KubeApiListOptions`
+          if (item instanceof KubeObject) {
+            return item as unknown as Object;
+          }
+
           if (item.metadata) {
             this.ensureMetadataSelfLink(item.metadata);
           } else {
@@ -670,7 +683,7 @@ export class KubeApi<
    * A `limit` or a `continue` of the caller makes one request, which returns that page only.
    */
   async list(
-    { namespace = "", reqInit, resourceVersionKey }: KubeApiListOptions = {},
+    { namespace = "", reqInit, resourceVersionKey, findUnchanged }: KubeApiListOptions = {},
     query?: KubeApiQueryParams,
   ): Promise<Object[] | null> {
     await this.checkPreferredVersion();
@@ -678,8 +691,8 @@ export class KubeApi<
     const url = this.formatUrlForListing(namespace);
     const res =
       query?.limit !== undefined || query?.continue !== undefined
-        ? await this.request.get(url, { query }, reqInit)
-        : await this.requestAllPages(url, query, reqInit);
+        ? withHeldObjects(await this.request.get(url, { query }, reqInit), findUnchanged)
+        : await this.requestAllPages(url, query, reqInit, findUnchanged);
     const parsed =
       resourceVersionKey === undefined
         ? this.parseResponse(res, namespace)
@@ -723,27 +736,39 @@ export class KubeApi<
    * A `continue` token that has expired, which the API server answers with 410 Gone, starts the
    * list again from the first page, once. Any other error, or a second 410, rejects.
    */
-  private async requestAllPages(url: string, query: KubeApiQueryParams | undefined, reqInit?: RequestInit) {
+  private async requestAllPages(
+    url: string,
+    query: KubeApiQueryParams | undefined,
+    reqInit?: RequestInit,
+    findUnchanged?: KubeApiListOptions["findUnchanged"],
+  ) {
     try {
-      return await this.requestPages(url, query, reqInit);
+      return await this.requestPages(url, query, reqInit, findUnchanged);
     } catch (error) {
       if (!(error instanceof ExpiredContinueError)) {
         throw error;
       }
 
       try {
-        return await this.requestPages(url, query, reqInit);
+        return await this.requestPages(url, query, reqInit, findUnchanged);
       } catch (error) {
         throw error instanceof ExpiredContinueError ? error.gone : error;
       }
     }
   }
 
-  private async requestPages(url: string, query: KubeApiQueryParams | undefined, reqInit?: RequestInit) {
+  private async requestPages(
+    url: string,
+    query: KubeApiQueryParams | undefined,
+    reqInit?: RequestInit,
+    findUnchanged?: KubeApiListOptions["findUnchanged"],
+  ) {
+    const requestPage = async (query: KubeApiQueryParams) =>
+      withHeldObjects(await this.request.get(url, { query }, reqInit), findUnchanged);
     // The API server rejects a `resourceVersion` together with `continue`: the token already
     // holds the snapshot of the first page.
     const { resourceVersion: _resourceVersion, ...continuedQuery } = query ?? {};
-    let res: unknown = await this.request.get(url, { query: { ...query, limit: listPageSize } }, reqInit);
+    let res = await requestPage({ ...query, limit: listPageSize });
     const items: unknown[] = [];
 
     for (let token = getContinueToken(res); token; token = getContinueToken(res)) {
@@ -751,11 +776,7 @@ export class KubeApi<
       reqInit?.signal?.throwIfAborted();
 
       try {
-        res = await this.request.get(
-          url,
-          { query: { ...continuedQuery, limit: listPageSize, continue: token } },
-          reqInit,
-        );
+        res = await requestPage({ ...continuedQuery, limit: listPageSize, continue: token });
       } catch (error) {
         throw error instanceof JsonApiErrorParsed && error.code === 410 ? new ExpiredContinueError(error) : error;
       }
@@ -1210,6 +1231,18 @@ function getContinueToken(res: unknown): string | undefined {
   }
 
   return typeof metadata.continue === "string" && metadata.continue ? metadata.continue : undefined;
+}
+
+/**
+ * The response of a list with the objects the caller already holds in place of the items that have
+ * not changed, see `findUnchanged` of {@link KubeApiListOptions}.
+ */
+function withHeldObjects(res: unknown, findUnchanged: KubeApiListOptions["findUnchanged"]): unknown {
+  if (!findUnchanged || typeof res !== "object" || res === null || !("items" in res) || !Array.isArray(res.items)) {
+    return res;
+  }
+
+  return { ...res, items: res.items.map((item) => findUnchanged(item) ?? item) };
 }
 
 /**

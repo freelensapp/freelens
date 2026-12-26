@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KubeObjectStore } from "../kube-object.store";
 
 import type { FetchRequestInit as RequestInit } from "@freelensapp/json-api";
-import type { KubeApi, KubeApiWatchCallback, KubeApiWatchOptions } from "@freelensapp/kube-api";
+import type { KubeApi, KubeApiListOptions, KubeApiWatchCallback, KubeApiWatchOptions } from "@freelensapp/kube-api";
 import type { KubeJsonApiDataFor } from "@freelensapp/kube-object";
 
 import type { KubeObjectStoreLoadingParams, KubeObjectStoreOptions } from "../kube-object.store";
@@ -56,7 +56,11 @@ class FakeKubeObjectStore extends KubeObjectStore<KubeObject> {
 // the method that owns the `onLoadFailure` branches -- against a fake
 // `api.list()`, instead of bypassing it entirely.
 class RealLoadItemsKubeObjectStore extends KubeObjectStore<KubeObject> {
-  constructor(api: Partial<KubeApi<KubeObject>>, isLoadingAll: (namespaces: string[]) => boolean = () => true) {
+  constructor(
+    api: Partial<KubeApi<KubeObject>>,
+    isLoadingAll: (namespaces: string[]) => boolean = () => true,
+    opts?: KubeObjectStoreOptions,
+  ) {
     super(
       {
         context: {
@@ -75,6 +79,7 @@ class RealLoadItemsKubeObjectStore extends KubeObjectStore<KubeObject> {
         },
       },
       api as KubeApi<KubeObject>,
+      opts,
     );
   }
 }
@@ -938,6 +943,84 @@ describe("KubeObjectStore", () => {
 
       expect(store.items.map((item) => item.getId())).toEqual(["b", "a"]);
       expect(sort).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("a list read again", () => {
+    const data = (name: string, metadata: Partial<KubeJsonApiDataFor<KubeObject>["metadata"]> = {}) => ({
+      apiVersion: "v1",
+      kind: "Foo",
+      metadata: {
+        name,
+        namespace: "default",
+        uid: `uid-${name}`,
+        resourceVersion: "1",
+        selfLink: `/api/v1/namespaces/default/foos/${name}`,
+        ...metadata,
+      },
+    });
+    // like KubeApi.list, which resolves with the objects the caller finds unchanged
+    const createStore = (isLoadingAll: boolean, keepUnchangedItems: boolean) => {
+      let listed: ReturnType<typeof data>[] = [];
+      const list = vi.fn(async ({ findUnchanged }: KubeApiListOptions = {}) =>
+        listed.map((item) => findUnchanged?.(item) ?? new KubeObject(item)),
+      );
+      const store = new RealLoadItemsKubeObjectStore({ isNamespaced: true, list }, () => isLoadingAll, {
+        keepUnchangedItems,
+      });
+      const load = async (...items: ReturnType<typeof data>[]) => {
+        listed = items;
+        await store.loadAll({ namespaces: ["default"] });
+
+        return [...store.items];
+      };
+
+      return { store, load };
+    };
+
+    describe.each([
+      ["of all namespaces", true],
+      ["of a namespace", false],
+    ])("%s", (_, isLoadingAll) => {
+      it("keeps the objects that have not changed, and takes the new state of the others", async () => {
+        const { store, load } = createStore(isLoadingAll, true);
+        const [a, b, c] = await load(data("a"), data("b"), data("c"));
+        const again = await load(data("a"), data("b", { resourceVersion: "2" }), data("d"));
+
+        expect(again.map((item) => [item.getName(), item.getResourceVersion()])).toEqual([
+          ["a", "1"],
+          ["b", "2"],
+          ["d", "1"],
+        ]);
+        expect(again[0]).toBe(a);
+        expect(again[1]).not.toBe(b);
+        expect(store.items).not.toContain(c);
+      });
+
+      it("does not take an object that was deleted and created again for the same one", async () => {
+        const { load } = createStore(isLoadingAll, true);
+        const [a] = await load(data("a"));
+        const [again] = await load(data("a", { uid: "another-uid" }));
+
+        expect(again).not.toBe(a);
+        expect(again.getId()).toBe("another-uid");
+      });
+
+      it("takes the new state of objects without a resource version", async () => {
+        const { load } = createStore(isLoadingAll, true);
+        const [a] = await load(data("a", { resourceVersion: undefined }));
+        const [again] = await load(data("a", { resourceVersion: undefined }));
+
+        expect(again).not.toBe(a);
+      });
+
+      it("takes the new copy of every object unless it keeps the unchanged ones", async () => {
+        const { load } = createStore(isLoadingAll, false);
+        const [a] = await load(data("a"));
+        const [again] = await load(data("a"));
+
+        expect(again).not.toBe(a);
+      });
     });
   });
 
