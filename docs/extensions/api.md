@@ -1302,6 +1302,36 @@ place of their content, and the user can close them. `canClose` and `onClose` ar
 that keeps data of its tabs compares it with `getDockTabs()` when it starts in a
 cluster frame.
 
+A cluster keeps its frame while the user looks at another cluster or at the catalog,
+so the `Content` of the selected tab stays mounted, keeps its state and goes on
+working, as the rest of the extension in that frame does. An extension that should
+pause meanwhile, such as one that follows a log, observes `status.active` of the
+cluster of the frame, which is `true` only while the cluster is shown:
+
+```tsx
+useEffect(() => {
+  let stop: (() => void) | undefined;
+  const dispose = reaction(
+    () => Renderer.Catalog.activeCluster.get()?.status.active ?? false,
+    (isShown) => {
+      stop?.();
+      stop = isShown ? followLogs(tabId) : undefined;
+    },
+    { fireImmediately: true },
+  );
+
+  return () => {
+    dispose();
+    stop?.();
+  };
+}, [tabId]);
+```
+
+Neither `document.visibilityState` nor an `IntersectionObserver` tells about it: they
+do not change when the host hides the frame. Work that has to go on after the user
+selects another tab or closes the dock, which unmount `Content`, runs outside the
+component.
+
 Freelens 2.3 adds the field and the methods. An earlier release does not read the
 field and has no such methods, so an extension that declares an older
 `engines.freelens` checks for `openDockTab` before it calls it.
