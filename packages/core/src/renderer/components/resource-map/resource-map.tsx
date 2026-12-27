@@ -49,6 +49,17 @@ import type { ResourceMapExpand } from "./reach";
 import type { ViewNode } from "./select-view";
 import type { ResourceGraph, ResourceMapObjectRef } from "./types";
 
+/**
+ * What a click on an object of the map does:
+ *
+ * - `narrow-then-details`: the first click narrows the map down to what leads to or from the object, and the next one on
+ *   the same object opens its details,
+ * - `narrow`: only narrows the map down,
+ * - `details`: opens the details at once,
+ * - `none`: nothing.
+ */
+export type ResourceMapObjectClick = "narrow-then-details" | "narrow" | "details" | "none";
+
 export interface ResourceMapProps {
   /**
    * The kinds on the map: every object of them in the selected namespaces, or those that are connected with another
@@ -80,15 +91,11 @@ export interface ResourceMapProps {
    * nothing for a map of `objects`, so that those of any namespace stand around the one that connects them. */
   defaultGroupBy?: ResourceMapGroupBy;
   /**
-   * Whether a click on an object opens its details. By default it does, except on a map of `objects`: that one stands
-   * in the details of an object, which a click would replace. What is collapsed opens in either case.
+   * What a click on an object does. `narrow-then-details` by default, and `none` for a map of `objects`: that one is
+   * narrow already, and stands in the details of an object, which those of another would replace. What is collapsed,
+   * such as the pods of a workload, opens on a click in any case.
    */
-  opensDetails?: boolean;
-  /**
-   * Whether a click on an object first narrows the map down to what leads to or from it, and only the next click on the
-   * same object opens its details. By default it does, except on a map of `objects`, which is narrow already.
-   */
-  narrowsDown?: boolean;
+  onObjectClick?: ResourceMapObjectClick;
   /** The most nodes to show at once. */
   maxNodes?: number;
   /** The most height the map takes, in pixels. A higher map scrolls, and a lower one takes only what it needs.
@@ -286,8 +293,7 @@ const NonInjectedResourceMap = ({
   defaultStyle = objects ? "beads" : "cards",
   lanes: ownLanes,
   defaultGroupBy = objects ? "none" : "namespace",
-  opensDetails = !objects,
-  narrowsDown = !objects,
+  onObjectClick = objects ? "none" : "narrow-then-details",
   maxNodes = 300,
   height = 480,
   className,
@@ -382,6 +388,8 @@ const NonInjectedResourceMap = ({
     };
   }, [sourceKey]);
 
+  const narrowsDown = onObjectClick === "narrow" || onObjectClick === "narrow-then-details";
+  const opensDetails = onObjectClick === "details" || onObjectClick === "narrow-then-details";
   /** The object that the user narrowed the map down to. */
   const [focusId, setFocusId] = useState<string>();
   const focused = focusId === undefined ? undefined : data.graph.nodes.get(focusId);

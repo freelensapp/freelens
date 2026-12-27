@@ -174,6 +174,7 @@ export {
   type ResourceMapKindRef,
   type ResourceMapLane,
   type ResourceMapLanePlace,
+  type ResourceMapObjectClick,
   type ResourceMapObjectRef,
   type ResourceMapProps,
   type ResourceMapRelated,

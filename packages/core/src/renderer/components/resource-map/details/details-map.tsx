@@ -41,7 +41,7 @@ const DetailsMapOf = ({ object }: { object: KubeObject }) => {
           objects={[object]}
           current={object}
           expand="related"
-          opensDetails
+          onObjectClick="details"
           data-testid="details-map"
         />
       )}

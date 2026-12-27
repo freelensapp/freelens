@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-export { ResourceMap, type ResourceMapProps } from "./resource-map";
+export { ResourceMap, type ResourceMapObjectClick, type ResourceMapProps } from "./resource-map";
 
 export type { ResourceMapGroupBy } from "./grouping";
 export type { ResourceMapKind } from "./kinds";
