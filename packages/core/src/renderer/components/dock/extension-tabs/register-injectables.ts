@@ -10,6 +10,7 @@ import dockTabsOfExtensionInjectable from "./dock-tabs-of-extension.injectable";
 import extensionDockTabKindRegistratorInjectable from "./extension-dock-tab-kind-registrator.injectable";
 import extensionDockTabKindsInjectable from "./extension-dock-tab-kinds.injectable";
 import findExtensionDockTabKindInjectable from "./find-extension-dock-tab-kind.injectable";
+import notifiedDockTabsInjectable from "./notified-dock-tabs.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
@@ -31,6 +32,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(findExtensionDockTabKindInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(notifiedDockTabsInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

@@ -1,0 +1,11 @@
+/* On the corner of the icon: next to the title, the close button of the tab would cover it. */
+.notification {
+  position: absolute;
+  top: 5px;
+  left: calc(var(--padding) + 11px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  pointer-events: none;
+}

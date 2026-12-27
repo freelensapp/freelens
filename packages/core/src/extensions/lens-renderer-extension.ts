@@ -224,6 +224,15 @@ export class LensRendererExtension extends LensExtension {
   }
 
   /**
+   * Marks a tab of this extension with a dot, for something new in it. The host
+   * removes the dot once the user sees the tab, and adds none to a tab that is
+   * shown already.
+   */
+  notifyDockTab(tabId: string) {
+    this.dockTabsOfThis.notify(tabId);
+  }
+
+  /**
    * Closes a tab of this extension without asking its `canClose`; `onClose` is
    * called.
    */

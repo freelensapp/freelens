@@ -1279,10 +1279,11 @@ tab of the host or of another extension is ignored:
   the dock, and returns the `tabId`. Every call opens another tab: an extension that
   wants one tab per resource looks for it in `getDockTabs()` first;
 - `getDockTabs()` returns the open tabs as `Common.Types.ExtensionDockTab`: the
-  `id`, the `registrationId`, the `title`, the `params`, and whether the tab is
-  `selected`. It is observable;
+  `id`, the `registrationId`, the `title`, the `params`, whether the tab is
+  `selected`, and whether it is `notified`. It is observable;
 - `selectDockTab(tabId)` selects a tab and opens the dock;
 - `renameDockTab(tabId, title)` changes the title;
+- `notifyDockTab(tabId)` marks a tab with a dot, for something new in it;
 - `closeDockTab(tabId)` closes a tab without asking its `canClose`.
 
 The dock is in the cluster frame, so these methods throw in the root frame.
@@ -1294,6 +1295,14 @@ JSON has no form for is left out or changed as `JSON.stringify` does it. They st
 they are until the tab is closed, also across an update of the extension, so
 `Content` checks the ones it reads. Keep them small, and keep credentials out of
 them: they are saved unencrypted.
+
+The dot of `notifyDockTab` is for an event the user may have missed, such as an
+answer that is ready or a new error in a log. The host removes it once the tab is
+shown, which means selected, in an open dock, of the cluster the user looks at, and
+adds none to a tab that is shown already, so an extension calls the method at every
+event and never clears the dot. The dot is in the dock of its cluster only, and it is
+not saved. A lasting state of the tab, such as work in progress, belongs in
+`components.Icon`, and not in the title, which is saved.
 
 The tabs are saved with those of the host, per cluster, and have the same `tabId`
 and `params` after a restart. While the extension is disabled, not enabled for the

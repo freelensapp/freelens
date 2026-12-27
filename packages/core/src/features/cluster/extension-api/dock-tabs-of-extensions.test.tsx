@@ -6,6 +6,7 @@
 import { act, fireEvent } from "@testing-library/react";
 import { autorun, computed, observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import activeKubernetesClusterInjectable from "../../../renderer/cluster-frame-context/active-kubernetes-cluster.injectable";
 import hostedClusterIdInjectable from "../../../renderer/cluster-frame-context/hosted-cluster-id.injectable";
 import confirmInjectable from "../../../renderer/components/confirm-dialog/confirm.injectable";
 import dockStoreInjectable from "../../../renderer/components/dock/dock/store.injectable";
@@ -17,6 +18,7 @@ import type { RenderResult } from "@testing-library/react";
 import type { IObservableValue } from "mobx";
 import type { Mock } from "vitest";
 
+import type { KubernetesCluster } from "../../../common/catalog-entities";
 import type { LensRendererExtension } from "../../../extensions/lens-renderer-extension";
 import type { DockStore } from "../../../renderer/components/dock/dock/store";
 import type {
@@ -34,6 +36,7 @@ describe("dock tabs of extensions", () => {
   let canClose: Mock<(tabId: string) => Promise<boolean>>;
   let onClose: Mock<(tabId: string) => void>;
   let enabled: IObservableValue<boolean>;
+  let clusterIsShown: IObservableValue<boolean>;
   let contentParams: DockTabContentProps["params"][];
 
   const open = (title?: string) => {
@@ -55,6 +58,17 @@ describe("dock tabs of extensions", () => {
   beforeEach(async () => {
     builder = getApplicationBuilder();
     builder.setEnvironmentToClusterFrame();
+    clusterIsShown = observable.box(true);
+    builder.beforeWindowStart(({ windowDi }) => {
+      const cluster = {
+        getId: () => "some-cluster-id",
+        get status() {
+          return { active: clusterIsShown.get() };
+        },
+      } as KubernetesCluster;
+
+      windowDi.override(activeKubernetesClusterInjectable, () => computed(() => cluster));
+    });
     canClose = vi.fn(async () => true);
     onClose = vi.fn();
     enabled = observable.box(true);
@@ -95,7 +109,7 @@ describe("dock tabs of extensions", () => {
     expect(rendered.getByTestId("chat-content")).toHaveTextContent(id);
     expect(rendered.getByTestId("chat-icon")).toHaveTextContent(id);
     expect(extension.getDockTabs()).toEqual([
-      { id, registrationId: "chat", title: "Pod web-1", params: {}, selected: true },
+      { id, registrationId: "chat", title: "Pod web-1", params: {}, selected: true, notified: false },
     ]);
   });
 
@@ -255,6 +269,66 @@ describe("dock tabs of extensions", () => {
 
     act(() => runInAction(() => enabled.set(true)));
     expect(rendered.getByTestId("chat-content")).toBeInTheDocument();
+  });
+
+  describe("the dot of a tab", () => {
+    const notify = (tabId: string) => act(() => extension.notifyDockTab(tabId));
+    const hasDot = (tabId: string) => {
+      const dot = rendered.queryByTestId(`dock-tab-notification-for-${tabId}`);
+
+      expect(extension.getDockTabs().find(({ id }) => id === tabId)?.notified ?? false).toBe(Boolean(dot));
+
+      return Boolean(dot);
+    };
+
+    it("stays on a tab until the user selects it", async () => {
+      const first = open();
+      const second = open();
+
+      notify(first);
+      expect([hasDot(first), hasDot(second)]).toEqual([true, false]);
+
+      await click(rendered.getByTestId(`dock-tab-for-${first}`));
+      await click(rendered.getByTestId(`dock-tab-for-${second}`));
+      expect(hasDot(first)).toBe(false);
+    });
+
+    it("is not added to the tab that is shown", () => {
+      const id = open();
+
+      notify(id);
+
+      expect(hasDot(id)).toBe(false);
+    });
+
+    it("stays on the selected tab until the dock is opened", () => {
+      const id = open();
+
+      act(() => dockStore.close());
+      notify(id);
+      expect(hasDot(id)).toBe(true);
+
+      act(() => dockStore.open());
+      expect(hasDot(id)).toBe(false);
+    });
+
+    it("stays on the selected tab until its cluster is shown again", () => {
+      const id = open();
+
+      act(() => runInAction(() => clusterIsShown.set(false)));
+      notify(id);
+      expect(hasDot(id)).toBe(true);
+
+      act(() => runInAction(() => clusterIsShown.set(true)));
+      expect(hasDot(id)).toBe(false);
+    });
+
+    it("is not added to a tab of the host", () => {
+      open();
+      notify("terminal");
+
+      expect(rendered.queryByTestId("dock-tab-notification-for-terminal")).not.toBeInTheDocument();
+    });
   });
 
   it("closes a tab whose question fails", async () => {

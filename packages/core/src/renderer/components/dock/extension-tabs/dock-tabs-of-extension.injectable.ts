@@ -8,6 +8,7 @@ import { compareStructural, computed, toJS } from "mobx";
 import hostedClusterIdInjectable from "../../../cluster-frame-context/hosted-cluster-id.injectable";
 import { TabKind } from "../dock/store";
 import dockStoreInjectable from "../dock/store.injectable";
+import notifiedDockTabsInjectable from "./notified-dock-tabs.injectable";
 
 import type { JsonObject } from "@freelensapp/type-fest";
 
@@ -26,6 +27,8 @@ export interface ExtensionDockTab {
   params: JsonObject;
   /** Whether it is the selected tab of the dock. The dock can be closed all the same. */
   selected: boolean;
+  /** Whether it has the dot of `notifyDockTab`, so the user has not seen it since. */
+  notified: boolean;
 }
 
 export interface OpenDockTabOptions {
@@ -42,6 +45,7 @@ export interface DockTabsOfExtension {
   get: () => ExtensionDockTab[];
   select: (tabId: TabId) => void;
   rename: (tabId: TabId, title: string) => void;
+  notify: (tabId: TabId) => void;
   close: (tabId: TabId) => void;
 }
 
@@ -101,6 +105,7 @@ const dockTabsOfExtensionInjectable = getInjectable({
           computed(
             () => {
               const { selectedTabId } = getDockStore();
+              const notifiedTabs = di.inject(notifiedDockTabsInjectable);
 
               return ownTabs().map(({ id, registrationId, title, params }) => ({
                 id,
@@ -108,6 +113,7 @@ const dockTabsOfExtensionInjectable = getInjectable({
                 title,
                 params: toJS(params) ?? {},
                 selected: id === selectedTabId,
+                notified: notifiedTabs.has(id),
               }));
             },
             { equals: compareStructural },
@@ -118,6 +124,7 @@ const dockTabsOfExtensionInjectable = getInjectable({
             dockStore.open();
           }),
         rename: (tabId, title) => forOwnTab(tabId, (dockStore) => dockStore.renameTab(tabId, title)),
+        notify: (tabId) => forOwnTab(tabId, () => di.inject(notifiedDockTabsInjectable).add(tabId)),
         close: (tabId) => forOwnTab(tabId, (dockStore) => dockStore.closeTab(tabId)),
       };
     };
