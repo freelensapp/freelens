@@ -51,6 +51,13 @@ interface Container {
   }[];
 }
 
+const rbacGroup = "rbac.authorization.k8s.io";
+
+interface RoleBindingFields {
+  readonly subjects?: readonly { readonly kind: string; readonly name: string; readonly namespace?: string }[];
+  readonly roleRef?: { readonly kind: string; readonly name: string };
+}
+
 const podSpecOf = (object: KubeObject): PodSpec | undefined => {
   const spec = object.spec as
     | { template?: { spec?: PodSpec }; jobTemplate?: { spec?: { template?: { spec?: PodSpec } } } }
@@ -185,6 +192,12 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
         if (input.referenceKinds.has(kindKeyOf(ref))) addEdge(id, addReference(ref), "uses");
         else addEdge(id, nodeId(ref), "uses");
       }
+
+      if (podSpec) {
+        const name = podSpec.serviceAccountName || "default";
+
+        addEdge(id, nodeId({ apiVersion: "v1", kind: "ServiceAccount", name, namespace }), "uses");
+      }
     }
 
     // The claims of a StatefulSet are made from its templates, one for each pod, so only the pods name them.
@@ -238,6 +251,29 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
         const name = backend?.service?.name;
 
         if (name) addEdge(id, nodeId({ apiVersion: "v1", kind: "Service", name, namespace }), "routes to");
+      }
+    }
+
+    if (kindKey === `${rbacGroup}/RoleBinding` || kindKey === `${rbacGroup}/ClusterRoleBinding`) {
+      const { subjects, roleRef } = object as RoleBindingFields;
+
+      for (const { kind, name, namespace: subjectNamespace } of subjects ?? []) {
+        const subject =
+          kind === "ServiceAccount"
+            ? { apiVersion: "v1", kind, name, namespace: subjectNamespace ?? namespace }
+            : { apiVersion: `${rbacGroup}/v1`, kind, name };
+
+        addEdge(input.referenceKinds.has(kindKeyOf(subject)) ? addReference(subject) : nodeId(subject), id, "is in");
+      }
+
+      if (roleRef) {
+        const roleNamespace = roleRef.kind === "Role" ? namespace : undefined;
+
+        addEdge(
+          id,
+          nodeId({ apiVersion: `${rbacGroup}/v1`, kind: roleRef.kind, name: roleRef.name, namespace: roleNamespace }),
+          "grants",
+        );
       }
     }
 

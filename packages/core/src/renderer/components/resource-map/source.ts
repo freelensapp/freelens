@@ -16,9 +16,15 @@ import type { ResourceMapKindRef, ResourceMapObjectRef } from "./types";
 
 /**
  * The keys of the kinds that are drawn from the references to them, and never loaded for a map: their lists carry their contents,
- * which can be the largest of a cluster, while the map shows only their names.
+ * which can be the largest of a cluster, while the map shows only their names. The users and groups of role bindings are
+ * names alone: the cluster has no objects for them.
  */
-export const referenceKinds: ReadonlySet<string> = new Set(["/ConfigMap", "/Secret"]);
+export const referenceKinds: ReadonlySet<string> = new Set([
+  "/ConfigMap",
+  "/Secret",
+  "rbac.authorization.k8s.io/User",
+  "rbac.authorization.k8s.io/Group",
+]);
 
 const coreKinds = {
   Pod: { kind: "Pod", apiVersion: "v1" },

@@ -8,7 +8,7 @@ import { kindKeyOf } from "./kind-key";
 import type { ResourceMapKind } from "./kinds";
 
 /** The maps of the host, by the section of the sidebar they are in. */
-export const resourceMapSections = ["workloads", "network", "storage"] as const;
+export const resourceMapSections = ["workloads", "network", "storage", "access-control"] as const;
 
 export type ResourceMapSection = (typeof resourceMapSections)[number];
 

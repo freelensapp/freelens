@@ -6,6 +6,7 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import { registerInjectables as registerAccessControlInjectables } from "./access-control/register-injectables";
 import extensionResourceMapRegistratorInjectable from "./extension-resource-map-registrator.injectable";
 import { registerInjectables as registerNetworkInjectables } from "./network/register-injectables";
 import registeredResourceMapKindsInjectable from "./registered-kinds.injectable";
@@ -22,6 +23,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(registeredResourceMapKindsInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerAccessControlInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

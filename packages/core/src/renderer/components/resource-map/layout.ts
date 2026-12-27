@@ -269,6 +269,35 @@ export interface LayoutOptions {
   readonly maxWidth?: number;
 }
 
+/**
+ * The namespace that each object without one stands with: the only one it serves, such as that of the claim of a volume.
+ * It can serve it over others without a namespace, as a cluster role does over its binding. What several namespaces
+ * share stands with none, and says nothing about its neighbours.
+ */
+const servedNamespaces = (
+  nodes: readonly ViewNode[],
+  neighbours: ReadonlyMap<string, readonly string[]>,
+): ReadonlyMap<string, string> => {
+  const served = new Map(nodes.flatMap(({ id, namespace }) => (namespace === undefined ? [] : [[id, namespace]])));
+  let left = nodes.filter(({ id }) => !served.has(id));
+
+  for (let before = -1; before !== left.length; ) {
+    before = left.length;
+
+    const found = left.flatMap(({ id }): [string, string][] => {
+      const namespaces = new Set(neighbours.get(id)?.flatMap((other) => served.get(other) || []));
+
+      return namespaces.size === 0 ? [] : [[id, namespaces.size === 1 ? [...namespaces][0] : ""]];
+    });
+
+    // Only after all of them were read, so that the order of the nodes does not matter.
+    for (const [id, namespace] of found) served.set(id, namespace);
+    left = left.filter(({ id }) => !served.has(id));
+  }
+
+  return served;
+};
+
 interface Section {
   /** Empty for the nodes that belong to no group, which get no frame. */
   readonly title: string;
@@ -295,17 +324,13 @@ export const layoutView = (
   }
 
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
+  const served = servedNamespaces(view.nodes, neighbours);
   const groupOf = (node: ViewNode | undefined): string => {
     if (!node || groupBy === "none") return "";
     if (groupBy.startsWith("label:")) return node.labels?.[groupBy.slice("label:".length)] ?? "";
     if (groupBy === "kind" && style === "beads") return placedLanes.titles[placedLanes.laneOf(node)];
 
-    if (node.namespace !== undefined) return node.namespace;
-
-    // An object without a namespace that serves a single one, such as a bound volume, stands with what it serves.
-    const served = new Set(neighbours.get(node.id)?.flatMap((id) => byId.get(id)?.namespace ?? []));
-
-    return served.size === 1 ? [...served][0] : "";
+    return served.get(node.id) ?? "";
   };
   // The frames of the kinds stand next to each other, as the lanes of the cards do.
   const isInColumns = groupBy === "kind" && style === "beads";
@@ -316,7 +341,8 @@ export const layoutView = (
   );
 
   const sections = [...Map.groupBy(objects, groupOf)]
-    .sort(([a], [b]) => orderOf(a) - orderOf(b) || a.localeCompare(b))
+    // What is in no frame comes last.
+    .sort(([a], [b]) => orderOf(a) - orderOf(b) || Number(!a) - Number(!b) || a.localeCompare(b))
     .map(([title, members]): Section => {
       const left = new Set(members.map((node) => node.id));
       const connected: ViewNode[][] = [];

@@ -391,6 +391,100 @@ describe("resource map graph", () => {
     expect(part.nodes.size).toBe(6);
   });
 
+  it("shows what uses an account, and what its bindings and those of users grant, and not the rest of the cluster", () => {
+    const rbac = "rbac.authorization.k8s.io/v1";
+    const binding = (kind: string, name: string, namespace: string, roleRef: any, subjects: any[]) =>
+      Object.assign(object(kind, rbac, name, { namespace }), { roleRef, subjects });
+    const account = { kind: "ServiceAccount", name: "web", namespace: "shop" };
+    const template = (serviceAccountName?: string) => ({ spec: { template: { spec: { serviceAccountName } } } });
+    const graph = build(
+      [
+        object("ServiceAccount", "v1", "web"),
+        object("ServiceAccount", "v1", "default"),
+        object("Deployment", "apps/v1", "web", template("web")),
+        object("Deployment", "apps/v1", "plain", template()),
+        object("Role", rbac, "reader"),
+        object("ClusterRole", rbac, "view", { namespace: "" }),
+        object("ClusterRole", rbac, "unrelated", { namespace: "" }),
+        binding("RoleBinding", "web", "shop", { kind: "Role", name: "reader" }, [account]),
+        binding("RoleBinding", "people", "shop", { kind: "ClusterRole", name: "view" }, [
+          { kind: "User", name: "ann" },
+        ]),
+        binding("ClusterRoleBinding", "web", "", { kind: "ClusterRole", name: "view" }, [account]),
+        binding("ClusterRoleBinding", "other", "", { kind: "ClusterRole", name: "view" }, [
+          { kind: "Group", name: "admins" },
+        ]),
+      ],
+      { referenceKinds: new Set(["rbac.authorization.k8s.io/User", "rbac.authorization.k8s.io/Group"]) },
+    );
+    const reached = reachFrom(graph, [
+      { kind: "ServiceAccount", apiVersion: "v1" },
+      { kind: "RoleBinding", apiVersion: rbac },
+      { kind: "Role", apiVersion: rbac },
+    ]);
+    const shortOf = (nodeName: string) => nodeName.replace("rbac.authorization.k8s.io/", "");
+
+    expect(reached.edges.map(({ source, target }) => `${shortOf(source)} > ${shortOf(target)}`).sort()).toEqual([
+      "/ServiceAccount/shop/web > ClusterRoleBinding//web",
+      "/ServiceAccount/shop/web > RoleBinding/shop/web",
+      "ClusterRoleBinding//web > ClusterRole//view",
+      "RoleBinding/shop/people > ClusterRole//view",
+      "RoleBinding/shop/web > Role/shop/reader",
+      "User//ann > RoleBinding/shop/people",
+      "apps/Deployment/shop/plain > /ServiceAccount/shop/default",
+      "apps/Deployment/shop/web > /ServiceAccount/shop/web",
+    ]);
+    expect([...reached.nodes.keys()].filter((name) => /unrelated|other|admins/.test(name))).toEqual([]);
+  });
+
+  it("puts what is in no namespace in the frame of the only one it serves, and what several share below them", () => {
+    const at = (kind: string, name: string, namespace = "") => object(kind, "example.com/v1", name, { namespace });
+    const names = (kind: string, targets: Record<string, [string, string]>) => ({
+      kind,
+      apiVersion: "example.com/v1",
+      relate: (from: KubeObject) => {
+        const target = targets[from.getName()];
+
+        return target ? [{ ref: { kind: target[0], apiVersion: "example.com/v1", name: target[1] } }] : [];
+      },
+    });
+    const graph = build(
+      [
+        at("Account", "a", "one"),
+        at("Account", "b", "two"),
+        ...["a", "b", "a-shared", "b-shared"].map((name) => at("Binding", name)),
+        ...["a", "b", "shared"].map((name) => at("Role", name)),
+      ],
+      {
+        relations: [
+          names("Account", { a: ["Binding", "a"], b: ["Binding", "b"] }),
+          names("Account", { a: ["Binding", "a-shared"], b: ["Binding", "b-shared"] }),
+          names("Binding", {
+            a: ["Role", "a"],
+            b: ["Role", "b"],
+            "a-shared": ["Role", "shared"],
+            "b-shared": ["Role", "shared"],
+          }),
+        ],
+      },
+    );
+    const { groups, positions } = layoutView(selectView(graph, options));
+    const frameOf = (kind: string, name: string) => {
+      const { y } = positions.get(id(kind, "example.com/v1", name, ""))!;
+
+      return groups.find((group) => y > group.y && y < group.y + group.height)?.title;
+    };
+
+    expect(["a", "a-shared", "b", "b-shared"].map((name) => frameOf("Binding", name))).toEqual([
+      "one",
+      "one",
+      "two",
+      "two",
+    ]);
+    expect(["a", "b", "shared"].map((name) => frameOf("Role", name))).toEqual(["one", "two", undefined]);
+    expect(positions.get(id("Role", "example.com/v1", "shared", ""))!.y).toBeGreaterThan(groups[1].y);
+  });
+
   it("shows the workloads behind a Service, and none without one", () => {
     const [deployment, replicaSet, ...rest] = app("web", { pods: 1 });
     const batch = app("batch", { pods: 1 }).filter((item) => item.kind !== "Service");

@@ -286,8 +286,7 @@ const NonInjectedResourceMap = ({
           const graph = buildGraph({
             objects: stores.flatMap((store) => (refs ? store.items.slice() : store.contextItems)),
             refs,
-            referenceKinds:
-              refs || kinds.some((ref) => referenceKinds.has(kindKeyOf(ref))) ? referenceKinds : new Set(),
+            referenceKinds: refs ? referenceKinds : referenceKinds.intersection(new Set(kinds.map(kindKeyOf))),
             linkOf: (ref) => apiManager.lookupApiLink(ref),
             relations: contentRef.current.relations,
             statuses: contentRef.current.statuses,

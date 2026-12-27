@@ -20,7 +20,7 @@ export interface ResourceMapLane {
   readonly kinds: readonly ResourceMapKindRef[];
 }
 
-/** The columns of the built-in kinds, along the way of a request to the pods and on to what the pods use. */
+/** The columns of the built-in kinds, along the way of a request to the pods and on to what the pods use and may do. */
 export const defaultLanes: readonly ResourceMapLane[] = [
   { kinds: [{ kind: "Ingress", apiVersion: "networking.k8s.io/v1" }] },
   { kinds: [{ kind: "Service", apiVersion: "v1" }] },
@@ -49,6 +49,25 @@ export const defaultLanes: readonly ResourceMapLane[] = [
   },
   { kinds: [{ kind: "PersistentVolume", apiVersion: "v1" }] },
   { kinds: [{ kind: "StorageClass", apiVersion: "storage.k8s.io/v1" }] },
+  {
+    kinds: [
+      { kind: "ServiceAccount", apiVersion: "v1" },
+      { kind: "User", apiVersion: "rbac.authorization.k8s.io/v1" },
+      { kind: "Group", apiVersion: "rbac.authorization.k8s.io/v1" },
+    ],
+  },
+  {
+    kinds: [
+      { kind: "RoleBinding", apiVersion: "rbac.authorization.k8s.io/v1" },
+      { kind: "ClusterRoleBinding", apiVersion: "rbac.authorization.k8s.io/v1" },
+    ],
+  },
+  {
+    kinds: [
+      { kind: "Role", apiVersion: "rbac.authorization.k8s.io/v1" },
+      { kind: "ClusterRole", apiVersion: "rbac.authorization.k8s.io/v1" },
+    ],
+  },
 ];
 
 /** Where the column of a kind is: that of another kind, or one of its own next to it. */

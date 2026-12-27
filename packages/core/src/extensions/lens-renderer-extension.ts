@@ -104,8 +104,8 @@ export class LensRendererExtension extends LensExtension {
   customResourceColumns: CustomResourceColumnsRegistration[] = [];
 
   /**
-   * What this extension adds to the resource maps of the Workloads, Network and
-   * Storage sections: the kinds of its custom resources, how they are connected
+   * What this extension adds to the resource maps of the Workloads, Network,
+   * Storage and Access Control sections: the kinds of its custom resources, how they are connected
    * with others, and how to read their status.
    */
   resourceMaps: ResourceMapRegistration[] = [];

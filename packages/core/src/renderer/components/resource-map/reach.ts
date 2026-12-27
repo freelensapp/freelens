@@ -38,8 +38,8 @@ export const reach = (
 
     if (expand === "related") {
       connect(source, target);
-      // Not back from a reference: every workload that mounts the same ConfigMap would come with it.
-      if (label !== "uses") connect(target, source);
+      // Not back from what is shared: every workload that mounts the same ConfigMap would come with it.
+      if (label !== "uses" && label !== "grants") connect(target, source);
     }
   }
 
