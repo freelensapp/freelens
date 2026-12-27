@@ -92,11 +92,19 @@ const layoutLanes = (
   columns[longest].forEach((id, index) => rows.set(id, index));
 
   // From the longest column outwards: a node goes as near to the middle of its placed neighbours as there is room.
-  const order = [...columns.keys()]
+  const waiting = [...columns.keys()]
     .filter((index) => index !== longest)
     .sort((a, b) => Math.abs(a - longest) - Math.abs(b - longest));
+  /** The part of a column that has a neighbour to go next to. */
+  const readinessOf = (index: number) =>
+    columns[index].filter((id) => neighbours.get(id)?.some((other) => rows.has(other))).length /
+    Math.max(1, columns[index].length);
 
-  for (const index of order) {
+  while (waiting.length > 0) {
+    // The nearest column may only be connected through one that is further away, as pods are with the ConfigMaps of
+    // their Deployment.
+    const readiness = waiting.map(readinessOf);
+    const [index] = waiting.splice(readiness.indexOf(Math.max(...readiness)), 1);
     const wanted = new Map(
       columns[index].map((id) => {
         let [sum, weights] = [0, 0];

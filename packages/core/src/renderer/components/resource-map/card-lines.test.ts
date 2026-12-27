@@ -179,6 +179,24 @@ describe("the lines between the cards of a resource map", () => {
     }
   });
 
+  it("places the pods next to their workloads also when the column behind them is the longest one", () => {
+    const apps = Array.from({ length: 20 }, (_, index) => `app-${String(index).padStart(2, "0")}`);
+    const { layout } = problemsOf(
+      mapOf(
+        ...apps.flatMap((app): [string, string][] => [
+          [`Deployment/${app}`, `Pod/${app}`],
+          [`Deployment/${app}`, `ConfigMap/${app}`],
+          [`Deployment/${app}`, `ConfigMap/${app}-extra`],
+          [`Deployment/${app}`, "ConfigMap/shared"],
+        ]),
+      ),
+    );
+
+    for (const app of apps) {
+      expect(layout.positions.get(`Pod/${app}`)?.y).toBeCloseTo(layout.positions.get(`Deployment/${app}`)!.y);
+    }
+  });
+
   it("keeps every line away from the cards on a crowded map", () => {
     const pairs = Array.from({ length: 200 }, (_, index): [string, string] => {
       const lane = index % 4;
