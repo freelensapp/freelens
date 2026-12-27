@@ -8,7 +8,7 @@ import { type Layout, layoutView, nodeSizes } from "./layout";
 import { type MovedBeads, moveBead, noMovedBeads, placeMovedBeads, scrollSpeedOf } from "./moved-beads";
 
 import type { ResourceMapGroupBy } from "./grouping";
-import type { ViewNode } from "./select-view";
+import type { GraphView, ViewNode } from "./select-view";
 
 const nodesOf = (namespace: string, ...names: string[]) =>
   names.map(
@@ -24,18 +24,24 @@ const nodesOf = (namespace: string, ...names: string[]) =>
   );
 
 /** Every node is connected with the first one of its namespace. */
-const layoutOf = (nodes: ViewNode[], groupBy: ResourceMapGroupBy, pinned?: MovedBeads): Layout => {
+const viewOf = (nodes: ViewNode[], isReversed = false): GraphView => {
   const edges = nodes.flatMap(({ id, namespace }) => {
     const source = nodes.find((node) => node.namespace === namespace)!.id;
 
     return source === id ? [] : [{ id: `${source} ${id}`, source, target: id, label: "owns" }];
   });
 
-  return layoutView(
-    { nodes, edges, total: nodes.length, omitted: 0, collapsed: false },
-    { style: "beads", groupBy, pinned },
-  );
+  return {
+    nodes: isReversed ? nodes.toReversed() : nodes,
+    edges: isReversed ? edges.toReversed() : edges,
+    total: nodes.length,
+    omitted: 0,
+    collapsed: false,
+  };
 };
+
+const layoutOf = (nodes: ViewNode[], groupBy: ResourceMapGroupBy, pinned?: MovedBeads, previous?: Layout): Layout =>
+  layoutView(viewOf(nodes), { style: "beads", groupBy, pinned, previous });
 
 const { width, height } = nodeSizes.beads;
 const map = { width: 1000, height: 500 };
@@ -111,6 +117,22 @@ describe("the moved beads of a resource map", () => {
     }
   });
 
+  it("keeps the places of the new beads with the next change", () => {
+    const before = layoutOf(nodes, "namespace");
+    const moved = drag(before, "blue/a", 5000, 5000);
+    const more = [...nodes, ...nodesOf("blue", "new-1")];
+    const after = layoutOf(more, "namespace", moved, before);
+    const later = layoutOf([...more, ...nodesOf("blue", "new-2", "new-3")], "namespace", moved, after);
+    const placeOf = (layout: Layout) => {
+      const [point, area] = [layout.positions.get("blue/new-1")!, layout.areas.get("blue/new-1")!];
+
+      return [point.x - area.x, point.y - area.y];
+    };
+
+    expect(moved.has("blue/new-1")).toBe(false);
+    placeOf(later).forEach((value, index) => expect(value).toBeCloseTo(placeOf(after)[index]));
+  });
+
   it("moves the beads with their frame", () => {
     const before = layoutOf(nodes, "namespace");
     const start = before.positions.get("green/d")!;
@@ -147,5 +169,40 @@ describe("the moved beads of a resource map", () => {
 
     expect(placed.positions.has("blue/b")).toBe(false);
     expect(placed.width).toBeCloseTo(after.width);
+  });
+});
+
+describe("the layout of a resource map after a change", () => {
+  const nodes = [...nodesOf("blue", "a", "b", "c"), ...nodesOf("green", "d", "e")];
+  const blocksOf = (layout: Layout) => [...layout.blocks.values()];
+
+  it("takes over the blocks when only the labels or the health of the objects changed", () => {
+    const before = layoutOf(nodes, "none");
+    const after = layoutOf(
+      nodes.map((node) => ({ ...node, labels: { check: "v2" }, health: "error" as const })),
+      "none",
+      undefined,
+      before,
+    );
+
+    expect(blocksOf(after)).toHaveLength(2);
+    blocksOf(after).forEach((block, index) => expect(block).toBe(blocksOf(before)[index]));
+    expect(after.positions).toEqual(before.positions);
+  });
+
+  it("places only what is connected with a new object again, as without a layout before", () => {
+    const before = layoutOf(nodes, "none");
+    const more = [...nodes, ...nodesOf("green", "f")];
+    const after = layoutOf(more, "none", undefined, before);
+
+    expect(blocksOf(after)[0]).toBe(blocksOf(before)[0]);
+    expect(blocksOf(before)).not.toContain(blocksOf(after)[1]);
+    expect(after.positions).toEqual(layoutOf(more, "none").positions);
+  });
+
+  it("does not depend on the order of the objects", () => {
+    expect(new Map([...layoutOf(nodes, "none").positions].sort())).toEqual(
+      new Map([...layoutView(viewOf([...nodes], true), { style: "beads", groupBy: "none" }).positions].sort()),
+    );
   });
 });

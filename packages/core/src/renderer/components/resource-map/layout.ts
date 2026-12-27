@@ -60,12 +60,14 @@ export interface Layout {
   readonly areas: ReadonlyMap<string, Box>;
   /** There are no frames, so nothing ends the only area. */
   readonly isOpen: boolean;
+  /** The blocks of the beads by what they are made of, for the next layout to take over. */
+  readonly blocks: ReadonlyMap<string, Block>;
 }
 
-interface Block {
+export interface Block {
   readonly width: number;
   readonly height: number;
-  readonly positions: ReadonlyMap<string, { x: number; y: number }>;
+  readonly positions: ReadonlyMap<string, Point>;
 }
 
 /** Places the nodes that are connected with each other in the lanes of their kinds, each next to its neighbours. */
@@ -138,16 +140,22 @@ export const beadClearance = 22;
 const forceClearLines = (links: readonly { source: string; target: string }[]): Force<BeadPoint, undefined> => {
   let points: BeadPoint[] = [];
   let lines: [BeadPoint, BeadPoint][] = [];
+  let free: BeadPoint[] = [];
+  // It runs for every line and bead a few hundred times.
   const force = () => {
     for (const [from, to] of lines) {
-      const [fromX, fromY] = [from.x as number, from.y as number];
-      const [dx, dy] = [(to.x as number) - fromX, (to.y as number) - fromY];
-      const length = Math.hypot(dx, dy) || 1;
+      const fromX = from.x as number;
+      const fromY = from.y as number;
+      const dx = (to.x as number) - fromX;
+      const dy = (to.y as number) - fromY;
+      const length = Math.sqrt(dx * dx + dy * dy) || 1;
 
-      for (const point of points) {
+      // A line between two pinned beads can only push the others.
+      for (const point of from.fx === undefined || to.fx === undefined ? points : free) {
         if (point === from || point === to) continue;
 
-        const [px, py] = [(point.x as number) - fromX, (point.y as number) - fromY];
+        const px = (point.x as number) - fromX;
+        const py = (point.y as number) - fromY;
         const along = (px * dx + py * dy) / length;
 
         if (along < 0 || along > length) continue;
@@ -176,21 +184,34 @@ const forceClearLines = (links: readonly { source: string; target: string }[]): 
     const byId = new Map(nodes.map((node) => [node.id, node]));
 
     points = nodes;
+    free = nodes.filter((node) => node.fx === undefined);
     lines = links.map(({ source, target }) => [byId.get(source) as BeadPoint, byId.get(target) as BeadPoint]);
   };
 
   return force;
 };
 
-/** The forces between beads: what is connected attracts each other, and everything else keeps its distance. */
-const simulateBeads = (points: BeadPoint[], neighbours: ReadonlyMap<string, readonly string[]>) => {
-  const ids = new Set(points.map((point) => point.id));
-  const links = points.flatMap(({ id }) =>
+const linksBetween = (nodes: readonly { id: string }[], neighbours: ReadonlyMap<string, readonly string[]>) => {
+  const ids = new Set(nodes.map((node) => node.id));
+
+  return nodes.flatMap(({ id }) =>
     // Every link is listed at both of its ends.
     (neighbours.get(id) ?? [])
       .filter((other) => id < other && ids.has(other))
       .map((other) => ({ source: id, target: other })),
   );
+};
+
+/** All that the place of the beads of a block depends on. */
+const blockKeyOf = (nodes: readonly ViewNode[], neighbours: ReadonlyMap<string, readonly string[]>) =>
+  JSON.stringify([
+    nodes.map(({ id }) => id),
+    linksBetween(nodes, neighbours).map(({ source, target }) => [source, target]),
+  ]);
+
+/** The forces between beads: what is connected attracts each other, and everything else keeps its distance. */
+const simulateBeads = (points: BeadPoint[], neighbours: ReadonlyMap<string, readonly string[]>) => {
+  const links = linksBetween(points, neighbours);
   const degrees = new Map<string, number>();
 
   for (const id of links.flatMap(({ source, target }) => [source, target])) {
@@ -281,11 +302,14 @@ const layoutAroundPinned = (
   const free = points.filter(({ id }) => !pinned.has(id));
 
   if (free.length > 0) {
+    const ticks = 100;
     const simulation = simulateBeads(points, neighbours)
+      // It comes to rest in the ticks below.
+      .alphaDecay(1 - 0.001 ** (1 / ticks))
       .force("x", forceX<BeadPoint>((point) => startOf(point).x).strength(0.05))
       .force("y", forceY<BeadPoint>((point) => startOf(point).y).strength(0.05));
 
-    for (let tick = 0; tick < 200; tick++) {
+    for (let tick = 0; tick < ticks; tick++) {
       simulation.tick();
 
       // The block grows to the right and down only: the places of the pinned beads count from its corner.
@@ -348,6 +372,11 @@ export interface LayoutOptions {
   readonly maxWidth?: number;
   /** Where beads stay, in their areas. The rest of the same area stands around them. */
   readonly pinned?: ReadonlyMap<string, Point>;
+  /**
+   * The layout before a change. Beads whose block stayed the same take their places from it instead of computing them
+   * again, which takes a few hundred milliseconds for a large map. It has no influence on the shape of a block.
+   */
+  readonly previous?: Layout;
 }
 
 /**
@@ -401,6 +430,7 @@ export const layoutView = (
     aspect = 2.4,
     maxWidth,
     pinned = new Map(),
+    previous,
   }: LayoutOptions = {},
 ): Layout => {
   const placedLanes = placeLanes(view, lanes);
@@ -410,6 +440,39 @@ export const layoutView = (
     neighbours.get(source)?.push(target);
     neighbours.get(target)?.push(source);
   }
+
+  // The order of the edges changes with that of the objects, and the shape of a block would change with it.
+  for (const others of neighbours.values()) others.sort();
+
+  const blocksByKey = new Map<string, Block>();
+  const placeBlock = (block: readonly ViewNode[]) => {
+    const key = blockKeyOf(block, neighbours);
+    const placed = previous?.blocks.get(key) ?? layoutBeads(block, neighbours);
+
+    blocksByKey.set(key, placed);
+
+    return placed;
+  };
+  /** With the places that beads got next to the pinned ones earlier, so that they do not move with every change. */
+  const pinnedWith = (members: readonly ViewNode[]): ReadonlyMap<string, Point> => {
+    const places = new Map(members.flatMap(({ id }) => (pinned.has(id) ? [[id, pinned.get(id) as Point]] : [])));
+
+    if (!previous) return places;
+
+    const area = [...places.keys()].map((id) => previous.areas.get(id)).find(Boolean);
+
+    if (!area) return places;
+
+    for (const { id } of members) {
+      const place = previous.positions.get(id);
+
+      if (place && !places.has(id) && previous.areas.get(id) === area) {
+        places.set(id, { x: place.x - area.x, y: place.y - area.y });
+      }
+    }
+
+    return places;
+  };
 
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
   const served = servedNamespaces(view.nodes, neighbours);
@@ -453,8 +516,8 @@ export const layoutView = (
 
       if (style === "beads") {
         const blocks = members.some(({ id }) => pinned.has(id))
-          ? [layoutAroundPinned(members, neighbours, pinned)]
-          : [...connected, ...single.map((node) => [node])].map((block) => layoutBeads(block, neighbours));
+          ? [layoutAroundPinned(members, neighbours, pinnedWith(members))]
+          : [...connected, ...single.map((node) => [node])].map(placeBlock);
 
         return {
           title,
@@ -474,7 +537,7 @@ export const layoutView = (
   if (collapsed.length > 0) {
     const size = nodeSizes[style];
     const blocks = collapsed.some(({ id }) => pinned.has(id))
-      ? [layoutAroundPinned(collapsed.sort(byName), neighbours, pinned)]
+      ? [layoutAroundPinned(collapsed.sort(byName), neighbours, pinnedWith(collapsed))]
       : collapsed.sort(byName).map((node): Block => ({ ...size, positions: new Map([[node.id, { x: 0, y: 0 }]]) }));
 
     sections.push({
@@ -528,5 +591,13 @@ export const layoutView = (
     });
   });
 
-  return { positions, groups, areas, isOpen: sections.length === 1 && groups.length === 0, width, height };
+  return {
+    positions,
+    groups,
+    areas,
+    isOpen: sections.length === 1 && groups.length === 0,
+    blocks: blocksByKey,
+    width,
+    height,
+  };
 };

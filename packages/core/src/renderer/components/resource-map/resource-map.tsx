@@ -12,7 +12,7 @@ import { Spinner } from "@freelensapp/spinner";
 import { cssNames, noop } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { Handle, MarkerType, Position, ReactFlow, ReactFlowProvider } from "@xyflow/react";
-import { compareShallow, reaction } from "mobx";
+import { compareShallow, compareStructural, reaction } from "mobx";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
@@ -41,7 +41,7 @@ import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
 import type { ShowDetails } from "../kube-detail-params/show-details.injectable";
 import type { ResourceMapKind } from "./kinds";
 import type { ResourceMapLane } from "./lanes";
-import type { Point } from "./layout";
+import type { Layout, Point } from "./layout";
 import type { ResourceMapExpand } from "./reach";
 import type { ViewNode } from "./select-view";
 import type { ResourceGraph, ResourceMapObjectRef } from "./types";
@@ -240,6 +240,29 @@ const pointerOf = (event: globalThis.MouseEvent | globalThis.TouchEvent): Point 
   return { x, y };
 };
 
+/**
+ * Gives the elements that did not change as the same objects as before. The library renders and measures every new
+ * object again, and a change in the cluster makes all of them new.
+ */
+const useUnchanged = <T extends { id: string }>(items: T[]): T[] => {
+  const previous = useRef<ReadonlyMap<string, T>>(new Map());
+  const kept = useMemo(
+    () =>
+      items.map((item) => {
+        const before = previous.current.get(item.id);
+
+        return before && compareStructural(before, item) ? before : item;
+      }),
+    [items],
+  );
+
+  useEffect(() => {
+    previous.current = new Map(kept.map((item) => [item.id, item]));
+  }, [kept]);
+
+  return kept;
+};
+
 const limitZoom = (zoom: number) => Math.min(zoomLimits.max, Math.max(zoomLimits.min, zoom));
 
 const NonInjectedResourceMap = ({
@@ -393,6 +416,7 @@ const NonInjectedResourceMap = ({
   const resetLayout = () => setResets((count) => count + 1);
   /** With the scrollbar, so that the layout does not depend on whether there is one. */
   const [outerWidth, setOuterWidth] = useState(0);
+  const previousLayout = useRef<Layout>(undefined);
   const layout = useMemo(
     () =>
       layoutView(view, {
@@ -401,10 +425,13 @@ const NonInjectedResourceMap = ({
         groupBy,
         maxWidth: Math.max(1, outerWidth - 4 * margin) / readableZoom,
         pinned: movedBeads,
+        previous: previousLayout.current,
       }),
     // Not with every move of a bead, which changes nothing else on the map.
     [view, style, content.key, groupBy, outerWidth, layoutKey],
   );
+
+  previousLayout.current = layout;
 
   const currentId = current && nodeId(toRef(current));
   const laidOutNodes = useMemo(
@@ -448,7 +475,7 @@ const NonInjectedResourceMap = ({
   );
 
   const placed = useMemo(() => placeMovedBeads(layout, movedBeads), [layout, movedBeads]);
-  const nodes = useMemo(
+  const placedNodes = useMemo(
     (): Node[] =>
       laidOutNodes.map((node) => {
         const position = placed.positions.get(node.id);
@@ -459,7 +486,9 @@ const NonInjectedResourceMap = ({
     [laidOutNodes, placed],
   );
 
-  const edges = useMemo(
+  const nodes = useUnchanged(placedNodes);
+
+  const viewEdges = useMemo(
     (): Edge[] =>
       view.edges.map(({ id, source, target, label }) => {
         const [from, to] = [layout.positions.get(source)?.x, layout.positions.get(target)?.x];
@@ -482,6 +511,8 @@ const NonInjectedResourceMap = ({
       }),
     [view, layout, style],
   );
+
+  const edges = useUnchanged(viewEdges);
 
   // The map goes to its beginning when it shows up, when the user opens or closes a part of it, and when it gets other
   // namespaces, but not with every change in the cluster: it would move away under the pointer.
