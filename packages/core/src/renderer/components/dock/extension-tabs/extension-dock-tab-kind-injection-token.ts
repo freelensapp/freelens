@@ -13,7 +13,7 @@ export interface ExtensionDockTabKind extends DockTabRegistration {
   /** The `sanitizedExtensionId` of the extension. */
   extensionId: string;
   extensionName: string;
-  /** Whether the extension is enabled for the cluster frame. */
+  /** Whether the extension is enabled for the cluster frame, and the kind by its registration. */
   enabled: IComputedValue<boolean>;
 }
 

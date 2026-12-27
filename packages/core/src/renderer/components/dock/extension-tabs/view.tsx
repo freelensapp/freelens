@@ -4,7 +4,9 @@
  */
 
 import { withInjectables } from "@ogre-tools/injectable-react";
+import { toJS } from "mobx";
 import { observer } from "mobx-react";
+import { useState } from "react";
 import findExtensionDockTabKindInjectable from "./find-extension-dock-tab-kind.injectable";
 import styles from "./view.module.scss";
 
@@ -21,14 +23,16 @@ export interface ExtensionTabProps {
 
 const NonInjectedExtensionTab = observer(({ tab, findKind }: ExtensionTabProps & Dependencies) => {
   const kind = findKind(tab);
+  // The params of a tab never change, but the storage replaces their object on any change of the dock.
+  const [params] = useState(() => toJS(tab.params) ?? {});
 
-  // The tab stays while its extension is disabled or is being loaded, with whatever the extension keeps for it.
+  // The tab stays while its extension or its kind is disabled or is being loaded, with whatever the extension keeps for it.
   return (
     <div className={styles.extensionTab}>
       {kind ? (
-        <kind.components.Content tabId={tab.id} />
+        <kind.components.Content tabId={tab.id} params={params} />
       ) : (
-        <div className={styles.unavailable}>The extension of this tab is not available.</div>
+        <div className={styles.unavailable}>The content of this tab is not available.</div>
       )}
     </div>
   );

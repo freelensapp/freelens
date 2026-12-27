@@ -347,7 +347,7 @@ export class DockStore implements DockStorageState {
     }
   }
 
-  // The tabs whose guard has not answered yet, so that a second click does not ask again.
+  // The tabs whose guard is asked and has not answered yet, so that a second click does not ask again.
   private readonly askedTabs = new Set<TabId>();
 
   /**
@@ -355,27 +355,32 @@ export class DockStore implements DockStorageState {
    */
   @action
   closeTabs(tabs: DockTab[]) {
-    const guarded = tabs.flatMap((tab) => {
-      const canClose = tab.pinned ? undefined : this.dependencies.getCloseGuard(tab);
-
-      return canClose ? [{ id: tab.id, canClose }] : [];
-    });
-    const guardedIds = new Set(guarded.map(({ id }) => id));
+    const guardedIds = new Set(
+      tabs.filter((tab) => !tab.pinned && this.dependencies.getCloseGuard(tab)).map(({ id }) => id),
+    );
 
     tabs.filter(({ id }) => !guardedIds.has(id)).forEach(({ id }) => this.closeTab(id));
-    void this.askAndCloseTabs(guarded.filter(({ id }) => !this.askedTabs.has(id)));
+    void this.askAndCloseTabs([...guardedIds]);
   }
 
-  private async askAndCloseTabs(tabs: { id: TabId; canClose: () => boolean | Promise<boolean> }[]) {
-    tabs.forEach(({ id }) => this.askedTabs.add(id));
+  private async askAndCloseTabs(tabIds: TabId[]) {
+    for (const tabId of tabIds) {
+      // While the tabs before it were asked about, the tab may have been closed or asked about on its own, and its
+      // guard may be gone with the extension.
+      const tab = this.getTabById(tabId);
 
-    for (const { id, canClose } of tabs) {
-      const agreed = await canClose();
+      if (!tab || this.askedTabs.has(tabId)) continue;
 
-      this.askedTabs.delete(id);
+      const canClose = this.dependencies.getCloseGuard(tab);
 
-      if (agreed) {
-        this.closeTab(id);
+      this.askedTabs.add(tabId);
+
+      try {
+        if (!canClose || (await canClose())) {
+          this.closeTab(tabId);
+        }
+      } finally {
+        this.askedTabs.delete(tabId);
       }
     }
   }

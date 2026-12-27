@@ -68,7 +68,9 @@ export type CommonDockTabComponents = Common.Types.DockTabComponents;
 export type CommonDockTabContentProps = Common.Types.DockTabContentProps;
 export type CommonDockTabIconProps = Common.Types.DockTabIconProps;
 export type CommonExtensionDockTab = Common.Types.ExtensionDockTab;
+export type CommonOpenDockTabOptions = Common.Types.OpenDockTabOptions;
 // The helper types the signatures of the API are written in.
+export type CommonJsonObject = Common.Types.JsonObject;
 export type CommonJsonValue = Common.Types.JsonValue;
 export type CommonPartialDeep = Common.Types.PartialDeep<Renderer.K8sApi.Pod, { recurseIntoArrays: true }>;
 export type CommonReadonlyDeep = Common.Types.ReadonlyDeep<Renderer.K8sApi.Pod>;

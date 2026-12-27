@@ -3,6 +3,9 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import type { JsonObject } from "@freelensapp/type-fest";
+
+import type { IComputedValue } from "mobx";
 import type React from "react";
 
 import type { TabId } from "../dock/store";
@@ -12,6 +15,12 @@ export interface DockTabContentProps {
    * The id of the tab, which stays the same after a restart. An extension keeps the state of the tab under it.
    */
   tabId: TabId;
+
+  /**
+   * What `openDockTab` got as `params`, or an empty object. They are saved with the tab, so after an update of the
+   * extension they may be the ones an earlier version of it wrote.
+   */
+  params: JsonObject;
 }
 
 export interface DockTabIconProps {
@@ -53,6 +62,12 @@ export interface DockTabRegistration {
   components: DockTabComponents;
 
   /**
+   * Whether the kind is available, `true` by default. While it is `false`, the menu has no item for it, `openDockTab`
+   * throws, and its open tabs stay with a note in place of their content.
+   */
+  enabled?: IComputedValue<boolean>;
+
+  /**
    * Adds an item with this title to the "New tab" menu of the dock, which opens a tab of the kind.
    */
   menuItem?: { title: string };
@@ -65,7 +80,7 @@ export interface DockTabRegistration {
 
   /**
    * Called after the tab is closed, whoever closed it, to drop the state kept for it. It is not called for a tab that
-   * is closed while the extension is disabled: `getDockTabs` tells on activation which tabs are left.
+   * is closed while the extension or the kind is disabled: `getDockTabs` tells on activation which tabs are left.
    */
-  onClose?: (tabId: TabId) => void;
+  onClose?: (tabId: TabId) => void | Promise<void>;
 }

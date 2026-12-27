@@ -4,9 +4,12 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
+import { compareStructural, computed, toJS } from "mobx";
 import hostedClusterIdInjectable from "../../../cluster-frame-context/hosted-cluster-id.injectable";
 import { TabKind } from "../dock/store";
 import dockStoreInjectable from "../dock/store.injectable";
+
+import type { JsonObject } from "@freelensapp/type-fest";
 
 import type { DockTab, TabId } from "../dock/store";
 import type { DockTabRegistration } from "./dock-tab-registration";
@@ -19,12 +22,23 @@ export interface ExtensionDockTab {
   /** The `id` of its `dockTabs` registration. */
   registrationId: string;
   title: string;
+  /** What `openDockTab` got as `params`, or an empty object. */
+  params: JsonObject;
   /** Whether it is the selected tab of the dock. The dock can be closed all the same. */
   selected: boolean;
 }
 
+export interface OpenDockTabOptions {
+  /** The title of the tab, instead of the one of the registration. */
+  title?: string;
+  /**
+   * What the tab is about, such as the name of a resource. Saved with the tab as JSON and passed to its `Content`.
+   */
+  params?: JsonObject;
+}
+
 export interface DockTabsOfExtension {
-  open: (registration: Pick<DockTabRegistration, "id" | "title">, title?: string) => TabId;
+  open: (registration: Pick<DockTabRegistration, "id" | "title">, options?: OpenDockTabOptions) => TabId;
   get: () => ExtensionDockTab[];
   select: (tabId: TabId) => void;
   rename: (tabId: TabId, title: string) => void;
@@ -69,26 +83,35 @@ const dockTabsOfExtensionInjectable = getInjectable({
       };
 
       return {
-        open: (registration, title) =>
+        open: (registration, { title, params = {} } = {}) =>
           getDockStore().createTab(
             {
               kind: TabKind.EXTENSION,
               title: title ?? getNumberedTitle(registration.title),
               extensionId,
               registrationId: registration.id,
+              // A value JSON cannot hold would make the storage of the whole dock fail to save.
+              params: JSON.parse(JSON.stringify(params)),
             },
             false,
           ).id,
-        get: () => {
-          const { selectedTabId } = getDockStore();
+        // The storage replaces all tabs on any change of the dock, such as each step of a resize. Compared by
+        // structure, that does not reach the observers of the extension.
+        get: () =>
+          computed(
+            () => {
+              const { selectedTabId } = getDockStore();
 
-          return ownTabs().map(({ id, registrationId, title }) => ({
-            id,
-            registrationId,
-            title,
-            selected: id === selectedTabId,
-          }));
-        },
+              return ownTabs().map(({ id, registrationId, title, params }) => ({
+                id,
+                registrationId,
+                title,
+                params: toJS(params) ?? {},
+                selected: id === selectedTabId,
+              }));
+            },
+            { equals: compareStructural },
+          ).get(),
         select: (tabId) =>
           forOwnTab(tabId, (dockStore) => {
             dockStore.selectTab(tabId);

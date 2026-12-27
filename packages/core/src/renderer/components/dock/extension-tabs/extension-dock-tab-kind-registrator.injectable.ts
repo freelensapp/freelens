@@ -23,7 +23,6 @@ const extensionDockTabKindRegistratorInjectable = getInjectable({
       const extension = ext as LensRendererExtension;
       const guard = guardExtensionComponents(extension, "dockTabs");
       const isEnabled = di.inject(extensionShouldBeEnabledForClusterFrameInjectable, extension);
-      const enabled = computed(() => isEnabled.value.get());
 
       return extension.dockTabs.map((registration) => {
         const { Content, Icon } = registration.components;
@@ -31,6 +30,8 @@ const extensionDockTabKindRegistratorInjectable = getInjectable({
           Content: guard.component(Content, { fallback: "view" }),
           Icon: Icon && guard.component(Icon, { fallback: "nothing" }),
         };
+
+        const enabled = computed(() => isEnabled.value.get() && (registration.enabled?.get() ?? true));
 
         return getInjectable({
           id: `dock-tab-kind-${registration.id}-for-extension-${extension.sanitizedExtensionId}`,

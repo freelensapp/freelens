@@ -36,11 +36,10 @@ const dockStoreInjectable = getInjectable({
         [TabKind.EXTENSION]: (tabId, tab) => {
           const kind = findExtensionDockTabKind(tab);
 
-          try {
-            kind?.onClose?.(tabId);
-          } catch (error) {
+          // Async, so that a promise an async onClose rejects is logged as an error it throws is.
+          void (async () => kind?.onClose?.(tabId))().catch((error) => {
             logger.error(`[EXTENSIONS]: ${kind?.extensionName}: onClose of a dock tab threw`, error);
-          }
+          });
         },
       },
       tabDataValidator: {

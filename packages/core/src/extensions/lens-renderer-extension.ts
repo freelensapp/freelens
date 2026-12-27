@@ -39,6 +39,7 @@ import type { DockTabRegistration } from "../renderer/components/dock/extension-
 import type {
   DockTabsOfExtension,
   ExtensionDockTab,
+  OpenDockTabOptions,
 } from "../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
 import type { EntitySettingRegistration } from "../renderer/components/entity-settings/extension-registrator.injectable";
 import type { KubeObjectDetailRegistration } from "../renderer/components/kube-object-details/kube-object-detail-registration";
@@ -187,16 +188,21 @@ export class LensRendererExtension extends LensExtension {
    * extension only; an id of any other tab is ignored.
    * @param registrationId The `id` of an entry of `dockTabs`
    * @param options.title The title of the tab, instead of the one of the entry
+   * @param options.params What the tab is about, saved with it as JSON and passed to its `Content`
    * @returns The id of the tab, which its `Content` gets as `tabId`
    */
-  openDockTab(registrationId: string, { title }: { title?: string } = {}): string {
+  openDockTab(registrationId: string, options?: OpenDockTabOptions): string {
     const registration = this.dockTabs.find(({ id }) => id === registrationId);
 
     if (!registration) {
       throw new Error(`The extension "${this.name}" has no "${registrationId}" in its dockTabs`);
     }
 
-    return this.dockTabsOfThis.open(registration, title);
+    if (registration.enabled?.get() === false) {
+      throw new Error(`The "${registrationId}" of the dockTabs of the extension "${this.name}" is not enabled`);
+    }
+
+    return this.dockTabsOfThis.open(registration, options);
   }
 
   /**

@@ -8,6 +8,7 @@
 // copy of type-fest in @freelensapp/type-fest, so that an extension can name
 // them: `Common.Types.PartialDeep<Pod>` for a patch, for one.
 export type {
+  JsonObject,
   JsonValue,
   PartialDeep,
   ReadonlyDeep,
@@ -47,7 +48,10 @@ export type {
   DockTabIconProps,
   DockTabRegistration,
 } from "../../renderer/components/dock/extension-tabs/dock-tab-registration";
-export type { ExtensionDockTab } from "../../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
+export type {
+  ExtensionDockTab,
+  OpenDockTabOptions,
+} from "../../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
 export type {
   KubeObjectDetailComponents,
   KubeObjectDetailRegistration,

@@ -1235,7 +1235,7 @@ dockTabs: Common.Types.DockTabRegistration[] = [
     id: "notes",
     title: "Notes",
     components: {
-      Content: ({ tabId }) => <Notes extension={this} tabId={tabId} />,
+      Content: ({ tabId, params }) => <Notes extension={this} tabId={tabId} namespace={params.namespace} />,
       Icon: ({ tabId }) => <NotesIcon tabId={tabId} />,
     },
     menuItem: { title: "Notes" },
@@ -1252,26 +1252,35 @@ dockTabs: Common.Types.DockTabRegistration[] = [
   get a number.
 - `components.Content` is what the tab shows. Only the selected tab of an open
   dock is mounted, so whatever has to outlive a switch to another tab is kept
-  outside the component, under the `tabId`.
+  outside the component, under the `tabId`. It gets the `params` the tab was opened
+  with, or an empty object, and the same object for as long as it is mounted.
 - `components.Icon` is optional. It is mounted for every tab, selected or not, so
   it can show the state of its tab, and for the item of the menu, where it gets
   no `tabId`.
+- `enabled` is optional, a computed of the host's mobx
+  ([C3](#c3-host-provided-singletons)) for a kind that is not always available, such
+  as one that needs a certain API in the cluster. While it is `false`, the menu has
+  no item for the kind, `openDockTab` throws, and its open tabs stay with a note in
+  place of their content.
 - `menuItem` adds an item to the "New tab" menu of the dock, which opens a tab of
-  the kind.
+  the kind, without `params`.
 - `canClose` is asked before the user closes the tab, and the tab stays when it
   returns `false`, or a promise of it. When the user closes several tabs, the
   ones without a question close at once and the others are asked about one after
-  another.
+  another. The tab is not asked about again until the answer, so a promise has to
+  settle; the one of `ConfirmDialog.confirm` does, with `false` when another
+  question takes over the dialog.
 - `onClose` is called after the tab is closed, by the user or by the extension.
 
 The extension instance opens the tabs and reaches the ones it has. An id of a
 tab of the host or of another extension is ignored:
 
-- `openDockTab(registrationId, { title? })` opens a tab, selects it, opens the
-  dock, and returns the `tabId`;
+- `openDockTab(registrationId, { title?, params? })` opens a tab, selects it, opens
+  the dock, and returns the `tabId`. Every call opens another tab: an extension that
+  wants one tab per resource looks for it in `getDockTabs()` first;
 - `getDockTabs()` returns the open tabs as `Common.Types.ExtensionDockTab`: the
-  `id`, the `registrationId`, the `title`, and whether the tab is `selected`. It
-  is observable;
+  `id`, the `registrationId`, the `title`, the `params`, and whether the tab is
+  `selected`. It is observable;
 - `selectDockTab(tabId)` selects a tab and opens the dock;
 - `renameDockTab(tabId, title)` changes the title;
 - `closeDockTab(tabId)` closes a tab without asking its `canClose`.
@@ -1279,10 +1288,17 @@ tab of the host or of another extension is ignored:
 The dock is in the cluster frame, so these methods throw in the root frame.
 `openDockTab` also throws for an id that is not in `dockTabs`.
 
+`params` say what the tab is about, such as the namespace and the name of a
+resource. They are an object of JSON values, saved with the tab as JSON, so a value
+JSON has no form for is left out or changed as `JSON.stringify` does it. They stay as
+they are until the tab is closed, also across an update of the extension, so
+`Content` checks the ones it reads. Keep them small, and keep credentials out of
+them: they are saved unencrypted.
+
 The tabs are saved with those of the host, per cluster, and have the same `tabId`
-after a restart. While the extension is disabled, not enabled for the cluster or
-not loaded yet, its tabs stay, with a note in place of their content, and the
-user can close them. `canClose` and `onClose` are not called then, so an extension
+and `params` after a restart. While the extension is disabled, not enabled for the
+cluster or not loaded yet, or the kind is not `enabled`, the tabs stay, with a note in
+place of their content, and the user can close them. `canClose` and `onClose` are not called then, so an extension
 that keeps data of its tabs compares it with `getDockTabs()` when it starts in a
 cluster frame.
 
@@ -1343,8 +1359,8 @@ reject. The host logs the error with the extension's name, the entry's index and
 its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
 is not an array is rejected whole, as `customResources` is.
 An error that `canClose` throws, or a promise it rejects, closes the tab, so that a
-failed question cannot keep a tab open for good, and an error of `onClose` changes
-nothing. The host logs both with the extension's name.
+failed question cannot keep a tab open for good, and an error of `onClose`, or a promise
+it rejects, changes nothing. The host logs both with the extension's name.
 
 ### Two extensions can present the same resource
 

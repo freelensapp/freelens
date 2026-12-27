@@ -4,14 +4,17 @@
  */
 
 import { act, fireEvent } from "@testing-library/react";
+import { autorun, computed, observable, runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import hostedClusterIdInjectable from "../../../renderer/cluster-frame-context/hosted-cluster-id.injectable";
+import confirmInjectable from "../../../renderer/components/confirm-dialog/confirm.injectable";
 import dockStoreInjectable from "../../../renderer/components/dock/dock/store.injectable";
 import dockTabsOfExtensionInjectable from "../../../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
 import { getDiForUnitTesting } from "../../../renderer/getDiForUnitTesting";
 
 import type { RenderResult } from "@testing-library/react";
+import type { IObservableValue } from "mobx";
 import type { Mock } from "vitest";
 
 import type { LensRendererExtension } from "../../../extensions/lens-renderer-extension";
@@ -30,6 +33,8 @@ describe("dock tabs of extensions", () => {
   let options: Parameters<ApplicationBuilder["extensions"]["enable"]>[0];
   let canClose: Mock<(tabId: string) => Promise<boolean>>;
   let onClose: Mock<(tabId: string) => void>;
+  let enabled: IObservableValue<boolean>;
+  let contentParams: DockTabContentProps["params"][];
 
   const open = (title?: string) => {
     let id = "";
@@ -52,6 +57,8 @@ describe("dock tabs of extensions", () => {
     builder.setEnvironmentToClusterFrame();
     canClose = vi.fn(async () => true);
     onClose = vi.fn();
+    enabled = observable.box(true);
+    contentParams = [];
     options = {
       id: "some-extension-id",
       name: "some-extension-name",
@@ -61,9 +68,14 @@ describe("dock tabs of extensions", () => {
             id: "chat",
             title: "Chat",
             components: {
-              Content: ({ tabId }: DockTabContentProps) => <div data-testid="chat-content">{tabId}</div>,
+              Content: ({ tabId, params }: DockTabContentProps) => {
+                contentParams.push(params);
+
+                return <div data-testid="chat-content">{tabId}</div>;
+              },
               Icon: ({ tabId }: DockTabIconProps) => <i data-testid="chat-icon">{tabId}</i>,
             },
+            enabled: computed(() => enabled.get()),
             menuItem: { title: "New chat" },
             canClose,
             onClose,
@@ -82,7 +94,9 @@ describe("dock tabs of extensions", () => {
 
     expect(rendered.getByTestId("chat-content")).toHaveTextContent(id);
     expect(rendered.getByTestId("chat-icon")).toHaveTextContent(id);
-    expect(extension.getDockTabs()).toEqual([{ id, registrationId: "chat", title: "Pod web-1", selected: true }]);
+    expect(extension.getDockTabs()).toEqual([
+      { id, registrationId: "chat", title: "Pod web-1", params: {}, selected: true },
+    ]);
   });
 
   it("numbers the tabs that are opened without a title", () => {
@@ -151,6 +165,98 @@ describe("dock tabs of extensions", () => {
     expect(dockStore.tabs.map(({ id }) => id)).toEqual([first]);
   });
 
+  it("does not ask about a tab that was closed while another one was asked about", async () => {
+    const first = open();
+    const second = open();
+
+    onClose.mockImplementationOnce(() => extension.closeDockTab(second));
+    await act(async () => dockStore.closeAllTabs());
+
+    expect(canClose.mock.calls).toEqual([[first]]);
+    expect(ownTitles()).toEqual([]);
+  });
+
+  it("asks about one tab after another in the dialog of the host", async () => {
+    const first = open();
+    const second = open();
+    const confirm = builder.applicationWindow.only.di.inject(confirmInjectable);
+
+    canClose.mockImplementation((tabId) => confirm({ message: `Close ${tabId}?` }));
+    await act(async () => dockStore.closeAllTabs());
+    expect(rendered.getByText(`Close ${first}?`)).toBeInTheDocument();
+    await click(rendered.getByTestId("confirm"));
+    expect(rendered.getByText(`Close ${second}?`)).toBeInTheDocument();
+    await click(rendered.getByTestId("confirm"));
+
+    expect(dockStore.tabs).toEqual([]);
+  });
+
+  it("keeps a tab whose question another one replaced, and asks again", async () => {
+    const id = open();
+    const confirm = builder.applicationWindow.only.di.inject(confirmInjectable);
+
+    canClose.mockImplementation(() => confirm({ message: "Close the chat?" }));
+    await click(rendered.getByTestId(`dock-tab-close-for-${id}`));
+    await act(async () => {
+      void confirm({ message: "Something else?" });
+    });
+    await click(rendered.getByTestId("confirm"));
+    expect(ownTitles()).toEqual(["Chat"]);
+
+    await click(rendered.getByTestId(`dock-tab-close-for-${id}`));
+    await click(rendered.getByTestId("confirm"));
+    expect(ownTitles()).toEqual([]);
+  });
+
+  it("saves the params of a tab as JSON, and passes the same ones to the content", () => {
+    const params = { namespace: "default", name: "web-1", containers: ["app"], missing: undefined };
+
+    act(() => {
+      extension.openDockTab("chat", { params: params as never });
+      params.containers.push("sidecar");
+    });
+    act(() => {
+      dockStore.height += 1;
+      extension.renameDockTab(extension.getDockTabs()[0].id, "Renamed");
+    });
+
+    const saved = { namespace: "default", name: "web-1", containers: ["app"] };
+
+    expect(extension.getDockTabs()).toMatchObject([{ title: "Renamed", params: saved }]);
+    expect(Object.keys(extension.getDockTabs()[0].params)).not.toContain("missing");
+    expect(contentParams.at(-1)).toEqual(saved);
+    expect(new Set(contentParams).size).toBe(1);
+  });
+
+  it("tells the observers of the tabs about a rename, but not about a resize", () => {
+    const id = open();
+    const titles: string[][] = [];
+    const stop = autorun(() => titles.push(ownTitles()));
+
+    act(() => {
+      dockStore.height += 1;
+    });
+    act(() => extension.renameDockTab(id, "Renamed"));
+    stop();
+
+    expect(titles).toEqual([["Chat"], ["Renamed"]]);
+  });
+
+  it("keeps the tabs of a kind that is not enabled, without its content and its item", async () => {
+    open();
+    act(() => runInAction(() => enabled.set(false)));
+
+    expect(rendered.queryByTestId("chat-content")).not.toBeInTheDocument();
+    expect(ownTitles()).toEqual(["Chat"]);
+    expect(() => extension.openDockTab("chat")).toThrow("is not enabled");
+
+    await click(rendered.container.querySelector<HTMLElement>(".new-dock-tab")!);
+    expect(rendered.queryByText("New chat")).not.toBeInTheDocument();
+
+    act(() => runInAction(() => enabled.set(true)));
+    expect(rendered.getByTestId("chat-content")).toBeInTheDocument();
+  });
+
   it("closes a tab whose question fails", async () => {
     const id = open();
 
@@ -175,7 +281,7 @@ describe("dock tabs of extensions", () => {
     await act(async () => builder.extensions.disable(options));
 
     expect(rendered.queryByTestId("chat-content")).not.toBeInTheDocument();
-    expect(rendered.getByText("The extension of this tab is not available.")).toBeInTheDocument();
+    expect(rendered.getByText("The content of this tab is not available.")).toBeInTheDocument();
 
     await click(rendered.getByTestId(`dock-tab-close-for-${id}`));
 
