@@ -35,6 +35,11 @@ export interface Box {
   readonly height: number;
 }
 
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface LaneHeading {
   readonly title: string;
   /** The place of the lane in the box of its group. */
@@ -49,8 +54,12 @@ export interface GroupBox extends Box {
 export interface Layout {
   readonly width: number;
   readonly height: number;
-  readonly positions: ReadonlyMap<string, { readonly x: number; readonly y: number }>;
+  readonly positions: ReadonlyMap<string, Point>;
   readonly groups: readonly GroupBox[];
+  /** What each node can move in: the inside of its frame, or as much without a frame. The same box for all in it. */
+  readonly areas: ReadonlyMap<string, Box>;
+  /** There are no frames, so nothing ends the only area. */
+  readonly isOpen: boolean;
 }
 
 interface Block {
@@ -173,16 +182,10 @@ const forceClearLines = (links: readonly { source: string; target: string }[]): 
   return force;
 };
 
-/**
- * Places the nodes that are connected with each other around each other. The forces run to their end here, so that
- * the map shows up in its final shape. They start from the order of the nodes and use no randomness, so the same
- * nodes always make the same shape.
- */
-const layoutBeads = (nodes: readonly ViewNode[], neighbours: ReadonlyMap<string, readonly string[]>): Block => {
-  const { width, height } = nodeSizes.beads;
-  const points = nodes.map((node): BeadPoint => ({ id: node.id }));
-  const ids = new Set(nodes.map((node) => node.id));
-  const links = nodes.flatMap(({ id }) =>
+/** The forces between beads: what is connected attracts each other, and everything else keeps its distance. */
+const simulateBeads = (points: BeadPoint[], neighbours: ReadonlyMap<string, readonly string[]>) => {
+  const ids = new Set(points.map((point) => point.id));
+  const links = points.flatMap(({ id }) =>
     // Every link is listed at both of its ends.
     (neighbours.get(id) ?? [])
       .filter((other) => id < other && ids.has(other))
@@ -194,7 +197,7 @@ const layoutBeads = (nodes: readonly ViewNode[], neighbours: ReadonlyMap<string,
     degrees.set(id, (degrees.get(id) ?? 0) + 1);
   }
 
-  forceSimulation(points)
+  return forceSimulation(points)
     .force(
       "link",
       // The force puts the points in the place of the ids of the links it gets.
@@ -208,11 +211,23 @@ const layoutBeads = (nodes: readonly ViewNode[], neighbours: ReadonlyMap<string,
         }),
     )
     .force("charge", forceManyBody().strength(-160).distanceMax(400))
-    .force("collide", forceCollide(width / 2 + 2))
+    .force("collide", forceCollide(nodeSizes.beads.width / 2 + 2))
     .force("clear", forceClearLines(links))
+    .stop();
+};
+
+/**
+ * Places the nodes that are connected with each other around each other. The forces run to their end here, so that
+ * the map shows up in its final shape. They start from the order of the nodes and use no randomness, so the same
+ * nodes always make the same shape.
+ */
+const layoutBeads = (nodes: readonly ViewNode[], neighbours: ReadonlyMap<string, readonly string[]>): Block => {
+  const { width, height } = nodeSizes.beads;
+  const points = nodes.map((node): BeadPoint => ({ id: node.id }));
+
+  simulateBeads(points, neighbours)
     .force("x", forceX().strength(0.05))
     .force("y", forceY().strength(0.08))
-    .stop()
     .tick(points.length > 1 ? 400 : 0);
 
   const xs = points.map((point) => point.x ?? 0);
@@ -223,6 +238,70 @@ const layoutBeads = (nodes: readonly ViewNode[], neighbours: ReadonlyMap<string,
     positions: new Map(points.map((point, index) => [point.id, { x: xs[index] - left, y: ys[index] - top }])),
     width: Math.max(...xs) - left + width,
     height: Math.max(...ys) - top + height,
+  };
+};
+
+/**
+ * Keeps the pinned beads where they are, and finds room for the others next to what they are connected with. All of
+ * them make one block, as the user can have put what is connected anywhere in it.
+ */
+const layoutAroundPinned = (
+  nodes: readonly ViewNode[],
+  neighbours: ReadonlyMap<string, readonly string[]>,
+  pinned: ReadonlyMap<string, Point>,
+): Block => {
+  const { width, height } = nodeSizes.beads;
+  const ids = new Set(nodes.map((node) => node.id));
+  const starts = new Map([...pinned].filter(([id]) => ids.has(id)));
+  let left = nodes.filter(({ id }) => !starts.has(id));
+
+  while (left.length > 0) {
+    const next = left.find(({ id }) => neighbours.get(id)?.some((other) => starts.has(other))) ?? left[0];
+    const around = (neighbours.get(next.id) ?? []).flatMap((other) => starts.get(other) ?? []);
+    const angle = left.length * 2.4;
+
+    starts.set(
+      next.id,
+      around.length > 0
+        ? {
+            x: around.reduce((sum, { x }) => sum + x, 0) / around.length + 60 * Math.cos(angle),
+            y: around.reduce((sum, { y }) => sum + y, 0) / around.length + 60 * Math.sin(angle),
+          }
+        : { x: 0, y: Math.max(...[...starts.values()].map(({ y }) => y)) + height + gap.block },
+    );
+    left = left.filter((node) => node !== next);
+  }
+
+  const startOf = ({ id }: BeadPoint) => starts.get(id) as Point;
+  const points = nodes.map(({ id }): BeadPoint => {
+    const { x, y } = starts.get(id) as Point;
+
+    return pinned.has(id) ? { id, x, y, fx: x, fy: y } : { id, x, y };
+  });
+  const free = points.filter(({ id }) => !pinned.has(id));
+
+  if (free.length > 0) {
+    const simulation = simulateBeads(points, neighbours)
+      .force("x", forceX<BeadPoint>((point) => startOf(point).x).strength(0.05))
+      .force("y", forceY<BeadPoint>((point) => startOf(point).y).strength(0.05));
+
+    for (let tick = 0; tick < 200; tick++) {
+      simulation.tick();
+
+      // The block grows to the right and down only: the places of the pinned beads count from its corner.
+      for (const point of free) {
+        point.x = Math.max(0, point.x as number);
+        point.y = Math.max(0, point.y as number);
+      }
+    }
+  }
+
+  const positions = new Map(points.map(({ id, x, y }) => [id, { x: x as number, y: y as number }]));
+
+  return {
+    positions,
+    width: Math.max(...[...positions.values()].map(({ x }) => x)) + width,
+    height: Math.max(...[...positions.values()].map(({ y }) => y)) + height,
   };
 };
 
@@ -267,6 +346,8 @@ export interface LayoutOptions {
   readonly aspect?: number;
   /** The width the frames and what is in them are wrapped at, so that the map scrolls down rather than sideways. */
   readonly maxWidth?: number;
+  /** Where beads stay, in their areas. The rest of the same area stands around them. */
+  readonly pinned?: ReadonlyMap<string, Point>;
 }
 
 /**
@@ -313,7 +394,14 @@ interface Section {
  */
 export const layoutView = (
   view: GraphView,
-  { style = "cards", lanes = defaultLanes, groupBy = "namespace", aspect = 2.4, maxWidth }: LayoutOptions = {},
+  {
+    style = "cards",
+    lanes = defaultLanes,
+    groupBy = "namespace",
+    aspect = 2.4,
+    maxWidth,
+    pinned = new Map(),
+  }: LayoutOptions = {},
 ): Layout => {
   const placedLanes = placeLanes(view, lanes);
   const neighbours = new Map<string, string[]>(view.nodes.map((node) => [node.id, []]));
@@ -364,7 +452,9 @@ export const layoutView = (
       }
 
       if (style === "beads") {
-        const blocks = [...connected, ...single.map((node) => [node])].map((block) => layoutBeads(block, neighbours));
+        const blocks = members.some(({ id }) => pinned.has(id))
+          ? [layoutAroundPinned(members, neighbours, pinned)]
+          : [...connected, ...single.map((node) => [node])].map((block) => layoutBeads(block, neighbours));
 
         return {
           title,
@@ -383,9 +473,9 @@ export const layoutView = (
 
   if (collapsed.length > 0) {
     const size = nodeSizes[style];
-    const blocks = collapsed
-      .sort(byName)
-      .map((node): Block => ({ ...size, positions: new Map([[node.id, { x: 0, y: 0 }]]) }));
+    const blocks = collapsed.some(({ id }) => pinned.has(id))
+      ? [layoutAroundPinned(collapsed.sort(byName), neighbours, pinned)]
+      : collapsed.sort(byName).map((node): Block => ({ ...size, positions: new Map([[node.id, { x: 0, y: 0 }]]) }));
 
     sections.push({
       title: "",
@@ -406,10 +496,17 @@ export const layoutView = (
   const { offsets, width, height } = pack(boxes, gap.group, groupAspect, isInColumns ? undefined : maxWidth);
   const positions = new Map<string, { x: number; y: number }>();
   const groups: GroupBox[] = [];
+  const areas = new Map<string, Box>();
 
   sections.forEach((section, index) => {
     const { title, blocks, packed, headings } = section;
     const offset = offsets[index];
+    const area = {
+      x: offset.x + groupPadding,
+      y: offset.y + groupPadding + headerOf(section),
+      width: packed.width,
+      height: packed.height,
+    };
 
     if (title) {
       groups.push({
@@ -422,13 +519,14 @@ export const layoutView = (
 
     blocks.forEach((block, blockIndex) => {
       for (const [id, { x, y }] of block.positions) {
+        areas.set(id, area);
         positions.set(id, {
-          x: offset.x + groupPadding + packed.offsets[blockIndex].x + x,
-          y: offset.y + groupPadding + headerOf(section) + packed.offsets[blockIndex].y + y,
+          x: area.x + packed.offsets[blockIndex].x + x,
+          y: area.y + packed.offsets[blockIndex].y + y,
         });
       }
     });
   });
 
-  return { positions, groups, width, height };
+  return { positions, groups, areas, isOpen: sections.length === 1 && groups.length === 0, width, height };
 };

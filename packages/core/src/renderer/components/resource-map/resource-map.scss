@@ -9,7 +9,8 @@
 .ResourceMap {
   // The library turns the pointer off for nodes that can be neither dragged nor selected.
   .ResourceMapNode,
-  .ResourceMapBead,
+  .ResourceMapBead .bead,
+  .ResourceMapBead .name,
   .ResourceMapGroup .Icon {
     pointer-events: all;
   }
@@ -218,11 +219,10 @@
   background: none;
   color: var(--textColorPrimary);
   font: inherit;
-  cursor: pointer;
-
-  &:disabled {
-    cursor: default;
-  }
+  // Of the node, which can be dragged.
+  cursor: inherit;
+  // Only what is seen of it takes the pointer: around that, it can lie over a bead next to it.
+  pointer-events: none;
 
   .bead {
     position: relative;
@@ -255,7 +255,7 @@
 
   .name {
     justify-content: center;
-    width: 100%;
+    max-width: 100%;
     font-size: 9px;
   }
 
@@ -272,7 +272,7 @@
     }
   }
 
-  &:not(:disabled):hover .bead,
+  &:is(button):hover .bead,
   &:focus-visible .bead {
     outline: 2px solid var(--primary);
   }

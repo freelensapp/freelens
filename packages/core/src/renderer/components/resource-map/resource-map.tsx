@@ -24,6 +24,7 @@ import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
 import { contentOf } from "./kinds";
 import { type LaneHeading, layoutView, nodeSizes, type ResourceMapStyle } from "./layout";
+import { moveBead, noMovedBeads, placeMovedBeads } from "./moved-beads";
 import { reach, reachFrom } from "./reach";
 import { selectView } from "./select-view";
 import { shortKindOf } from "./short-kind";
@@ -31,7 +32,7 @@ import { namespacesOf, referenceKinds, resolveApis, resolveKinds, resolveStores 
 
 import type { Logger } from "@freelensapp/logger";
 
-import type { Edge, Node, NodeProps } from "@xyflow/react";
+import type { Edge, Node, NodeProps, OnNodesChange } from "@xyflow/react";
 import type { MouseEvent, PointerEvent } from "react";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
@@ -175,18 +176,20 @@ const ResourceMapNode = memo(({ data: { node, isCurrent, onSelect } }: NodeProps
 
 const ResourceMapBead = memo(({ data: { node, shortKind, isCurrent, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
+  // A disabled button would keep the pointer from the node, which could not be dragged then.
+  const [Bead, props] = onSelect
+    ? (["button", { type: "button", onClick: (event: MouseEvent) => onSelect(event, node) }] as const)
+    : (["div", { role: "img" }] as const);
 
   return (
-    <button
-      type="button"
+    <Bead
+      {...props}
       className={cssNames("ResourceMapBead nopan", node.type, node.health, node.placeholder, { current: isCurrent })}
       aria-current={isCurrent || undefined}
       style={nodeSizes.beads}
-      disabled={!onSelect}
       title={[`${node.kind} ${node.label}`, node.namespace, status].filter(Boolean).join("\n")}
       aria-label={[node.kind, node.label, status].filter(Boolean).join(", ")}
       data-testid={`resource-map-node-${node.id}`}
-      onClick={(event) => onSelect?.(event, node)}
     >
       <span className={cssNames("bead", { long: shortKind.length > 3 })}>
         {shortKind}
@@ -194,7 +197,7 @@ const ResourceMapBead = memo(({ data: { node, shortKind, isCurrent, onSelect } }
         <Handle type="source" position={Position.Top} isConnectable={false} />
       </span>
       <NodeName node={node} />
-    </button>
+    </Bead>
   );
 });
 
@@ -375,22 +378,37 @@ const NonInjectedResourceMap = ({
   );
 
   const [canvasWidth, setCanvasWidth] = useState(0);
+  /** Where the user dragged beads to, for as long as the map is open and looks the same. */
+  const [moves, setMoves] = useState({ layoutKey: "", beads: noMovedBeads });
+  const [resets, setResets] = useState(0);
+  const layoutKey = `${resets} ${sourceKey}`;
+  const movedBeads = moves.layoutKey === layoutKey ? moves.beads : noMovedBeads;
+  const resetLayout = () => setResets((count) => count + 1);
   /** With the scrollbar, so that the layout does not depend on whether there is one. */
   const [outerWidth, setOuterWidth] = useState(0);
   const layout = useMemo(
-    () => layoutView(view, { style, lanes, groupBy, maxWidth: Math.max(1, outerWidth - 4 * margin) / readableZoom }),
-    [view, style, content.key, groupBy, outerWidth],
+    () =>
+      layoutView(view, {
+        style,
+        lanes,
+        groupBy,
+        maxWidth: Math.max(1, outerWidth - 4 * margin) / readableZoom,
+        pinned: movedBeads,
+      }),
+    // Not with every move of a bead, which changes nothing else on the map.
+    [view, style, content.key, groupBy, outerWidth, layoutKey],
   );
 
   const currentId = current && nodeId(toRef(current));
-  const nodes = useMemo(
-    () => [
+  const laidOutNodes = useMemo(
+    (): Node[] => [
       ...layout.groups.map(({ title, lanes: headings, x, y, width, height }) => ({
         id: `group:${title}`,
         type: "namespace",
         position: { x, y },
         width,
         height,
+        draggable: false,
         zIndex: -1,
         data: {
           title,
@@ -409,6 +427,7 @@ const NonInjectedResourceMap = ({
         type: style as string,
         position: layout.positions.get(node.id) as { x: number; y: number },
         ...nodeSizes[style],
+        style: { pointerEvents: "none" as const },
         data: {
           node,
           shortKind: shortKindOf(node.kind, content.shortNames.get(kindKeyOf(node))),
@@ -419,6 +438,18 @@ const NonInjectedResourceMap = ({
       })),
     ],
     [view, layout, style, content.key, groupBy, currentId, opensDetails, onSelect, toggle],
+  );
+
+  const placed = useMemo(() => placeMovedBeads(layout, movedBeads), [layout, movedBeads]);
+  const nodes = useMemo(
+    (): Node[] =>
+      laidOutNodes.map((node) => {
+        const position = placed.positions.get(node.id);
+
+        // With its size, the library keeps the ends of the lines; it would measure them again with every move.
+        return position ? { ...node, position, measured: nodeSizes.beads } : node;
+      }),
+    [laidOutNodes, placed],
   );
 
   const edges = useMemo(
@@ -463,6 +494,40 @@ const NonInjectedResourceMap = ({
   const zoom =
     chosenZoom ?? Math.min(1, Math.max(readableZoom, (canvasWidth - 2 * margin) / Math.max(1, layout.width)));
 
+  const dragStart = useRef({ left: 0, top: 0 });
+
+  const onDragStart = () => {
+    const { scrollLeft: left = 0, scrollTop: top = 0 } = canvasRef.current ?? {};
+
+    dragStart.current = { left, top };
+  };
+
+  const onNodesChange: OnNodesChange = (changes) => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    for (const change of changes) {
+      if (change.type !== "position" || !change.position) continue;
+
+      const { id } = change;
+      // The library does not know that the canvas can scroll under the pointer.
+      const position = {
+        x: change.position.x + (canvas.scrollLeft - dragStart.current.left) / zoom,
+        y: change.position.y + (canvas.scrollTop - dragStart.current.top) / zoom,
+      };
+      const map = {
+        width: Math.max(placed.width, (canvas.clientWidth - 2 * margin) / zoom),
+        height: Math.max(placed.height, (canvas.clientHeight - 2 * margin) / zoom),
+      };
+
+      setMoves((current) => ({
+        layoutKey,
+        beads: moveBead(current.layoutKey === layoutKey ? current.beads : noMovedBeads, layout, { id, position, map }),
+      }));
+    }
+  };
+
   /** Zooms around a point of the canvas, its middle by default. */
   const zoomTo = (next: number, point?: { x: number; y: number }) => {
     const canvas = canvasRef.current;
@@ -490,7 +555,7 @@ const NonInjectedResourceMap = ({
         ? canvas.clientHeight
         : height - (canvas.parentElement?.querySelector(".header")?.clientHeight ?? 0);
 
-    zoomTo(Math.min(1, (canvas.clientWidth - 2 * margin) / layout.width, (canvasHeight - 2 * margin) / layout.height));
+    zoomTo(Math.min(1, (canvas.clientWidth - 2 * margin) / placed.width, (canvasHeight - 2 * margin) / placed.height));
   };
 
   useEffect(() => {
@@ -543,7 +608,12 @@ const NonInjectedResourceMap = ({
     const { left, top } = canvas.getBoundingClientRect();
     const isOnScrollbar = event.clientX - left >= canvas.clientWidth || event.clientY - top >= canvas.clientHeight;
 
-    if (event.button !== 0 || isOnScrollbar || (event.target as Element).closest("button, a, .Icon")) return;
+    if (
+      event.button !== 0 ||
+      isOnScrollbar ||
+      (event.target as Element).closest("button, a, .Icon, .react-flow__node.draggable")
+    )
+      return;
 
     canvas.setPointerCapture(event.pointerId);
   };
@@ -588,7 +658,10 @@ const NonInjectedResourceMap = ({
               aria-label="Group by"
               title="Group by"
               value={groupings.some(({ value }) => value === groupBy) ? groupBy : "namespace"}
-              onChange={(event) => setGroupBy(event.target.value as ResourceMapGroupBy)}
+              onChange={(event) => {
+                setGroupBy(event.target.value as ResourceMapGroupBy);
+                resetLayout();
+              }}
               data-testid={`${testId}-group-by`}
             >
               {groupings.map(({ value, label }) => (
@@ -601,11 +674,23 @@ const NonInjectedResourceMap = ({
               material={style === "cards" ? "bubble_chart" : "view_agenda"}
               small
               tooltip={style === "cards" ? "Show as beads" : "Show as cards"}
-              onClick={() => setStyle(style === "cards" ? "beads" : "cards")}
+              onClick={() => {
+                setStyle(style === "cards" ? "beads" : "cards");
+                resetLayout();
+              }}
               data-testid={`${testId}-style`}
             />
             {expanded.size > 0 && (
               <Icon material="unfold_less" small tooltip="Collapse all" onClick={() => setExpanded(new Set())} />
+            )}
+            {placed.positions.size > 0 && (
+              <Icon
+                material="restart_alt"
+                small
+                tooltip="Reset layout"
+                onClick={resetLayout}
+                data-testid={`${testId}-reset-layout`}
+              />
             )}
             <Icon material="add" small tooltip="Zoom in" onClick={() => zoomTo(zoom * 1.2)} />
             <Icon material="remove" small tooltip="Zoom out" onClick={() => zoomTo(zoom / 1.2)} />
@@ -621,13 +706,18 @@ const NonInjectedResourceMap = ({
         <div className="canvas" ref={canvasRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove}>
           <div
             className="content"
-            style={{ width: layout.width * zoom + 2 * margin, height: layout.height * zoom + 2 * margin }}
+            style={{ width: placed.width * zoom + 2 * margin, height: placed.height * zoom + 2 * margin }}
           >
             <ReactFlow
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
-              nodesDraggable={false}
+              onNodesChange={onNodesChange}
+              // The column of a card says what it is, so the cards stay in place.
+              nodesDraggable={style === "beads"}
+              nodeDragThreshold={4}
+              onNodeDragStart={onDragStart}
+              autoPanOnNodeDrag={false}
               nodesConnectable={false}
               nodesFocusable={false}
               edgesFocusable={false}
