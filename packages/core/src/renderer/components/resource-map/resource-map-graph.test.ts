@@ -411,6 +411,23 @@ describe("resource map graph", () => {
     expect(opened.nodes).toHaveLength(274);
   });
 
+  it("names the objects with problems that it leaves out", () => {
+    const graph = build([...app("a", { pods: 3 }), ...app("b", { pods: 3 })]);
+    const broken = new Map(
+      [...graph.nodes].map(([id, node]) => [id, node.kind === "Pod" ? { ...node, health: "error" as const } : node]),
+    );
+    const view = (maxNodes: number) =>
+      selectView({ ...graph, nodes: broken }, { ...options, maxNodes, expanded: new Set(["namespace:shop"]) });
+    const whole = view(300);
+    const half = view(whole.nodes.length / 2);
+
+    expect(whole.omittedProblems).toEqual([]);
+    expect(half.nodes).toHaveLength(whole.nodes.length / 2);
+    // The pods that one node stands for count each.
+    expect(half.omittedProblems).toHaveLength(3);
+    expect(half.omittedProblems.every((id) => broken.get(id)?.kind === "Pod")).toBe(true);
+  });
+
   it("shows the volume of a claim, its class and the workloads that use it, and no other workload", () => {
     const claim = (name: string, volumeName?: string) =>
       object("PersistentVolumeClaim", "v1", name, { spec: { storageClassName: "fast", volumeName } });

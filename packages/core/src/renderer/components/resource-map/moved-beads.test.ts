@@ -36,6 +36,7 @@ const viewOf = (nodes: ViewNode[], isReversed = false): GraphView => {
     edges: isReversed ? edges.toReversed() : edges,
     total: nodes.length,
     omitted: 0,
+    omittedProblems: [],
     collapsed: false,
   };
 };

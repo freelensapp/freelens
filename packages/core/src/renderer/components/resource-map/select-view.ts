@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { worstHealth } from "./health";
+import { isProblem, worstHealth } from "./health";
 import { kindKeyOf } from "./kind-key";
 import { limitNodes } from "./limit-nodes";
 
@@ -56,6 +56,8 @@ export interface GraphView {
   readonly total: number;
   /** How many objects are left out to stay below the limit. */
   readonly omitted: number;
+  /** The ids of the objects with a problem among those that are left out. */
+  readonly omittedProblems: readonly string[];
   /** The namespaces are collapsed, because their nodes would exceed the limit. */
   readonly collapsed: boolean;
 }
@@ -69,7 +71,7 @@ const countHealthy = (members: readonly GraphNode[]) => members.filter((member) 
 const isNamespace = (draft: Draft) => draft.type === "namespace";
 
 const problemsOf = (members: readonly Draft[]) => {
-  const count = members.filter((member) => member.health === "error" || member.health === "warning").length;
+  const count = members.filter((member) => isProblem(member.health)).length;
 
   return count === 0 ? undefined : count === 1 ? "1 problem" : `${count} problems`;
 };
@@ -204,7 +206,9 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
 
   const nodes = [...drafts.values()];
 
-  if (nodes.length <= maxNodes) return { nodes, edges: [...edges.values()], total, omitted: 0, collapsed };
+  if (nodes.length <= maxNodes) {
+    return { nodes, edges: [...edges.values()], total, omitted: 0, omittedProblems: [], collapsed };
+  }
 
   // A collapsed namespace stands for many objects, so it stays, and it does not make one group of all that it is
   // connected with.
@@ -223,6 +227,9 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     edges: [...edges.values()].filter(({ source, target }) => shown.has(source) && shown.has(target)),
     total,
     omitted: nodes.reduce((sum, { id, size }) => sum + (shown.has(id) ? 0 : size), 0),
+    omittedProblems: [...shownAs]
+      .filter(([id, viewId]) => !shown.has(viewId) && isProblem((graph.nodes.get(id) as GraphNode).health))
+      .map(([id]) => id),
     collapsed,
   };
 };

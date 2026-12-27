@@ -25,6 +25,8 @@ interface ObjectStatus {
   readonly desiredNumberScheduled?: number;
 }
 
+export const isProblem = (health: Health) => health === "error" || health === "warning";
+
 const failedWaitingReasons = new Set([
   "CrashLoopBackOff",
   "CreateContainerConfigError",

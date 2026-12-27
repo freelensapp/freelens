@@ -34,6 +34,7 @@ export const mapOf = (...pairs: [string, string][]): GraphView => {
     edges: pairs.map(([source, target]) => ({ id: `${source} ${target}`, source, target, label: "uses" })),
     total: nodes.length,
     omitted: 0,
+    omittedProblems: [],
     collapsed: false,
   };
 };

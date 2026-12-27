@@ -443,15 +443,25 @@ const NonInjectedResourceMap = ({
     () => [...data.graph.nodes.values()].filter((node) => isSuspicious(node) && !filteredKinds.has(kindKeyOf(node))),
     [data.graph, filteredKinds],
   );
-  /** The object that the user narrowed the map down to, or `suspiciousId`. */
+  /** The objects with problems that the map had no room for when the user narrowed it down to them. */
+  const [omitted, setOmitted] = useState<{ id: string; ids: readonly string[] }>();
+  /** The object that the user narrowed the map down to, `suspiciousId`, or the id of `omitted`. */
   const [focusId, setFocusId] = useState<string>();
   const focused = focusId === undefined ? undefined : data.graph.nodes.get(focusId);
   const isOnSuspicious = focusId === suspiciousId && suspicious.length > 0;
-  const isNarrowed = Boolean(focused) || isOnSuspicious;
+  /** The objects that the map is narrowed down to, when it is not a single one. */
+  const focusedGroup = useMemo(() => {
+    if (focusId === suspiciousId) return suspicious;
+
+    return focusId !== undefined && focusId === omitted?.id
+      ? omitted.ids.flatMap((id) => data.graph.nodes.get(id) ?? [])
+      : [];
+  }, [data.graph, focusId, omitted, suspicious]);
+  const isNarrowed = Boolean(focused) || focusedGroup.length > 0;
   const narrowedTo = isNarrowed ? focusId : undefined;
   const graph = useMemo(
-    () => (focused || isOnSuspicious ? reach(data.graph, focused ? [focused] : suspicious, "related") : data.graph),
-    [data.graph, focused, isOnSuspicious, suspicious],
+    () => (isNarrowed ? reach(data.graph, focused ? [focused] : focusedGroup, "related") : data.graph),
+    [data.graph, focused, focusedGroup, isNarrowed],
   );
 
   // It was deleted, or its namespace is no longer selected.
@@ -847,10 +857,18 @@ const NonInjectedResourceMap = ({
     setChosenZoom(undefined);
   };
 
-  const showSuspicious = () => {
+  const showGroup = (id: string) => {
     leaveWholeMap();
     nextScroll.current = () => canvasRef.current?.scrollTo(0, 0);
-    setFocusId(suspiciousId);
+    setFocusId(id);
+  };
+
+  const showOmitted = () => {
+    const id = `omitted ${view.omittedProblems.join(" ")}`;
+
+    // They stay on the map when their problems are over.
+    setOmitted({ id, ids: view.omittedProblems });
+    showGroup(id);
   };
 
   const narrowDown = (id: string, { clientX, clientY }: MouseEvent) => {
@@ -942,12 +960,23 @@ const NonInjectedResourceMap = ({
           {!data.isLoading && `${view.total} objects`}
           {view.omitted > 0 && `, ${view.omitted} not shown: ${waysToSeeAll} to see them`}
           {!data.isLoading && filteredCount > 0 && `, ${filteredCount} hidden`}
+          {view.omittedProblems.length > 0 && (
+            <button
+              type="button"
+              className="suspicious"
+              title="Show the objects with problems that the map has no room for"
+              onClick={showOmitted}
+              data-testid={`${testId}-omitted`}
+            >
+              {`${view.omittedProblems.length} with problems not shown`}
+            </button>
+          )}
           {suspicious.length > 0 && !isOnSuspicious && (
             <button
               type="button"
               className="suspicious"
               title="Show what does not exist or has nothing connected where something should be"
-              onClick={showSuspicious}
+              onClick={() => showGroup(suspiciousId)}
               data-testid={`${testId}-suspicious`}
             >
               {`${suspicious.length} to check`}
@@ -967,7 +996,9 @@ const NonInjectedResourceMap = ({
                 onClick={showWholeMap}
                 data-testid={`${testId}-focus`}
               >
-                <span className="object">{focused ? `${focused.kind} ${focused.name}` : "To check"}</span>
+                <span className="object">
+                  {focused ? `${focused.kind} ${focused.name}` : isOnSuspicious ? "To check" : "Problems"}
+                </span>
                 <Icon material="close" smallest />
               </button>
             )}
