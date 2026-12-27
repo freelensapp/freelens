@@ -71,6 +71,11 @@ export interface ResourceMapProps {
   /** What the frames hold together until the user chooses another grouping. The namespaces by default, and
    * nothing for a map of `objects`, so that those of any namespace stand around the one that connects them. */
   defaultGroupBy?: ResourceMapGroupBy;
+  /**
+   * Whether a click on an object opens its details. By default it does, except on a map of `objects`: that one stands
+   * in the details of an object, which a click would replace. What is collapsed opens in either case.
+   */
+  opensDetails?: boolean;
   /** The most nodes to show at once. */
   maxNodes?: number;
   /** The most height the map takes, in pixels. A higher map scrolls, and a lower one takes only what it needs.
@@ -110,7 +115,8 @@ const placeholderText = {
   unreadable: "Could not be read",
 };
 
-type MapNodeData = { node: ViewNode; onSelect: (event: MouseEvent, node: ViewNode) => void };
+/** Without `onSelect`, a click on the node does nothing. */
+type MapNodeData = { node: ViewNode; onSelect?: (event: MouseEvent, node: ViewNode) => void };
 
 /**
  * The hash of the content that the generators of Kustomize put after the name of a ConfigMap or a Secret. It tells one
@@ -134,7 +140,6 @@ const sameLane = "same-lane";
 
 const ResourceMapNode = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
-  const isAction = node.type !== "object" || Boolean(node.selfLink);
 
   return (
     <>
@@ -143,11 +148,11 @@ const ResourceMapNode = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNo
         type="button"
         className={cssNames("ResourceMapNode nopan", node.type, node.health, node.placeholder)}
         style={nodeSizes.cards}
-        disabled={!isAction}
+        disabled={!onSelect}
         title={[`${node.kind} ${node.label}`, node.namespace, status].filter(Boolean).join("\n")}
         aria-label={[node.kind, node.label, status].filter(Boolean).join(", ")}
         data-testid={`resource-map-node-${node.id}`}
-        onClick={(event) => onSelect(event, node)}
+        onClick={(event) => onSelect?.(event, node)}
       >
         <span className="kind">{node.kind}</span>
         <span className="status">{status}</span>
@@ -170,11 +175,11 @@ const ResourceMapBead = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNo
       type="button"
       className={cssNames("ResourceMapBead nopan", node.type, node.health, node.placeholder)}
       style={nodeSizes.beads}
-      disabled={node.type === "object" && !node.selfLink}
+      disabled={!onSelect}
       title={[`${node.kind} ${node.label}`, node.namespace, status].filter(Boolean).join("\n")}
       aria-label={[node.kind, node.label, status].filter(Boolean).join(", ")}
       data-testid={`resource-map-node-${node.id}`}
-      onClick={(event) => onSelect(event, node)}
+      onClick={(event) => onSelect?.(event, node)}
     >
       <span className="bead">
         {initialsOf(node.kind)}
@@ -228,6 +233,7 @@ const NonInjectedResourceMap = ({
   defaultStyle = objects ? "beads" : "cards",
   lanes: ownLanes,
   defaultGroupBy = objects ? "none" : "namespace",
+  opensDetails = !objects,
   maxNodes = 300,
   height = 480,
   className,
@@ -395,10 +401,10 @@ const NonInjectedResourceMap = ({
         type: style as string,
         position: layout.positions.get(node.id) as { x: number; y: number },
         ...nodeSizes[style],
-        data: { node, onSelect },
+        data: { node, onSelect: node.type !== "object" || (opensDetails && node.selfLink) ? onSelect : undefined },
       })),
     ],
-    [view, layout, style, groupBy, onSelect, toggle],
+    [view, layout, style, groupBy, opensDetails, onSelect, toggle],
   );
 
   const edges = useMemo(
