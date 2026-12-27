@@ -7,8 +7,11 @@ import { KubeObject } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
 import { buildGraph, nodeId } from "./build-graph";
 import { sharedLabels } from "./grouping";
+import { contentOf } from "./kinds";
+import { addToLanes, defaultLanes } from "./lanes";
 import { layoutView, nodeSizes } from "./layout";
 import { reach, reachFrom } from "./reach";
+import { withRegisteredKinds } from "./registration";
 import { selectView } from "./select-view";
 
 import type { ResourceMapGroupBy } from "./grouping";
@@ -69,7 +72,7 @@ const build = (objects: KubeObject[], input: Partial<GraphInput> = {}) =>
   buildGraph({ objects, referenceKinds: new Set(), relations: [], isListed: () => true, ...input });
 
 const options = {
-  hiddenKinds: new Set(["ReplicaSet"]),
+  hiddenKinds: new Set(["apps/ReplicaSet"]),
   collapsePods: true,
   expanded: new Set<string>(),
   maxNodes: 300,
@@ -112,7 +115,7 @@ describe("resource map graph", () => {
   });
 
   it("draws a Secret from the references alone, once for the workload and not for each pod", () => {
-    const graph = build(app("web"), { referenceKinds: new Set(["Secret"]) });
+    const graph = build(app("web"), { referenceKinds: new Set(["/Secret"]) });
 
     expect(graph.nodes.get(id("Secret", "v1", "web-secret"))).toMatchObject({ placeholder: "reference" });
     expect(edgesOf(graph.edges).filter((edge) => edge.includes("uses"))).toEqual([
@@ -125,7 +128,7 @@ describe("resource map graph", () => {
       { kind: "Deployment", apiVersion: "apps/v1", name: "gone", namespace: "shop" },
       { kind: "Service", apiVersion: "v1", name: "denied", namespace: "shop" },
     ];
-    const graph = build([], { refs, isListed: (kind) => kind === "Deployment" });
+    const graph = build([], { refs, isListed: (kind) => kind === "apps/Deployment" });
 
     expect([...graph.nodes.values()].map(({ name, placeholder }) => [name, placeholder])).toEqual([
       ["gone", "missing"],
@@ -137,7 +140,13 @@ describe("resource map graph", () => {
     const kustomization = object("Kustomization", "kustomize.toolkit.fluxcd.io/v1", "apps", { namespace: "flux" });
     const ref = { kind: "Deployment", apiVersion: "apps/v1", name: "web", namespace: "shop" };
     const graph = build([kustomization, ...app("web"), ...app("other")], {
-      relations: [{ kind: "Kustomization", relate: () => [{ ref, label: "manages" }] }],
+      relations: [
+        {
+          kind: "Kustomization",
+          apiVersion: "kustomize.toolkit.fluxcd.io/v1",
+          relate: () => [{ ref, label: "manages" }],
+        },
+      ],
     });
 
     expect(edgesOf(graph.edges)).toContain(
@@ -160,7 +169,7 @@ describe("resource map graph", () => {
     const shared = { spec: { template: { spec: { volumes: [{ secret: { secretName: "shared" } }] } } } };
     const graph = build(
       [object("Deployment", "apps/v1", "one", shared), object("Deployment", "apps/v1", "two", shared)],
-      { referenceKinds: new Set(["Secret"]) },
+      { referenceKinds: new Set(["/Secret"]) },
     );
 
     expect([
@@ -177,7 +186,9 @@ describe("resource map graph", () => {
     const view = selectView(build([one, two]), { ...options, hiddenKinds: new Set() });
 
     expect(layoutView(view).positions.size).toBe(2);
-    expect(selectView(build([one, two]), { ...options, hiddenKinds: new Set(["Example"]) }).nodes).toEqual([]);
+    expect(selectView(build([one, two]), { ...options, hiddenKinds: new Set(["example.com/Example"]) }).nodes).toEqual(
+      [],
+    );
   });
 
   const several = build([...app("web"), ...app("api"), ...app("web", { namespace: "other" })]);
@@ -193,7 +204,7 @@ describe("resource map graph", () => {
         object("Service", "v1", "alone"),
         object("CronJob", "batch/v1", "nightly"),
       ]),
-      { ...options, hiddenKinds: new Set(["ReplicaSet"]) },
+      { ...options, hiddenKinds: new Set(["apps/ReplicaSet"]) },
     );
     const { positions, groups } = layoutView(view);
 
@@ -223,11 +234,12 @@ describe("resource map graph", () => {
         relations: [
           {
             kind: "Example",
+            apiVersion: "example.io/v1",
             relate: () => [{ ref: { kind: "Deployment", apiVersion: "apps/v1", name: "web", namespace: "shop" } }],
           },
         ],
       }),
-      { ...options, hiddenKinds: new Set(["ReplicaSet"]) },
+      { ...options, hiddenKinds: new Set(["apps/ReplicaSet"]) },
     );
     const titles = layoutView(view, {
       lanes: [
@@ -344,5 +356,103 @@ describe("resource map graph", () => {
       "ReplicaSet web-abc",
       "Service web",
     ]);
+  });
+
+  it("places what an extension adds next to the kinds it names, whatever the order it lists them in", () => {
+    const gateway = { kind: "Gateway", apiVersion: "gateway.networking.k8s.io/v1" };
+    const http = { kind: "HTTPRoute", apiVersion: "gateway.networking.k8s.io/v1" };
+    const grpc = { kind: "GRPCRoute", apiVersion: "gateway.networking.k8s.io/v1" };
+    const listeners = { kind: "ListenerSet", apiVersion: "gateway.networking.k8s.io/v1" };
+    const lost = { kind: "Lost", apiVersion: "example.com/v1" };
+    const service = { kind: "Service", apiVersion: "v1" };
+    const lanes = addToLanes(defaultLanes, [
+      { ...listeners, lane: { before: http } },
+      { ...gateway, lane: { with: { kind: "Ingress", apiVersion: "networking.k8s.io/v1" } } },
+      { ...http, lane: { before: service } },
+      { ...grpc, lane: { before: service } },
+      { ...lost, lane: { after: { kind: "Unknown", apiVersion: "example.com/v1" } } },
+      { ...service, lane: { after: gateway } },
+    ]);
+
+    expect(lanes.slice(0, 4).map(({ kinds }) => kinds.map(({ kind }) => kind))).toEqual([
+      ["Ingress", "Gateway"],
+      ["ListenerSet"],
+      ["HTTPRoute", "GRPCRoute"],
+      ["Service"],
+    ]);
+    expect(lanes).toHaveLength(defaultLanes.length + 2);
+  });
+
+  it("draws an arrow from what an object names, reads a status, and tells kinds of two groups apart", () => {
+    const apiVersion = "gateway.networking.k8s.io/v1";
+    const graph = build(
+      [
+        ...app("web", { pods: 1 }),
+        object("Service", "serving.knative.dev/v1", "web", { spec: { selector: { app: "web" } } }),
+        object("Gateway", apiVersion, "public"),
+        object("HTTPRoute", apiVersion, "shop"),
+      ],
+      {
+        relations: [
+          {
+            kind: "HTTPRoute",
+            apiVersion,
+            relate: () => [
+              { ref: { kind: "Gateway", apiVersion, name: "public", namespace: "shop" }, direction: "from" },
+              { ref: { kind: "Service", apiVersion: "v1", name: "web", namespace: "shop" }, label: "routes to" },
+            ],
+          },
+        ],
+        statuses: [{ kind: "Gateway", apiVersion, statusOf: () => ({ health: "error", status: "Not programmed" }) }],
+      },
+    );
+
+    expect(edgesOf(graph.edges).filter((edge) => !edge.includes(" owns "))).toEqual([
+      "/Service/shop/web selects /Pod/shop/web-abc-0",
+      "gateway.networking.k8s.io/Gateway/shop/public relates to gateway.networking.k8s.io/HTTPRoute/shop/shop",
+      "gateway.networking.k8s.io/HTTPRoute/shop/shop routes to /Service/shop/web",
+    ]);
+    expect(graph.nodes.get(id("Gateway", apiVersion, "public"))).toMatchObject({
+      health: "error",
+      status: "Not programmed",
+    });
+  });
+
+  it("keeps the map when an object cannot be read, and says so", () => {
+    const example = { kind: "Example", apiVersion: "example.io/v1" };
+    const failed: string[] = [];
+    const fail = () => {
+      throw new Error("no spec");
+    };
+    const { relations, statuses } = contentOf([{ ...example, relate: fail, statusOf: fail }], {
+      onError: (reader) => failed.push(reader),
+    });
+    const graph = build([object("Example", example.apiVersion, "one")], { relations, statuses });
+
+    expect([...graph.nodes.values()]).toMatchObject([{ name: "one", health: "unknown" }]);
+    expect(failed.sort()).toEqual(['"relate" of Example', '"statusOf" of Example']);
+  });
+
+  it("lets extensions tell more about a kind of the host without changing how it is shown", () => {
+    const service = { kind: "Service", apiVersion: "v1" };
+    const pod = { kind: "Pod", apiVersion: "v1", onlyConnected: true };
+    const example = { kind: "Example", apiVersion: "example.io/v1" };
+    const { mainKinds, connectedKinds, relations } = contentOf(
+      withRegisteredKinds(
+        [service, pod],
+        [
+          { kind: "Pod", apiVersion: "v1", relate: () => [] },
+          { ...service, onlyConnected: true },
+          { ...example, onlyConnected: true },
+          example,
+        ],
+      ),
+      { onError: () => {} },
+    );
+    const names = (kinds: readonly { kind: string }[]) => kinds.map(({ kind }) => kind);
+
+    expect(names(mainKinds)).toEqual(["Service", "Service", "Example"]);
+    expect(names(connectedKinds)).toEqual(["Pod", "Pod", "Example"]);
+    expect(names(relations)).toEqual(["Pod"]);
   });
 });

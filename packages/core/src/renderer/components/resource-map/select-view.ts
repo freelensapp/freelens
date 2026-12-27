@@ -4,11 +4,12 @@
  */
 
 import { healthRank, worstHealth } from "./health";
+import { kindKeyOf } from "./kind-key";
 
 import type { GraphNode, Health, ResourceGraph } from "./types";
 
 export interface ViewOptions {
-  /** Kinds that are in the graph only to connect others, such as the ReplicaSets between Deployments and pods. */
+  /** The keys of kinds that are in the graph only to connect others, such as the ReplicaSets between Deployments and pods. */
   readonly hiddenKinds: ReadonlySet<string>;
   /** Ids of the nodes to leave out. */
   readonly excluded?: ReadonlySet<string>;
@@ -83,7 +84,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     while (owner !== undefined && !seen.has(owner)) {
       const node = graph.nodes.get(owner);
 
-      if (node && !hiddenKinds.has(node.kind) && !excluded?.has(owner)) return owner;
+      if (node && !hiddenKinds.has(kindKeyOf(node)) && !excluded?.has(owner)) return owner;
       seen.add(owner);
       owner = ownerOf.get(owner);
     }
@@ -98,13 +99,13 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
   const bridges: { source: string; target: string }[] = [];
 
   for (const node of graph.nodes.values()) {
-    if (hiddenKinds.has(node.kind) || excluded?.has(node.id)) continue;
+    if (hiddenKinds.has(kindKeyOf(node)) || excluded?.has(node.id)) continue;
 
     const owner = visibleOwnerOf(node.id);
 
     if (owner !== undefined && owner !== ownerOf.get(node.id)) bridges.push({ source: owner, target: node.id });
 
-    if (node.kind === "Pod" && owner !== undefined) {
+    if (kindKeyOf(node) === "/Pod" && owner !== undefined) {
       const pods = podsByOwner.get(owner);
 
       if (pods) pods.push(node);

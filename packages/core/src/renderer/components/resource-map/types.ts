@@ -24,18 +24,34 @@ export interface ResourceMapRelated {
   readonly ref: ResourceMapObjectRef;
   /** The relation in a word or two, such as `manages`. */
   readonly label?: string;
+  /**
+   * `to` by default. `from` turns the arrow around, for an object that names what is before it, such as a route that
+   * names its gateway.
+   */
+  readonly direction?: "to" | "from";
 }
 
 /**
  * The relations of the objects of a kind that the map does not know by itself. An object it relates to is drawn
  * only when it is on the map.
  */
-export interface ResourceMapRelation {
-  readonly kind: string;
-  readonly relate: (object: KubeObject) => readonly ResourceMapRelated[];
+export interface ResourceMapRelation extends ResourceMapKindRef {
+  readonly relate: (object: any) => readonly ResourceMapRelated[];
 }
 
 export type Health = "ok" | "warning" | "error" | "unknown";
+
+export interface ResourceMapStatus {
+  /** The color of the object. */
+  readonly health: Health;
+  /** The status in a word or two. */
+  readonly status?: string;
+}
+
+/** How to read the status of the objects of a kind that does not follow the convention of a `Ready` condition. */
+export interface ResourceMapStatusReader extends ResourceMapKindRef {
+  readonly statusOf: (object: any) => ResourceMapStatus;
+}
 
 export interface GraphNode {
   readonly id: string;
@@ -71,9 +87,10 @@ export interface GraphInput {
   readonly objects: readonly KubeObject[];
   /** The explicit list of the map, whose objects are on it even when nothing loaded them. */
   readonly refs?: readonly ResourceMapObjectRef[];
-  /** The kinds drawn from the references to them, without loading them. */
+  /** The keys of the kinds drawn from the references to them, without loading them. */
   readonly referenceKinds: ReadonlySet<string>;
   readonly relations: readonly ResourceMapRelation[];
-  /** Whether the kind could be listed in the namespace. */
-  readonly isListed: (kind: string, namespace: string | undefined) => boolean;
+  readonly statuses?: readonly ResourceMapStatusReader[];
+  /** Whether the kind could be listed. */
+  readonly isListed: (kindKey: string) => boolean;
 }

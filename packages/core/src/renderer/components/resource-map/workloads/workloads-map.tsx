@@ -5,21 +5,18 @@
 
 import { ResourceMapPage } from "../resource-map-page";
 
-import type { ResourceMapKindRef } from "../types";
+import type { ResourceMapKind } from "../kinds";
 
-const kinds: ResourceMapKindRef[] = [
+const kinds: ResourceMapKind[] = [
   { kind: "Deployment", apiVersion: "apps/v1" },
   { kind: "StatefulSet", apiVersion: "apps/v1" },
   { kind: "DaemonSet", apiVersion: "apps/v1" },
   { kind: "CronJob", apiVersion: "batch/v1" },
   { kind: "Pod", apiVersion: "v1" },
+  { kind: "Service", apiVersion: "v1", onlyConnected: true },
+  { kind: "ConfigMap", apiVersion: "v1", onlyConnected: true },
+  { kind: "Secret", apiVersion: "v1", onlyConnected: true },
+  { kind: "PersistentVolumeClaim", apiVersion: "v1", onlyConnected: true },
 ];
 
-const connectedKinds: ResourceMapKindRef[] = [
-  { kind: "Service", apiVersion: "v1" },
-  { kind: "ConfigMap", apiVersion: "v1" },
-  { kind: "Secret", apiVersion: "v1" },
-  { kind: "PersistentVolumeClaim", apiVersion: "v1" },
-];
-
-export const WorkloadsMap = () => <ResourceMapPage id="workloads-map" kinds={kinds} connectedKinds={connectedKinds} />;
+export const WorkloadsMap = () => <ResourceMapPage section="workloads" kinds={kinds} />;

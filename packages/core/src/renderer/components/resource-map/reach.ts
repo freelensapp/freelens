@@ -3,7 +3,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { groupOf, nodeId } from "./build-graph";
+import { nodeId } from "./build-graph";
+import { kindKeyOf } from "./kind-key";
 
 import type { ResourceGraph, ResourceMapKindRef, ResourceMapObjectRef } from "./types";
 
@@ -12,8 +13,6 @@ import type { ResourceGraph, ResourceMapKindRef, ResourceMapObjectRef } from "./
  * pods of a Deployment, and `related` adds everything connected with them.
  */
 export type ResourceMapExpand = "none" | "owned" | "related";
-
-const kindKeyOf = ({ kind, apiVersion }: ResourceMapKindRef) => `${groupOf(apiVersion)}/${kind}`;
 
 const partOf = (graph: ResourceGraph, ids: ReadonlySet<string>): ResourceGraph => ({
   nodes: new Map([...graph.nodes].filter(([id]) => ids.has(id))),

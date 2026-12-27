@@ -170,12 +170,14 @@ export {
   ResourceMap,
   type ResourceMapExpand,
   type ResourceMapGroupBy,
+  type ResourceMapKind,
   type ResourceMapKindRef,
   type ResourceMapLane,
+  type ResourceMapLanePlace,
   type ResourceMapObjectRef,
   type ResourceMapProps,
   type ResourceMapRelated,
-  type ResourceMapRelation,
+  type ResourceMapStatus,
   type ResourceMapStyle,
 } from "../../renderer/components/resource-map";
 export * from "../../renderer/components/resource-metrics";

@@ -6,7 +6,8 @@
 export { ResourceMap, type ResourceMapProps } from "./resource-map";
 
 export type { ResourceMapGroupBy } from "./grouping";
-export type { ResourceMapLane } from "./lanes";
+export type { ResourceMapKind } from "./kinds";
+export type { ResourceMapLane, ResourceMapLanePlace } from "./lanes";
 export type { ResourceMapStyle } from "./layout";
 export type { ResourceMapExpand } from "./reach";
-export type { ResourceMapKindRef, ResourceMapObjectRef, ResourceMapRelated, ResourceMapRelation } from "./types";
+export type { ResourceMapKindRef, ResourceMapObjectRef, ResourceMapRelated, ResourceMapStatus } from "./types";

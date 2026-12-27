@@ -47,6 +47,7 @@ import type { KubeObjectDetailRegistration } from "../renderer/components/kube-o
 import type { KubeObjectMenuRegistration } from "../renderer/components/kube-object-menu/kube-object-menu-registration";
 import type { ClusterPageMenuRegistration } from "../renderer/components/layout/cluster-page-menu";
 import type { TopBarRegistration } from "../renderer/components/layout/top-bar/top-bar-registration";
+import type { ResourceMapRegistration } from "../renderer/components/resource-map/registration";
 import type { StatusBarRegistration } from "../renderer/components/status-bar/status-bar-registration";
 import type { WelcomeMenuRegistration } from "../renderer/components/welcome/welcome-menu-items/welcome-menu-registration";
 import type { WorkloadsOverviewDetailRegistration } from "../renderer/components/workloads-overview/workloads-overview-detail-registration";
@@ -101,6 +102,13 @@ export class LensRendererExtension extends LensExtension {
    * a model class. A column no entry names shows as the host shows it.
    */
   customResourceColumns: CustomResourceColumnsRegistration[] = [];
+
+  /**
+   * What this extension adds to the resource maps of the Workloads, Network and
+   * Storage sections: the kinds of its custom resources, how they are connected
+   * with others, and how to read their status.
+   */
+  resourceMaps: ResourceMapRegistration[] = [];
 
   /**
    * The kinds of tabs this extension adds to the dock of the cluster view, next

@@ -4,12 +4,11 @@
  */
 
 import { healthOf } from "./health";
+import { groupOf, kindKeyOf } from "./kind-key";
 
 import type { KubeObject } from "@freelensapp/kube-object";
 
 import type { GraphEdge, GraphInput, GraphNode, ResourceGraph, ResourceMapObjectRef } from "./types";
-
-export const groupOf = (apiVersion: string) => (apiVersion.includes("/") ? apiVersion.split("/")[0] : "");
 
 /** The id of a node: the version is not part of it, as one object is served in every version of its kind. */
 export const nodeId = ({ apiVersion, kind, name, namespace }: ResourceMapObjectRef) =>
@@ -121,9 +120,9 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     const id = nodeId(ref);
 
     if (!nodes.has(id)) {
-      const placeholder = input.referenceKinds.has(ref.kind)
+      const placeholder = input.referenceKinds.has(kindKeyOf(ref))
         ? "reference"
-        : input.isListed(ref.kind, ref.namespace)
+        : input.isListed(kindKeyOf(ref))
           ? "missing"
           : "unreadable";
 
@@ -133,14 +132,17 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     return id;
   };
 
+  const statusReaders = new Map(input.statuses?.map((reader) => [kindKeyOf(reader), reader.statusOf]));
+
   for (const object of input.objects) {
     const ref = refOf(object);
+    const statusOf = statusReaders.get(kindKeyOf(ref)) ?? healthOf;
     const id = nodeId(ref);
 
-    nodes.set(id, { ...ref, id, labels: object.metadata.labels, ...healthOf(object), selfLink: object.selfLink });
+    nodes.set(id, { ...ref, id, labels: object.metadata.labels, ...statusOf(object), selfLink: object.selfLink });
     byUid.set(object.getId(), id);
 
-    if (object.kind === "Pod") {
+    if (kindKeyOf(ref) === "/Pod") {
       for (const [key, value] of Object.entries(object.metadata.labels ?? {})) {
         const label = `${ref.namespace}/${key}=${value}`;
         const pods = podsByLabel.get(label);
@@ -153,10 +155,11 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
 
   for (const ref of input.refs ?? []) addReference(ref);
 
-  const relationsByKind = Map.groupBy(input.relations, (relation) => relation.kind);
+  const relationsByKind = Map.groupBy(input.relations, kindKeyOf);
 
   for (const object of input.objects) {
     const id = nodeId(refOf(object));
+    const kindKey = kindKeyOf(object);
     const namespace = object.getNs();
 
     for (const owner of object.metadata.ownerReferences ?? []) {
@@ -166,26 +169,26 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     }
 
     // The references of a pod with an owner are those of the template of its owner, which draws them once.
-    if (object.kind !== "Pod" || !object.metadata.ownerReferences?.length) {
+    if (kindKey !== "/Pod" || !object.metadata.ownerReferences?.length) {
       const isTopOwner = !object.metadata.ownerReferences?.some((owner) => byUid.has(owner.uid));
       const podSpec = isTopOwner ? podSpecOf(object) : undefined;
 
       for (const { kind, name } of podSpec ? referencesOf(podSpec).values() : []) {
         const ref = { apiVersion: "v1", kind, name, namespace };
 
-        if (input.referenceKinds.has(kind)) addEdge(id, addReference(ref), "uses");
+        if (input.referenceKinds.has(kindKeyOf(ref))) addEdge(id, addReference(ref), "uses");
         else addEdge(id, nodeId(ref), "uses");
       }
     }
 
     // The claims of a StatefulSet are made from its templates, one for each pod, so only the pods name them.
-    if (object.kind === "Pod" && object.metadata.ownerReferences?.some((owner) => owner.kind === "StatefulSet")) {
+    if (kindKey === "/Pod" && object.metadata.ownerReferences?.some((owner) => owner.kind === "StatefulSet")) {
       for (const { kind, name } of referencesOf(object.spec as PodSpec).values()) {
         if (kind === "PersistentVolumeClaim") addEdge(id, nodeId({ apiVersion: "v1", kind, name, namespace }), "uses");
       }
     }
 
-    if (object.kind === "PersistentVolumeClaim" || object.kind === "PersistentVolume") {
+    if (kindKey === "/PersistentVolumeClaim" || kindKey === "/PersistentVolume") {
       const spec = object.spec as { volumeName?: string; storageClassName?: string } | undefined;
 
       // A claim without a volume waits for its class to make one.
@@ -198,7 +201,7 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
       }
     }
 
-    if (object.kind === "Service") {
+    if (kindKey === "/Service") {
       const selector = Object.entries((object.spec as { selector?: Record<string, string> })?.selector ?? {});
 
       if (selector.length) {
@@ -215,7 +218,7 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
       }
     }
 
-    if (object.kind === "Ingress") {
+    if (kindKey === "networking.k8s.io/Ingress") {
       const spec = object.spec as {
         defaultBackend?: { service?: { name?: string } };
         rules?: { http?: { paths?: { backend?: { service?: { name?: string } } }[] } }[];
@@ -232,8 +235,11 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
       }
     }
 
-    for (const relation of relationsByKind.get(object.kind) ?? []) {
-      for (const { ref, label } of relation.relate(object)) addEdge(id, nodeId(ref), label ?? "relates to");
+    for (const relation of relationsByKind.get(kindKey) ?? []) {
+      for (const { ref, label = "relates to", direction } of relation.relate(object)) {
+        if (direction === "from") addEdge(nodeId(ref), id, label);
+        else addEdge(id, nodeId(ref), label);
+      }
     }
   }
 

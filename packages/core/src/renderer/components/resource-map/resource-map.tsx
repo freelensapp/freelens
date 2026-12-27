@@ -7,11 +7,12 @@ import "./resource-map.scss";
 
 import { Icon } from "@freelensapp/icon";
 import { KubeObject } from "@freelensapp/kube-object";
+import { loggerInjectionToken } from "@freelensapp/logger";
 import { Spinner } from "@freelensapp/spinner";
 import { cssNames, noop } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { Handle, MarkerType, Position, ReactFlow, ReactFlowProvider } from "@xyflow/react";
-import { reaction } from "mobx";
+import { compareShallow, reaction } from "mobx";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
@@ -20,10 +21,14 @@ import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.inj
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { buildGraph, nodeId } from "./build-graph";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
+import { kindKeyOf } from "./kind-key";
+import { contentOf } from "./kinds";
 import { type LaneHeading, layoutView, nodeSizes, type ResourceMapStyle } from "./layout";
 import { reach, reachFrom } from "./reach";
 import { selectView } from "./select-view";
-import { namespacesOf, referenceKinds, resolveKinds, resolveStores } from "./source";
+import { namespacesOf, referenceKinds, resolveApis, resolveKinds, resolveStores } from "./source";
+
+import type { Logger } from "@freelensapp/logger";
 
 import type { Edge, Node, NodeProps } from "@xyflow/react";
 import type { MouseEvent, PointerEvent } from "react";
@@ -32,19 +37,18 @@ import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { CreateCustomResourceStore } from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
 import type { ShowDetails } from "../kube-detail-params/show-details.injectable";
+import type { ResourceMapKind } from "./kinds";
 import type { ResourceMapLane } from "./lanes";
 import type { ResourceMapExpand } from "./reach";
 import type { ViewNode } from "./select-view";
-import type { ResourceGraph, ResourceMapKindRef, ResourceMapObjectRef, ResourceMapRelation } from "./types";
+import type { ResourceGraph, ResourceMapObjectRef } from "./types";
 
 export interface ResourceMapProps {
-  /** The kinds on the map: every object of them in the selected namespaces. */
-  kinds?: readonly ResourceMapKindRef[];
   /**
-   * Kinds whose objects are on the map only when they are connected with one of `kinds`, such as the workloads that
-   * use a volume.
+   * The kinds on the map: every object of them in the selected namespaces, or those that are connected with another
+   * kind. A custom resource says here how it is connected, and how to read its status.
    */
-  connectedKinds?: readonly ResourceMapKindRef[];
+  kinds?: readonly ResourceMapKind[];
   /**
    * The objects on the map, in place of every object of `kinds`. They are shown in any namespace, also one that is
    * not selected.
@@ -54,8 +58,6 @@ export interface ResourceMapProps {
   expand?: ResourceMapExpand;
   /** Objects to leave out. */
   exclude?: readonly (ResourceMapObjectRef | KubeObject)[];
-  /** The relations of custom resources, which the map does not know. */
-  relations?: readonly ResourceMapRelation[];
   /** How the map looks until the user switches it. `cards` by default. */
   defaultStyle?: ResourceMapStyle;
   /**
@@ -79,6 +81,7 @@ interface Dependencies {
   createStore: CreateCustomResourceStore;
   subscribeStores: SubscribeStores;
   showDetails: ShowDetails;
+  logger: Logger;
 }
 
 interface MapData {
@@ -88,6 +91,8 @@ interface MapData {
 }
 
 const updateInterval = 500;
+const keyOfApi = (api: { kind: string; apiVersionWithGroup: string }) =>
+  kindKeyOf({ kind: api.kind, apiVersion: api.apiVersionWithGroup });
 const emptyData: MapData = { graph: { nodes: new Map(), edges: [] }, isLoading: true, failedKinds: [] };
 
 const toRef = (object: ResourceMapObjectRef | KubeObject): ResourceMapObjectRef =>
@@ -191,14 +196,12 @@ const readableZoom = 0.8;
 const limitZoom = (zoom: number) => Math.min(zoomLimits.max, Math.max(zoomLimits.min, zoom));
 
 const NonInjectedResourceMap = ({
-  kinds: mainKinds,
-  connectedKinds,
+  kinds: entries = [],
   objects,
   expand = "none",
   exclude,
-  relations,
   defaultStyle = "cards",
-  lanes,
+  lanes: ownLanes,
   defaultGroupBy = "namespace",
   maxNodes = 300,
   height = 480,
@@ -208,6 +211,7 @@ const NonInjectedResourceMap = ({
   createStore,
   subscribeStores,
   showDetails,
+  logger,
 }: Dependencies & ResourceMapProps) => {
   const canvasRef = useRef<HTMLDivElement>(null);
   /** The namespace that the user opened last, which the map moves to. */
@@ -219,46 +223,77 @@ const NonInjectedResourceMap = ({
 
   // The lists come as new arrays with every render of the parent, so their content decides whether to load again.
   const refs = objects?.map(toRef);
-  const kinds = [...(mainKinds ?? []), ...(connectedKinds ?? [])];
-  const sourceKey = JSON.stringify([mainKinds, connectedKinds, refs, expand]);
-  const relationsRef = useRef(relations);
+  const failedReaders = useRef(new Set<string>());
+  const content = contentOf(entries, {
+    lanes: ownLanes,
+    onError: (reader, error) => {
+      if (failedReaders.current.has(reader)) return;
 
-  relationsRef.current = relations;
+      failedReaders.current.add(reader);
+      logger.error(`[RESOURCE-MAP]: ${reader} failed: ${String(error)}`);
+    },
+  });
+  const { mainKinds, connectedKinds, lanes } = content;
+  const kinds = [...mainKinds, ...connectedKinds];
+  const sourceKey = JSON.stringify([content.key, refs, expand]);
+  const contentRef = useRef(content);
+
+  contentRef.current = content;
 
   useEffect(() => {
-    const stores = resolveStores({ kinds, objects: refs, expand, apiManager, createStore });
-    const loadedKinds = new Set(stores.map((store) => store.api.kind));
+    let stop = noop;
+    const show = (apis: ReturnType<typeof resolveApis>) => {
+      const stores = resolveStores(apis, { apiManager, createStore, isOwn: Boolean(refs) });
+      const loadedKinds = new Set(stores.map((store) => keyOfApi(store.api)));
+      const unsubscribe = subscribeStores(stores, { namespaces: refs && namespacesOf(refs), onLoadFailure: noop });
+      const stopReaction = reaction(
+        (): MapData => {
+          if (stores.some((store) => !store.isLoaded && !store.failedLoading)) return emptyData;
 
-    setData(emptyData);
+          const failed = stores.filter((store) => store.loadErrors.length > 0).map((store) => store.api);
+          const failedKinds = new Set(failed.map(keyOfApi));
+          const graph = buildGraph({
+            objects: stores.flatMap((store) => (refs ? store.items.slice() : store.contextItems)),
+            refs,
+            referenceKinds:
+              refs || kinds.some((ref) => referenceKinds.has(kindKeyOf(ref))) ? referenceKinds : new Set(),
+            relations: contentRef.current.relations,
+            statuses: contentRef.current.statuses,
+            isListed: (key) => loadedKinds.has(key) && !failedKinds.has(key),
+          });
 
-    const unsubscribe = subscribeStores(stores, { namespaces: refs && namespacesOf(refs), onLoadFailure: noop });
-    const stopReaction = reaction(
-      (): MapData => {
-        if (stores.some((store) => !store.isLoaded && !store.failedLoading)) return emptyData;
+          return {
+            // The graph is reached from every seed through the hidden kinds, which the view leaves out afterwards.
+            graph: refs ? reach(graph, refs, expand) : reachFrom(graph, mainKinds),
+            isLoading: false,
+            failedKinds: failed.map((api) => api.kind),
+          };
+        },
+        setData,
+        // Every event of a watch changes the items: a busy cluster would otherwise rebuild the map many times a second.
+        { delay: updateInterval, fireImmediately: true },
+      );
 
-        const failedKinds = stores.filter((store) => store.loadErrors.length > 0).map((store) => store.api.kind);
-        const graph = buildGraph({
-          objects: stores.flatMap((store) => (refs ? store.items.slice() : store.contextItems)),
-          refs,
-          referenceKinds: refs || kinds.some((ref) => referenceKinds.has(ref.kind)) ? referenceKinds : new Set(),
-          relations: relationsRef.current ?? [],
-          isListed: (kind) => loadedKinds.has(kind) && !failedKinds.includes(kind),
-        });
-        // The graph is reached from every seed through the hidden kinds, which the view leaves out afterwards.
-        return {
-          graph: refs ? reach(graph, refs, expand) : reachFrom(graph, mainKinds ?? []),
-          isLoading: false,
-          failedKinds,
-        };
+      return () => {
+        stopReaction();
+        unsubscribe();
+      };
+    };
+
+    // The API of a custom resource is known only once its definition is loaded, which can be after the map shows up.
+    const stopApis = reaction(
+      () => resolveApis({ kinds, objects: refs, expand, apiManager }),
+      (apis) => {
+        stop();
+        setData(emptyData);
+        stop = show(apis);
       },
-      setData,
-      // Every event of a watch changes the items: a busy cluster would otherwise rebuild the map many times a second.
-      { delay: updateInterval, fireImmediately: true },
+      { equals: compareShallow, fireImmediately: true },
     );
 
     return () => {
-      stopReaction();
-      unsubscribe();
+      stopApis();
+      stop();
     };
   }, [sourceKey]);
 
@@ -300,13 +335,12 @@ const NonInjectedResourceMap = ({
     [showDetails, toggle],
   );
 
-  const lanesKey = JSON.stringify(lanes);
   const [canvasWidth, setCanvasWidth] = useState(0);
   /** With the scrollbar, so that the layout does not depend on whether there is one. */
   const [outerWidth, setOuterWidth] = useState(0);
   const layout = useMemo(
     () => layoutView(view, { style, lanes, groupBy, maxWidth: Math.max(1, outerWidth - 4 * margin) / readableZoom }),
-    [view, style, lanesKey, groupBy, outerWidth],
+    [view, style, content.key, groupBy, outerWidth],
   );
 
   const nodes = useMemo(
@@ -574,6 +608,7 @@ const InjectedResourceMap = withInjectables<Dependencies, ResourceMapProps>(NonI
     createStore: di.inject(createCustomResourceStoreInjectable),
     subscribeStores: di.inject(subscribeStoresInjectable),
     showDetails: di.inject(showDetailsInjectable),
+    logger: di.inject(loggerInjectionToken),
   }),
 });
 

@@ -5,18 +5,17 @@
 
 import { ResourceMapPage } from "../resource-map-page";
 
-import type { ResourceMapKindRef } from "../types";
+import type { ResourceMapKind } from "../kinds";
 
-const kinds: ResourceMapKindRef[] = [{ kind: "PersistentVolumeClaim", apiVersion: "v1" }];
-
-const connectedKinds: ResourceMapKindRef[] = [
-  { kind: "Deployment", apiVersion: "apps/v1" },
-  { kind: "StatefulSet", apiVersion: "apps/v1" },
-  { kind: "DaemonSet", apiVersion: "apps/v1" },
-  { kind: "CronJob", apiVersion: "batch/v1" },
-  { kind: "Pod", apiVersion: "v1" },
-  { kind: "PersistentVolume", apiVersion: "v1" },
-  { kind: "StorageClass", apiVersion: "storage.k8s.io/v1" },
+const kinds: ResourceMapKind[] = [
+  { kind: "PersistentVolumeClaim", apiVersion: "v1" },
+  { kind: "Deployment", apiVersion: "apps/v1", onlyConnected: true },
+  { kind: "StatefulSet", apiVersion: "apps/v1", onlyConnected: true },
+  { kind: "DaemonSet", apiVersion: "apps/v1", onlyConnected: true },
+  { kind: "CronJob", apiVersion: "batch/v1", onlyConnected: true },
+  { kind: "Pod", apiVersion: "v1", onlyConnected: true },
+  { kind: "PersistentVolume", apiVersion: "v1", onlyConnected: true },
+  { kind: "StorageClass", apiVersion: "storage.k8s.io/v1", onlyConnected: true },
 ];
 
-export const StorageMap = () => <ResourceMapPage id="storage-map" kinds={kinds} connectedKinds={connectedKinds} />;
+export const StorageMap = () => <ResourceMapPage section="storage" kinds={kinds} />;

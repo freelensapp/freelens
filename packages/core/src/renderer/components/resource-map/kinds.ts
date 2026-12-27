@@ -1,0 +1,82 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import { kindKeyOf } from "./kind-key";
+import { addToLanes, defaultLanes } from "./lanes";
+
+import type { ResourceMapLane, ResourceMapLanePlace } from "./lanes";
+import type {
+  ResourceMapKindRef,
+  ResourceMapRelated,
+  ResourceMapRelation,
+  ResourceMapStatus,
+  ResourceMapStatusReader,
+} from "./types";
+
+/** A kind on a map, and what the map cannot know about a custom resource by itself. */
+export interface ResourceMapKind extends ResourceMapKindRef {
+  /**
+   * Shows only the objects that are connected with those of another kind on the map, as the workloads behind a Service
+   * are.
+   */
+  readonly onlyConnected?: boolean;
+  /** The column of the cards. Without it, the relations decide. */
+  readonly lane?: ResourceMapLanePlace;
+  /** What an object is connected with. An object it names is drawn only when it is on the map. */
+  readonly relate?: (object: any) => readonly ResourceMapRelated[];
+  /** The status of an object. By default its `Ready` condition. */
+  readonly statusOf?: (object: any) => ResourceMapStatus;
+}
+
+export interface MapContent {
+  readonly mainKinds: readonly ResourceMapKindRef[];
+  readonly connectedKinds: readonly ResourceMapKindRef[];
+  readonly lanes: readonly ResourceMapLane[];
+  readonly relations: readonly ResourceMapRelation[];
+  readonly statuses: readonly ResourceMapStatusReader[];
+  /** Changes with what is on the map, and not with the functions, which can be new with every render. */
+  readonly key: string;
+}
+
+/**
+ * Takes the entries of the kinds apart. A kind can have several, as extensions add to those of the host, and its
+ * objects are all shown when one of them asks for it.
+ */
+export const contentOf = (
+  entries: readonly ResourceMapKind[],
+  {
+    lanes = defaultLanes,
+    onError,
+  }: { lanes?: readonly ResourceMapLane[]; onError: (reader: string, error: unknown) => void },
+): MapContent => {
+  /** An object that cannot be read costs what is said about that object, and not the whole map. */
+  const guard =
+    <Result>(name: string, read: (object: any) => Result, fallback: Result) =>
+    (object: any) => {
+      try {
+        return read(object);
+      } catch (error) {
+        onError(name, error);
+
+        return fallback;
+      }
+    };
+
+  return {
+    mainKinds: entries.filter(({ onlyConnected }) => !onlyConnected),
+    connectedKinds: entries.filter(({ onlyConnected }) => onlyConnected),
+    lanes: addToLanes(lanes, entries),
+    relations: entries.flatMap(({ kind, apiVersion, relate }) =>
+      relate ? [{ kind, apiVersion, relate: guard(`"relate" of ${kind}`, relate, []) }] : [],
+    ),
+    statuses: entries.flatMap(({ kind, apiVersion, statusOf }) =>
+      statusOf ? [{ kind, apiVersion, statusOf: guard(`"statusOf" of ${kind}`, statusOf, { health: "unknown" }) }] : [],
+    ),
+    key: JSON.stringify([
+      lanes,
+      ...entries.map((entry) => [kindKeyOf(entry), { ...entry, relate: !entry.relate, statusOf: !entry.statusOf }]),
+    ]),
+  };
+};
