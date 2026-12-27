@@ -7,7 +7,7 @@
 // way a third-party extension is written — the only import that reaches into
 // Freelens is `@freelensapp/extensions`, and it is compiled against the built
 // `dist/extension-api.d.ts` rather than the workspace source — and it is kept
-// to the seven things that break silently:
+// to the eight things that break silently:
 //
 //  1. a component with a hook, which throws "invalid hook call" under two Reacts
 //  2. an observable the host has to react to, which fails *without* an error
@@ -26,6 +26,8 @@
 //  7. one `customResourceColumns` registration of the same model made with
 //     `Renderer.K8sApi.columnsFor`, which renders one printer column and
 //     hides another in the host's details of the resource
+//  8. one `dockTabs` registration, whose tab the extension opens with
+//     `openDockTab` and whose content gets the params saved with the tab
 //
 // Everything here is asserted from
 // `packages/core/src/extensions/__tests__/fixture-extension.test.tsx`.
@@ -126,6 +128,11 @@ export const FixtureExampleTitleColumn = ({
   <span data-testid="fixture-example-column">{`${column.name} of ${object.getName()}: ${String(value)}`}</span>
 );
 
+/** The content of a dock tab, which reads the params it was opened with. */
+export const FixtureDockTabContent = ({ params }: Common.Types.DockTabContentProps) => (
+  <span data-testid="fixture-dock-tab">{String(params.name)}</span>
+);
+
 export default class FixtureRendererExtension extends Renderer.LensExtension {
   /**
    * The declarative registration. It reaches the host only through the
@@ -156,6 +163,14 @@ export default class FixtureRendererExtension extends Renderer.LensExtension {
       columns: { Title: { Render: FixtureExampleTitleColumn }, Active: { hidden: true } },
     }),
   ];
+
+  dockTabs: Common.Types.DockTabRegistration[] = [
+    { id: "fixture", title: "Fixture", components: { Content: FixtureDockTabContent } },
+  ];
+
+  openFixtureTab(name: string) {
+    return this.openDockTab("fixture", { params: { name } });
+  }
 
   /** `getProbeHost` lives in `src/common/`, so the renderer bundle carries code shared with main. */
   protected onActivate(): void {

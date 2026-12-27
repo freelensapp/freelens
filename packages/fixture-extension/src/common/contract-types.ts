@@ -47,10 +47,19 @@ export type FixtureCustomResourceRegistration = Common.Types.CustomResourceRegis
 export type FixtureCustomResourceColumnsRegistration = Common.Types.CustomResourceColumnsRegistration;
 export type FixtureCustomResourceColumn = Common.Types.CustomResourceColumn;
 export type FixtureCustomResourceColumnProps = Common.Types.CustomResourceColumnProps;
+export type FixtureDockTabRegistration = Common.Types.DockTabRegistration;
+export type FixtureDockTabComponents = Common.Types.DockTabComponents;
+export type FixtureDockTabContentProps = Common.Types.DockTabContentProps;
+export type FixtureDockTabIconProps = Common.Types.DockTabIconProps;
+export type FixtureExtensionDockTab = Common.Types.ExtensionDockTab;
+export type FixtureOpenDockTabOptions = Common.Types.OpenDockTabOptions;
+export type FixtureNotifyDockTabOptions = Common.Types.NotifyDockTabOptions;
+export type FixtureDockTabNotificationLevel = Common.Types.DockTabNotificationLevel;
 
 // The helper types the signatures of the API are written in, so that an
 // extension can type what it passes to them, and the declaration names them
 // without importing a package of its own.
+export type FixtureJsonObject = Common.Types.JsonObject;
 export type FixtureJsonValue = Common.Types.JsonValue;
 export type FixturePodPatch = Common.Types.PartialDeep<Renderer.K8sApi.Pod>;
 export type FixturePodPatchIntoArrays = Common.Types.PartialDeep<Renderer.K8sApi.Pod, { recurseIntoArrays: true }>;
