@@ -4,50 +4,43 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { configMapApiInjectable, secretApiInjectable } from "@freelensapp/kube-api-specifics";
 import { ConfigMap, Pod, Secret, SecretType } from "@freelensapp/kube-object";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
-import configMapStoreInjectable from "../../config-maps/store.injectable";
-import secretStoreInjectable from "../../config-secrets/store.injectable";
 import { renderFor } from "../../test-utils/renderFor";
 import { ContainerEnvironment } from "../pod-container-env";
 
+import type { ConfigMapApi, SecretApi } from "@freelensapp/kube-api";
 import type { Container } from "@freelensapp/kube-object";
 
 import type { Mocked } from "vitest";
 
-import type { ConfigMapStore } from "../../config-maps/store";
-import type { SecretStore } from "../../config-secrets/store";
 import type { DiRender } from "../../test-utils/renderFor";
 
 describe("<ContainerEnv />", () => {
   let render: DiRender;
-  let secretStore: Mocked<Pick<SecretStore, "load" | "getByName">>;
-  let configMapStore: Mocked<Pick<ConfigMapStore, "load" | "getByName">>;
+  let secretApi: Mocked<Pick<SecretApi, "get">>;
+  let configMapApi: Mocked<Pick<ConfigMapApi, "get">>;
 
   beforeEach(() => {
     const di = getDiForUnitTesting();
 
-    secretStore = {
-      load: vi.fn().mockImplementation(async () => {
-        return {} as Secret;
-      }),
-      getByName: vi.fn(),
+    secretApi = {
+      get: vi.fn().mockResolvedValue(null),
     };
-    configMapStore = {
-      load: vi.fn().mockImplementation(async () => {
-        return {} as ConfigMap;
-      }),
-      getByName: vi.fn(),
+    configMapApi = {
+      get: vi.fn().mockResolvedValue(null),
     };
 
-    di.override(secretStoreInjectable, () => secretStore as Mocked<SecretStore>);
-    di.override(configMapStoreInjectable, () => configMapStore as Mocked<ConfigMapStore>);
+    di.override(secretApiInjectable, () => secretApi as Mocked<SecretApi>);
+    di.override(configMapApiInjectable, () => configMapApi as Mocked<ConfigMapApi>);
 
     render = renderFor(di);
   });
 
-  it("renders env", () => {
+  it("renders env", async () => {
     const container: Container = {
       image: "my-image",
       name: "my-first-container",
@@ -74,11 +67,13 @@ describe("<ContainerEnv />", () => {
     });
     const result = render(<ContainerEnvironment pod={pod} container={container} namespace={pod.getNs()} />);
 
+    await act(async () => {});
+
     expect(result.baseElement).toMatchSnapshot();
   });
 
-  it("renders envFrom when given a configMapRef", () => {
-    configMapStore.getByName.mockImplementation((name, namespace) => {
+  it("renders envFrom when given a configMapRef", async () => {
+    configMapApi.get.mockImplementation(async ({ name, namespace }) => {
       expect(name).toBe("my-config-map");
       expect(namespace).toBe("default");
 
@@ -125,11 +120,13 @@ describe("<ContainerEnv />", () => {
     });
     const result = render(<ContainerEnvironment pod={pod} container={container} namespace={pod.getNs()} />);
 
+    await act(async () => {});
+
     expect(result.baseElement).toMatchSnapshot();
   });
 
-  it("renders envFrom when given a secretRef", () => {
-    secretStore.getByName.mockImplementation((name, namespace) => {
+  it("renders envFrom when given a secretRef", async () => {
+    secretApi.get.mockImplementation(async ({ name, namespace }) => {
       expect(name).toBe("my-secret");
       expect(namespace).toBe("default");
 
@@ -177,10 +174,12 @@ describe("<ContainerEnv />", () => {
     });
     const result = render(<ContainerEnvironment pod={pod} container={container} namespace={pod.getNs()} />);
 
+    await act(async () => {});
+
     expect(result.baseElement).toMatchSnapshot();
   });
 
-  it("renders env", () => {
+  it("renders env", async () => {
     const container: Container = {
       image: "my-image",
       name: "my-first-container",
@@ -207,11 +206,13 @@ describe("<ContainerEnv />", () => {
     });
     const result = render(<ContainerEnvironment pod={pod} container={container} namespace={pod.getNs()} />);
 
+    await act(async () => {});
+
     expect(result.baseElement).toMatchSnapshot();
   });
 
-  it("renders both env and configMapRef envFrom", () => {
-    configMapStore.getByName.mockImplementation((name, namespace) => {
+  it("renders both env and configMapRef envFrom", async () => {
+    configMapApi.get.mockImplementation(async ({ name, namespace }) => {
       expect(name).toBe("my-config-map");
       expect(namespace).toBe("default");
 
@@ -264,10 +265,12 @@ describe("<ContainerEnv />", () => {
     });
     const result = render(<ContainerEnvironment pod={pod} container={container} namespace={pod.getNs()} />);
 
+    await act(async () => {});
+
     expect(result.baseElement).toMatchSnapshot();
   });
 
-  it("renders env from fieldRef", () => {
+  it("renders env from fieldRef", async () => {
     const container: Container = {
       image: "my-image",
       name: "my-first-container",
@@ -441,10 +444,12 @@ describe("<ContainerEnv />", () => {
     });
     const result = render(<ContainerEnvironment pod={pod} container={container} namespace={pod.getNs()} />);
 
+    await act(async () => {});
+
     expect(result.baseElement).toMatchSnapshot();
   });
 
-  it("renders env from resourceFieldRef", () => {
+  it("renders env from resourceFieldRef", async () => {
     const container: Container = {
       image: "my-image",
       name: "my-first-container",
@@ -638,6 +643,8 @@ describe("<ContainerEnv />", () => {
       },
     });
     const result = render(<ContainerEnvironment pod={pod} container={container} namespace={pod.getNs()} />);
+
+    await act(async () => {});
     const result2 = render(<ContainerEnvironment pod={pod} container={container2} namespace={pod.getNs()} />);
 
     expect(result.baseElement).toMatchSnapshot();
