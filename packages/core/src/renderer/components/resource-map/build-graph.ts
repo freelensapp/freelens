@@ -126,7 +126,13 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
           ? "missing"
           : "unreadable";
 
-      nodes.set(id, { ...ref, id, health: placeholder === "missing" ? "error" : "unknown", placeholder });
+      nodes.set(id, {
+        ...ref,
+        id,
+        health: placeholder === "missing" ? "error" : "unknown",
+        placeholder,
+        selfLink: placeholder === "reference" ? input.linkOf?.(ref) : undefined,
+      });
     }
 
     return id;
@@ -237,8 +243,10 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
 
     for (const relation of relationsByKind.get(kindKey) ?? []) {
       for (const { ref, label = "relates to", direction } of relation.relate(object)) {
-        if (direction === "from") addEdge(nodeId(ref), id, label);
-        else addEdge(id, nodeId(ref), label);
+        const other = input.referenceKinds.has(kindKeyOf(ref)) ? addReference(ref) : nodeId(ref);
+
+        if (direction === "from") addEdge(other, id, label);
+        else addEdge(id, other, label);
       }
     }
   }

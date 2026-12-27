@@ -181,10 +181,27 @@
 
   .name {
     grid-column: 1 / -1;
-    overflow: hidden;
     color: var(--textColorAccent);
-    text-overflow: ellipsis;
+  }
+}
+
+.ResourceMapNode,
+.ResourceMapBead {
+  .name {
+    display: flex;
+    min-width: 0;
     white-space: nowrap;
+  }
+
+  .base {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hash {
+    flex-shrink: 0;
+    color: var(--textColorPrimary);
+    opacity: 0.7;
   }
 }
 
@@ -229,12 +246,9 @@
   }
 
   .name {
+    justify-content: center;
     width: 100%;
-    overflow: hidden;
     font-size: 9px;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   &:not(:disabled):hover .bead,

@@ -9,7 +9,7 @@ import { buildGraph, nodeId } from "./build-graph";
 import { sharedLabels } from "./grouping";
 import { contentOf } from "./kinds";
 import { addToLanes, defaultLanes } from "./lanes";
-import { layoutView, nodeSizes } from "./layout";
+import { beadClearance, layoutView, nodeSizes } from "./layout";
 import { reach, reachFrom } from "./reach";
 import { withRegisteredKinds } from "./registration";
 import { selectView } from "./select-view";
@@ -279,6 +279,52 @@ describe("resource map graph", () => {
     expect(layoutView(view, { style }).positions).toEqual(positions);
   });
 
+  it("draws no line between two beads through a third one, in whatever namespaces they are", () => {
+    // As an operator that installed all the others, some of which name each other.
+    const operator = object("Operator", "example.com/v1", "operator", { namespace: "system" });
+    const installed = Array.from({ length: 34 }, (_, index) =>
+      object("Part", "example.com/v1", `part-${index}`, { namespace: index % 3 ? "system" : "apps", owner: operator }),
+    );
+    const refOf = ({ kind, apiVersion, metadata }: KubeObject) => ({
+      kind,
+      apiVersion,
+      name: metadata.name,
+      namespace: metadata.namespace,
+    });
+    const graph = build([operator, ...installed], {
+      relations: [
+        {
+          kind: "Part",
+          apiVersion: "example.com/v1",
+          relate: (part) => {
+            const index = installed.indexOf(part);
+
+            return index % 8 === 0 ? [{ ref: refOf(installed[index + 1]), label: "uses" }] : [];
+          },
+        },
+      ],
+    });
+    const view = selectView(graph, options);
+    const { positions, groups } = layoutView(view, { style: "beads", groupBy: "none" });
+    const crossed = view.edges.flatMap(({ source, target }) => {
+      const [from, to] = [positions.get(source)!, positions.get(target)!];
+      const [dx, dy] = [to.x - from.x, to.y - from.y];
+      const length = Math.hypot(dx, dy);
+
+      return [...positions].filter(([other, { x, y }]) => {
+        const along = ((x - from.x) * dx + (y - from.y) * dy) / length;
+        const aside = Math.abs(dx * (y - from.y) - dy * (x - from.x)) / length;
+
+        return other !== source && other !== target && along > 0 && along < length && aside < 16;
+      });
+    });
+
+    expect(beadClearance).toBeGreaterThan(16);
+    expect(view.edges.length).toBe(39);
+    expect(groups).toEqual([]);
+    expect(crossed).toEqual([]);
+  });
+
   it("shows every pod where the pods are not collapsed, unless there are too many", () => {
     const pods = (maxNodes: number) =>
       selectView(several, { ...options, collapsePods: false, maxNodes }).nodes.filter((node) => node.kind === "Pod");
@@ -454,5 +500,58 @@ describe("resource map graph", () => {
     expect(names(mainKinds)).toEqual(["Service", "Service", "Example"]);
     expect(names(connectedKinds)).toEqual(["Pod", "Pod", "Example"]);
     expect(names(relations)).toEqual(["Pod"]);
+  });
+
+  it("draws a ConfigMap that a relation names, with a link to its details, when its kind is on the map", () => {
+    const relations = [
+      {
+        kind: "Example",
+        apiVersion: "example.io/v1",
+        relate: () => [{ ref: { kind: "ConfigMap", apiVersion: "v1", name: "values", namespace: "shop" } }],
+      },
+    ];
+    const objects = [object("Example", "example.io/v1", "one")];
+    const graph = build(objects, {
+      relations,
+      referenceKinds: new Set(["/ConfigMap"]),
+      linkOf: ({ kind, name }) => `/${kind}/${name}`,
+    });
+
+    expect(graph.nodes.get(id("ConfigMap", "v1", "values"))).toMatchObject({
+      placeholder: "reference",
+      selfLink: "/ConfigMap/values",
+    });
+    expect(graph.edges).toHaveLength(1);
+    expect(build(objects, { relations }).nodes.size).toBe(1);
+  });
+
+  it("places a kind of several lanes by what its objects are connected with", () => {
+    const release = { kind: "HelmRelease", apiVersion: "helm.toolkit.fluxcd.io/v2" };
+    const config = { kind: "ConfigMap", apiVersion: "v1" };
+    const configMap = (name: string) => ({ ...config, name, namespace: "shop" });
+    const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+    const view = selectView(
+      build([object(release.kind, release.apiVersion, "web"), object("Deployment", "apps/v1", "web")], {
+        referenceKinds: new Set(["/ConfigMap"]),
+        relations: [
+          { ...release, relate: () => [{ ref: configMap("values"), direction: "from" }, { ref: configMap("both") }] },
+          { ...deployment, relate: () => [{ ref: configMap("used") }, { ref: configMap("both") }] },
+        ],
+      }),
+      { ...options },
+    );
+    const lanes = [
+      { kinds: [config] },
+      { kinds: [release] },
+      { kinds: [deployment] },
+      { title: "Config", kinds: [config] },
+    ];
+    const { positions, groups } = layoutView(view, { lanes });
+    const x = (name: string) => positions.get(id("ConfigMap", "v1", name))?.x as number;
+
+    expect(groups[0].lanes.map(({ title }) => title)).toEqual(["ConfigMap", "HelmRelease", "Deployment", "Config"]);
+    expect(x("values")).toBeLessThan(positions.get(id(release.kind, release.apiVersion, "web"))?.x as number);
+    expect(x("used")).toBeGreaterThan(positions.get(id("Deployment", "apps/v1", "web"))?.x as number);
+    expect(x("both")).toBe(x("used"));
   });
 });

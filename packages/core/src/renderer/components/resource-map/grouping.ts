@@ -8,8 +8,9 @@ import type { ResourceGraph } from "./types";
 /**
  * What the frames of the map hold together: the objects of a namespace, those of the same lane, such as all the
  * workloads, or those with the same value of a label. The cards stand in lanes anyway, so `kind` is for the beads.
+ * With `none` there are no frames.
  */
-export type ResourceMapGroupBy = "namespace" | "kind" | `label:${string}`;
+export type ResourceMapGroupBy = "none" | "namespace" | "kind" | `label:${string}`;
 
 /** Labels that a controller sets to tell its own objects apart, which say nothing to the user. */
 const technicalLabels = new Set([

@@ -6,7 +6,7 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
 import { defaultLanes, placeLanes } from "./lanes";
 
-import type { SimulationNodeDatum } from "d3-force";
+import type { Force, SimulationNodeDatum } from "d3-force";
 
 import type { ResourceMapGroupBy } from "./grouping";
 import type { PlacedLanes, ResourceMapLane } from "./lanes";
@@ -117,6 +117,62 @@ const layoutLanes = (
   };
 };
 
+type BeadPoint = SimulationNodeDatum & { id: string };
+
+/** The least distance between the middle of a bead, 32 pixels wide, and a line that does not end at it. */
+export const beadClearance = 22;
+
+/**
+ * Pushes a bead aside from the lines of the others, and the line away from the bead, as a line that runs through a bead
+ * reads as its connection.
+ */
+const forceClearLines = (links: readonly { source: string; target: string }[]): Force<BeadPoint, undefined> => {
+  let points: BeadPoint[] = [];
+  let lines: [BeadPoint, BeadPoint][] = [];
+  const force = () => {
+    for (const [from, to] of lines) {
+      const [fromX, fromY] = [from.x as number, from.y as number];
+      const [dx, dy] = [(to.x as number) - fromX, (to.y as number) - fromY];
+      const length = Math.hypot(dx, dy) || 1;
+
+      for (const point of points) {
+        if (point === from || point === to) continue;
+
+        const [px, py] = [(point.x as number) - fromX, (point.y as number) - fromY];
+        const along = (px * dx + py * dy) / length;
+
+        if (along < 0 || along > length) continue;
+
+        // Which side of the line the bead is on, and how far.
+        const aside = (dx * py - dy * px) / length;
+        const missing = beadClearance + 6 - Math.abs(aside);
+
+        if (missing <= 0) continue;
+
+        const push = (aside < 0 ? -1 : 1) * missing * 0.3;
+        const [pushX, pushY] = [(-dy / length) * push, (dx / length) * push];
+        const share = along / length;
+
+        point.vx = (point.vx as number) + pushX;
+        point.vy = (point.vy as number) + pushY;
+        to.vx = (to.vx as number) - pushX * share;
+        to.vy = (to.vy as number) - pushY * share;
+        from.vx = (from.vx as number) - pushX * (1 - share);
+        from.vy = (from.vy as number) - pushY * (1 - share);
+      }
+    }
+  };
+
+  force.initialize = (nodes: BeadPoint[]) => {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+
+    points = nodes;
+    lines = links.map(({ source, target }) => [byId.get(source) as BeadPoint, byId.get(target) as BeadPoint]);
+  };
+
+  return force;
+};
+
 /**
  * Places the nodes that are connected with each other around each other. The forces run to their end here, so that
  * the map shows up in its final shape. They start from the order of the nodes and use no randomness, so the same
@@ -124,28 +180,40 @@ const layoutLanes = (
  */
 const layoutBeads = (nodes: readonly ViewNode[], neighbours: ReadonlyMap<string, readonly string[]>): Block => {
   const { width, height } = nodeSizes.beads;
-  const points = nodes.map((node): SimulationNodeDatum & { id: string } => ({ id: node.id }));
+  const points = nodes.map((node): BeadPoint => ({ id: node.id }));
+  const ids = new Set(nodes.map((node) => node.id));
   const links = nodes.flatMap(({ id }) =>
     // Every link is listed at both of its ends.
-    (neighbours.get(id) ?? []).filter((other) => id < other).map((other) => ({ source: id, target: other })),
+    (neighbours.get(id) ?? [])
+      .filter((other) => id < other && ids.has(other))
+      .map((other) => ({ source: id, target: other })),
   );
-  const ids = new Set(nodes.map((node) => node.id));
+  const degrees = new Map<string, number>();
+
+  for (const id of links.flatMap(({ source, target }) => [source, target])) {
+    degrees.set(id, (degrees.get(id) ?? 0) + 1);
+  }
 
   forceSimulation(points)
     .force(
       "link",
-      forceLink<(typeof points)[number], { source: string; target: string }>(
-        links.filter((link) => ids.has(link.source) && ids.has(link.target)),
-      )
+      // The force puts the points in the place of the ids of the links it gets.
+      forceLink<BeadPoint, { source: string; target: string }>(links.map((link) => ({ ...link })))
         .id((point) => point.id)
-        .distance(70),
+        // What connects many others needs more room around it.
+        .distance(({ source, target }) => {
+          const most = Math.max(...[source, target].map((end) => degrees.get((end as unknown as BeadPoint).id) ?? 0));
+
+          return 70 * Math.max(1, (most / 6) ** 0.4);
+        }),
     )
     .force("charge", forceManyBody().strength(-160).distanceMax(400))
     .force("collide", forceCollide(width / 2 + 2))
+    .force("clear", forceClearLines(links))
     .force("x", forceX().strength(0.05))
     .force("y", forceY().strength(0.08))
     .stop()
-    .tick(points.length > 1 ? 200 : 0);
+    .tick(points.length > 1 ? 400 : 0);
 
   const xs = points.map((point) => point.x ?? 0);
   const ys = points.map((point) => point.y ?? 0);
@@ -228,7 +296,7 @@ export const layoutView = (
 
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
   const groupOf = (node: ViewNode | undefined): string => {
-    if (!node) return "";
+    if (!node || groupBy === "none") return "";
     if (groupBy.startsWith("label:")) return node.labels?.[groupBy.slice("label:".length)] ?? "";
     if (groupBy === "kind" && style === "beads") return placedLanes.titles[placedLanes.laneOf(node)];
 

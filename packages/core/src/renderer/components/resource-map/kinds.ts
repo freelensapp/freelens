@@ -24,7 +24,10 @@ export interface ResourceMapKind extends ResourceMapKindRef {
   readonly onlyConnected?: boolean;
   /** The column of the cards. Without it, the relations decide. */
   readonly lane?: ResourceMapLanePlace;
-  /** What an object is connected with. An object it names is drawn only when it is on the map. */
+  /**
+   * What an object is connected with. An object it names is drawn only when it is on the map. A ConfigMap or a
+   * Secret is drawn by its name alone, when its kind is on the map: the map never loads them.
+   */
   readonly relate?: (object: any) => readonly ResourceMapRelated[];
   /** The status of an object. By default its `Ready` condition. */
   readonly statusOf?: (object: any) => ResourceMapStatus;

@@ -58,14 +58,18 @@ export interface ResourceMapProps {
   expand?: ResourceMapExpand;
   /** Objects to leave out. */
   exclude?: readonly (ResourceMapObjectRef | KubeObject)[];
-  /** How the map looks until the user switches it. `cards` by default. */
+  /**
+   * How the map looks until the user switches it. By default `beads` for a map of `objects`, which stands in the narrow
+   * details of one of them, and `cards` for a map of kinds.
+   */
   defaultStyle?: ResourceMapStyle;
   /**
    * The columns of the cards, from left to right, and the kinds in each. By default the columns of the built-in kinds,
    * from Ingress to the pods and what they use. A kind in none of the lanes gets a column of its own by its relations.
    */
   lanes?: readonly ResourceMapLane[];
-  /** What the frames hold together until the user chooses another grouping. The namespaces by default. */
+  /** What the frames hold together until the user chooses another grouping. The namespaces by default, and
+   * nothing for a map of `objects`, so that those of any namespace stand around the one that connects them. */
   defaultGroupBy?: ResourceMapGroupBy;
   /** The most nodes to show at once. */
   maxNodes?: number;
@@ -108,6 +112,26 @@ const placeholderText = {
 
 type MapNodeData = { node: ViewNode; onSelect: (event: MouseEvent, node: ViewNode) => void };
 
+/**
+ * The hash of the content that the generators of Kustomize put after the name of a ConfigMap or a Secret. It tells one
+ * generation from the next, so it stays visible when the name is too long.
+ */
+const generatorHash = /-[bcdfghkmt2456789]{10}$/;
+
+const NodeName = ({ node: { kind, label } }: { node: ViewNode }) => {
+  const hash = kind === "ConfigMap" || kind === "Secret" ? generatorHash.exec(label)?.[0] : undefined;
+
+  return (
+    <span className="name">
+      <span className="base">{hash ? label.slice(0, -hash.length) : label}</span>
+      {hash && <span className="hash">{hash}</span>}
+    </span>
+  );
+};
+
+/** The start of a line to a card below or above, on the side of its end, so that it does not go around the cards. */
+const sameLane = "same-lane";
+
 const ResourceMapNode = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
   const isAction = node.type !== "object" || Boolean(node.selfLink);
@@ -127,9 +151,10 @@ const ResourceMapNode = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNo
       >
         <span className="kind">{node.kind}</span>
         <span className="status">{status}</span>
-        <span className="name">{node.label}</span>
+        <NodeName node={node} />
       </button>
       <Handle type="source" position={Position.Right} isConnectable={false} />
+      <Handle id={sameLane} type="source" position={Position.Left} isConnectable={false} />
     </>
   );
 });
@@ -156,7 +181,7 @@ const ResourceMapBead = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNo
         <Handle type="target" position={Position.Top} isConnectable={false} />
         <Handle type="source" position={Position.Top} isConnectable={false} />
       </span>
-      <span className="name">{node.label}</span>
+      <NodeName node={node} />
     </button>
   );
 });
@@ -200,9 +225,9 @@ const NonInjectedResourceMap = ({
   objects,
   expand = "none",
   exclude,
-  defaultStyle = "cards",
+  defaultStyle = objects ? "beads" : "cards",
   lanes: ownLanes,
-  defaultGroupBy = "namespace",
+  defaultGroupBy = objects ? "none" : "namespace",
   maxNodes = 300,
   height = 480,
   className,
@@ -257,6 +282,7 @@ const NonInjectedResourceMap = ({
             refs,
             referenceKinds:
               refs || kinds.some((ref) => referenceKinds.has(kindKeyOf(ref))) ? referenceKinds : new Set(),
+            linkOf: (ref) => apiManager.lookupApiLink(ref),
             relations: contentRef.current.relations,
             statuses: contentRef.current.statuses,
             isListed: (key) => loadedKinds.has(key) && !failedKinds.has(key),
@@ -377,19 +403,25 @@ const NonInjectedResourceMap = ({
 
   const edges = useMemo(
     (): Edge[] =>
-      view.edges.map(({ id, source, target, label }) => ({
-        id,
-        source,
-        target,
-        className: label.replaceAll(" ", "-"),
-        ...(style === "cards"
-          ? {
-              type: "smoothstep",
-              markerEnd: { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" },
-              pathOptions: { stepPosition: stepOf(layout.positions.get(source)?.x, layout.positions.get(target)?.x) },
-            }
-          : { type: "straight" }),
-      })),
+      view.edges.map(({ id, source, target, label }) => {
+        const [from, to] = [layout.positions.get(source)?.x, layout.positions.get(target)?.x];
+
+        return {
+          id,
+          source,
+          target,
+          className: label.replaceAll(" ", "-"),
+          ...(style === "cards"
+            ? {
+                type: "smoothstep",
+                markerEnd: { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" },
+                ...(from === to
+                  ? { sourceHandle: sameLane, pathOptions: { offset: 14 } }
+                  : { pathOptions: { stepPosition: stepOf(from, to) } }),
+              }
+            : { type: "straight" }),
+        };
+      }),
     [view, layout, style],
   );
 
@@ -400,6 +432,7 @@ const NonInjectedResourceMap = ({
 
   const labels = useMemo(() => sharedLabels(data.graph), [data.graph]);
   const groupings: { value: ResourceMapGroupBy; label: string }[] = [
+    { value: "none", label: "No groups" },
     { value: "namespace", label: "Namespace" },
     ...(style === "beads" ? [{ value: "kind" as const, label: "Kind" }] : []),
     ...labels.map((label) => ({ value: `label:${label}` as const, label })),

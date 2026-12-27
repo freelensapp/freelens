@@ -89,6 +89,8 @@ export interface GraphInput {
   readonly refs?: readonly ResourceMapObjectRef[];
   /** The keys of the kinds drawn from the references to them, without loading them. */
   readonly referenceKinds: ReadonlySet<string>;
+  /** The API path of an object that is drawn from a reference, for its details. */
+  readonly linkOf?: (ref: ResourceMapObjectRef) => string;
   readonly relations: readonly ResourceMapRelation[];
   readonly statuses?: readonly ResourceMapStatusReader[];
   /** Whether the kind could be listed. */
