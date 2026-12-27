@@ -21,6 +21,7 @@ import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.inj
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { buildGraph, nodeId } from "./build-graph";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
+import { KindFilter } from "./kind-filter";
 import { kindKeyOf } from "./kind-key";
 import { contentOf } from "./kinds";
 import { type LaneHeading, layoutView, nodeSizes, type ResourceMapStyle } from "./layout";
@@ -28,6 +29,7 @@ import { moveBead, noMovedBeads, placeMovedBeads, scrollSpeedOf } from "./moved-
 import { reach, reachFrom } from "./reach";
 import { selectView } from "./select-view";
 import { shortKindOf } from "./short-kind";
+import { shownKindsOf } from "./shown-kinds";
 import { namespacesOf, referenceKinds, resolveApis, resolveKinds, resolveStores } from "./source";
 
 import type { Logger } from "@freelensapp/logger";
@@ -42,6 +44,7 @@ import type { ShowDetails } from "../kube-detail-params/show-details.injectable"
 import type { ResourceMapKind } from "./kinds";
 import type { ResourceMapLane } from "./lanes";
 import type { Layout, Point } from "./layout";
+import type { MovedBeads } from "./moved-beads";
 import type { ResourceMapExpand } from "./reach";
 import type { ViewNode } from "./select-view";
 import type { ResourceGraph, ResourceMapObjectRef } from "./types";
@@ -81,6 +84,11 @@ export interface ResourceMapProps {
    * in the details of an object, which a click would replace. What is collapsed opens in either case.
    */
   opensDetails?: boolean;
+  /**
+   * Whether a click on an object first narrows the map down to what leads to or from it, and only the next click on the
+   * same object opens its details. By default it does, except on a map of `objects`, which is narrow already.
+   */
+  narrowsDown?: boolean;
   /** The most nodes to show at once. */
   maxNodes?: number;
   /** The most height the map takes, in pixels. A higher map scrolls, and a lower one takes only what it needs.
@@ -125,6 +133,8 @@ type MapNodeData = {
   node: ViewNode;
   shortKind: string;
   isCurrent: boolean;
+  /** What a click does, for the tooltip. */
+  action?: string;
   onSelect?: (event: MouseEvent, node: ViewNode) => void;
 };
 
@@ -148,7 +158,7 @@ const NodeName = ({ node: { kind, label } }: { node: ViewNode }) => {
 /** The start of a line to a card below or above, on the side of its end, so that it does not go around the cards. */
 const sameLane = "same-lane";
 
-const ResourceMapNode = memo(({ data: { node, isCurrent, onSelect } }: NodeProps<Node<MapNodeData>>) => {
+const ResourceMapNode = memo(({ data: { node, isCurrent, action, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
 
   return (
@@ -160,7 +170,7 @@ const ResourceMapNode = memo(({ data: { node, isCurrent, onSelect } }: NodeProps
         aria-current={isCurrent || undefined}
         style={nodeSizes.cards}
         disabled={!onSelect}
-        title={[`${node.kind} ${node.label}`, node.namespace, status].filter(Boolean).join("\n")}
+        title={[`${node.kind} ${node.label}`, node.namespace, status, action].filter(Boolean).join("\n")}
         aria-label={[node.kind, node.label, status].filter(Boolean).join(", ")}
         data-testid={`resource-map-node-${node.id}`}
         onClick={(event) => onSelect?.(event, node)}
@@ -175,32 +185,34 @@ const ResourceMapNode = memo(({ data: { node, isCurrent, onSelect } }: NodeProps
   );
 });
 
-const ResourceMapBead = memo(({ data: { node, shortKind, isCurrent, onSelect } }: NodeProps<Node<MapNodeData>>) => {
-  const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
-  // A disabled button would keep the pointer from the node, which could not be dragged then.
-  const [Bead, props] = onSelect
-    ? (["button", { type: "button", onClick: (event: MouseEvent) => onSelect(event, node) }] as const)
-    : (["div", { role: "img" }] as const);
+const ResourceMapBead = memo(
+  ({ data: { node, shortKind, isCurrent, action, onSelect } }: NodeProps<Node<MapNodeData>>) => {
+    const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
+    // A disabled button would keep the pointer from the node, which could not be dragged then.
+    const [Bead, props] = onSelect
+      ? (["button", { type: "button", onClick: (event: MouseEvent) => onSelect(event, node) }] as const)
+      : (["div", { role: "img" }] as const);
 
-  return (
-    <Bead
-      {...props}
-      className={cssNames("ResourceMapBead nopan", node.type, node.health, node.placeholder, { current: isCurrent })}
-      aria-current={isCurrent || undefined}
-      style={nodeSizes.beads}
-      title={[`${node.kind} ${node.label}`, node.namespace, status].filter(Boolean).join("\n")}
-      aria-label={[node.kind, node.label, status].filter(Boolean).join(", ")}
-      data-testid={`resource-map-node-${node.id}`}
-    >
-      <span className={cssNames("bead", { long: shortKind.length > 3 })}>
-        {shortKind}
-        <Handle type="target" position={Position.Top} isConnectable={false} />
-        <Handle type="source" position={Position.Top} isConnectable={false} />
-      </span>
-      <NodeName node={node} />
-    </Bead>
-  );
-});
+    return (
+      <Bead
+        {...props}
+        className={cssNames("ResourceMapBead nopan", node.type, node.health, node.placeholder, { current: isCurrent })}
+        aria-current={isCurrent || undefined}
+        style={nodeSizes.beads}
+        title={[`${node.kind} ${node.label}`, node.namespace, status, action].filter(Boolean).join("\n")}
+        aria-label={[node.kind, node.label, status].filter(Boolean).join(", ")}
+        data-testid={`resource-map-node-${node.id}`}
+      >
+        <span className={cssNames("bead", { long: shortKind.length > 3 })}>
+          {shortKind}
+          <Handle type="target" position={Position.Top} isConnectable={false} />
+          <Handle type="source" position={Position.Top} isConnectable={false} />
+        </span>
+        <NodeName node={node} />
+      </Bead>
+    );
+  },
+);
 
 type MapGroupData = { title: string; lanes: readonly LaneHeading[]; onCollapse?: () => void };
 
@@ -275,6 +287,7 @@ const NonInjectedResourceMap = ({
   lanes: ownLanes,
   defaultGroupBy = objects ? "none" : "namespace",
   opensDetails = !objects,
+  narrowsDown = !objects,
   maxNodes = 300,
   height = 480,
   className,
@@ -369,18 +382,34 @@ const NonInjectedResourceMap = ({
     };
   }, [sourceKey]);
 
-  const excludedKey = exclude?.map((object) => nodeId(toRef(object))).join("\n");
-  const view = useMemo(() => {
-    const { hiddenKinds } = resolveKinds({ kinds, objects: refs, expand });
+  /** The object that the user narrowed the map down to. */
+  const [focusId, setFocusId] = useState<string>();
+  const focused = focusId === undefined ? undefined : data.graph.nodes.get(focusId);
+  const graph = useMemo(() => (focused ? reach(data.graph, [focused], "related") : data.graph), [data.graph, focused]);
 
-    return selectView(data.graph, {
-      hiddenKinds,
-      collapsePods: style === "cards",
-      excluded: excludedKey ? new Set(excludedKey.split("\n")) : undefined,
-      expanded,
-      maxNodes,
-    });
-  }, [data.graph, excludedKey, expanded, maxNodes, sourceKey, style]);
+  // It was deleted, or its namespace is no longer selected.
+  useEffect(() => {
+    if (!data.isLoading && !focused) setFocusId(undefined);
+  }, [data, focused]);
+
+  const [filteredKinds, setFilteredKinds] = useState<ReadonlySet<string>>(new Set());
+  const excludedKey = exclude?.map((object) => nodeId(toRef(object))).join("\n");
+  const { view, shownKinds } = useMemo(() => {
+    const { hiddenKinds } = resolveKinds({ kinds, objects: refs, expand });
+    const excluded = excludedKey ? new Set(excludedKey.split("\n")) : undefined;
+
+    return {
+      view: selectView(graph, {
+        hiddenKinds: hiddenKinds.union(filteredKinds),
+        collapsePods: style === "cards",
+        excluded,
+        expanded,
+        maxNodes,
+      }),
+      shownKinds: shownKindsOf({ graph: data.graph, part: graph, hiddenKinds, excluded }),
+    };
+  }, [graph, data.graph, excludedKey, expanded, filteredKinds, maxNodes, sourceKey, style]);
+  const filteredCount = shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0);
 
   const toggle = useCallback((id: string) => {
     setExpanded((current) => {
@@ -397,26 +426,35 @@ const NonInjectedResourceMap = ({
       // An open details drawer closes on a click outside it, unless the click is marked as handled.
       event.preventDefault();
 
-      if (node.type === "object") {
+      if (node.type === "object" && narrowsDown && node.id !== focusId) {
+        narrowDownRef.current(node.id, event);
+      } else if (node.type === "object") {
         showDetails(node.selfLink, false);
       } else {
         toggle(node.id);
         if (node.type === "namespace") setOpened(node.label);
       }
     },
-    [showDetails, toggle],
+    [focusId, narrowsDown, showDetails, toggle],
   );
 
   const [canvasWidth, setCanvasWidth] = useState(0);
   /** Where the user dragged beads to, for as long as the map is open and looks the same. */
-  const [moves, setMoves] = useState({ layoutKey: "", beads: noMovedBeads });
+  const [moves, setMoves] = useState<ReadonlyMap<string, MovedBeads>>(new Map());
   const [resets, setResets] = useState(0);
-  const layoutKey = `${resets} ${sourceKey}`;
-  const movedBeads = moves.layoutKey === layoutKey ? moves.beads : noMovedBeads;
-  const resetLayout = () => setResets((count) => count + 1);
+  /** The whole map and each narrowed one have places of their own. */
+  const layoutKey = `${focused?.id ?? ""} ${sourceKey}`;
+  const movedBeads = moves.get(layoutKey) ?? noMovedBeads;
+  const resetLayout = (isEverywhere = true) => {
+    setMoves((current) => new Map([...current].filter(([key]) => !isEverywhere && key !== layoutKey)));
+    setResets((count) => count + 1);
+  };
   /** With the scrollbar, so that the layout does not depend on whether there is one. */
   const [outerWidth, setOuterWidth] = useState(0);
-  const previousLayout = useRef<Layout>(undefined);
+  /** The last layouts of the whole map and of a narrowed one, so that the way back to the whole map is short. */
+  const previousLayouts = useRef<Partial<Record<"whole" | "narrow", { key: string; layout: Layout }>>>({});
+  const extent = focused ? "narrow" : "whole";
+  const previousLayout = previousLayouts.current[extent];
   const layout = useMemo(
     () =>
       layoutView(view, {
@@ -425,15 +463,24 @@ const NonInjectedResourceMap = ({
         groupBy,
         maxWidth: Math.max(1, outerWidth - 4 * margin) / readableZoom,
         pinned: movedBeads,
-        previous: previousLayout.current,
+        previous: previousLayout?.key === layoutKey ? previousLayout.layout : undefined,
       }),
     // Not with every move of a bead, which changes nothing else on the map.
-    [view, style, content.key, groupBy, outerWidth, layoutKey],
+    [view, style, content.key, groupBy, outerWidth, layoutKey, resets],
   );
 
-  previousLayout.current = layout;
+  previousLayouts.current[extent] = { key: layoutKey, layout };
 
   const currentId = current && nodeId(toRef(current));
+  /** What a click on a node does, if anything. */
+  const clickOf = (node: ViewNode): Pick<MapNodeData, "action" | "onSelect"> => {
+    if (node.type !== "object") return { action: "Click to show each of them", onSelect };
+    if (narrowsDown && node.id !== focused?.id) return { action: "Click to show only what is connected", onSelect };
+    if (opensDetails && node.selfLink && node.id !== currentId)
+      return { action: "Click to open the details", onSelect };
+
+    return {};
+  };
   const laidOutNodes = useMemo(
     (): Node[] => [
       ...layout.groups.map(({ title, lanes: headings, x, y, width, height }) => ({
@@ -465,13 +512,12 @@ const NonInjectedResourceMap = ({
         data: {
           node,
           shortKind: shortKindOf(node.kind, content.shortNames.get(kindKeyOf(node))),
-          isCurrent: node.id === currentId,
-          onSelect:
-            node.type !== "object" || (opensDetails && node.selfLink && node.id !== currentId) ? onSelect : undefined,
+          isCurrent: node.id === currentId || node.id === focused?.id,
+          ...clickOf(node),
         },
       })),
     ],
-    [view, layout, style, content.key, groupBy, currentId, opensDetails, onSelect, toggle],
+    [view, layout, style, content.key, groupBy, currentId, focused?.id, narrowsDown, opensDetails, onSelect, toggle],
   );
 
   const placed = useMemo(() => placeMovedBeads(layout, movedBeads), [layout, movedBeads]);
@@ -553,10 +599,9 @@ const NonInjectedResourceMap = ({
       height: Math.max(placed.height, (canvas.clientHeight - 2 * margin) / zoom),
     };
 
-    setMoves((current) => ({
-      layoutKey,
-      beads: moveBead(current.layoutKey === layoutKey ? current.beads : noMovedBeads, layout, { id, position, map }),
-    }));
+    setMoves((current) =>
+      new Map(current).set(layoutKey, moveBead(current.get(layoutKey) ?? noMovedBeads, layout, { id, position, map })),
+    );
   };
 
   /** Scrolls the canvas while the bead is held at its edge. Every scroll places the bead again. */
@@ -719,17 +764,94 @@ const NonInjectedResourceMap = ({
 
   useEffect(() => setChosenZoom(undefined), [sourceKey, style, groupBy]);
 
+  /** Where the map goes with its next change of the focus, in place of its beginning. */
+  const nextScroll = useRef<() => void>(undefined);
+  /** What the whole map looked like, for the way back to it. */
+  const wholeMap = useRef<{ left: number; top: number; zoom?: number }>(undefined);
+  /** The first click of a double click narrowed the map down, so the second one can meet any other object. */
+  const hasNarrowedDown = useRef(false);
+
+  const narrowDown = (id: string, { clientX, clientY }: MouseEvent) => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    const { left, top } = canvas.getBoundingClientRect();
+
+    if (!focused) {
+      wholeMap.current = { left: canvas.scrollLeft, top: canvas.scrollTop, zoom: chosenZoom };
+      // The user may have zoomed out to see all of the map, and the narrowed one is much smaller.
+      setChosenZoom(undefined);
+    }
+
+    hasNarrowedDown.current = true;
+    // As near to the pointer as the narrowed map can scroll.
+    nextScroll.current = () => {
+      const position = placedRef.current.positions.get(id) ?? layoutRef.current.positions.get(id);
+
+      if (!position) return;
+
+      const { width, height: nodeHeight } = nodeSizes[style];
+
+      canvas.scrollTo(
+        margin + (position.x + width / 2) * zoomRef.current - (clientX - left),
+        margin + (position.y + nodeHeight / 2) * zoomRef.current - (clientY - top),
+      );
+    };
+    setFocusId(id);
+  };
+
+  const showWholeMap = () => {
+    const { left = 0, top = 0, zoom: wholeZoom } = wholeMap.current ?? {};
+
+    nextScroll.current = () => canvasRef.current?.scrollTo(left, top);
+    setChosenZoom(wholeZoom);
+    setFocusId(undefined);
+  };
+
+  const narrowDownRef = useRef(narrowDown);
+  const layoutRef = useRef(layout);
+  const placedRef = useRef(placed);
+
+  narrowDownRef.current = narrowDown;
+  layoutRef.current = layout;
+  placedRef.current = placed;
+
+  /** The second click of a double click is one on the object that the first one narrowed the map down to. */
+  const onClickCapture = (event: MouseEvent) => {
+    const isSecond = event.detail === 2 && hasNarrowedDown.current;
+
+    hasNarrowedDown.current = false;
+
+    if (!isSecond) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (opensDetails && focused?.selfLink) showDetails(focused.selfLink, false);
+  };
+
   useEffect(() => {
     if (isEmpty) return;
 
     const frame = requestAnimationFrame(() => {
+      const scroll = nextScroll.current;
+
+      nextScroll.current = undefined;
+
+      if (scroll) {
+        scroll();
+
+        return;
+      }
+
       const box = layout.groups.find((group) => group.title === opened);
 
       canvasRef.current?.scrollTo((box?.x ?? 0) * zoomRef.current, (box?.y ?? 0) * zoomRef.current);
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [isEmpty, expanded, namespacesKey, sourceKey, style, groupBy]);
+  }, [isEmpty, expanded, namespacesKey, sourceKey, style, groupBy, focused?.id]);
 
   return (
     <div
@@ -741,12 +863,32 @@ const NonInjectedResourceMap = ({
         <p className="summary" data-testid={`${testId}-summary`}>
           {!data.isLoading && `${view.total} objects`}
           {view.omitted > 0 && `, ${view.omitted} not shown: select fewer namespaces to see them`}
+          {!data.isLoading && filteredCount > 0 && `, ${filteredCount} hidden`}
           {data.failedKinds.length > 0 && (
             <span className="failed">{`Could not list: ${data.failedKinds.join(", ")}`}</span>
           )}
         </p>
-        {!isEmpty && (
+        {data.graph.nodes.size > 0 && (
           <div className="toolbar">
+            {focused && (
+              <button
+                type="button"
+                className="filter active"
+                title="Show the whole map"
+                onClick={showWholeMap}
+                data-testid={`${testId}-focus`}
+              >
+                <span className="object">{`${focused.kind} ${focused.name}`}</span>
+                <Icon material="close" smallest />
+              </button>
+            )}
+            <KindFilter
+              kinds={shownKinds}
+              hidden={filteredKinds}
+              required={focused ? kindKeyOf(focused) : current && kindKeyOf(toRef(current))}
+              onChange={setFilteredKinds}
+              data-testid={`${testId}-kinds`}
+            />
             <select
               aria-label="Group by"
               title="Group by"
@@ -781,7 +923,7 @@ const NonInjectedResourceMap = ({
                 material="restart_alt"
                 small
                 tooltip="Reset layout"
-                onClick={resetLayout}
+                onClick={() => resetLayout(false)}
                 data-testid={`${testId}-reset-layout`}
               />
             )}
@@ -794,11 +936,12 @@ const NonInjectedResourceMap = ({
       {data.isLoading ? (
         <Spinner center />
       ) : isEmpty ? (
-        <p className="empty">No resources to show</p>
+        <p className="empty">{filteredCount > 0 ? "All kinds are hidden" : "No resources to show"}</p>
       ) : (
         <div
           className="canvas"
           ref={canvasRef}
+          onClickCapture={onClickCapture}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onScroll={placeDraggedBead}
