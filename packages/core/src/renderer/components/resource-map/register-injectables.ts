@@ -7,6 +7,7 @@
  */
 
 import { registerInjectables as registerAccessControlInjectables } from "./access-control/register-injectables";
+import { registerInjectables as registerDetailsInjectables } from "./details/register-injectables";
 import extensionResourceMapRegistratorInjectable from "./extension-resource-map-registrator.injectable";
 import { registerInjectables as registerNetworkInjectables } from "./network/register-injectables";
 import registeredResourceMapKindsInjectable from "./registered-kinds.injectable";
@@ -28,6 +29,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerAccessControlInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerDetailsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

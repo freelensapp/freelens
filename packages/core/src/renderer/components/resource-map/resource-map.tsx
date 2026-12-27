@@ -26,6 +26,7 @@ import { contentOf } from "./kinds";
 import { type LaneHeading, layoutView, nodeSizes, type ResourceMapStyle } from "./layout";
 import { reach, reachFrom } from "./reach";
 import { selectView } from "./select-view";
+import { shortKindOf } from "./short-kind";
 import { namespacesOf, referenceKinds, resolveApis, resolveKinds, resolveStores } from "./source";
 
 import type { Logger } from "@freelensapp/logger";
@@ -56,6 +57,8 @@ export interface ResourceMapProps {
   objects?: readonly (ResourceMapObjectRef | KubeObject)[];
   /** How far a map of `objects` goes from them. `none` by default. */
   expand?: ResourceMapExpand;
+  /** The object whose details the map is in. It stands out on the map, and a click on it does nothing. */
+  current?: ResourceMapObjectRef | KubeObject;
   /** Objects to leave out. */
   exclude?: readonly (ResourceMapObjectRef | KubeObject)[];
   /**
@@ -116,7 +119,11 @@ const placeholderText = {
 };
 
 /** Without `onSelect`, a click on the node does nothing. */
-type MapNodeData = { node: ViewNode; onSelect?: (event: MouseEvent, node: ViewNode) => void };
+type MapNodeData = {
+  node: ViewNode;
+  isCurrent: boolean;
+  onSelect?: (event: MouseEvent, node: ViewNode) => void;
+};
 
 /**
  * The hash of the content that the generators of Kustomize put after the name of a ConfigMap or a Secret. It tells one
@@ -138,7 +145,7 @@ const NodeName = ({ node: { kind, label } }: { node: ViewNode }) => {
 /** The start of a line to a card below or above, on the side of its end, so that it does not go around the cards. */
 const sameLane = "same-lane";
 
-const ResourceMapNode = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNodeData>>) => {
+const ResourceMapNode = memo(({ data: { node, isCurrent, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
 
   return (
@@ -146,7 +153,8 @@ const ResourceMapNode = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNo
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <button
         type="button"
-        className={cssNames("ResourceMapNode nopan", node.type, node.health, node.placeholder)}
+        className={cssNames("ResourceMapNode nopan", node.type, node.health, node.placeholder, { current: isCurrent })}
+        aria-current={isCurrent || undefined}
         style={nodeSizes.cards}
         disabled={!onSelect}
         title={[`${node.kind} ${node.label}`, node.namespace, status].filter(Boolean).join("\n")}
@@ -164,16 +172,14 @@ const ResourceMapNode = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNo
   );
 });
 
-/** The letters of a bead: the capitals of the kind, such as `CM` of a ConfigMap. */
-const initialsOf = (kind: string) => kind.replaceAll(/[^A-Z]/g, "").slice(0, 3) || kind.slice(0, 1).toUpperCase();
-
-const ResourceMapBead = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNodeData>>) => {
+const ResourceMapBead = memo(({ data: { node, isCurrent, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
 
   return (
     <button
       type="button"
-      className={cssNames("ResourceMapBead nopan", node.type, node.health, node.placeholder)}
+      className={cssNames("ResourceMapBead nopan", node.type, node.health, node.placeholder, { current: isCurrent })}
+      aria-current={isCurrent || undefined}
       style={nodeSizes.beads}
       disabled={!onSelect}
       title={[`${node.kind} ${node.label}`, node.namespace, status].filter(Boolean).join("\n")}
@@ -182,7 +188,7 @@ const ResourceMapBead = memo(({ data: { node, onSelect } }: NodeProps<Node<MapNo
       onClick={(event) => onSelect?.(event, node)}
     >
       <span className="bead">
-        {initialsOf(node.kind)}
+        {shortKindOf(node.kind)}
         <Handle type="target" position={Position.Top} isConnectable={false} />
         <Handle type="source" position={Position.Top} isConnectable={false} />
       </span>
@@ -229,6 +235,7 @@ const NonInjectedResourceMap = ({
   kinds: entries = [],
   objects,
   expand = "none",
+  current,
   exclude,
   defaultStyle = objects ? "beads" : "cards",
   lanes: ownLanes,
@@ -374,6 +381,7 @@ const NonInjectedResourceMap = ({
     [view, style, content.key, groupBy, outerWidth],
   );
 
+  const currentId = current && nodeId(toRef(current));
   const nodes = useMemo(
     () => [
       ...layout.groups.map(({ title, lanes: headings, x, y, width, height }) => ({
@@ -400,10 +408,15 @@ const NonInjectedResourceMap = ({
         type: style as string,
         position: layout.positions.get(node.id) as { x: number; y: number },
         ...nodeSizes[style],
-        data: { node, onSelect: node.type !== "object" || (opensDetails && node.selfLink) ? onSelect : undefined },
+        data: {
+          node,
+          isCurrent: node.id === currentId,
+          onSelect:
+            node.type !== "object" || (opensDetails && node.selfLink && node.id !== currentId) ? onSelect : undefined,
+        },
       })),
     ],
-    [view, layout, style, groupBy, opensDetails, onSelect, toggle],
+    [view, layout, style, groupBy, currentId, opensDetails, onSelect, toggle],
   );
 
   const edges = useMemo(

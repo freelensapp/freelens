@@ -177,6 +177,57 @@ describe("resource map graph", () => {
     ]).toHaveLength(2);
   });
 
+  it("goes from a workload to its Service, its config and its storage, and not on to others that share them", () => {
+    const pvc = (name: string) =>
+      object("PersistentVolumeClaim", "v1", name, { spec: { volumeName: `pv-${name}`, storageClassName: "fast" } });
+    const pv = (name: string) =>
+      object("PersistentVolume", "v1", `pv-${name}`, { namespace: "", spec: { storageClassName: "fast" } });
+    const database = (name: string) => {
+      const labels = { app: name };
+      const owner = object("StatefulSet", "apps/v1", name, { labels, spec: { replicas: 1 } });
+      const spec = {
+        containers: [{ envFrom: [{ configMapRef: { name: "settings" } }] }],
+        volumes: [{ persistentVolumeClaim: { claimName: `data-${name}` } }],
+      };
+
+      owner.spec = { replicas: 1, template: { spec: { containers: spec.containers } } };
+
+      return [
+        owner,
+        object("Pod", "v1", `${name}-0`, { owner, labels, spec, status: running }),
+        object("Service", "v1", name, { spec: { selector: labels } }),
+        pvc(`data-${name}`),
+        pv(`data-${name}`),
+      ];
+    };
+    const graph = build(
+      [
+        ...database("one"),
+        ...database("two"),
+        object("StorageClass", "storage.k8s.io/v1", "fast", { namespace: "" }),
+        object("Ingress", "networking.k8s.io/v1", "one", {
+          spec: { rules: [{ http: { paths: [{ backend: { service: { name: "one" } } }] } }] },
+        }),
+      ],
+      { referenceKinds: new Set(["/ConfigMap"]) },
+    );
+    const around = (kind: string, apiVersion: string, name: string) =>
+      [...reach(graph, [{ kind, apiVersion, name, namespace: "shop" }], "related").nodes.values()]
+        .map((node) => `${node.kind} ${node.name}`)
+        .sort();
+    const storage = [
+      "PersistentVolume pv-data-one",
+      "PersistentVolumeClaim data-one",
+      "Pod one-0",
+      "Service one",
+      "StatefulSet one",
+      "StorageClass fast",
+    ];
+
+    expect(around("StatefulSet", "apps/v1", "one")).toEqual(["ConfigMap settings", "Ingress one", ...storage]);
+    expect(around("PersistentVolumeClaim", "v1", "data-one")).toEqual(["Ingress one", ...storage]);
+  });
+
   it("survives objects that own each other", () => {
     const one = object("Example", "example.com/v1", "one");
     const two = object("Example", "example.com/v1", "two", { owner: one });

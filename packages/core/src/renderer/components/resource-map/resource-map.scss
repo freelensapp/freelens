@@ -137,6 +137,10 @@
     cursor: default;
   }
 
+  &.current {
+    box-shadow: 0 0 0 2px var(--textColorAccent);
+  }
+
   &:not(:disabled):hover,
   &:focus-visible {
     outline: 2px solid var(--primary);
@@ -249,6 +253,19 @@
     justify-content: center;
     width: 100%;
     font-size: 9px;
+  }
+
+  &.current {
+    .bead {
+      box-shadow:
+        0 0 0 2px var(--layoutBackground),
+        0 0 0 4px var(--textColorAccent);
+    }
+
+    .name {
+      color: var(--textColorAccent);
+      font-weight: bold;
+    }
   }
 
   &:not(:disabled):hover .bead,
