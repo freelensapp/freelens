@@ -10,22 +10,23 @@ import { KubeObject } from "@freelensapp/kube-object";
 import { Spinner } from "@freelensapp/spinner";
 import { cssNames, noop } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import { Handle, MarkerType, Position, ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { reaction } from "mobx";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { buildGraph, nodeId } from "./build-graph";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
-import { type Box, type LaneHeading, layoutView, nodeSizes, type ResourceMapStyle } from "./layout";
-import { reach } from "./reach";
+import { type LaneHeading, layoutView, nodeSizes, type ResourceMapStyle } from "./layout";
+import { reach, reachFrom } from "./reach";
 import { selectView } from "./select-view";
 import { namespacesOf, referenceKinds, resolveKinds, resolveStores } from "./source";
 
 import type { Edge, Node, NodeProps } from "@xyflow/react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { CreateCustomResourceStore } from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
@@ -39,6 +40,11 @@ import type { ResourceGraph, ResourceMapKindRef, ResourceMapObjectRef, ResourceM
 export interface ResourceMapProps {
   /** The kinds on the map: every object of them in the selected namespaces. */
   kinds?: readonly ResourceMapKindRef[];
+  /**
+   * Kinds whose objects are on the map only when they are connected with one of `kinds`, such as the workloads that
+   * use a volume.
+   */
+  connectedKinds?: readonly ResourceMapKindRef[];
   /**
    * The objects on the map, in place of every object of `kinds`. They are shown in any namespace, also one that is
    * not selected.
@@ -61,8 +67,9 @@ export interface ResourceMapProps {
   defaultGroupBy?: ResourceMapGroupBy;
   /** The most nodes to show at once. */
   maxNodes?: number;
-  /** The height of the map in pixels. */
-  height?: number;
+  /** The most height the map takes, in pixels. A higher map scrolls, and a lower one takes only what it needs.
+   * With `fill`, it takes the height that is left in its parent, a flex column. */
+  height?: number | "fill";
   className?: string;
   "data-testid"?: string;
 }
@@ -175,21 +182,17 @@ const stepOf = (from = 0, to = 0) => {
   return length > 0 ? Math.min(0.5, 28 / length) : 0.5;
 };
 
-/** Shows the box as large as it fits, or its beginning when it would be too small to read. */
-const viewportOf = (box: Box, canvas: { clientWidth: number; clientHeight: number }) => {
-  const margin = 12;
-  const [width, height] = [canvas.clientWidth - 2 * margin, canvas.clientHeight - 2 * margin];
-  const zoom = Math.min(1, Math.max(0.45, Math.min(width / box.width, height / box.height)));
+/** The space around the map in its canvas. */
+const margin = 12;
+const zoomLimits = { min: 0.05, max: 1.5 };
+/** The cards and the beads are hard to read below this. A map that is wider scrolls instead. */
+const readableZoom = 0.8;
 
-  return {
-    x: margin + Math.max(0, (width - box.width * zoom) / 2) - box.x * zoom,
-    y: margin + Math.max(0, (height - box.height * zoom) / 2) - box.y * zoom,
-    zoom,
-  };
-};
+const limitZoom = (zoom: number) => Math.min(zoomLimits.max, Math.max(zoomLimits.min, zoom));
 
 const NonInjectedResourceMap = ({
-  kinds,
+  kinds: mainKinds,
+  connectedKinds,
   objects,
   expand = "none",
   exclude,
@@ -206,7 +209,6 @@ const NonInjectedResourceMap = ({
   subscribeStores,
   showDetails,
 }: Dependencies & ResourceMapProps) => {
-  const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   /** The namespace that the user opened last, which the map moves to. */
   const [opened, setOpened] = useState<string>();
@@ -217,13 +219,14 @@ const NonInjectedResourceMap = ({
 
   // The lists come as new arrays with every render of the parent, so their content decides whether to load again.
   const refs = objects?.map(toRef);
-  const sourceKey = JSON.stringify([kinds, refs, expand]);
+  const kinds = [...(mainKinds ?? []), ...(connectedKinds ?? [])];
+  const sourceKey = JSON.stringify([mainKinds, connectedKinds, refs, expand]);
   const relationsRef = useRef(relations);
 
   relationsRef.current = relations;
 
   useEffect(() => {
-    const stores = resolveStores({ kinds: kinds ?? [], objects: refs, expand, apiManager, createStore });
+    const stores = resolveStores({ kinds, objects: refs, expand, apiManager, createStore });
     const loadedKinds = new Set(stores.map((store) => store.api.kind));
 
     setData(emptyData);
@@ -237,12 +240,16 @@ const NonInjectedResourceMap = ({
         const graph = buildGraph({
           objects: stores.flatMap((store) => (refs ? store.items.slice() : store.contextItems)),
           refs,
-          referenceKinds: refs || kinds?.some((ref) => referenceKinds.has(ref.kind)) ? referenceKinds : new Set(),
+          referenceKinds: refs || kinds.some((ref) => referenceKinds.has(ref.kind)) ? referenceKinds : new Set(),
           relations: relationsRef.current ?? [],
           isListed: (kind) => loadedKinds.has(kind) && !failedKinds.includes(kind),
         });
         // The graph is reached from every seed through the hidden kinds, which the view leaves out afterwards.
-        return { graph: refs ? reach(graph, refs, expand) : graph, isLoading: false, failedKinds };
+        return {
+          graph: refs ? reach(graph, refs, expand) : reachFrom(graph, mainKinds ?? []),
+          isLoading: false,
+          failedKinds,
+        };
       },
       setData,
       // Every event of a watch changes the items: a busy cluster would otherwise rebuild the map many times a second.
@@ -257,7 +264,7 @@ const NonInjectedResourceMap = ({
 
   const excludedKey = exclude?.map((object) => nodeId(toRef(object))).join("\n");
   const view = useMemo(() => {
-    const { hiddenKinds } = resolveKinds({ kinds: kinds ?? [], objects: refs, expand });
+    const { hiddenKinds } = resolveKinds({ kinds, objects: refs, expand });
 
     return selectView(data.graph, {
       hiddenKinds,
@@ -294,7 +301,13 @@ const NonInjectedResourceMap = ({
   );
 
   const lanesKey = JSON.stringify(lanes);
-  const layout = useMemo(() => layoutView(view, { style, lanes, groupBy }), [view, style, lanesKey, groupBy]);
+  const [canvasWidth, setCanvasWidth] = useState(0);
+  /** With the scrollbar, so that the layout does not depend on whether there is one. */
+  const [outerWidth, setOuterWidth] = useState(0);
+  const layout = useMemo(
+    () => layoutView(view, { style, lanes, groupBy, maxWidth: Math.max(1, outerWidth - 4 * margin) / readableZoom }),
+    [view, style, lanesKey, groupBy, outerWidth],
+  );
 
   const nodes = useMemo(
     () => [
@@ -346,7 +359,7 @@ const NonInjectedResourceMap = ({
     [view, layout, style],
   );
 
-  // The map is fitted when it shows up, when the user opens or closes a part of it, and when it gets other
+  // The map goes to its beginning when it shows up, when the user opens or closes a part of it, and when it gets other
   // namespaces, but not with every change in the cluster: it would move away under the pointer.
   const namespacesKey = [...new Set(view.nodes.map((node) => node.namespace ?? node.id))].sort().join(" ");
   const isEmpty = view.nodes.length === 0;
@@ -358,20 +371,122 @@ const NonInjectedResourceMap = ({
     ...labels.map((label) => ({ value: `label:${label}` as const, label })),
   ];
 
-  const fit = (box: Box = { x: 0, y: 0, ...layout }) => {
-    if (canvasRef.current) void flow.setViewport(viewportOf(box, canvasRef.current));
+  /** The zoom that the user chose. Until then it follows the width of the canvas. */
+  const [chosenZoom, setChosenZoom] = useState<number>();
+  const zoom =
+    chosenZoom ?? Math.min(1, Math.max(readableZoom, (canvasWidth - 2 * margin) / Math.max(1, layout.width)));
+
+  /** Zooms around a point of the canvas, its middle by default. */
+  const zoomTo = (next: number, point?: { x: number; y: number }) => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    const { x, y } = point ?? { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
+    const limited = limitZoom(next);
+    const scale = limited / zoom;
+    const [left, top] = [canvas.scrollLeft, canvas.scrollTop];
+
+    // The canvas can scroll as far as the new size only once that is rendered.
+    flushSync(() => setChosenZoom(limited));
+    canvas.scrollTo((left + x - margin) * scale - x + margin, (top + y - margin) * scale - y + margin);
   };
+
+  const fitAll = () => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    // The canvas is as low as the map, so the height it could take counts.
+    const canvasHeight =
+      height === "fill"
+        ? canvas.clientHeight
+        : height - (canvas.parentElement?.querySelector(".header")?.clientHeight ?? 0);
+
+    zoomTo(Math.min(1, (canvas.clientWidth - 2 * margin) / layout.width, (canvasHeight - 2 * margin) / layout.height));
+  };
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    const observer = new ResizeObserver(() => {
+      setCanvasWidth(canvas.clientWidth);
+      setOuterWidth(canvas.offsetWidth);
+    });
+
+    observer.observe(canvas);
+
+    return () => observer.disconnect();
+  }, [isEmpty]);
+
+  const zoomToRef = useRef(zoomTo);
+  const zoomRef = useRef(zoom);
+
+  zoomToRef.current = zoomTo;
+  zoomRef.current = zoom;
+
+  // The wheel scrolls; with Ctrl or a pinch it zooms. React listens passively, which cannot keep the page from zooming.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) return;
+
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+
+      const { left, top } = canvas.getBoundingClientRect();
+
+      event.preventDefault();
+      zoomToRef.current(zoomRef.current * 2 ** (-event.deltaY * 0.01), {
+        x: event.clientX - left,
+        y: event.clientY - top,
+      });
+    };
+
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    return () => canvas.removeEventListener("wheel", onWheel);
+  }, [isEmpty]);
+
+  /** Dragging the background scrolls too. */
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const canvas = event.currentTarget;
+    const { left, top } = canvas.getBoundingClientRect();
+    const isOnScrollbar = event.clientX - left >= canvas.clientWidth || event.clientY - top >= canvas.clientHeight;
+
+    if (event.button !== 0 || isOnScrollbar || (event.target as Element).closest("button, a, .Icon")) return;
+
+    canvas.setPointerCapture(event.pointerId);
+  };
+
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const canvas = event.currentTarget;
+
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.scrollBy(-event.movementX, -event.movementY);
+  };
+
+  useEffect(() => setChosenZoom(undefined), [sourceKey, style, groupBy]);
 
   useEffect(() => {
     if (isEmpty) return;
 
-    const frame = requestAnimationFrame(() => fit(layout.groups.find((group) => group.title === opened)));
+    const frame = requestAnimationFrame(() => {
+      const box = layout.groups.find((group) => group.title === opened);
+
+      canvasRef.current?.scrollTo((box?.x ?? 0) * zoomRef.current, (box?.y ?? 0) * zoomRef.current);
+    });
 
     return () => cancelAnimationFrame(frame);
-  }, [flow, isEmpty, expanded, namespacesKey, sourceKey, style, groupBy]);
+  }, [isEmpty, expanded, namespacesKey, sourceKey, style, groupBy]);
 
   return (
-    <div className={cssNames("ResourceMap", className)} style={{ height }} data-testid={testId}>
+    <div
+      className={cssNames("ResourceMap", { fill: height === "fill" }, className)}
+      style={{ maxHeight: height === "fill" ? undefined : height }}
+      data-testid={testId}
+    >
       <div className="header">
         <p className="summary" data-testid={`${testId}-summary`}>
           {!data.isLoading && `${view.total} objects`}
@@ -405,9 +520,9 @@ const NonInjectedResourceMap = ({
             {expanded.size > 0 && (
               <Icon material="unfold_less" small tooltip="Collapse all" onClick={() => setExpanded(new Set())} />
             )}
-            <Icon material="add" small tooltip="Zoom in" onClick={() => void flow.zoomIn()} />
-            <Icon material="remove" small tooltip="Zoom out" onClick={() => void flow.zoomOut()} />
-            <Icon material="fit_screen" small tooltip="Fit" onClick={() => fit()} />
+            <Icon material="add" small tooltip="Zoom in" onClick={() => zoomTo(zoom * 1.2)} />
+            <Icon material="remove" small tooltip="Zoom out" onClick={() => zoomTo(zoom / 1.2)} />
+            <Icon material="fit_screen" small tooltip="Fit" onClick={fitAll} />
           </div>
         )}
       </div>
@@ -416,25 +531,38 @@ const NonInjectedResourceMap = ({
       ) : isEmpty ? (
         <p className="empty">No resources to show</p>
       ) : (
-        <div className="canvas" ref={canvasRef}>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            nodesFocusable={false}
-            edgesFocusable={false}
-            elementsSelectable={false}
-            onlyRenderVisibleElements
-            minZoom={0.05}
-            maxZoom={1.5}
-            // The wheel scrolls the page the map is on; with Ctrl or a pinch it zooms.
-            zoomOnScroll={false}
-            preventScrolling={false}
-          />
+        <div className="canvas" ref={canvasRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove}>
+          <div
+            className="content"
+            style={{ width: layout.width * zoom + 2 * margin, height: layout.height * zoom + 2 * margin }}
+          >
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              nodesFocusable={false}
+              edgesFocusable={false}
+              elementsSelectable={false}
+              // The canvas scrolls and zooms, so that it has scrollbars and passes the wheel on at its edges.
+              viewport={{ x: margin, y: margin, zoom }}
+              minZoom={zoomLimits.min}
+              maxZoom={zoomLimits.max}
+              panOnDrag={false}
+              zoomOnScroll={false}
+              zoomOnPinch={false}
+              zoomOnDoubleClick={false}
+              preventScrolling={false}
+              // It would scroll away with the map. The link below stays.
+              proOptions={{ hideAttribution: true }}
+            />
+          </div>
         </div>
       )}
+      <a className="attribution" href="https://reactflow.dev" target="_blank" rel="noopener noreferrer">
+        React Flow
+      </a>
     </div>
   );
 };

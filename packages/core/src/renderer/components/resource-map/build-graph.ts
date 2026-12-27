@@ -9,7 +9,7 @@ import type { KubeObject } from "@freelensapp/kube-object";
 
 import type { GraphEdge, GraphInput, GraphNode, ResourceGraph, ResourceMapObjectRef } from "./types";
 
-const groupOf = (apiVersion: string) => (apiVersion.includes("/") ? apiVersion.split("/")[0] : "");
+export const groupOf = (apiVersion: string) => (apiVersion.includes("/") ? apiVersion.split("/")[0] : "");
 
 /** The id of a node: the version is not part of it, as one object is served in every version of its kind. */
 export const nodeId = ({ apiVersion, kind, name, namespace }: ResourceMapObjectRef) =>
@@ -175,6 +175,26 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
 
         if (input.referenceKinds.has(kind)) addEdge(id, addReference(ref), "uses");
         else addEdge(id, nodeId(ref), "uses");
+      }
+    }
+
+    // The claims of a StatefulSet are made from its templates, one for each pod, so only the pods name them.
+    if (object.kind === "Pod" && object.metadata.ownerReferences?.some((owner) => owner.kind === "StatefulSet")) {
+      for (const { kind, name } of referencesOf(object.spec as PodSpec).values()) {
+        if (kind === "PersistentVolumeClaim") addEdge(id, nodeId({ apiVersion: "v1", kind, name, namespace }), "uses");
+      }
+    }
+
+    if (object.kind === "PersistentVolumeClaim" || object.kind === "PersistentVolume") {
+      const spec = object.spec as { volumeName?: string; storageClassName?: string } | undefined;
+
+      // A claim without a volume waits for its class to make one.
+      if (spec?.volumeName) {
+        addEdge(id, nodeId({ apiVersion: "v1", kind: "PersistentVolume", name: spec.volumeName }), "is bound to");
+      } else if (spec?.storageClassName) {
+        const ref = { apiVersion: "storage.k8s.io/v1", kind: "StorageClass", name: spec.storageClassName };
+
+        addEdge(id, nodeId(ref), "is of");
       }
     }
 

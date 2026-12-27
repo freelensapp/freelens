@@ -12,6 +12,7 @@ import { registerInjectables as registerIngressClassInjectables } from "./ingres
 import { registerInjectables as registerIngressesInjectables } from "./ingresses/register-injectables";
 import { registerInjectables as registerNetworkPoliciesInjectables } from "./network-policies/register-injectables";
 import { registerInjectables as registerPortForwardsInjectables } from "./port-forwards/register-injectables";
+import { registerInjectables as registerResourceMapInjectables } from "./resource-map/register-injectables";
 import { registerInjectables as registerServicesInjectables } from "./services/register-injectables";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -44,6 +45,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerPortForwardsInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerResourceMapInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

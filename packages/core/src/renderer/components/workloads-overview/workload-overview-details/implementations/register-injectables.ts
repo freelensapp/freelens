@@ -8,7 +8,6 @@
 
 import overviewStatusesInjectable from "./overview-statuses.injectable";
 import workloadEventsInjectable from "./workload-events.injectable";
-import workloadsMapInjectable from "./workloads-map.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
@@ -20,11 +19,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(workloadEventsInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(workloadsMapInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

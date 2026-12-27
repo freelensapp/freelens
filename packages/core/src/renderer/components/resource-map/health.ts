@@ -56,6 +56,15 @@ const podHealth = (status: ObjectStatus): { health: Health; status?: string } =>
   return { health: "warning", status: status.phase === "Running" ? "Not ready" : status.phase };
 };
 
+const volumeHealth: Partial<Record<string, Health>> = {
+  Available: "ok",
+  Bound: "ok",
+  Pending: "warning",
+  Released: "warning",
+  Lost: "error",
+  Failed: "error",
+};
+
 /** The health of an object and its status in a few words, from the fields its kind reports them in. */
 export const healthOf = (object: KubeObject): { health: Health; status?: string } => {
   const status = (object.status ?? {}) as ObjectStatus;
@@ -70,6 +79,9 @@ export const healthOf = (object: KubeObject): { health: Health; status?: string 
       return replicas(status.readyReplicas ?? 0, spec.replicas ?? 1);
     case "DaemonSet":
       return replicas(status.numberReady ?? 0, status.desiredNumberScheduled ?? 0);
+    case "PersistentVolumeClaim":
+    case "PersistentVolume":
+      return { health: volumeHealth[status.phase ?? ""] ?? "unknown", status: status.phase };
     case "Job": {
       const failed = status.conditions?.find((condition) => condition.type === "Failed" && condition.status === "True");
 

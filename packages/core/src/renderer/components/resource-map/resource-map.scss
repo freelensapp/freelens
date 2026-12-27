@@ -23,18 +23,49 @@
 
   --xy-edge-stroke: var(--textColorPrimary);
   --xy-background-color: transparent;
-  --xy-attribution-background-color: transparent;
 
   // In the details drawer, a column, the map would otherwise give its height away.
   flex-shrink: 0;
 
-  .canvas {
+  // While it loads and when it is empty.
+  min-height: 120px;
+
+  &.fill {
     flex: 1;
-    min-height: 0;
+
+    .canvas {
+      flex: 1;
+    }
   }
 
-  .react-flow__attribution a {
+  .canvas {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: auto;
+    // A swipe at the edge would otherwise go to what is around the map.
+    overscroll-behavior-x: contain;
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  .content {
+    min-width: 100%;
+  }
+
+  .react-flow__pane {
+    cursor: inherit;
+  }
+
+  .attribution {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
     color: var(--textColorPrimary);
+    font-size: 10px;
+    opacity: 0.6;
   }
 
   .react-flow__edge-path {

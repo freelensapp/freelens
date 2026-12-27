@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { buildGraph, nodeId } from "./build-graph";
 import { sharedLabels } from "./grouping";
 import { layoutView, nodeSizes } from "./layout";
-import { reach } from "./reach";
+import { reach, reachFrom } from "./reach";
 import { selectView } from "./select-view";
 
 import type { ResourceMapGroupBy } from "./grouping";
@@ -300,5 +300,49 @@ describe("resource map graph", () => {
 
     expect(opened.nodes.filter((node) => node.namespace === "ns-7")).toHaveLength(75);
     expect(opened.nodes).toHaveLength(274);
+  });
+
+  it("shows the volume of a claim, its class and the workloads that use it, and no other workload", () => {
+    const claim = (name: string, volumeName?: string) =>
+      object("PersistentVolumeClaim", "v1", name, { spec: { storageClassName: "fast", volumeName } });
+    const database = object("StatefulSet", "apps/v1", "db", { spec: { template: { spec: {} } } });
+    const pod = object("Pod", "v1", "db-0", {
+      owner: database,
+      spec: { volumes: [{ persistentVolumeClaim: { claimName: "data-db-0" } }] },
+      status: running,
+    });
+    const graph = build([
+      ...app("web"),
+      database,
+      pod,
+      claim("data-db-0", "pv-1"),
+      claim("waiting"),
+      object("PersistentVolume", "v1", "pv-1", { namespace: null, spec: { storageClassName: "fast" } }),
+      object("PersistentVolume", "v1", "pv-of-others", { namespace: null, spec: { storageClassName: "fast" } }),
+      object("StorageClass", "storage.k8s.io/v1", "fast", { namespace: null }),
+    ]);
+    const part = reachFrom(graph, [{ kind: "PersistentVolumeClaim", apiVersion: "v1" }]);
+
+    expect(edgesOf(part.edges)).toEqual([
+      "/PersistentVolume//pv-1 is of storage.k8s.io/StorageClass//fast",
+      "/PersistentVolumeClaim/shop/data-db-0 is bound to /PersistentVolume//pv-1",
+      "/PersistentVolumeClaim/shop/waiting is of storage.k8s.io/StorageClass//fast",
+      "/Pod/shop/db-0 uses /PersistentVolumeClaim/shop/data-db-0",
+      "apps/StatefulSet/shop/db owns /Pod/shop/db-0",
+    ]);
+    expect(part.nodes.size).toBe(6);
+  });
+
+  it("shows the workloads behind a Service, and none without one", () => {
+    const [deployment, replicaSet, ...rest] = app("web", { pods: 1 });
+    const batch = app("batch", { pods: 1 }).filter((item) => item.kind !== "Service");
+    const part = reachFrom(build([deployment, replicaSet, ...rest, ...batch]), [{ kind: "Service", apiVersion: "v1" }]);
+
+    expect([...part.nodes.values()].map((node) => `${node.kind} ${node.name}`).sort()).toEqual([
+      "Deployment web",
+      "Pod web-abc-0",
+      "ReplicaSet web-abc",
+      "Service web",
+    ]);
   });
 });

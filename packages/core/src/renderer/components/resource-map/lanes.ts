@@ -41,6 +41,8 @@ export const defaultLanes: readonly ResourceMapLane[] = [
       { kind: "PersistentVolumeClaim", apiVersion: "v1" },
     ],
   },
+  { kinds: [{ kind: "PersistentVolume", apiVersion: "v1" }] },
+  { kinds: [{ kind: "StorageClass", apiVersion: "storage.k8s.io/v1" }] },
 ];
 
 const kindKeyOf = ({ kind, apiVersion }: ResourceMapKindRef) =>
