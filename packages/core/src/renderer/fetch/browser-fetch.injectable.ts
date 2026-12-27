@@ -24,10 +24,15 @@ import type { Fetch } from "@freelensapp/json-api";
  * session already trusts, so freelens-proxy gets the `Host` header it routes on
  * without anyone setting it.
  *
+ * Every request asks for no cache. The answers of the API are never in it, since
+ * freelens-proxy marks them `no-store`, but Chromium still sends requests for the
+ * same URL one after the other, each waiting for the answer to the one before in
+ * case it can be reused. With `no-store` on the request they go out together.
+ *
  * Wrapped rather than handed over directly, because the shared contract is
  * structural and Chromium's `RequestInit` is nominal. They diverge in two
- * places, and the assertion below — an assertion, not a conversion; nothing is
- * copied — covers both:
+ * places, and the assertion below — an assertion, not a conversion of either —
+ * covers both:
  *
  * - **the body.** `FetchBodyInit` admits any `Uint8Array`, while `BodyInit`
  *   names only views backed by a non-shared `ArrayBuffer`. Narrowing the
@@ -45,7 +50,7 @@ import type { Fetch } from "@freelensapp/json-api";
  */
 const browserFetchInjectable: Injectable<Fetch, unknown, void> = getInjectable({
   id: "browser-fetch",
-  instantiate: (): Fetch => (url, init) => globalThis.fetch(url, init as RequestInit),
+  instantiate: (): Fetch => (url, init) => globalThis.fetch(url, { ...init, cache: "no-store" } as RequestInit),
   injectionToken: fetchImplementationInjectionToken,
   causesSideEffects: true,
 });
