@@ -11,12 +11,17 @@ const shortKinds: Partial<Record<string, string>> = {
   Group: "GRP",
 };
 
+/** The most letters that fit into a bead. */
+const maxLetters = 4;
+
 /**
- * Up to three letters for a kind: the capitals of `ConfigMap`, `CM`, or the start of a kind of a single word, `SEC` of
- * a Secret, as one letter would stand for several kinds.
+ * The letters of a kind in a bead. Without a given short name, they are the capitals of `ConfigMap`, `CM`, or the start
+ * of a kind of a single word, `SEC` of a Secret, as one letter would stand for several kinds.
  */
-export const shortKindOf = (kind: string) => {
+export const shortKindOf = (kind: string, shortName = shortKinds[kind]) => {
+  if (shortName) return shortName.slice(0, maxLetters);
+
   const capitals = kind.replaceAll(/[^A-Z]/g, "");
 
-  return shortKinds[kind] ?? (capitals.length > 1 ? capitals.slice(0, 3) : kind.slice(0, 3).toUpperCase());
+  return capitals.length > 1 ? capitals.slice(0, 3) : kind.slice(0, 3).toUpperCase();
 };

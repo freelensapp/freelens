@@ -22,6 +22,11 @@ export interface ResourceMapKind extends ResourceMapKindRef {
    * are.
    */
   readonly onlyConnected?: boolean;
+  /**
+   * The letters of the beads, such as `HR` of a HelmRelease, for a kind whose own ones are not known or are those of
+   * another kind. More than four do not fit and are cut off. By default they are made from the capitals of the kind.
+   */
+  readonly shortName?: string;
   /** The column of the cards. Without it, the relations decide. */
   readonly lane?: ResourceMapLanePlace;
   /**
@@ -39,6 +44,8 @@ export interface MapContent {
   readonly lanes: readonly ResourceMapLane[];
   readonly relations: readonly ResourceMapRelation[];
   readonly statuses: readonly ResourceMapStatusReader[];
+  /** The short names that the entries give, by the key of the kind. */
+  readonly shortNames: ReadonlyMap<string, string>;
   /** Changes with what is on the map, and not with the functions, which can be new with every render. */
   readonly key: string;
 }
@@ -71,6 +78,12 @@ export const contentOf = (
     mainKinds: entries.filter(({ onlyConnected }) => !onlyConnected),
     connectedKinds: entries.filter(({ onlyConnected }) => onlyConnected),
     lanes: addToLanes(lanes, entries),
+    // The first entry of a kind wins, as the last one of a key does in a Map.
+    shortNames: new Map(
+      entries
+        .flatMap((entry): [string, string][] => (entry.shortName ? [[kindKeyOf(entry), entry.shortName]] : []))
+        .reverse(),
+    ),
     relations: entries.flatMap(({ kind, apiVersion, relate }) =>
       relate ? [{ kind, apiVersion, relate: guard(`"relate" of ${kind}`, relate, []) }] : [],
     ),

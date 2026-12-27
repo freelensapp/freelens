@@ -647,6 +647,27 @@ describe("resource map graph", () => {
     expect(names(relations)).toEqual(["Pod"]);
   });
 
+  it("takes the short names of the kinds from extensions, but not for a kind of the host", () => {
+    const gateway = { kind: "Gateway", apiVersion: "gateway.networking.k8s.io/v1" };
+    const { shortNames } = contentOf(
+      withRegisteredKinds(
+        [{ kind: "Service", apiVersion: "v1" }],
+        [
+          { kind: "Service", apiVersion: "v1", shortName: "X" },
+          { ...gateway, shortName: "GW" },
+          { ...gateway, shortName: "GATE" },
+          { kind: "Service", apiVersion: "serving.knative.dev/v1", shortName: "KSVC" },
+        ],
+      ),
+      { onError: () => {} },
+    );
+
+    expect([...shortNames].sort()).toEqual([
+      ["gateway.networking.k8s.io/Gateway", "GW"],
+      ["serving.knative.dev/Service", "KSVC"],
+    ]);
+  });
+
   it("draws a ConfigMap that a relation names, with a link to its details, when its kind is on the map", () => {
     const relations = [
       {

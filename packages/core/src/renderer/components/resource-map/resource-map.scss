@@ -236,6 +236,10 @@
     color: var(--textColorAccent);
     font-size: 10px;
     font-weight: bold;
+
+    &.long {
+      font-size: 8px;
+    }
   }
 
   // The lines go from middle to middle, under the beads.

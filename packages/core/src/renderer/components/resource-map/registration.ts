@@ -29,9 +29,9 @@ export const withRegisteredKinds = (
   return [
     ...own,
     ...added.map((entry) => {
-      const { onlyConnected } = ownKinds.get(kindKeyOf(entry)) ?? entry;
+      const { onlyConnected, shortName } = ownKinds.get(kindKeyOf(entry)) ?? entry;
 
-      return { ...entry, onlyConnected };
+      return { ...entry, onlyConnected, shortName };
     }),
   ];
 };

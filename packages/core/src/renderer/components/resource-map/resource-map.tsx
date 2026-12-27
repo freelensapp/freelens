@@ -121,6 +121,7 @@ const placeholderText = {
 /** Without `onSelect`, a click on the node does nothing. */
 type MapNodeData = {
   node: ViewNode;
+  shortKind: string;
   isCurrent: boolean;
   onSelect?: (event: MouseEvent, node: ViewNode) => void;
 };
@@ -172,7 +173,7 @@ const ResourceMapNode = memo(({ data: { node, isCurrent, onSelect } }: NodeProps
   );
 });
 
-const ResourceMapBead = memo(({ data: { node, isCurrent, onSelect } }: NodeProps<Node<MapNodeData>>) => {
+const ResourceMapBead = memo(({ data: { node, shortKind, isCurrent, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
 
   return (
@@ -187,8 +188,8 @@ const ResourceMapBead = memo(({ data: { node, isCurrent, onSelect } }: NodeProps
       data-testid={`resource-map-node-${node.id}`}
       onClick={(event) => onSelect?.(event, node)}
     >
-      <span className="bead">
-        {shortKindOf(node.kind)}
+      <span className={cssNames("bead", { long: shortKind.length > 3 })}>
+        {shortKind}
         <Handle type="target" position={Position.Top} isConnectable={false} />
         <Handle type="source" position={Position.Top} isConnectable={false} />
       </span>
@@ -410,13 +411,14 @@ const NonInjectedResourceMap = ({
         ...nodeSizes[style],
         data: {
           node,
+          shortKind: shortKindOf(node.kind, content.shortNames.get(kindKeyOf(node))),
           isCurrent: node.id === currentId,
           onSelect:
             node.type !== "object" || (opensDetails && node.selfLink && node.id !== currentId) ? onSelect : undefined,
         },
       })),
     ],
-    [view, layout, style, groupBy, currentId, opensDetails, onSelect, toggle],
+    [view, layout, style, content.key, groupBy, currentId, opensDetails, onSelect, toggle],
   );
 
   const edges = useMemo(
