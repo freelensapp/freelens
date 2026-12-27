@@ -11,7 +11,7 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { Spinner } from "@freelensapp/spinner";
 import { cssNames, noop } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { Handle, MarkerType, Position, ReactFlow, ReactFlowProvider } from "@xyflow/react";
+import { BaseEdge, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { compareShallow, compareStructural, reaction } from "mobx";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -21,6 +21,7 @@ import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-f
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { buildGraph, nodeId } from "./build-graph";
+import { linePathsOf } from "./card-lines";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
 import { KindFilter } from "./kind-filter";
 import { kindKeyOf } from "./kind-key";
@@ -35,7 +36,7 @@ import { namespacesOf, referenceKinds, resolveApis, resolveKinds, resolveStores 
 
 import type { Logger } from "@freelensapp/logger";
 
-import type { Edge, Node, NodeProps, OnNodeDrag, OnNodesChange } from "@xyflow/react";
+import type { Edge, EdgeProps, Node, NodeProps, OnNodeDrag, OnNodesChange } from "@xyflow/react";
 import type { MouseEvent, PointerEvent } from "react";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
@@ -185,9 +186,6 @@ const ariaLabelOf = (node: ViewNode) => {
   return [node.kind, node.label, status, ...gaps.map(({ text }) => text)].filter(Boolean).join(", ");
 };
 
-/** The start of a line to a card below or above, on the side of its end, so that it does not go around the cards. */
-const sameLane = "same-lane";
-
 const ResourceMapNode = memo(({ data: { node, isCurrent, action, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const { status, gaps } = textsOf(node);
 
@@ -221,7 +219,6 @@ const ResourceMapNode = memo(({ data: { node, isCurrent, action, onSelect } }: N
         {node.gaps?.after && <span className={cssNames("stub after", { suspicious: node.gaps.after.isSuspicious })} />}
       </button>
       <Handle type="source" position={Position.Right} isConnectable={false} />
-      <Handle id={sameLane} type="source" position={Position.Left} isConnectable={false} />
     </>
   );
 });
@@ -274,12 +271,12 @@ const ResourceMapGroup = memo(({ data: { title: group, lanes, onCollapse } }: No
 // Not `group`, for which the library has a style of its own.
 const nodeTypes = { cards: ResourceMapNode, beads: ResourceMapBead, namespace: ResourceMapGroup };
 
-/** Turns a line right after its card, as the middle of a line over several lanes can be under a card. */
-const stepOf = (from = 0, to = 0) => {
-  const length = to - from - nodeSizes.cards.width;
+/** A line on the way that the layout has found for it, which the library does not know. */
+const CardLine = memo(({ id, data, markerEnd }: EdgeProps<Edge<{ path: string }>>) => (
+  <BaseEdge id={id} path={data?.path ?? ""} markerEnd={markerEnd} />
+));
 
-  return length > 0 ? Math.min(0.5, 28 / length) : 0.5;
-};
+const edgeTypes = { cards: CardLine };
 
 /** The space around the map in its canvas. */
 const margin = 12;
@@ -602,29 +599,23 @@ const NonInjectedResourceMap = ({
 
   const nodes = useUnchanged(placedNodes);
 
-  const viewEdges = useMemo(
-    (): Edge[] =>
-      view.edges.map(({ id, source, target, label }) => {
-        const [from, to] = [layout.positions.get(source)?.x, layout.positions.get(target)?.x];
+  const viewEdges = useMemo((): Edge[] => {
+    const paths = style === "cards" ? linePathsOf(layout, view.edges) : undefined;
 
-        return {
-          id,
-          source,
-          target,
-          className: label.replaceAll(" ", "-"),
-          ...(style === "cards"
-            ? {
-                type: "smoothstep",
-                markerEnd: { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" },
-                ...(from === to
-                  ? { sourceHandle: sameLane, pathOptions: { offset: 14 } }
-                  : { pathOptions: { stepPosition: stepOf(from, to) } }),
-              }
-            : { type: "straight" }),
-        };
-      }),
-    [view, layout, style],
-  );
+    return view.edges.map(({ id, source, target, label }) => ({
+      id,
+      source,
+      target,
+      className: label.replaceAll(" ", "-"),
+      ...(paths
+        ? {
+            type: "cards",
+            data: { path: paths.get(id) },
+            markerEnd: { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" },
+          }
+        : { type: "straight" }),
+    }));
+  }, [view, layout, style]);
 
   const edges = useUnchanged(viewEdges);
 
@@ -1045,6 +1036,7 @@ const NonInjectedResourceMap = ({
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               // The column of a card says what it is, so the cards stay in place.
               nodesDraggable={style === "beads"}

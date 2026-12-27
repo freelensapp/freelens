@@ -27,6 +27,10 @@ const laneWidth = nodeSize.width + gap.column;
 const groupPadding = 16;
 const groupHeader = 32;
 const laneHeader = 20;
+/** The width of the gap between two columns of cards. */
+export const cardGap = gap.column;
+/** The height of what is above the cards of a frame. */
+export const cardHeader = groupPadding + groupHeader + laneHeader;
 
 export interface Box {
   readonly x: number;
@@ -95,9 +99,21 @@ const layoutLanes = (
   for (const index of order) {
     const wanted = new Map(
       columns[index].map((id) => {
-        const placed = (neighbours.get(id) ?? []).map((other) => rows.get(other)).filter((row) => row !== undefined);
+        let [sum, weights] = [0, 0];
 
-        return [id, placed.length ? placed.reduce((sum, row) => sum + row, 0) / placed.length : 0];
+        for (const other of neighbours.get(id) ?? []) {
+          const row = rows.get(other);
+
+          if (row === undefined) continue;
+
+          // What many nodes use, such as a shared Secret, would otherwise draw all of them away from their own objects.
+          const weight = 1 / (neighbours.get(other)?.length || 1) ** 2;
+
+          sum += row * weight;
+          weights += weight;
+        }
+
+        return [id, weights > 0 ? sum / weights : 0];
       }),
     );
     let next = 0;
