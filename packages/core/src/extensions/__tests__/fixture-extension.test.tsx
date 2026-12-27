@@ -3,13 +3,13 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The unit level of the extension contract. It loads the built bundle
 // of `@freelensapp/fixture-extension` — an extension written the way a
 // third-party extension is written, against the published
 // `dist/extension-api.d.ts` and with its externals mapped onto
-// `globalThis.FreelensExtensionApi` — and asserts the six things that break
+// `globalThis.FreelensExtensionApi` — and asserts the eight things that break
 // silently and that a hand-written list of `toHaveProperty` calls cannot see:
 //
 //  1. instance identity of React: a hook in the extension's component only
@@ -36,6 +36,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 //     builds in the bundle renders one printer column of the model's custom
 //     resource with the extension's component and hides another, in the
 //     host's details of the resource
+//  8. `dockTabs`: `openDockTab` of the instance opens a tab in the dock of the
+//     host, which renders the bundle's component with the params of the tab
 //
 // The bundle is loaded through a file URL rather than a static import for two
 // reasons: it throws while evaluating if the globals are not installed first
@@ -48,7 +50,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { CustomResourceDefinition, KubeObject } from "@freelensapp/kube-object";
 import { DiContextProvider } from "@ogre-tools/injectable-react";
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import * as Mobx from "mobx";
 import { autorun, computed, observable, runInAction } from "mobx";
 import * as MobxReact from "mobx-react";
@@ -59,8 +61,10 @@ import ReactDom from "react-dom";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import isFlatpakPackageInjectable from "../../common/vars/is-flatpak-package.injectable";
 import { buildVersionInitializable } from "../../features/vars/build-version/common/token";
+import hostedClusterIdInjectable from "../../renderer/cluster-frame-context/hosted-cluster-id.injectable";
 import { extensionCustomResourceInjectionToken } from "../../renderer/components/custom-resource-definitions/extension-custom-resource-injection-token";
 import { CustomResourceDetails } from "../../renderer/components/custom-resources/details";
+import { Dock } from "../../renderer/components/dock/dock";
 import statusBarItemsInjectable from "../../renderer/components/status-bar/status-bar-items.injectable";
 import { renderFor } from "../../renderer/components/test-utils/renderFor";
 import extensionShouldBeEnabledForClusterFrameInjectable from "../../renderer/extension-loader/extension-should-be-enabled-for-cluster-frame.injectable";
@@ -77,7 +81,7 @@ import type { InstalledExtension } from "../installed-extension";
 import type { LensRendererExtension } from "../lens-renderer-extension";
 
 interface FixtureBundle {
-  default: new (extension: InstalledExtension) => LensRendererExtension;
+  default: new (extension: InstalledExtension) => LensRendererExtension & { openFixtureTab: (name: string) => string };
   FixtureStatusBarItem: React.ComponentType;
   FixtureExampleDetails: React.ComponentType;
   FixtureExampleMenuItem: React.ComponentType;
@@ -214,7 +218,7 @@ describe("extension contract, against the built fixture extension", () => {
   });
 
   describe("when the extension is registered with the host", () => {
-    let extension: LensRendererExtension;
+    let extension: InstanceType<FixtureBundle["default"]>;
     let statusBarItems: StatusBarItems;
     let disposeObserver: (() => void) | undefined;
 
@@ -315,6 +319,19 @@ describe("extension contract, against the built fixture extension", () => {
       // object, the value and the column.
       expect(result.getByTestId("fixture-example-column")).toHaveTextContent("Title of fixture: Some title");
       expect(result.queryByText("Active")).not.toBeInTheDocument();
+    });
+
+    it("opens a tab in the dock with the params its content gets", () => {
+      di.override(hostedClusterIdInjectable, () => "some-cluster-id");
+      Element.prototype.scrollIntoView = vi.fn();
+
+      const result = renderFor(di)(<Dock />);
+
+      act(() => {
+        extension.openFixtureTab("web-1");
+      });
+
+      expect(result.getByTestId("fixture-dock-tab")).toHaveTextContent("web-1");
     });
 
     it("keeps the kind and apiVersion of a model that narrows them with declare", () => {

@@ -1,0 +1,10 @@
+.extensionTab {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.unavailable {
+  margin: auto;
+  color: var(--textColorSecondary);
+}
