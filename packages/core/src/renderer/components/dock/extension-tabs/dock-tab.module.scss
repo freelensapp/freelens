@@ -6,6 +6,17 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--primary);
   pointer-events: none;
+}
+
+.info {
+  background: var(--primary);
+}
+
+.warning {
+  background: var(--colorWarning);
+}
+
+.error {
+  background: var(--colorError);
 }

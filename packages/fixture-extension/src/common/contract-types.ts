@@ -53,6 +53,8 @@ export type FixtureDockTabContentProps = Common.Types.DockTabContentProps;
 export type FixtureDockTabIconProps = Common.Types.DockTabIconProps;
 export type FixtureExtensionDockTab = Common.Types.ExtensionDockTab;
 export type FixtureOpenDockTabOptions = Common.Types.OpenDockTabOptions;
+export type FixtureNotifyDockTabOptions = Common.Types.NotifyDockTabOptions;
+export type FixtureDockTabNotificationLevel = Common.Types.DockTabNotificationLevel;
 
 // The helper types the signatures of the API are written in, so that an
 // extension can type what it passes to them, and the declaration names them

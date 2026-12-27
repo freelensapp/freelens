@@ -14,6 +14,7 @@ import type { JsonObject } from "@freelensapp/type-fest";
 
 import type { DockTab, TabId } from "../dock/store";
 import type { DockTabRegistration } from "./dock-tab-registration";
+import type { DockTabNotificationLevel } from "./notified-dock-tabs.injectable";
 
 /**
  * An open tab of an extension.
@@ -27,8 +28,8 @@ export interface ExtensionDockTab {
   params: JsonObject;
   /** Whether it is the selected tab of the dock. The dock can be closed all the same. */
   selected: boolean;
-  /** Whether it has the dot of `notifyDockTab`, so the user has not seen it since. */
-  notified: boolean;
+  /** The level of the dot of `notifyDockTab`, until the user sees the tab. */
+  notification?: DockTabNotificationLevel;
 }
 
 export interface OpenDockTabOptions {
@@ -40,12 +41,20 @@ export interface OpenDockTabOptions {
   params?: JsonObject;
 }
 
+export interface NotifyDockTabOptions {
+  /**
+   * How much it matters, which gives the dot its color.
+   * @default "info"
+   */
+  level?: DockTabNotificationLevel;
+}
+
 export interface DockTabsOfExtension {
   open: (registration: Pick<DockTabRegistration, "id" | "title">, options?: OpenDockTabOptions) => TabId;
   get: () => ExtensionDockTab[];
   select: (tabId: TabId) => void;
   rename: (tabId: TabId, title: string) => void;
-  notify: (tabId: TabId) => void;
+  notify: (tabId: TabId, options?: NotifyDockTabOptions) => void;
   close: (tabId: TabId) => void;
 }
 
@@ -113,7 +122,7 @@ const dockTabsOfExtensionInjectable = getInjectable({
                 title,
                 params: toJS(params) ?? {},
                 selected: id === selectedTabId,
-                notified: notifiedTabs.has(id),
+                notification: notifiedTabs.getLevel(id),
               }));
             },
             { equals: compareStructural },
@@ -124,7 +133,8 @@ const dockTabsOfExtensionInjectable = getInjectable({
             dockStore.open();
           }),
         rename: (tabId, title) => forOwnTab(tabId, (dockStore) => dockStore.renameTab(tabId, title)),
-        notify: (tabId) => forOwnTab(tabId, () => di.inject(notifiedDockTabsInjectable).add(tabId)),
+        notify: (tabId, { level = "info" } = {}) =>
+          forOwnTab(tabId, () => di.inject(notifiedDockTabsInjectable).add(tabId, level)),
         close: (tabId) => forOwnTab(tabId, (dockStore) => dockStore.closeTab(tabId)),
       };
     };

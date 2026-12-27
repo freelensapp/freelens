@@ -109,7 +109,7 @@ describe("dock tabs of extensions", () => {
     expect(rendered.getByTestId("chat-content")).toHaveTextContent(id);
     expect(rendered.getByTestId("chat-icon")).toHaveTextContent(id);
     expect(extension.getDockTabs()).toEqual([
-      { id, registrationId: "chat", title: "Pod web-1", params: {}, selected: true, notified: false },
+      { id, registrationId: "chat", title: "Pod web-1", params: {}, selected: true, notification: undefined },
     ]);
   });
 
@@ -272,11 +272,12 @@ describe("dock tabs of extensions", () => {
   });
 
   describe("the dot of a tab", () => {
-    const notify = (tabId: string) => act(() => extension.notifyDockTab(tabId));
+    const notify = (...args: Parameters<LensRendererExtension["notifyDockTab"]>) =>
+      act(() => extension.notifyDockTab(...args));
     const hasDot = (tabId: string) => {
       const dot = rendered.queryByTestId(`dock-tab-notification-for-${tabId}`);
 
-      expect(extension.getDockTabs().find(({ id }) => id === tabId)?.notified ?? false).toBe(Boolean(dot));
+      expect(Boolean(extension.getDockTabs().find(({ id }) => id === tabId)?.notification)).toBe(Boolean(dot));
 
       return Boolean(dot);
     };
@@ -321,6 +322,27 @@ describe("dock tabs of extensions", () => {
 
       act(() => runInAction(() => clusterIsShown.set(true)));
       expect(hasDot(id)).toBe(false);
+    });
+
+    it("changes only to a stronger level, until the user sees the tab", async () => {
+      const id = open();
+      const other = open();
+      const levelAfter = (level?: "info" | "warning" | "error") => {
+        notify(id, level && { level });
+
+        const { notification } = extension.getDockTabs()[0];
+
+        expect(rendered.getByTestId(`dock-tab-notification-for-${id}`)).toHaveClass(String(notification));
+
+        return notification;
+      };
+
+      expect([levelAfter(), levelAfter("warning"), levelAfter("info")]).toEqual(["info", "warning", "warning"]);
+      expect([levelAfter("error"), levelAfter("warning")]).toEqual(["error", "error"]);
+
+      await click(rendered.getByTestId(`dock-tab-for-${id}`));
+      await click(rendered.getByTestId(`dock-tab-for-${other}`));
+      expect(levelAfter()).toBe("info");
     });
 
     it("is not added to a tab of the host", () => {

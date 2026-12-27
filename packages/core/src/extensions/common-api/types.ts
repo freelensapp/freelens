@@ -50,8 +50,10 @@ export type {
 } from "../../renderer/components/dock/extension-tabs/dock-tab-registration";
 export type {
   ExtensionDockTab,
+  NotifyDockTabOptions,
   OpenDockTabOptions,
 } from "../../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
+export type { DockTabNotificationLevel } from "../../renderer/components/dock/extension-tabs/notified-dock-tabs.injectable";
 export type {
   KubeObjectDetailComponents,
   KubeObjectDetailRegistration,

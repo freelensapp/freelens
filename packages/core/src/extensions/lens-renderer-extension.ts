@@ -39,6 +39,7 @@ import type { DockTabRegistration } from "../renderer/components/dock/extension-
 import type {
   DockTabsOfExtension,
   ExtensionDockTab,
+  NotifyDockTabOptions,
   OpenDockTabOptions,
 } from "../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
 import type { EntitySettingRegistration } from "../renderer/components/entity-settings/extension-registrator.injectable";
@@ -227,9 +228,11 @@ export class LensRendererExtension extends LensExtension {
    * Marks a tab of this extension with a dot, for something new in it. The host
    * removes the dot once the user sees the tab, and adds none to a tab that is
    * shown already.
+   * @param options.level How much it matters, which gives the dot its color: `info`, the default, `warning` or
+   * `error`. A dot changes only to a stronger level.
    */
-  notifyDockTab(tabId: string) {
-    this.dockTabsOfThis.notify(tabId);
+  notifyDockTab(tabId: string, options?: NotifyDockTabOptions) {
+    this.dockTabsOfThis.notify(tabId, options);
   }
 
   /**

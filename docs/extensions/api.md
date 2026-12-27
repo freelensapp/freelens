@@ -1280,10 +1280,11 @@ tab of the host or of another extension is ignored:
   wants one tab per resource looks for it in `getDockTabs()` first;
 - `getDockTabs()` returns the open tabs as `Common.Types.ExtensionDockTab`: the
   `id`, the `registrationId`, the `title`, the `params`, whether the tab is
-  `selected`, and whether it is `notified`. It is observable;
+  `selected`, and the level of its dot as `notification`, `undefined` without a dot.
+  It is observable;
 - `selectDockTab(tabId)` selects a tab and opens the dock;
 - `renameDockTab(tabId, title)` changes the title;
-- `notifyDockTab(tabId)` marks a tab with a dot, for something new in it;
+- `notifyDockTab(tabId, { level })` marks a tab with a dot, for something new in it;
 - `closeDockTab(tabId)` closes a tab without asking its `canClose`.
 
 The dock is in the cluster frame, so these methods throw in the root frame.
@@ -1301,8 +1302,20 @@ answer that is ready or a new error in a log. The host removes it once the tab i
 shown, which means selected, in an open dock, of the cluster the user looks at, and
 adds none to a tab that is shown already, so an extension calls the method at every
 event and never clears the dot. The dot is in the dock of its cluster only, and it is
-not saved. A lasting state of the tab, such as work in progress, belongs in
-`components.Icon`, and not in the title, which is saved.
+not saved.
+
+The `level` says how much it matters, and the theme gives it a color:
+
+- `info`, the default, in the accent color: something new, such as an answer;
+- `warning`: something to look into, such as a warning in a log;
+- `error`: something that failed, or that cannot go on without the user, such as a
+  question to approve.
+
+A dot changes only to a stronger level, so a new answer does not hide an error.
+
+The dot is gone once the user has seen the tab, also when they did nothing about it. A
+lasting state of the tab, such as work in progress or a question that still waits,
+belongs in `components.Icon`, and not in the title, which is saved.
 
 The tabs are saved with those of the host, per cluster, and have the same `tabId`
 and `params` after a restart. While the extension is disabled, not enabled for the

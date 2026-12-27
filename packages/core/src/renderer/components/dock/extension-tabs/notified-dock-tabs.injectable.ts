@@ -10,9 +10,18 @@ import dockStoreInjectable from "../dock/store.injectable";
 
 import type { TabId } from "../dock/store";
 
+/** From the weakest to the strongest. */
+const levels = ["info", "warning", "error"] as const;
+
+/**
+ * How much a notification of a dock tab matters: something new, something to look into, or something that failed or
+ * waits for the user.
+ */
+export type DockTabNotificationLevel = (typeof levels)[number];
+
 export interface NotifiedDockTabs {
-  has: (tabId: TabId) => boolean;
-  add: (tabId: TabId) => void;
+  getLevel: (tabId: TabId) => DockTabNotificationLevel | undefined;
+  add: (tabId: TabId, level: DockTabNotificationLevel) => void;
 }
 
 /**
@@ -24,7 +33,7 @@ const notifiedDockTabsInjectable = getInjectable({
   instantiate: (di): NotifiedDockTabs => {
     const dockStore = di.inject(dockStoreInjectable);
     const activeCluster = di.inject(activeKubernetesClusterInjectable);
-    const notified = observable.set<TabId>();
+    const notified = observable.map<TabId, DockTabNotificationLevel>();
 
     // The frame stays, with its dock, while the user looks at another cluster.
     const shownTabId = computed(() =>
@@ -40,9 +49,12 @@ const notifiedDockTabsInjectable = getInjectable({
     dockStore.onTabClose(({ tabId }) => notified.delete(tabId));
 
     return {
-      has: (tabId) => notified.has(tabId),
-      add: action((tabId) => {
-        if (tabId !== shownTabId.get()) notified.add(tabId);
+      getLevel: (tabId) => notified.get(tabId),
+      add: action((tabId, level) => {
+        const current = notified.get(tabId);
+        const isStronger = !current || levels.indexOf(level) > levels.indexOf(current);
+
+        if (tabId !== shownTabId.get() && isStronger) notified.set(tabId, level);
       }),
     };
   },
