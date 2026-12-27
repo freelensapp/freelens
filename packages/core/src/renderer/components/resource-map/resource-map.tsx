@@ -17,6 +17,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
+import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { buildGraph, nodeId } from "./build-graph";
@@ -39,6 +40,7 @@ import type { MouseEvent, PointerEvent } from "react";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { CreateCustomResourceStore } from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
+import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
 import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
 import type { ShowDetails } from "../kube-detail-params/show-details.injectable";
 import type { ResourceMapKind } from "./kinds";
@@ -47,7 +49,7 @@ import type { Layout, Point } from "./layout";
 import type { MovedBeads } from "./moved-beads";
 import type { ResourceMapExpand } from "./reach";
 import type { ViewNode } from "./select-view";
-import type { ResourceGraph, ResourceMapObjectRef } from "./types";
+import type { GraphNode, ResourceGraph, ResourceMapObjectRef } from "./types";
 
 /**
  * What a click on an object of the map does:
@@ -106,6 +108,7 @@ export interface ResourceMapProps {
 }
 
 interface Dependencies {
+  clusterContext: ClusterContext;
   apiManager: ApiManager;
   createStore: CreateCustomResourceStore;
   subscribeStores: SubscribeStores;
@@ -162,11 +165,31 @@ const NodeName = ({ node: { kind, label } }: { node: ViewNode }) => {
   );
 };
 
+/** What is said about a node, for its tooltip and for its name. */
+const textsOf = ({ placeholder, status, gaps }: ViewNode) => ({
+  status: placeholder ? placeholderText[placeholder] : status,
+  gaps: [gaps?.before, gaps?.after].filter((gap) => gap !== undefined),
+});
+
+const titleOf = (node: ViewNode, action?: string) => {
+  const { status, gaps } = textsOf(node);
+
+  return [`${node.kind} ${node.label}`, node.namespace, status, ...gaps.map(({ detail }) => detail), action]
+    .filter(Boolean)
+    .join("\n");
+};
+
+const ariaLabelOf = (node: ViewNode) => {
+  const { status, gaps } = textsOf(node);
+
+  return [node.kind, node.label, status, ...gaps.map(({ text }) => text)].filter(Boolean).join(", ");
+};
+
 /** The start of a line to a card below or above, on the side of its end, so that it does not go around the cards. */
 const sameLane = "same-lane";
 
 const ResourceMapNode = memo(({ data: { node, isCurrent, action, onSelect } }: NodeProps<Node<MapNodeData>>) => {
-  const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
+  const { status, gaps } = textsOf(node);
 
   return (
     <>
@@ -177,14 +200,25 @@ const ResourceMapNode = memo(({ data: { node, isCurrent, action, onSelect } }: N
         aria-current={isCurrent || undefined}
         style={nodeSizes.cards}
         disabled={!onSelect}
-        title={[`${node.kind} ${node.label}`, node.namespace, status, action].filter(Boolean).join("\n")}
-        aria-label={[node.kind, node.label, status].filter(Boolean).join(", ")}
+        title={titleOf(node, action)}
+        aria-label={ariaLabelOf(node)}
         data-testid={`resource-map-node-${node.id}`}
         onClick={(event) => onSelect?.(event, node)}
       >
         <span className="kind">{node.kind}</span>
         <span className="status">{status}</span>
-        <NodeName node={node} />
+        <span className="line">
+          <NodeName node={node} />
+          {gaps.map(({ text, isSuspicious }) => (
+            <span key={text} className={cssNames("gap", { suspicious: isSuspicious })}>
+              {text}
+            </span>
+          ))}
+        </span>
+        {node.gaps?.before && (
+          <span className={cssNames("stub before", { suspicious: node.gaps.before.isSuspicious })} />
+        )}
+        {node.gaps?.after && <span className={cssNames("stub after", { suspicious: node.gaps.after.isSuspicious })} />}
       </button>
       <Handle type="source" position={Position.Right} isConnectable={false} />
       <Handle id={sameLane} type="source" position={Position.Left} isConnectable={false} />
@@ -194,7 +228,6 @@ const ResourceMapNode = memo(({ data: { node, isCurrent, action, onSelect } }: N
 
 const ResourceMapBead = memo(
   ({ data: { node, shortKind, isCurrent, action, onSelect } }: NodeProps<Node<MapNodeData>>) => {
-    const status = node.placeholder ? placeholderText[node.placeholder] : node.status;
     // A disabled button would keep the pointer from the node, which could not be dragged then.
     const [Bead, props] = onSelect
       ? (["button", { type: "button", onClick: (event: MouseEvent) => onSelect(event, node) }] as const)
@@ -206,12 +239,13 @@ const ResourceMapBead = memo(
         className={cssNames("ResourceMapBead nopan", node.type, node.health, node.placeholder, { current: isCurrent })}
         aria-current={isCurrent || undefined}
         style={nodeSizes.beads}
-        title={[`${node.kind} ${node.label}`, node.namespace, status, action].filter(Boolean).join("\n")}
-        aria-label={[node.kind, node.label, status].filter(Boolean).join(", ")}
+        title={titleOf(node, action)}
+        aria-label={ariaLabelOf(node)}
         data-testid={`resource-map-node-${node.id}`}
       >
         <span className={cssNames("bead", { long: shortKind.length > 3 })}>
           {shortKind}
+          {textsOf(node).gaps.some(({ isSuspicious }) => isSuspicious) && <span className="mark">!</span>}
           <Handle type="target" position={Position.Top} isConnectable={false} />
           <Handle type="source" position={Position.Top} isConnectable={false} />
         </span>
@@ -282,6 +316,11 @@ const useUnchanged = <T extends { id: string }>(items: T[]): T[] => {
   return kept;
 };
 
+/** Stands for all the suspicious objects in the place of the id of one. */
+const suspiciousId = "suspicious";
+const isSuspicious = ({ placeholder, gaps }: GraphNode) =>
+  placeholder === "missing" || Boolean(gaps?.before?.isSuspicious || gaps?.after?.isSuspicious);
+
 const limitZoom = (zoom: number) => Math.min(zoomLimits.max, Math.max(zoomLimits.min, zoom));
 
 const NonInjectedResourceMap = ({
@@ -299,6 +338,7 @@ const NonInjectedResourceMap = ({
   className,
   "data-testid": testId = "resource-map",
   apiManager,
+  clusterContext,
   createStore,
   subscribeStores,
   showDetails,
@@ -326,6 +366,7 @@ const NonInjectedResourceMap = ({
   });
   const { mainKinds, connectedKinds, lanes } = content;
   const kinds = [...mainKinds, ...connectedKinds];
+  const { hiddenKinds, loadedKinds: wantedKinds } = resolveKinds({ kinds, objects: refs, expand });
   const sourceKey = JSON.stringify([content.key, refs, expand]);
   const contentRef = useRef(content);
 
@@ -336,6 +377,7 @@ const NonInjectedResourceMap = ({
     const show = (apis: ReturnType<typeof resolveApis>) => {
       const stores = resolveStores(apis, { apiManager, createStore, isOwn: Boolean(refs) });
       const loadedKinds = new Set(stores.map((store) => keyOfApi(store.api)));
+      const wantedKeys = new Set(wantedKinds.map(kindKeyOf));
       const unsubscribe = subscribeStores(stores, { namespaces: refs && namespacesOf(refs), onLoadFailure: noop });
       const stopReaction = reaction(
         (): MapData => {
@@ -350,7 +392,15 @@ const NonInjectedResourceMap = ({
             linkOf: (ref) => apiManager.lookupApiLink(ref),
             relations: contentRef.current.relations,
             statuses: contentRef.current.statuses,
+            expectations: contentRef.current.expectations,
             isListed: (key) => loadedKinds.has(key) && !failedKinds.has(key),
+            // There is nothing of a kind that the cluster does not have.
+            isComplete: (key) => wantedKeys.has(key) && !failedKinds.has(key),
+            namespaces: refs
+              ? new Set(namespacesOf(refs))
+              : clusterContext.hasSelectedAll
+                ? undefined
+                : new Set(clusterContext.contextNamespaces),
           });
 
           return {
@@ -390,20 +440,30 @@ const NonInjectedResourceMap = ({
 
   const narrowsDown = onObjectClick === "narrow" || onObjectClick === "narrow-then-details";
   const opensDetails = onObjectClick === "details" || onObjectClick === "narrow-then-details";
-  /** The object that the user narrowed the map down to. */
+  const [filteredKinds, setFilteredKinds] = useState<ReadonlySet<string>>(new Set());
+  /** What does not exist although an object names it, and what has nothing connected where something should be. */
+  const suspicious = useMemo(
+    () => [...data.graph.nodes.values()].filter((node) => isSuspicious(node) && !filteredKinds.has(kindKeyOf(node))),
+    [data.graph, filteredKinds],
+  );
+  /** The object that the user narrowed the map down to, or `suspiciousId`. */
   const [focusId, setFocusId] = useState<string>();
   const focused = focusId === undefined ? undefined : data.graph.nodes.get(focusId);
-  const graph = useMemo(() => (focused ? reach(data.graph, [focused], "related") : data.graph), [data.graph, focused]);
+  const isOnSuspicious = focusId === suspiciousId && suspicious.length > 0;
+  const isNarrowed = Boolean(focused) || isOnSuspicious;
+  const narrowedTo = isNarrowed ? focusId : undefined;
+  const graph = useMemo(
+    () => (focused || isOnSuspicious ? reach(data.graph, focused ? [focused] : suspicious, "related") : data.graph),
+    [data.graph, focused, isOnSuspicious, suspicious],
+  );
 
   // It was deleted, or its namespace is no longer selected.
   useEffect(() => {
-    if (!data.isLoading && !focused) setFocusId(undefined);
-  }, [data, focused]);
+    if (!data.isLoading && !isNarrowed) setFocusId(undefined);
+  }, [data, isNarrowed]);
 
-  const [filteredKinds, setFilteredKinds] = useState<ReadonlySet<string>>(new Set());
   const excludedKey = exclude?.map((object) => nodeId(toRef(object))).join("\n");
   const { view, shownKinds } = useMemo(() => {
-    const { hiddenKinds } = resolveKinds({ kinds, objects: refs, expand });
     const excluded = excludedKey ? new Set(excludedKey.split("\n")) : undefined;
 
     return {
@@ -451,7 +511,7 @@ const NonInjectedResourceMap = ({
   const [moves, setMoves] = useState<ReadonlyMap<string, MovedBeads>>(new Map());
   const [resets, setResets] = useState(0);
   /** The whole map and each narrowed one have places of their own. */
-  const layoutKey = `${focused?.id ?? ""} ${sourceKey}`;
+  const layoutKey = `${narrowedTo ?? ""} ${sourceKey}`;
   const movedBeads = moves.get(layoutKey) ?? noMovedBeads;
   const resetLayout = (isEverywhere = true) => {
     setMoves((current) => new Map([...current].filter(([key]) => !isEverywhere && key !== layoutKey)));
@@ -461,7 +521,7 @@ const NonInjectedResourceMap = ({
   const [outerWidth, setOuterWidth] = useState(0);
   /** The last layouts of the whole map and of a narrowed one, so that the way back to the whole map is short. */
   const previousLayouts = useRef<Partial<Record<"whole" | "narrow", { key: string; layout: Layout }>>>({});
-  const extent = focused ? "narrow" : "whole";
+  const extent = isNarrowed ? "narrow" : "whole";
   const previousLayout = previousLayouts.current[extent];
   const layout = useMemo(
     () =>
@@ -779,6 +839,22 @@ const NonInjectedResourceMap = ({
   /** The first click of a double click narrowed the map down, so the second one can meet any other object. */
   const hasNarrowedDown = useRef(false);
 
+  const leaveWholeMap = () => {
+    if (isNarrowed) return;
+
+    const { scrollLeft: left = 0, scrollTop: top = 0 } = canvasRef.current ?? {};
+
+    wholeMap.current = { left, top, zoom: chosenZoom };
+    // The user may have zoomed out to see all of the map, and the narrowed one is much smaller.
+    setChosenZoom(undefined);
+  };
+
+  const showSuspicious = () => {
+    leaveWholeMap();
+    nextScroll.current = () => canvasRef.current?.scrollTo(0, 0);
+    setFocusId(suspiciousId);
+  };
+
   const narrowDown = (id: string, { clientX, clientY }: MouseEvent) => {
     const canvas = canvasRef.current;
 
@@ -786,11 +862,7 @@ const NonInjectedResourceMap = ({
 
     const { left, top } = canvas.getBoundingClientRect();
 
-    if (!focused) {
-      wholeMap.current = { left: canvas.scrollLeft, top: canvas.scrollTop, zoom: chosenZoom };
-      // The user may have zoomed out to see all of the map, and the narrowed one is much smaller.
-      setChosenZoom(undefined);
-    }
+    leaveWholeMap();
 
     hasNarrowedDown.current = true;
     // As near to the pointer as the narrowed map can scroll.
@@ -859,7 +931,7 @@ const NonInjectedResourceMap = ({
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [isEmpty, expanded, namespacesKey, sourceKey, style, groupBy, focused?.id]);
+  }, [isEmpty, expanded, namespacesKey, sourceKey, style, groupBy, narrowedTo]);
 
   return (
     <div
@@ -872,13 +944,24 @@ const NonInjectedResourceMap = ({
           {!data.isLoading && `${view.total} objects`}
           {view.omitted > 0 && `, ${view.omitted} not shown: select fewer namespaces to see them`}
           {!data.isLoading && filteredCount > 0 && `, ${filteredCount} hidden`}
+          {suspicious.length > 0 && !isOnSuspicious && (
+            <button
+              type="button"
+              className="suspicious"
+              title="Show what does not exist or has nothing connected where something should be"
+              onClick={showSuspicious}
+              data-testid={`${testId}-suspicious`}
+            >
+              {`${suspicious.length} to check`}
+            </button>
+          )}
           {data.failedKinds.length > 0 && (
             <span className="failed">{`Could not list: ${data.failedKinds.join(", ")}`}</span>
           )}
         </p>
         {data.graph.nodes.size > 0 && (
           <div className="toolbar">
-            {focused && (
+            {isNarrowed && (
               <button
                 type="button"
                 className="filter active"
@@ -886,7 +969,7 @@ const NonInjectedResourceMap = ({
                 onClick={showWholeMap}
                 data-testid={`${testId}-focus`}
               >
-                <span className="object">{`${focused.kind} ${focused.name}`}</span>
+                <span className="object">{focused ? `${focused.kind} ${focused.name}` : "To check"}</span>
                 <Icon material="close" smallest />
               </button>
             )}
@@ -1001,6 +1084,7 @@ const InjectedResourceMap = withInjectables<Dependencies, ResourceMapProps>(NonI
   getProps: (di, props) => ({
     ...props,
     apiManager: di.inject(apiManagerInjectable),
+    clusterContext: di.inject(clusterFrameContextForNamespacedResourcesInjectable),
     createStore: di.inject(createCustomResourceStoreInjectable),
     subscribeStores: di.inject(subscribeStoresInjectable),
     showDetails: di.inject(showDetailsInjectable),

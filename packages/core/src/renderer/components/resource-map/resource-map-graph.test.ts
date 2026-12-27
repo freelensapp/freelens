@@ -688,7 +688,7 @@ describe("resource map graph", () => {
       selfLink: "/ConfigMap/values",
     });
     expect(graph.edges).toHaveLength(1);
-    expect(build(objects, { relations }).nodes.size).toBe(1);
+    expect(build(objects, { relations, isListed: () => false }).nodes.size).toBe(1);
   });
 
   it("places a kind of several lanes by what its objects are connected with", () => {

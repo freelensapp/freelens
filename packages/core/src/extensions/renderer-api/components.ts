@@ -169,6 +169,8 @@ export * from "../../renderer/components/render-delay";
 export {
   ResourceMap,
   type ResourceMapExpand,
+  type ResourceMapExpectations,
+  type ResourceMapExpected,
   type ResourceMapGroupBy,
   type ResourceMapKind,
   type ResourceMapKindRef,

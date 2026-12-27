@@ -10,4 +10,11 @@ export type { ResourceMapKind } from "./kinds";
 export type { ResourceMapLane, ResourceMapLanePlace } from "./lanes";
 export type { ResourceMapStyle } from "./layout";
 export type { ResourceMapExpand } from "./reach";
-export type { ResourceMapKindRef, ResourceMapObjectRef, ResourceMapRelated, ResourceMapStatus } from "./types";
+export type {
+  ResourceMapExpectations,
+  ResourceMapExpected,
+  ResourceMapKindRef,
+  ResourceMapObjectRef,
+  ResourceMapRelated,
+  ResourceMapStatus,
+} from "./types";

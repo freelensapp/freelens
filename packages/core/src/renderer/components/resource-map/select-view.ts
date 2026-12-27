@@ -35,6 +35,7 @@ export interface ViewNode {
   readonly labels?: GraphNode["labels"];
   readonly selfLink?: string;
   readonly placeholder?: GraphNode["placeholder"];
+  readonly gaps?: GraphNode["gaps"];
 }
 
 export interface ViewEdge {
@@ -197,8 +198,9 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
 
   for (const edge of [...graph.edges, ...bridges.map((bridge) => ({ ...bridge, label: "owns" }))]) {
     const source = shownAs.get(edge.source);
+    const isPod = edge.label === "selects" && graph.nodes.get(edge.target)?.kind === "Pod";
     // A Service selects pods, and points to their owner here: the way of a request then reads from left to right.
-    const target = shownAs.get((edge.label === "selects" && visibleOwnerOf(edge.target)) || edge.target);
+    const target = shownAs.get((isPod && visibleOwnerOf(edge.target)) || edge.target);
 
     if (source === undefined || target === undefined || source === target) continue;
     if (!shown.has(source) || !shown.has(target)) continue;

@@ -32,8 +32,8 @@ export interface ResourceMapRelated {
 }
 
 /**
- * The relations of the objects of a kind that the map does not know by itself. An object it relates to is drawn
- * only when it is on the map.
+ * The relations of the objects of a kind that the map does not know by itself. An object it names is drawn only when
+ * its kind is on the map, and as not found when it does not exist.
  */
 export interface ResourceMapRelation extends ResourceMapKindRef {
   readonly relate: (object: any) => readonly ResourceMapRelated[];
@@ -53,6 +53,37 @@ export interface ResourceMapStatusReader extends ResourceMapKindRef {
   readonly statusOf: (object: any) => ResourceMapStatus;
 }
 
+/** What an object should be connected with on one side of it. */
+export interface ResourceMapExpected {
+  /** What is missing without it, in a word or two, such as `Service`. */
+  readonly what: string;
+  /** The kinds it can be of. The map says nothing unless it knows all the objects of each of them. */
+  readonly kinds: readonly ResourceMapKindRef[];
+  /** It can be in another namespace than the object, so it may only be out of sight. */
+  readonly isInAnyNamespace?: boolean;
+}
+
+export interface ResourceMapExpectations {
+  /** What should lead to the object. */
+  readonly before?: ResourceMapExpected;
+  /** What the object should lead to. */
+  readonly after?: ResourceMapExpected;
+}
+
+/** What the objects of a kind should be connected with. */
+export interface ResourceMapExpectationReader extends ResourceMapKindRef {
+  readonly expects: (object: any) => ResourceMapExpectations;
+}
+
+/** A side of an object on which nothing is connected, although something should be. */
+export interface Gap {
+  /** In a few words, such as `no Service`. */
+  readonly text: string;
+  readonly detail: string;
+  /** Unset when the other object can be in a namespace that is not selected. */
+  readonly isSuspicious: boolean;
+}
+
 export interface GraphNode {
   readonly id: string;
   readonly kind: string;
@@ -68,6 +99,7 @@ export interface GraphNode {
    * `missing` when its kind was listed without it, and `unreadable` when its kind could not be listed.
    */
   readonly placeholder?: "reference" | "missing" | "unreadable";
+  readonly gaps?: { readonly before?: Gap; readonly after?: Gap };
 }
 
 export interface GraphEdge {
@@ -93,6 +125,11 @@ export interface GraphInput {
   readonly linkOf?: (ref: ResourceMapObjectRef) => string;
   readonly relations: readonly ResourceMapRelation[];
   readonly statuses?: readonly ResourceMapStatusReader[];
+  readonly expectations?: readonly ResourceMapExpectationReader[];
   /** Whether the kind could be listed. */
   readonly isListed: (kindKey: string) => boolean;
+  /** Whether there is no other object of the kind than the given ones. By default when it could be listed. */
+  readonly isComplete?: (kindKey: string) => boolean;
+  /** The namespaces that the objects are from, or all of them. */
+  readonly namespaces?: ReadonlySet<string>;
 }

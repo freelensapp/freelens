@@ -149,10 +149,26 @@
       margin-left: $padding * 2;
       color: var(--colorWarning);
     }
+
+    .suspicious {
+      margin-left: $padding * 2;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--colorWarning);
+      font: inherit;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
+    }
   }
 }
 
 .ResourceMapNode {
+  position: relative;
   display: grid;
   grid-template: auto auto / auto 1fr;
   gap: 0 $padding;
@@ -215,9 +231,52 @@
     text-overflow: ellipsis;
   }
 
-  .name {
+  .line {
     grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $padding;
+    min-width: 0;
+  }
+
+  .name {
     color: var(--textColorAccent);
+  }
+
+  .gap {
+    flex-shrink: 0;
+    overflow: hidden;
+    max-width: 60%;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.suspicious {
+      color: var(--colorWarning);
+    }
+  }
+
+  // A line that ends before it gets anywhere, shorter than where the lines of other cards turn.
+  .stub {
+    position: absolute;
+    top: 50%;
+    width: 18px;
+    border-top: 2px dashed var(--textColorPrimary);
+    opacity: 0.6;
+
+    &.before {
+      right: calc(100% + 6px);
+    }
+
+    &.after {
+      left: calc(100% + 3px);
+    }
+
+    &.suspicious {
+      border-color: var(--colorWarning);
+      opacity: 1;
+    }
   }
 }
 
@@ -270,6 +329,20 @@
 
     &.long {
       font-size: 8px;
+    }
+
+    .mark {
+      position: absolute;
+      top: -7px;
+      right: -7px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--colorWarning);
+      color: var(--layoutBackground);
+      font-size: 10px;
+      line-height: 14px;
+      text-align: center;
     }
   }
 

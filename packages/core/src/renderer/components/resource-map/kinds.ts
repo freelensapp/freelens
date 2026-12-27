@@ -8,6 +8,8 @@ import { addToLanes, defaultLanes } from "./lanes";
 
 import type { ResourceMapLane, ResourceMapLanePlace } from "./lanes";
 import type {
+  ResourceMapExpectationReader,
+  ResourceMapExpectations,
   ResourceMapKindRef,
   ResourceMapRelated,
   ResourceMapRelation,
@@ -30,12 +32,17 @@ export interface ResourceMapKind extends ResourceMapKindRef {
   /** The column of the cards. Without it, the relations decide. */
   readonly lane?: ResourceMapLanePlace;
   /**
-   * What an object is connected with. An object it names is drawn only when it is on the map. A ConfigMap or a
-   * Secret is drawn by its name alone, when its kind is on the map: the map never loads them.
+   * What an object is connected with. An object it names is drawn only when its kind is on the map, and as not found
+   * when it does not exist. A ConfigMap or a Secret is drawn by its name alone: the map never loads them.
    */
   readonly relate?: (object: any) => readonly ResourceMapRelated[];
   /** The status of an object. By default its `Ready` condition. */
   readonly statusOf?: (object: any) => ResourceMapStatus;
+  /**
+   * What an object should be connected with. The map marks it when nothing is there. It depends on the object, as a
+   * route that only redirects needs no Service.
+   */
+  readonly expects?: (object: any) => ResourceMapExpectations;
 }
 
 export interface MapContent {
@@ -44,6 +51,7 @@ export interface MapContent {
   readonly lanes: readonly ResourceMapLane[];
   readonly relations: readonly ResourceMapRelation[];
   readonly statuses: readonly ResourceMapStatusReader[];
+  readonly expectations: readonly ResourceMapExpectationReader[];
   /** The short names that the entries give, by the key of the kind. */
   readonly shortNames: ReadonlyMap<string, string>;
   /** Changes with what is on the map, and not with the functions, which can be new with every render. */
@@ -90,9 +98,15 @@ export const contentOf = (
     statuses: entries.flatMap(({ kind, apiVersion, statusOf }) =>
       statusOf ? [{ kind, apiVersion, statusOf: guard(`"statusOf" of ${kind}`, statusOf, { health: "unknown" }) }] : [],
     ),
+    expectations: entries.flatMap(({ kind, apiVersion, expects }) =>
+      expects ? [{ kind, apiVersion, expects: guard(`"expects" of ${kind}`, expects, {}) }] : [],
+    ),
     key: JSON.stringify([
       lanes,
-      ...entries.map((entry) => [kindKeyOf(entry), { ...entry, relate: !entry.relate, statusOf: !entry.statusOf }]),
+      ...entries.map((entry) => [
+        kindKeyOf(entry),
+        { ...entry, relate: !entry.relate, statusOf: !entry.statusOf, expects: !entry.expects },
+      ]),
     ]),
   };
 };
