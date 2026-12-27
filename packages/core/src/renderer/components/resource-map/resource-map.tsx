@@ -624,6 +624,13 @@ const NonInjectedResourceMap = ({
   const namespacesKey = [...new Set(view.nodes.map((node) => node.namespace ?? node.id))].sort().join(" ");
   const isEmpty = view.nodes.length === 0;
 
+  // The namespaces of a map of `objects` are those of the objects, whatever is selected.
+  const canSelectFewer = useMemo(
+    () => !objects && new Set([...data.graph.nodes.values()].flatMap(({ namespace }) => namespace ?? [])).size > 1,
+    [data.graph, objects],
+  );
+  const waysToSeeAll = canSelectFewer ? "hide some kinds or select fewer namespaces" : "hide some kinds";
+
   const labels = useMemo(() => sharedLabels(data.graph), [data.graph]);
   const groupings: { value: ResourceMapGroupBy; label: string }[] = [
     { value: "none", label: "No groups" },
@@ -933,7 +940,7 @@ const NonInjectedResourceMap = ({
       <div className="header">
         <p className="summary" data-testid={`${testId}-summary`}>
           {!data.isLoading && `${view.total} objects`}
-          {view.omitted > 0 && `, ${view.omitted} not shown: select fewer namespaces to see them`}
+          {view.omitted > 0 && `, ${view.omitted} not shown: ${waysToSeeAll} to see them`}
           {!data.isLoading && filteredCount > 0 && `, ${filteredCount} hidden`}
           {suspicious.length > 0 && !isOnSuspicious && (
             <button

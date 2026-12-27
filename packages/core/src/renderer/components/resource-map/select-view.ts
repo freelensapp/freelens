@@ -3,8 +3,9 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { healthRank, worstHealth } from "./health";
+import { worstHealth } from "./health";
 import { kindKeyOf } from "./kind-key";
+import { limitNodes } from "./limit-nodes";
 
 import type { GraphNode, Health, ResourceGraph } from "./types";
 
@@ -17,7 +18,10 @@ export interface ViewOptions {
   readonly collapsePods: boolean;
   /** Ids of the view nodes the user opened: pods of an owner, or a namespace. */
   readonly expanded: ReadonlySet<string>;
-  /** The most nodes to show. Above it the namespaces are collapsed first, and then the healthiest nodes left out. */
+  /**
+   * The most nodes to show. Above it the namespaces are collapsed first, and then the healthiest groups of
+   * connected nodes left out.
+   */
   readonly maxNodes: number;
 }
 
@@ -61,6 +65,8 @@ interface Draft extends ViewNode {
 }
 
 const countHealthy = (members: readonly GraphNode[]) => members.filter((member) => member.health === "ok").length;
+
+const isNamespace = (draft: Draft) => draft.type === "namespace";
 
 const problemsOf = (members: readonly Draft[]) => {
   const count = members.filter((member) => member.health === "error" || member.health === "warning").length;
@@ -181,19 +187,6 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     }
   }
 
-  let nodes = [...drafts.values()];
-  let omitted = 0;
-
-  if (nodes.length > maxNodes) {
-    // A collapsed namespace stands for many objects, so it stays.
-    const priority = (draft: Draft) => (draft.type === "namespace" ? 4 : healthRank(draft.health));
-
-    nodes = nodes.sort((a, b) => priority(b) - priority(a) || a.id.localeCompare(b.id));
-    omitted = nodes.slice(maxNodes).reduce((sum, draft) => sum + draft.size, 0);
-    nodes = nodes.slice(0, maxNodes);
-  }
-
-  const shown = new Set(nodes.map((node) => node.id));
   const edges = new Map<string, ViewEdge>();
 
   for (const edge of [...graph.edges, ...bridges.map((bridge) => ({ ...bridge, label: "owns" }))]) {
@@ -203,12 +196,33 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     const target = shownAs.get((isPod && visibleOwnerOf(edge.target)) || edge.target);
 
     if (source === undefined || target === undefined || source === target) continue;
-    if (!shown.has(source) || !shown.has(target)) continue;
 
     const id = `${source} ${target}`;
 
     if (!edges.has(id)) edges.set(id, { id, source, target, label: edge.label });
   }
 
-  return { nodes, edges: [...edges.values()], total, omitted, collapsed };
+  const nodes = [...drafts.values()];
+
+  if (nodes.length <= maxNodes) return { nodes, edges: [...edges.values()], total, omitted: 0, collapsed };
+
+  // A collapsed namespace stands for many objects, so it stays, and it does not make one group of all that it is
+  // connected with.
+  const [namespaces, others] = [nodes.filter(isNamespace), nodes.filter((node) => !isNamespace(node))];
+  const shown = new Set(
+    namespaces
+      .map(({ id }) => id)
+      .sort((a, b) => a.localeCompare(b))
+      .slice(0, maxNodes),
+  );
+
+  for (const id of limitNodes(others, edges.values(), maxNodes - shown.size)) shown.add(id);
+
+  return {
+    nodes: nodes.filter(({ id }) => shown.has(id)),
+    edges: [...edges.values()].filter(({ source, target }) => shown.has(source) && shown.has(target)),
+    total,
+    omitted: nodes.reduce((sum, { id, size }) => sum + (shown.has(id) ? 0 : size), 0),
+    collapsed,
+  };
 };
