@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { type Layout, layoutView, nodeSizes } from "./layout";
-import { type MovedBeads, moveBead, noMovedBeads, placeMovedBeads } from "./moved-beads";
+import { type MovedBeads, moveBead, noMovedBeads, placeMovedBeads, scrollSpeedOf } from "./moved-beads";
 
 import type { ResourceMapGroupBy } from "./grouping";
 import type { ViewNode } from "./select-view";
@@ -120,6 +120,19 @@ describe("the moved beads of a resource map", () => {
 
     expect(offset).not.toBe(0);
     expect(placeMovedBeads(after, moved).positions.get("green/d")!.x).toBeCloseTo(start.x + offset);
+  });
+
+  it("scrolls the canvas while the pointer and the bead are at its edge", () => {
+    expect(scrollSpeedOf(600, 300, 280, 320)).toBe(0);
+    expect(scrollSpeedOf(600, 10, 0, 40)).toBeLessThan(0);
+    expect(scrollSpeedOf(600, 590, 560, 600)).toBeGreaterThan(0);
+    expect(scrollSpeedOf(600, 599, 570, 610)).toBeGreaterThan(scrollSpeedOf(600, 570, 540, 580));
+    expect(scrollSpeedOf(600, 5000, 560, 600)).toBe(scrollSpeedOf(600, 600, 560, 600));
+  });
+
+  it("does not scroll away from a bead that stopped at the end of its frame", () => {
+    expect(scrollSpeedOf(600, 595, 400, 440)).toBe(0);
+    expect(scrollSpeedOf(600, 5, 200, 240)).toBe(0);
   });
 
   it("leaves out a bead that is no longer on the map", () => {

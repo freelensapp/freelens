@@ -82,3 +82,22 @@ export const placeMovedBeads = (layout: Layout, moved: MovedBeads) => {
 
   return { positions, width, height };
 };
+
+/** How near to an edge of the canvas a dragged bead scrolls it, in pixels. */
+const edgeZone = 40;
+/** In pixels per millisecond, at the edge and beyond it. */
+const maxScrollSpeed = 0.9;
+
+/**
+ * How fast the canvas scrolls along an axis under a dragged bead. Both the pointer and the bead have to be near the
+ * edge: a bead that stopped at the end of its frame would otherwise be left behind.
+ */
+export const scrollSpeedOf = (canvasSize: number, pointer: number, beadStart: number, beadEnd: number) => {
+  const beforeStart = Math.min(1, (edgeZone - pointer) / edgeZone);
+  const beyondEnd = Math.min(1, (pointer - canvasSize + edgeZone) / edgeZone);
+
+  if (beforeStart > 0 && beadStart < edgeZone) return -beforeStart * maxScrollSpeed;
+  if (beyondEnd > 0 && beadEnd > canvasSize - edgeZone) return beyondEnd * maxScrollSpeed;
+
+  return 0;
+};

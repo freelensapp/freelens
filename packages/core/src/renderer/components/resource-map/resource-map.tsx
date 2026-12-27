@@ -24,7 +24,7 @@ import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
 import { contentOf } from "./kinds";
 import { type LaneHeading, layoutView, nodeSizes, type ResourceMapStyle } from "./layout";
-import { moveBead, noMovedBeads, placeMovedBeads } from "./moved-beads";
+import { moveBead, noMovedBeads, placeMovedBeads, scrollSpeedOf } from "./moved-beads";
 import { reach, reachFrom } from "./reach";
 import { selectView } from "./select-view";
 import { shortKindOf } from "./short-kind";
@@ -32,7 +32,7 @@ import { namespacesOf, referenceKinds, resolveApis, resolveKinds, resolveStores 
 
 import type { Logger } from "@freelensapp/logger";
 
-import type { Edge, Node, NodeProps, OnNodesChange } from "@xyflow/react";
+import type { Edge, Node, NodeProps, OnNodeDrag, OnNodesChange } from "@xyflow/react";
 import type { MouseEvent, PointerEvent } from "react";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
@@ -41,6 +41,7 @@ import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
 import type { ShowDetails } from "../kube-detail-params/show-details.injectable";
 import type { ResourceMapKind } from "./kinds";
 import type { ResourceMapLane } from "./lanes";
+import type { Point } from "./layout";
 import type { ResourceMapExpand } from "./reach";
 import type { ViewNode } from "./select-view";
 import type { ResourceGraph, ResourceMapObjectRef } from "./types";
@@ -232,6 +233,12 @@ const margin = 12;
 const zoomLimits = { min: 0.05, max: 1.5 };
 /** The cards and the beads are hard to read below this. A map that is wider scrolls instead. */
 const readableZoom = 0.8;
+
+const pointerOf = (event: globalThis.MouseEvent | globalThis.TouchEvent): Point => {
+  const { clientX: x, clientY: y } = "clientX" in event ? event : event.changedTouches[0];
+
+  return { x, y };
+};
 
 const limitZoom = (zoom: number) => Math.min(zoomLimits.max, Math.max(zoomLimits.min, zoom));
 
@@ -494,37 +501,92 @@ const NonInjectedResourceMap = ({
   const zoom =
     chosenZoom ?? Math.min(1, Math.max(readableZoom, (canvasWidth - 2 * margin) / Math.max(1, layout.width)));
 
-  const dragStart = useRef({ left: 0, top: 0 });
+  /** The bead under the pointer: its position as the library has it, and where the canvas was scrolled to before. */
+  const dragRef = useRef<{ id: string; position: Point; pointer: Point; left: number; top: number; frame: number }>(
+    undefined,
+  );
 
-  const onDragStart = () => {
+  /** The library does not know that the canvas can scroll under the pointer. */
+  const placeDraggedBead = () => {
+    const [canvas, drag] = [canvasRef.current, dragRef.current];
+
+    if (!canvas || !drag) return;
+
+    const { id } = drag;
+    const position = {
+      x: drag.position.x + (canvas.scrollLeft - drag.left) / zoom,
+      y: drag.position.y + (canvas.scrollTop - drag.top) / zoom,
+    };
+    const map = {
+      width: Math.max(placed.width, (canvas.clientWidth - 2 * margin) / zoom),
+      height: Math.max(placed.height, (canvas.clientHeight - 2 * margin) / zoom),
+    };
+
+    setMoves((current) => ({
+      layoutKey,
+      beads: moveBead(current.layoutKey === layoutKey ? current.beads : noMovedBeads, layout, { id, position, map }),
+    }));
+  };
+
+  /** Scrolls the canvas while the bead is held at its edge. Every scroll places the bead again. */
+  const scrollAtEdge = (elapsed: number) => {
+    const [canvas, drag] = [canvasRef.current, dragRef.current];
+    const bead = drag && placed.positions.get(drag.id);
+
+    if (!canvas || !drag || !bead) return;
+
+    const { left, top } = canvas.getBoundingClientRect();
+    const x = margin + bead.x * zoom - canvas.scrollLeft;
+    const y = margin + bead.y * zoom - canvas.scrollTop;
+    const { width, height: beadHeight } = nodeSizes.beads;
+
+    canvas.scrollBy(
+      elapsed * scrollSpeedOf(canvas.clientWidth, drag.pointer.x - left, x, x + width * zoom),
+      elapsed * scrollSpeedOf(canvas.clientHeight, drag.pointer.y - top, y, y + beadHeight * zoom),
+    );
+  };
+
+  const scrollAtEdgeRef = useRef(scrollAtEdge);
+
+  scrollAtEdgeRef.current = scrollAtEdge;
+
+  const stopDrag = useCallback(() => {
+    if (dragRef.current) cancelAnimationFrame(dragRef.current.frame);
+    dragRef.current = undefined;
+  }, []);
+
+  useEffect(() => stopDrag, [stopDrag]);
+
+  // The library does not tell when it gives up a drag because the node is gone.
+  useEffect(() => {
+    if (dragRef.current && !layout.positions.has(dragRef.current.id)) stopDrag();
+  }, [layout, stopDrag]);
+
+  const onNodeDragStart: OnNodeDrag = (event, { id, position }) => {
     const { scrollLeft: left = 0, scrollTop: top = 0 } = canvasRef.current ?? {};
+    let before = performance.now();
+    const onFrame = (now: number) => {
+      if (!dragRef.current) return;
 
-    dragStart.current = { left, top };
+      scrollAtEdgeRef.current(Math.min(50, Math.max(0, now - before)));
+      before = now;
+      dragRef.current.frame = requestAnimationFrame(onFrame);
+    };
+
+    stopDrag();
+    dragRef.current = { id, position, pointer: pointerOf(event), left, top, frame: requestAnimationFrame(onFrame) };
+  };
+
+  const onNodeDrag: OnNodeDrag = (event) => {
+    if (dragRef.current) dragRef.current.pointer = pointerOf(event);
   };
 
   const onNodesChange: OnNodesChange = (changes) => {
-    const canvas = canvasRef.current;
-
-    if (!canvas) return;
-
     for (const change of changes) {
-      if (change.type !== "position" || !change.position) continue;
+      if (change.type !== "position" || !change.position || change.id !== dragRef.current?.id) continue;
 
-      const { id } = change;
-      // The library does not know that the canvas can scroll under the pointer.
-      const position = {
-        x: change.position.x + (canvas.scrollLeft - dragStart.current.left) / zoom,
-        y: change.position.y + (canvas.scrollTop - dragStart.current.top) / zoom,
-      };
-      const map = {
-        width: Math.max(placed.width, (canvas.clientWidth - 2 * margin) / zoom),
-        height: Math.max(placed.height, (canvas.clientHeight - 2 * margin) / zoom),
-      };
-
-      setMoves((current) => ({
-        layoutKey,
-        beads: moveBead(current.layoutKey === layoutKey ? current.beads : noMovedBeads, layout, { id, position, map }),
-      }));
+      dragRef.current.position = change.position;
+      placeDraggedBead();
     }
   };
 
@@ -703,7 +765,13 @@ const NonInjectedResourceMap = ({
       ) : isEmpty ? (
         <p className="empty">No resources to show</p>
       ) : (
-        <div className="canvas" ref={canvasRef} onPointerDown={onPointerDown} onPointerMove={onPointerMove}>
+        <div
+          className="canvas"
+          ref={canvasRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onScroll={placeDraggedBead}
+        >
           <div
             className="content"
             style={{ width: placed.width * zoom + 2 * margin, height: placed.height * zoom + 2 * margin }}
@@ -716,7 +784,10 @@ const NonInjectedResourceMap = ({
               // The column of a card says what it is, so the cards stay in place.
               nodesDraggable={style === "beads"}
               nodeDragThreshold={4}
-              onNodeDragStart={onDragStart}
+              onNodeDragStart={onNodeDragStart}
+              onNodeDrag={onNodeDrag}
+              onNodeDragStop={stopDrag}
+              // It would move the viewport, but the canvas scrolls here.
               autoPanOnNodeDrag={false}
               nodesConnectable={false}
               nodesFocusable={false}
