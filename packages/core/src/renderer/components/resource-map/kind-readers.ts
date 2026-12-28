@@ -63,11 +63,16 @@ const checkText = (value: unknown): string | undefined => {
   return (value as string) || undefined;
 };
 
-const checkRelated = ({ ref, label, direction }: ResourceMapRelated): ResourceMapRelated => {
+const checkRelated = ({ ref, label, direction, optional }: ResourceMapRelated): ResourceMapRelated => {
   if (!isNamed(ref) || !isName(ref.name)) throw new Error('a "ref" has no "kind", "apiVersion" or "name"');
 
   // An object in no namespace often comes with an empty one, such as from the inventory of a Kustomization.
-  return { ref: { ...ref, namespace: checkText(ref.namespace) }, label: checkText(label), direction };
+  return {
+    ref: { ...ref, namespace: checkText(ref.namespace) },
+    label: checkText(label),
+    direction,
+    optional: Boolean(optional),
+  };
 };
 
 const checkStatus = (value: ResourceMapStatus | undefined): ResourceMapStatus | undefined => {

@@ -13,6 +13,7 @@ import { ReactFlow, ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
+import createObjectNamesInjectable from "../../../features/object-names/renderer/create-object-names.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
@@ -443,6 +444,7 @@ const InjectedResourceMap = withInjectables<Dependencies, ResourceMapProps>(NonI
     createStore: di.inject(createCustomResourceStoreInjectable),
     clusterContext: di.inject(clusterFrameContextForNamespacedResourcesInjectable),
     subscribeStores: di.inject(subscribeStoresInjectable),
+    createObjectNames: di.inject(createObjectNamesInjectable),
     showDetails: di.inject(showDetailsInjectable),
     logger: di.inject(loggerInjectionToken),
   }),

@@ -925,15 +925,25 @@ Ingresses before a workload, what a workload uses, volumes, and the bindings of
 roles, with the status and the details of the built-in kinds. For everything else,
 it asks the functions of the kind. It also promises that:
 
-- **ConfigMaps and Secrets are never loaded.** They are drawn by their names, from
-  what refers to them, and only when their kind is on the map. The map does not say
-  whether one exists.
+- **The contents of ConfigMaps and Secrets are never loaded.** They are drawn by
+  their names, from what refers to them, and only when their kind is on the map. To
+  tell which ones do not exist, main lists and watches the names alone, as the
+  `Table` that `kubectl get` prints, and passes nothing else on to the window. It
+  does so while a map is open, and only in the namespaces of the ConfigMaps and
+  Secrets that something on the map needs.
 - **What is not known is not claimed.** An object that another one names is
   drawn as "Not found" only when its kind is on the map and was listed without
   it. When its kind is not on the map, could not be listed, or is not in the
   cluster, it is not drawn, and one in a namespace that the map does not show is
   only mentioned. A map of `objects` still shows each object it is given, as one
-  that could not be read when nothing is known about it.
+  that could not be read when nothing is known about it. A ConfigMap or a Secret is
+  "Not found" only once the names of its namespace have arrived without it. Until
+  then, and without the right to `list` them, it is drawn with no word on whether it
+  exists.
+- **What is optional is not missing.** A reference with `optional: true`, in a pod
+  or in what `relate` returns, does not mark an object as "Not found". One other
+  reference on the map that needs the object does. What a pod that has ended or a
+  job that has completed refers to is optional too.
 - **The arrays and the functions can be new with every render.** Only a change of
   the kinds or the objects themselves loads the lists again. New functions draw
   the map again from what it has loaded.
@@ -999,7 +1009,11 @@ cannot know by itself, all of it optional:
   `ResourceMapRelated`. The arrow goes from the object to the `ref`, or the other
   way with the `direction` `from`, for an object that names what is before it. The
   `label` says what the relation is, as in "Release web _manages_ Deployment web".
-  The line is named with it for a screen reader, and it has no other effect.
+  The line is named with it for a screen reader, and it has no other effect. An
+  object that does not exist is drawn as "Not found", a ConfigMap or a Secret
+  included. With `optional`, the map does not mark it: the object does without the
+  `ref`, as a HelmRelease does without the values that it names with
+  `optional: true`.
 - `statusOf`: the `health` of an object, `ok`, `warning`, `error` or `unknown`,
   which gives it its color, and a `status` in a word or two
   (`ResourceMapStatus`). It returns nothing for an object that it has nothing to say
@@ -1034,8 +1048,9 @@ error once for each function of a kind while the map is open:
 `[RESOURCE-MAP]: "relate" of Release failed for shop/web`. A kind that could not
 be listed is named above the map, and the others are shown. A kind that the cluster
 does not have is left out without a word. A `ref` without the `namespace` of an
-object that is in one names no object, so it is drawn as "Not found". The map
-throws outside of a cluster frame, and outside of the host's React tree.
+object that is in one names no object, so it is drawn as "Not found", or for a
+ConfigMap or a Secret, with no word on whether it exists. The map throws outside of
+a cluster frame, and outside of the host's React tree.
 
 `packages/core/src/extensions/__tests__/extension-api-resource-map.test.tsx`
 covers the component as an extension reaches it.

@@ -8,6 +8,7 @@ import { compareShallow, observable, reaction, runInAction } from "mobx";
 import { useEffect, useState } from "react";
 import { buildGraph } from "./build-graph";
 import { kindKeyOf } from "./kind-key";
+import { markMissing, neededIdsOf, neededNameListsOf } from "./missing";
 import { nodeId, refOf } from "./object-ref";
 import { reachAround, reachFrom } from "./reach";
 import { type ResolvedKinds, resolveApis } from "./source";
@@ -18,6 +19,11 @@ import type { KubeObject } from "@freelensapp/kube-object";
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { CreateCustomResourceStore } from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import type { KubeObjectStore } from "../../../common/k8s-api/kube-object.store";
+import type { NameList } from "../../../features/object-names/common/object-names";
+import type {
+  CreateObjectNames,
+  ObjectNames,
+} from "../../../features/object-names/renderer/create-object-names.injectable";
 import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
 import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
 import type { KindReaders } from "./kind-readers";
@@ -31,6 +37,7 @@ export interface MapDataDependencies {
   createStore: CreateCustomResourceStore;
   clusterContext: ClusterContext;
   subscribeStores: SubscribeStores;
+  createObjectNames: CreateObjectNames;
 }
 
 export interface MapData {
@@ -45,7 +52,12 @@ export interface MapData {
 /** The least time between two updates of a map, in milliseconds. */
 const updateInterval = 500;
 
-const emptyData: MapData = {
+interface ReadData extends MapData {
+  /** The names that the map needs to tell what does not exist. Unset until it knows what is on it. */
+  readonly nameLists?: readonly NameList[];
+}
+
+const emptyData: ReadData = {
   graph: { nodes: new Map(), edges: [] },
   isLoading: true,
   failedKinds: [],
@@ -59,8 +71,9 @@ const readStores = (
   asked: MapObjects | undefined,
   { loadedKinds, referenceKinds, hiddenKinds }: ResolvedKinds,
   readers: KindReaders,
+  names: ObjectNames,
   { apiManager, clusterContext }: Pick<MapDataDependencies, "apiManager" | "clusterContext">,
-): MapData => {
+): ReadData => {
   if (stores.some((store) => !store.isLoaded && !store.failedLoading)) return emptyData;
 
   const failedStores = stores.filter((store) => store.loadErrors.length > 0);
@@ -70,7 +83,7 @@ const readStores = (
   const completeKinds = new Set(loadedKinds.map(kindKeyOf)).difference(failedKinds);
   const selected = asked || clusterContext.hasSelectedAll ? undefined : new Set(clusterContext.contextNamespaces);
   const objects = stores.flatMap((store) => (asked ? store.items.slice() : store.contextItems));
-  const graph = buildGraph({
+  const whole = buildGraph({
     objects,
     refs: asked?.refs,
     referenceKinds,
@@ -89,13 +102,21 @@ const readStores = (
     return objects.filter((object) => readers.isShownAlone(object, scope)).map((object) => nodeId(refOf(object)));
   };
 
+  const askedIds = asked?.refs.map(nodeId);
+  // The graph is reached through the hidden kinds, which the view leaves out afterwards.
+  const graph = askedIds
+    ? reachAround(whole, askedIds, asked?.expand)
+    : reachFrom(whole, readers.mainKinds, aloneIds());
+  // Only what is on the map counts: something else can need an object that is optional to all that is shown.
+  const neededIds = neededIdsOf(graph, askedIds);
+  const nameLists = neededNameListsOf(graph, neededIds);
+  const failedNames = nameLists.filter(names.isFailed).map(({ kind }) => kind);
+
   return {
-    // The graph is reached through the hidden kinds, which the view leaves out afterwards.
-    graph: asked
-      ? reachAround(graph, asked.refs.map(nodeId), asked.expand)
-      : reachFrom(graph, readers.mainKinds, aloneIds()),
+    graph: markMissing(graph, neededIds, names.namesOf),
+    nameLists,
     isLoading: false,
-    failedKinds: failedStores.map((store) => store.api.kind),
+    failedKinds: [...failedStores.map((store) => store.api.kind), ...new Set(failedNames)],
     selection: selected ? [...selected].sort().join(" ") : "",
   };
 };
@@ -112,15 +133,16 @@ export const useMapData = (
   kinds: ResolvedKinds,
   readers: KindReaders,
   objects: MapObjects | undefined,
-  { apiManager, clusterContext, createStore, subscribeStores }: MapDataDependencies,
+  { apiManager, clusterContext, createStore, subscribeStores, createObjectNames }: MapDataDependencies,
 ): MapData => {
-  const [data, setData] = useState(emptyData);
+  const [data, setData] = useState<MapData>(emptyData);
   const [latestReaders] = useState(() => observable.box(readers, { deep: false }));
 
   useEffect(() => runInAction(() => latestReaders.set(readers)), [latestReaders, readers]);
 
   useEffect(() => {
     let stop = noop;
+    const names = createObjectNames();
     const follow = (stores: MapStore[]) => {
       // The map says itself which kinds could not be listed.
       const unsubscribe = subscribeStores(stores, {
@@ -128,8 +150,12 @@ export const useMapData = (
         onLoadFailure: noop,
       });
       const stopReaction = reaction(
-        () => readStores(stores, objects, kinds, latestReaders.get(), { apiManager, clusterContext }),
-        setData,
+        () => readStores(stores, objects, kinds, latestReaders.get(), names, { apiManager, clusterContext }),
+        (next) => {
+          setData(next);
+          // While the kinds load again, what was on the map is likely to come back.
+          if (next.nameLists) names.follow(next.nameLists);
+        },
         // Every event of a watch changes the items: a busy cluster would otherwise rebuild the map many times a second.
         { delay: updateInterval, fireImmediately: true },
       );
@@ -157,8 +183,9 @@ export const useMapData = (
     return () => {
       stopApis();
       stop();
+      names.follow([]);
     };
-  }, [kinds, objects, latestReaders, apiManager, clusterContext, createStore, subscribeStores]);
+  }, [kinds, objects, latestReaders, apiManager, clusterContext, createStore, subscribeStores, createObjectNames]);
 
   return data;
 };

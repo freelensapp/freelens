@@ -35,11 +35,16 @@ interface RoleBindingFields {
   readonly roleRef?: { readonly kind: string; readonly name: string };
 }
 
+interface ServiceAccountFields {
+  readonly imagePullSecrets?: readonly { readonly name?: string }[];
+}
+
 interface Backend {
   readonly service?: { readonly name?: string };
 }
 
 interface IngressFields {
+  readonly tls?: readonly { readonly secretName?: string }[];
   readonly defaultBackend?: Backend;
   readonly rules?: readonly { readonly http?: { readonly paths?: readonly { readonly backend?: Backend }[] } }[];
 }
@@ -51,9 +56,19 @@ const phaseOf = (object: KubeObject) => (object.status as { phase?: string } | u
  */
 export const isBuiltIn = (object: KubeObject) => object.metadata.labels?.["kubernetes.io/bootstrapping"] !== undefined;
 
-/** A pod that has ended needs nothing that it names anymore, and a claim can be deleted before it. */
+const isComplete = (object: KubeObject) =>
+  (object.status as { conditions?: readonly { type?: string; status?: string }[] } | undefined)?.conditions?.some(
+    ({ type, status }) => type === "Complete" && status === "True",
+  ) === true;
+
+/**
+ * A pod or a job that has ended needs nothing that it names anymore, and that can be deleted before it. A job that failed
+ * can have done so for want of what it names.
+ */
 const hasEnded = (object: KubeObject) =>
-  object.kind === "Pod" && ["Succeeded", "Failed"].includes(phaseOf(object) ?? "");
+  object.kind === "Pod"
+    ? ["Succeeded", "Failed"].includes(phaseOf(object) ?? "")
+    : kindKeyOf(object) === "batch/Job" && isComplete(object);
 
 const serviceWorkloads = new Set(["apps/Deployment", "apps/StatefulSet", "apps/DaemonSet"]);
 
@@ -65,21 +80,28 @@ class GraphDraft {
 
   constructor(private readonly input: GraphInput) {}
 
-  addEdge(source: string, target: string, label: string) {
+  addEdge(source: string, target: string, label: string, isOptional = false) {
     if (source !== target && this.nodes.has(source) && this.nodes.has(target)) {
-      this.edges.set(`${source} ${target}`, { source, target, label });
+      this.edges.set(`${source} ${target}`, { source, target, label, ...(isOptional && { isOptional }) });
     }
   }
 
   /** Connects an object with one that its kind says it is connected with. What the map knows by itself comes first. */
-  addDescribed(id: string, { ref, label = "is connected with", direction }: ResourceMapRelated) {
+  addDescribed(id: string, { ref, label = "is connected with", direction, optional = false }: ResourceMapRelated) {
     const other = nodeId(ref);
     const side = direction === "from" ? "before" : "after";
     const key = side === "before" ? `${other} ${id}` : `${id} ${other}`;
 
-    if (this.edges.has(key)) return;
+    const known = this.edges.get(key);
 
-    this.addNamed(id, ref, label, side);
+    if (known) {
+      // It stays needed when any of the two says so.
+      if (!optional) this.edges.set(key, { ...known, isOptional: false });
+
+      return;
+    }
+
+    this.addNamed(id, ref, label, { side, isOptional: optional });
 
     const edge = this.edges.get(key);
 
@@ -90,7 +112,12 @@ class GraphDraft {
    * Connects an object with one that it names. That one is drawn by its name when its kind is only drawn from
    * references, and as not found when its kind was listed without it. `before` turns the arrow around.
    */
-  addNamed(id: string, ref: ResourceMapObjectRef, label: string, side: Side = "after") {
+  addNamed(
+    id: string,
+    ref: ResourceMapObjectRef,
+    label: string,
+    { side = "after", isOptional = false }: { side?: Side; isOptional?: boolean } = {},
+  ) {
     const other = nodeId(ref);
 
     if (!this.nodes.has(other) && !this.addPlaceholder(other, ref)) {
@@ -100,8 +127,8 @@ class GraphDraft {
       return;
     }
 
-    if (side === "before") this.addEdge(other, id, label);
-    else this.addEdge(id, other, label);
+    if (side === "before") this.addEdge(other, id, label, isOptional);
+    else this.addEdge(id, other, label, isOptional);
   }
 
   /** Draws an object that the map was asked for, whether anything is known about it or not. */
@@ -160,13 +187,18 @@ const addStorage = (draft: GraphDraft, object: KubeObject, id: string) => {
     const known = draft.nodes.get(nodeId(claim));
 
     // A new claim of the same name is not the one that the volume belonged to.
-    if (!known || known.placeholder) draft.addNamed(id, claim, "was bound to", "before");
+    if (!known || known.placeholder) draft.addNamed(id, claim, "was bound to", { side: "before" });
   }
 };
 
-/** Connects an Ingress with the Services of its backends, the default one included. */
-const addBackends = (draft: GraphDraft, object: KubeObject, id: string) => {
-  const { defaultBackend, rules = [] } = (object.spec ?? {}) as IngressFields;
+/** Connects an object with a Secret that it names in its own namespace. */
+const addSecret = (draft: GraphDraft, object: KubeObject, id: string, name: string | undefined) => {
+  if (name) draft.addNamed(id, { apiVersion: "v1", kind: "Secret", name, namespace: object.getNs() }, "uses");
+};
+
+/** Connects an Ingress with the Services of its backends, the default one included, and with its certificates. */
+const addIngress = (draft: GraphDraft, object: KubeObject, id: string) => {
+  const { defaultBackend, rules = [], tls = [] } = (object.spec ?? {}) as IngressFields;
   const backends = [defaultBackend, ...rules.flatMap((rule) => (rule.http?.paths ?? []).map((path) => path.backend))];
 
   for (const backend of backends) {
@@ -176,6 +208,8 @@ const addBackends = (draft: GraphDraft, object: KubeObject, id: string) => {
       draft.addNamed(id, { apiVersion: "v1", kind: "Service", name, namespace: object.getNs() }, "routes to");
     }
   }
+
+  for (const { secretName } of tls) addSecret(draft, object, id, secretName);
 };
 
 /** Connects a binding with its subjects, which are before it, and with the role that it grants them. */
@@ -185,14 +219,14 @@ const addBinding = (draft: GraphDraft, object: KubeObject, id: string) => {
 
   for (const { kind, name, namespace: subjectNamespace } of subjects ?? []) {
     if (kind !== "ServiceAccount") {
-      draft.addNamed(id, { apiVersion: `${rbacGroup}/v1`, kind, name }, "is in", "before");
+      draft.addNamed(id, { apiVersion: `${rbacGroup}/v1`, kind, name }, "is in", { side: "before" });
       continue;
     }
 
     const account = { apiVersion: "v1", kind, name, namespace: subjectNamespace ?? namespace };
 
     if (isBuiltIn(object)) draft.addEdge(nodeId(account), id, "is in");
-    else draft.addNamed(id, account, "is in", "before");
+    else draft.addNamed(id, account, "is in", { side: "before" });
   }
 
   if (roleRef) {
@@ -296,16 +330,17 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
   const addUses = (object: KubeObject, id: string) => {
     const kindKey = kindKeyOf(object);
     const namespace = object.getNs();
-    const addUsed = (kind: string, name: string) => {
+    const addUsed = (kind: string, name: string, isOptional = false) => {
       const ref = { apiVersion: "v1", kind, name, namespace };
 
-      if (hasEnded(object) && !referenceKinds.has(kindKeyOf(ref))) draft.addEdge(id, nodeId(ref), "uses");
-      else draft.addNamed(id, ref, "uses");
+      if (!hasEnded(object)) draft.addNamed(id, ref, "uses", { isOptional });
+      else if (referenceKinds.has(kindKeyOf(ref))) draft.addNamed(id, ref, "uses", { isOptional: true });
+      else draft.addEdge(id, nodeId(ref), "uses", true);
     };
     const podSpec = hiddenKinds?.has(kindKey) ? undefined : podSpecOf(object);
 
     if (podSpec && !isDrawnByOwner(object)) {
-      for (const { kind, name } of referencesOf(podSpec)) addUsed(kind, name);
+      for (const { kind, name, isOptional } of referencesOf(podSpec)) addUsed(kind, name, isOptional);
 
       addUsed("ServiceAccount", podSpec.serviceAccountName || "default");
     } else if (kindKey === "/Pod" && object.metadata.ownerReferences?.some(({ kind }) => kind === "StatefulSet")) {
@@ -346,7 +381,13 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
         addStorage(draft, object, id);
         break;
       case "networking.k8s.io/Ingress":
-        addBackends(draft, object, id);
+        addIngress(draft, object, id);
+        break;
+      // Its `secrets` are left out: no pod needs them, as its token is requested when it starts.
+      case "/ServiceAccount":
+        for (const { name } of (object as ServiceAccountFields).imagePullSecrets ?? []) {
+          addSecret(draft, object, id, name);
+        }
         break;
       case `${rbacGroup}/RoleBinding`:
       case `${rbacGroup}/ClusterRoleBinding`:

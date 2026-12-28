@@ -40,8 +40,8 @@ export interface ResourceMapKind extends ResourceMapKindRef {
   readonly lane?: ResourceMapLanePlace;
   /**
    * What an object is connected with, besides its owner. An object that it names is drawn only when its kind is on the
-   * map, and as not found when it does not exist. A ConfigMap or a Secret is drawn by its name alone: the map never
-   * loads them.
+   * map, and as not found when it does not exist, unless it is `optional`. Of a ConfigMap or a Secret, the map loads the
+   * name alone.
    */
   readonly relate?: (object: any) => readonly ResourceMapRelated[];
   /**
@@ -68,8 +68,8 @@ export interface ResourceMapKind extends ResourceMapKindRef {
 
 /**
  * The keys of the kinds that are drawn from the references to them, and never loaded for a map: their lists carry their
- * contents, which can be the largest of a cluster, while the map shows only their names. The users and groups of role
- * bindings are names alone: the cluster has no objects for them.
+ * contents, which can be the largest of a cluster, while the map shows only their names. Main lists those names, to tell
+ * which ones do not exist. The users and groups of role bindings are names alone: the cluster has no objects for them.
  */
 const referencedKinds: ReadonlySet<string> = new Set([
   "/ConfigMap",

@@ -31,6 +31,11 @@ export interface ResourceMapRelated {
    * names its gateway.
    */
   readonly direction?: "to" | "from";
+  /**
+   * The object does without the other one, as a pod does without a Secret that it names with `optional: true`. The map
+   * then does not mark it as not found, unless another object on the map needs it.
+   */
+  readonly optional?: boolean;
 }
 
 export interface ResourceMapStatus {
@@ -90,8 +95,9 @@ export interface GraphNode {
   readonly detail?: string;
   readonly selfLink?: string;
   /**
-   * Set for a node without an object: `reference` when its kind is drawn from the references to it alone, `missing`
-   * when its kind was listed without it, and `unreadable` when its kind could not be listed.
+   * Set for a node without an object: `reference` when it is drawn from the references to it alone, which is all that is
+   * known or needed, `missing` when something needs it and its kind, or the names of its kind, were listed without it,
+   * and `unreadable` when its kind could not be listed.
    */
   readonly placeholder?: "reference" | "missing" | "unreadable";
   readonly gaps?: { readonly before?: Gap; readonly after?: Gap };
@@ -104,6 +110,8 @@ export interface GraphEdge {
   readonly label: string;
   /** Set for a relation that a kind describes itself, whose label is a text and does not tell what the map does. */
   readonly isDescribed?: boolean;
+  /** Set when the one that names the other does without it. */
+  readonly isOptional?: boolean;
 }
 
 export interface ResourceGraph {
