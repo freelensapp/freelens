@@ -4,25 +4,16 @@
  */
 
 import { detailOf } from "./detail";
+import { gapsOf, type OutOfSight, type Side } from "./gaps";
 import { healthOf } from "./health";
-import { groupOf, kindKeyOf } from "./kind-key";
+import { kindKeyOf } from "./kind-key";
 import { LabelIndex, type Labels } from "./label-index";
+import { nodeId, refOf } from "./object-ref";
 import { type PodSpec, podSpecOf, referencesOf } from "./pod-spec";
 
 import type { KubeObject } from "@freelensapp/kube-object";
 
 import type { GraphEdge, GraphInput, GraphNode, ResourceGraph, ResourceMapObjectRef } from "./types";
-
-/** The id of a node: the version is not part of it, as one object is served in every version of its kind. */
-export const nodeId = ({ apiVersion, kind, name, namespace }: ResourceMapObjectRef) =>
-  `${groupOf(apiVersion)}/${kind}/${namespace ?? ""}/${name}`;
-
-export const refOf = (object: KubeObject): ResourceMapObjectRef => ({
-  apiVersion: object.apiVersion,
-  kind: object.kind,
-  name: object.getName(),
-  namespace: object.getNs(),
-});
 
 const rbacGroup = "rbac.authorization.k8s.io";
 
@@ -63,6 +54,7 @@ const serviceWorkloads = new Set(["apps/Deployment", "apps/StatefulSet", "apps/D
 class GraphDraft {
   readonly nodes = new Map<string, GraphNode>();
   readonly edges = new Map<string, GraphEdge>();
+  readonly outOfSight = new Map<string, Partial<Record<Side, ResourceMapObjectRef>>>() satisfies OutOfSight;
 
   constructor(private readonly input: GraphInput) {}
 
@@ -76,18 +68,30 @@ class GraphDraft {
    * Connects an object with one that it names. That one is drawn by its name when its kind is only drawn from
    * references, and as not found when its kind was listed without it. `before` turns the arrow around.
    */
-  addNamed(id: string, ref: ResourceMapObjectRef, label: string, side: "before" | "after" = "after") {
+  addNamed(id: string, ref: ResourceMapObjectRef, label: string, side: Side = "after") {
     const other = nodeId(ref);
 
-    if (!this.nodes.has(other) && !this.addPlaceholder(other, ref)) return;
+    if (!this.nodes.has(other) && !this.addPlaceholder(other, ref)) {
+      // The map can still say where the other one is.
+      if (this.isOutOfSight(ref)) this.outOfSight.set(id, { [side]: ref, ...this.outOfSight.get(id) });
+
+      return;
+    }
 
     if (side === "before") this.addEdge(other, id, label);
     else this.addEdge(id, other, label);
   }
 
+  /** Whether an object is in a namespace that the map does not show. */
+  private isOutOfSight({ namespace, ...kind }: ResourceMapObjectRef): boolean {
+    const { isListed, namespaces } = this.input;
+
+    return isListed(kindKeyOf(kind)) && namespace !== undefined && namespaces?.has(namespace) === false;
+  }
+
   /** Whether the map may draw an object that is not loaded: it says nothing about one that it could not see. */
   private addPlaceholder(id: string, ref: ResourceMapObjectRef): boolean {
-    const { referenceKinds, isListed, namespaces, linkOf } = this.input;
+    const { referenceKinds, isListed, linkOf } = this.input;
     const kindKey = kindKeyOf(ref);
 
     if (referenceKinds.has(kindKey)) {
@@ -96,8 +100,7 @@ class GraphDraft {
       return true;
     }
 
-    if (!isListed(kindKey)) return false;
-    if (ref.namespace !== undefined && namespaces && !namespaces.has(ref.namespace)) return false;
+    if (!isListed(kindKey) || this.isOutOfSight(ref)) return false;
 
     this.nodes.set(id, { ...ref, id, health: "error", placeholder: "missing" });
 
@@ -319,5 +322,11 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
 
   addUnusedClaims(draft, objects);
 
-  return { nodes: draft.nodes, edges: [...draft.edges.values()] };
+  const { nodes, edges, outOfSight } = draft;
+
+  for (const [id, gaps] of gapsOf({ input, nodes, edges: edges.values(), outOfSight })) {
+    nodes.set(id, { ...(nodes.get(id) as GraphNode), gaps });
+  }
+
+  return { nodes, edges: [...edges.values()] };
 };

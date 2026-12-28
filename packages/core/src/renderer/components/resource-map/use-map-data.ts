@@ -6,8 +6,9 @@
 import { noop } from "@freelensapp/utilities";
 import { compareShallow, reaction } from "mobx";
 import { useEffect, useState } from "react";
-import { buildGraph, nodeId, refOf } from "./build-graph";
+import { buildGraph } from "./build-graph";
 import { kindKeyOf } from "./kind-key";
+import { nodeId, refOf } from "./object-ref";
 import { reachFrom } from "./reach";
 import { type ResolvedKinds, resolveApis } from "./source";
 
@@ -51,13 +52,16 @@ const keyOfStore = ({ api }: MapStore) => kindKeyOf({ kind: api.kind, apiVersion
 
 const readStores = (
   stores: readonly MapStore[],
-  { mainKinds, isShownAlone, referenceKinds, hiddenKinds }: ResolvedKinds,
+  { mainKinds, isShownAlone, expectsOf, loadedKinds, referenceKinds, hiddenKinds }: ResolvedKinds,
   { apiManager, clusterContext }: MapDataDependencies,
 ): MapData => {
   if (stores.some((store) => !store.isLoaded && !store.failedLoading)) return emptyData;
 
   const failedStores = stores.filter((store) => store.loadErrors.length > 0);
-  const listedKinds = new Set(stores.map(keyOfStore)).difference(new Set(failedStores.map(keyOfStore)));
+  const failedKinds = new Set(failedStores.map(keyOfStore));
+  const listedKinds = new Set(stores.map(keyOfStore)).difference(failedKinds);
+  // There is nothing of a kind that the cluster does not have.
+  const completeKinds = new Set(loadedKinds.map(kindKeyOf)).difference(failedKinds);
   const namespaces = clusterContext.hasSelectedAll ? undefined : new Set(clusterContext.contextNamespaces);
   const objects = stores.flatMap((store) => store.contextItems);
   const scope = { isWholeCluster: clusterContext.hasSelectedAll };
@@ -67,6 +71,8 @@ const readStores = (
     hiddenKinds,
     namespaces,
     isListed: (kindKey) => listedKinds.has(kindKey),
+    isComplete: (kindKey) => completeKinds.has(kindKey),
+    expectsOf,
     linkOf: (ref) => apiManager.lookupApiLink(ref),
   });
 

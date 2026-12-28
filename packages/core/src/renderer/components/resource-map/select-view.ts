@@ -41,6 +41,7 @@ export interface ViewNode {
   readonly labels?: GraphNode["labels"];
   readonly selfLink?: string;
   readonly placeholder?: GraphNode["placeholder"];
+  readonly gaps?: GraphNode["gaps"];
 }
 
 export interface ViewEdge {

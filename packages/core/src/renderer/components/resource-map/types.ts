@@ -25,6 +25,30 @@ export interface ResourceMapScope {
   readonly isWholeCluster: boolean;
 }
 
+/** What an object should be connected with on one side of it. */
+export interface ResourceMapExpected {
+  /** What is missing without it, in a word or two, such as `Service`. */
+  readonly what: string;
+  /** The kinds it can be of. The map says nothing unless it knows all the objects of each of them. */
+  readonly kinds: readonly ResourceMapKindRef[];
+}
+
+export interface ResourceMapExpectations {
+  /** What should lead to the object. */
+  readonly before?: ResourceMapExpected;
+  /** What the object should lead to. */
+  readonly after?: ResourceMapExpected;
+}
+
+/** A side of an object on which nothing is connected, although something should be. */
+export interface Gap {
+  /** In a few words, such as `no Service`. */
+  readonly text: string;
+  readonly detail: string;
+  /** Unset when the other object is in a namespace that the map does not show. */
+  readonly isSuspicious: boolean;
+}
+
 export type Health = "ok" | "warning" | "error" | "unknown";
 
 export interface GraphNode {
@@ -45,6 +69,7 @@ export interface GraphNode {
    * `missing` when its kind was listed without it.
    */
   readonly placeholder?: "reference" | "missing";
+  readonly gaps?: { readonly before?: Gap; readonly after?: Gap };
 }
 
 export interface GraphEdge {
@@ -69,6 +94,10 @@ export interface GraphInput {
   readonly linkOf?: (ref: ResourceMapObjectRef) => string;
   /** Whether the kind could be listed. */
   readonly isListed: (kindKey: string) => boolean;
+  /** Whether there is no other object of the kind than the given ones. By default when it could be listed. */
+  readonly isComplete?: (kindKey: string) => boolean;
+  /** What an object should be connected with. */
+  readonly expectsOf?: (object: KubeObject) => ResourceMapExpectations | undefined;
   /** The keys of the kinds that only connect others, and that the map does not show. */
   readonly hiddenKinds?: ReadonlySet<string>;
   /** The namespaces that the objects are from, or all of them. */

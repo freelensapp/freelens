@@ -14,6 +14,7 @@ import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.in
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
+import { isToCheck } from "./gaps";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
 import { layoutView } from "./layout";
@@ -119,6 +120,18 @@ const NonInjectedResourceMap = ({
     () => shownKindsOf({ graph: data.graph, part: graph, hiddenKinds }),
     [data.graph, graph, hiddenKinds],
   );
+  /** Of the whole map, so that narrowing it down does not hide them. */
+  const toCheckIds = useMemo(
+    () =>
+      [...data.graph.nodes.values()]
+        .filter((node) => isToCheck(node) && !filteredKinds.has(kindKeyOf(node)))
+        .map(({ id }) => id),
+    [data.graph, filteredKinds],
+  );
+  const focusedGroup = isNarrowed && focus && "reason" in focus ? focus : undefined;
+  /** All that is to check is what the map is narrowed down to. */
+  const isOnToCheck =
+    focusedGroup?.reason === "to-check" && new Set(toCheckIds).isSubsetOf(new Set(focusedGroup.objectIds));
   const hiddenCount = shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0);
   const layout = useMemo(
     () => layoutView(view, { lanes, groupBy, maxWidth: maxMapWidth }),
@@ -151,6 +164,16 @@ const NonInjectedResourceMap = ({
     setChosenZoom(zoom);
     goTo(place ? { place } : {});
   };
+
+  /** Narrows the map down to several objects. */
+  const showObjects = (objectIds: readonly string[], reason: "problems" | "to-check") => {
+    leaveWholeMap();
+    setFocus({ objectIds, reason });
+    goTo({});
+  };
+  const narrowedTo = focused
+    ? `${focused.kind} ${focused.name}`
+    : focusedGroup && { problems: "Problems", "to-check": "To check" }[focusedGroup.reason];
 
   // What the map was narrowed down to was deleted, or its namespace is no longer selected.
   useEffect(() => {
@@ -214,17 +237,14 @@ const NonInjectedResourceMap = ({
           data={data}
           view={view}
           hiddenCount={hiddenCount}
-          onShowProblems={() => {
-            leaveWholeMap();
-            // The same objects stay on the map when their problems are over.
-            setFocus({ problemIds: view.omittedProblems });
-            goTo({});
-          }}
+          toCheckCount={isOnToCheck ? 0 : toCheckIds.length}
+          onShowToCheck={() => showObjects(toCheckIds, "to-check")}
+          onShowProblems={() => showObjects(view.omittedProblems, "problems")}
           data-testid={`${testId}-summary`}
         />
         {data.graph.nodes.size > 0 && (
           <MapToolbar
-            narrowedTo={isNarrowed ? (focused ? `${focused.kind} ${focused.name}` : "Problems") : undefined}
+            narrowedTo={narrowedTo}
             onShowWholeMap={showWholeMap}
             kindFilter={{
               kinds: shownKinds,

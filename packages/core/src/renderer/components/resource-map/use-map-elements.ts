@@ -7,7 +7,7 @@ import { MarkerType } from "@xyflow/react";
 import { useMemo } from "react";
 import { linePathsOf } from "./card-lines";
 import { cardSize } from "./layout";
-import { MapCard, type MapCardData } from "./map-card";
+import { MapCard } from "./map-card";
 import { MapFrame, type MapFrameData } from "./map-frame";
 import { MapLine, type MapLineData } from "./map-line";
 import { narrowsMap, opensDetails, type ResourceMapObjectClick } from "./object-click";
@@ -16,6 +16,7 @@ import { useUnchanged } from "./use-unchanged";
 import type { Edge, Node } from "@xyflow/react";
 
 import type { Layout, Point } from "./layout";
+import type { MapNodeData } from "./map-node";
 import type { GraphView, ViewNode } from "./select-view";
 
 // `group` is the name of a type of React Flow, which has a style of its own.
@@ -28,7 +29,7 @@ export interface MapElementsParams {
   /** The namespaces that the user opened, which can be collapsed again. */
   readonly openedNamespaces: ReadonlySet<string>;
   readonly onCollapse: (namespace: string) => void;
-  readonly onSelect: MapCardData["onSelect"];
+  readonly onSelect: MapNodeData["onSelect"];
   readonly onObjectClick: ResourceMapObjectClick;
   /** The id of the object that the map is narrowed down to. */
   readonly focusedId?: string;
@@ -68,7 +69,7 @@ export const useMapElements = ({
           data: { title, lanes, onCollapse: openedNamespaces.has(title) ? onCollapse : undefined },
         }),
       ),
-      ...view.nodes.map((node): Node<MapCardData> => {
+      ...view.nodes.map((node): Node<MapNodeData> => {
         const action = actionOf(node, { onObjectClick, focusedId });
 
         return {

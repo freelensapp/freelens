@@ -6,7 +6,8 @@
 import { KubeObject } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
 import { isOnlyConnectedBinding } from "./access-control/is-only-connected-binding";
-import { buildGraph, nodeId, refOf } from "./build-graph";
+import { buildGraph } from "./build-graph";
+import { nodeId, refOf } from "./object-ref";
 import { reachFrom } from "./reach";
 import { selectView } from "./select-view";
 import { resolveKinds } from "./source";

@@ -5,10 +5,11 @@
 
 import { KubeObject } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
-import { buildGraph, nodeId } from "./build-graph";
+import { buildGraph } from "./build-graph";
 import { sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
 import { cardSize, layoutView } from "./layout";
+import { nodeId } from "./object-ref";
 import { reachAround, reachFrom } from "./reach";
 import { selectView } from "./select-view";
 

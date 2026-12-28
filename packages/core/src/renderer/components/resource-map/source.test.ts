@@ -63,5 +63,6 @@ describe("the kinds of a resource map", () => {
     expect(keyOf(() => true)).toBe(keyOf(() => false));
     expect(new Set([keyOf(() => true), keyOf(true), keyOf(false)]).size).toBe(3);
     expect(keyOf()).toBe(keyOf(false));
+    expect(keyOfKinds([{ ...pod, expects: () => ({}) }])).not.toBe(keyOfKinds([pod]));
   });
 });

@@ -14,6 +14,7 @@ import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.inj
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { type DiRender, renderFor } from "../test-utils/renderFor";
 import { ResourceMap } from "./resource-map";
+import { expectsOfReplicas } from "./workloads/workloads-expectations";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { ResourceMapProps } from "./resource-map";
@@ -310,7 +311,7 @@ describe("<ResourceMap />", () => {
       expect(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret")).toBeInTheDocument();
       expect(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web")).toBeInTheDocument();
       expect(rendered.queryByTestId(api)).not.toBeInTheDocument();
-      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^5 objects$/);
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^5 objects1 to check$/);
       expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment web");
       expect(showDetails).not.toHaveBeenCalled();
 
@@ -486,6 +487,79 @@ describe("<ResourceMap />", () => {
     expect(rendered.getByTestId("resource-map-node-namespace:other")).toBeInTheDocument();
   });
 
+  describe("with something to check", () => {
+    const toCheck = "resource-map-summary-to-check";
+    const wholeMap = "resource-map-toolbar-whole-map";
+    const denied = "resource-map-node-apps/Deployment/shop/denied";
+    const checkedKinds = kinds.map((kind) =>
+      kind.kind === "Deployment" ? { ...kind, expects: expectsOfReplicas } : kind,
+    );
+    /** A workload that gets no pods. */
+    const withoutPods = (name: string) => ({ ...app(name), Pod: [] });
+
+    it("says on the card what is missing, in place of what the object is, and why in the tooltip", () => {
+      const rendered = renderMap({ kinds: checkedKinds });
+
+      load(withoutPods("denied"), app("web"));
+
+      const card = rendered.getByTestId(denied);
+
+      expect(card).toHaveAccessibleName("Deployment, denied, 2/2 ready, v1.2.3, no pods");
+      expect(card).toHaveTextContent(/deniedno pods$/);
+      expect(card.title).toContain("It leads to no pods");
+      expect(card.querySelector(".stub.after.suspicious")).toBeInTheDocument();
+      expect(card.querySelector(".stub.before")).not.toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web").querySelector(".stub")).toBeNull();
+    });
+
+    it("counts it with what does not exist, and narrows the map down to both", () => {
+      const rendered = renderMap({ kinds: checkedKinds });
+
+      load(withoutPods("denied"), app("web", { claim: "gone" }), app("api"));
+      expect(rendered.getByTestId(toCheck)).toHaveTextContent(/^2 to check$/);
+      fireEvent.click(rendered.getByTestId(toCheck));
+
+      expect(rendered.getByTestId(denied)).toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-/PersistentVolumeClaim/shop/gone")).toHaveClass("missing");
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-node-apps/Deployment/shop/api")).not.toBeInTheDocument();
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("To check");
+      expect(rendered.queryByTestId(toCheck)).not.toBeInTheDocument();
+
+      // One of them is fine now and stays, and another one is new.
+      load(app("denied"), withoutPods("new"), app("web", { claim: "gone" }), app("api"));
+      expect(rendered.getByTestId(denied)).not.toHaveAccessibleName(expect.stringContaining("no pods"));
+      expect(rendered.getByTestId(toCheck)).toHaveTextContent(/^2 to check$/);
+
+      fireEvent.click(rendered.getByTestId(wholeMap));
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api")).toBeInTheDocument();
+    });
+
+    it("does not change with the kinds that the user hides, except for the objects of them", () => {
+      const rendered = renderMap({ kinds: checkedKinds });
+
+      load(withoutPods("denied"), app("web"));
+      fireEvent.click(rendered.getByLabelText("Pod (2)"));
+      expect(rendered.getByTestId(toCheck)).toHaveTextContent(/^1 to check$/);
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web").querySelector(".stub")).toBeNull();
+
+      fireEvent.click(rendered.getByLabelText("Deployment (2)"));
+      expect(rendered.queryByTestId(toCheck)).not.toBeInTheDocument();
+    });
+
+    it("suspects nothing when the kind on the other side could not be listed", () => {
+      const rendered = renderMap({ kinds: checkedKinds });
+
+      runInAction(() => {
+        stores.Pod.loadErrors = [new Error("forbidden")];
+      });
+      load(withoutPods("denied"));
+
+      expect(rendered.getByTestId(denied)).toBeInTheDocument();
+      expect(rendered.queryByTestId(toCheck)).not.toBeInTheDocument();
+    });
+  });
+
   describe("with hidden kinds", () => {
     const web = "resource-map-node-apps/Deployment/shop/web";
     const kindsButton = "resource-map-toolbar-kinds";
@@ -537,7 +611,7 @@ describe("<ResourceMap />", () => {
       fireEvent.click(rendered.getByLabelText("Secret (2)"));
       fireEvent.click(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api"), { detail: 1 });
 
-      expect(rendered.getByTestId(summary)).toHaveTextContent(/^3 objects, 1 hidden$/);
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^3 objects, 1 hidden1 to check$/);
       expect(rendered.getByLabelText("PersistentVolumeClaim (0)")).toBeEnabled();
       expect(rendered.getByLabelText("Deployment (1)")).toBeDisabled();
 

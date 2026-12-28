@@ -8,7 +8,7 @@ import { groupOf, kindKeyOf } from "./kind-key";
 import type { KubeObject } from "@freelensapp/kube-object";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
-import type { ResourceMapKindRef, ResourceMapScope } from "./types";
+import type { ResourceMapExpectations, ResourceMapKindRef, ResourceMapScope } from "./types";
 
 /** A kind on a map. */
 export interface ResourceMapKind extends ResourceMapKindRef {
@@ -18,15 +18,21 @@ export interface ResourceMapKind extends ResourceMapKindRef {
    * cluster more than the namespaces that are selected. It is the one that the map got first with the same kinds.
    */
   readonly onlyConnected?: boolean | ((object: KubeObject, scope: ResourceMapScope) => boolean);
+  /**
+   * What an object should be connected with. The map marks it when nothing is there. It depends on the object, as a
+   * workload that is scaled to zero needs no pods. It is the one that the map got first with the same kinds.
+   */
+  readonly expects?: (object: KubeObject) => ResourceMapExpectations;
 }
 
 /** Changes with what is on a map, and not with the functions, which can be new with every render. */
 export const keyOfKinds = (kinds: readonly ResourceMapKind[]) =>
   JSON.stringify(
-    kinds.map(({ onlyConnected, ...ref }) => [
+    kinds.map(({ onlyConnected, expects, ...ref }) => [
       kindKeyOf(ref),
       ref.apiVersion,
       typeof onlyConnected === "function" ? "function" : Boolean(onlyConnected),
+      Boolean(expects),
     ]),
   );
 
@@ -50,6 +56,8 @@ export interface ResolvedKinds {
   readonly mainKinds: readonly ResourceMapKindRef[];
   /** Whether an object of one of the other kinds is shown without a connection too. */
   readonly isShownAlone: (object: KubeObject, scope: ResourceMapScope) => boolean;
+  /** What an object should be connected with. */
+  readonly expectsOf: (object: KubeObject) => ResourceMapExpectations | undefined;
   /** The kinds that the map loads. */
   readonly loadedKinds: readonly ResourceMapKindRef[];
   /** The keys of the kinds that the map draws from the references to them. */
@@ -67,6 +75,7 @@ export const resolveKinds = (kinds: readonly ResourceMapKind[]): ResolvedKinds =
       typeof onlyConnected === "function" ? [[kindKeyOf(ref), onlyConnected] as const] : [],
     ),
   );
+  const expectations = new Map(kinds.map((kind) => [kindKeyOf(kind), kind.expects]));
 
   // What stands between a workload and its pods is loaded to connect them, and not shown.
   for (const [owner, between] of [
@@ -84,6 +93,7 @@ export const resolveKinds = (kinds: readonly ResourceMapKind[]): ResolvedKinds =
   return {
     mainKinds: kinds.filter(({ onlyConnected }) => !onlyConnected),
     isShownAlone: (object, scope) => deciders.get(kindKeyOf(object))?.(object, scope) === false,
+    expectsOf: (object) => expectations.get(kindKeyOf(object))?.(object),
     loadedKinds: [...wanted].filter(([key]) => !referencedKinds.has(key)).map(([, ref]) => ref),
     referenceKinds: referencedKinds.intersection(wanted),
     hiddenKinds,

@@ -161,6 +161,7 @@
 }
 
 .ResourceMapCard {
+  position: relative;
   display: grid;
   grid-template: auto auto / auto 1fr;
   gap: 0 $padding;
@@ -258,6 +259,47 @@
   .detail {
     font-size: 11px;
     white-space: nowrap;
+  }
+
+  // What is missing is never cut off by the name.
+  .line.gaps {
+    flex-wrap: nowrap;
+  }
+
+  .gap {
+    flex-shrink: 0;
+    overflow: hidden;
+    max-width: 60%;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.suspicious {
+      color: var(--colorWarning);
+    }
+  }
+
+  // A line that ends before it gets anywhere, shorter than where the lines of other cards turn.
+  .stub {
+    position: absolute;
+    top: 50%;
+    border-top: 2px dashed var(--textColorPrimary);
+    opacity: 0.7;
+
+    &.before {
+      right: calc(100% + 4px);
+      width: 14px;
+    }
+
+    &.after {
+      left: calc(100% + 1px);
+      width: 18px;
+    }
+
+    &.suspicious {
+      border-color: var(--colorWarning);
+      opacity: 1;
+    }
   }
 }
 

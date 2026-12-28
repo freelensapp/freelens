@@ -7,43 +7,16 @@ import { cssNames } from "@freelensapp/utilities";
 import { Handle, Position } from "@xyflow/react";
 import { memo } from "react";
 import { cardSize } from "./layout";
+import { accessibleNameOf, gapsOf, type MapNodeData, NodeName, statusOf, tooltipOf } from "./map-node";
 
 import type { Node, NodeProps } from "@xyflow/react";
-import type { MouseEvent } from "react";
-
-import type { ViewNode } from "./select-view";
-
-export interface MapCardData extends Record<string, unknown> {
-  readonly node: ViewNode;
-  /** It is what the map is about, and stands out. */
-  readonly isCurrent: boolean;
-  /** What a click does, for the tooltip. */
-  readonly action?: string;
-  /** Without it, a click on the card does nothing. */
-  readonly onSelect?: (event: MouseEvent, node: ViewNode) => void;
-}
 
 /**
- * The hash of the content that the generators of Kustomize put after the name of a ConfigMap or a Secret. It tells one
- * generation from the next, so it stays visible when the name is too long.
+ * An object of the map, or what stands for several of them, with its kind, its status, its name and what it is. What it
+ * should be connected with and is not comes before that.
  */
-const generatorHash = /-[bcdfghkmt2456789]{10}$/;
-
-const CardName = ({ node: { kind, label } }: { node: ViewNode }) => {
-  const hash = kind === "ConfigMap" || kind === "Secret" ? generatorHash.exec(label)?.[0] : undefined;
-
-  return (
-    <span className="name">
-      <span className="base">{hash ? label.slice(0, -hash.length) : label}</span>
-      {hash && <span className="hash">{hash}</span>}
-    </span>
-  );
-};
-
-/** An object of the map, or what stands for several of them, with its kind, its status, its name and what it is. */
-export const MapCard = memo(({ data: { node, isCurrent, action, onSelect } }: NodeProps<Node<MapCardData>>) => {
-  const { id, kind, label, namespace, detail, health, placeholder, type } = node;
-  const status = placeholder === "missing" ? "Not found" : node.status;
+export const MapCard = memo(({ data: { node, isCurrent, action, onSelect } }: NodeProps<Node<MapNodeData>>) => {
+  const { id, kind, detail, health, placeholder, type, gaps } = node;
 
   return (
     <>
@@ -54,17 +27,28 @@ export const MapCard = memo(({ data: { node, isCurrent, action, onSelect } }: No
         aria-current={isCurrent || undefined}
         style={cardSize}
         disabled={!onSelect}
-        title={[`${kind} ${label}`, namespace, detail, status, action].filter(Boolean).join("\n")}
-        aria-label={[kind, label, status, detail].filter(Boolean).join(", ")}
+        title={tooltipOf(node, action)}
+        aria-label={accessibleNameOf(node)}
         data-testid={`resource-map-node-${id}`}
         onClick={(event) => onSelect?.(event, node)}
       >
         <span className="kind">{kind}</span>
-        <span className="status">{status}</span>
-        <span className="line">
-          <CardName node={node} />
-          {detail && <span className="detail">{detail}</span>}
+        <span className="status">{statusOf(node)}</span>
+        <span className={cssNames("line", { gaps })}>
+          <NodeName node={node} />
+          {!gaps && detail && <span className="detail">{detail}</span>}
+          {gapsOf(node).map(({ text, isSuspicious }) => (
+            <span key={text} className={cssNames("gap", { suspicious: isSuspicious })}>
+              {text}
+            </span>
+          ))}
         </span>
+        {(["before", "after"] as const).map(
+          (side) =>
+            gaps?.[side] && (
+              <span key={side} className={cssNames("stub", side, { suspicious: gaps[side].isSuspicious })} />
+            ),
+        )}
       </button>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </>

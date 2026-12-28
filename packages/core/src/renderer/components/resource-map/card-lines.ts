@@ -23,8 +23,11 @@ const lineSpace = 4;
 const sameHeight = 3;
 /** How far from the middle of the card a line ends when another one is there. */
 const aside = 8;
-/** What a line keeps from the cards on both sides of a gap, for its arrow on the right. */
-const ends = { left: 12, right: 12 };
+/**
+ * What a line keeps from the cards on both sides of a gap: on the left for the dashed end of what has no line, and on the
+ * right for its arrow.
+ */
+const ends = { left: 22, right: 12 };
 const tight = { left: 6, right: 8 };
 /** The width of the space on the left of the first column. */
 const edgeSpace = 16;
