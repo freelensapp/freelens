@@ -1,0 +1,75 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import { useEffect, useRef, useState } from "react";
+import { cardSize } from "./layout";
+import { canvasMargin } from "./use-map-canvas";
+
+import type { Layout, Point } from "./layout";
+
+/** Where a map goes to: to the frame of a namespace, to a place where it was before, or to its beginning. */
+export type MapTarget =
+  | { readonly namespace?: string }
+  | { readonly place: Point }
+  /** An object goes under the pointer, which is at a point of the canvas, as near as the map can scroll. */
+  | { readonly objectId: string; readonly pointer: Point };
+
+interface MapTargetParams {
+  readonly canvas: HTMLDivElement | null;
+  readonly layout: Layout;
+  readonly zoom: number;
+  /** Changes when the user lets the map show something else, which begins at its beginning. */
+  readonly contentKey: string;
+}
+
+/**
+ * Moves a map to where the user sends it. A new target sends it there again. Only the user moves a map: with a change
+ * in the cluster it would move away under the pointer.
+ */
+export const useMapTarget = ({ canvas, layout, zoom, contentKey }: MapTargetParams) => {
+  const [target, setTarget] = useState<MapTarget>({});
+  const reached = useRef<MapTarget>(undefined);
+  const latest = useRef({ layout, zoom });
+
+  latest.current = { layout, zoom };
+
+  useEffect(() => {
+    if (!canvas) return;
+
+    /** The target of an earlier content can be anywhere on this one, except for the frame of a namespace. */
+    const placeOf = (target: MapTarget, isNew: boolean): Point => {
+      const { layout, zoom } = latest.current;
+
+      if ("place" in target) return isNew ? target.place : { x: 0, y: 0 };
+
+      if ("objectId" in target) {
+        const position = isNew ? layout.positions.get(target.objectId) : undefined;
+
+        if (!position) return { x: 0, y: 0 };
+
+        return {
+          x: canvasMargin + (position.x + cardSize.width / 2) * zoom - target.pointer.x,
+          y: canvasMargin + (position.y + cardSize.height / 2) * zoom - target.pointer.y,
+        };
+      }
+
+      const box = layout.groups.find(({ title }) => title === target.namespace);
+
+      return { x: (box?.x ?? 0) * zoom, y: (box?.y ?? 0) * zoom };
+    };
+
+    // The canvas can scroll as far as the map needs only once that is rendered.
+    const frame = requestAnimationFrame(() => {
+      const { x, y } = placeOf(target, reached.current !== target);
+
+      reached.current = target;
+      canvas.scrollTo(x, y);
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [canvas, target, contentKey]);
+
+  return setTarget;
+};

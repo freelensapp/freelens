@@ -9,7 +9,7 @@ import { buildGraph, nodeId } from "./build-graph";
 import { sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
 import { cardSize, layoutView } from "./layout";
-import { reachFrom } from "./reach";
+import { reachAround, reachFrom } from "./reach";
 import { selectView } from "./select-view";
 
 import type { ResourceMapGroupBy } from "./grouping";
@@ -431,6 +431,67 @@ describe("resource map graph", () => {
       "ReplicaSet web-abc",
       "Service web",
     ]);
+  });
+
+  it("does not reach other workloads over a Secret they share", () => {
+    const shared = { spec: { template: { spec: { volumes: [{ secret: { secretName: "shared" } }] } } } };
+    const graph = build(
+      [object("Deployment", "apps/v1", "one", shared), object("Deployment", "apps/v1", "two", shared)],
+      { referenceKinds: new Set(["/Secret"]) },
+    );
+
+    expect(reachAround(graph, [id("Deployment", "apps/v1", "one")]).nodes.size).toBe(2);
+  });
+
+  it("goes from a workload to its Service, its config and its storage, and not on to others that share them", () => {
+    const pvc = (name: string) =>
+      object("PersistentVolumeClaim", "v1", name, { spec: { volumeName: `pv-${name}`, storageClassName: "fast" } });
+    const pv = (name: string) =>
+      object("PersistentVolume", "v1", `pv-${name}`, { namespace: "", spec: { storageClassName: "fast" } });
+    const database = (name: string) => {
+      const labels = { app: name };
+      const owner = object("StatefulSet", "apps/v1", name, { labels, spec: { replicas: 1 } });
+      const spec = {
+        containers: [{ envFrom: [{ configMapRef: { name: "settings" } }] }],
+        volumes: [{ persistentVolumeClaim: { claimName: `data-${name}` } }],
+      };
+
+      owner.spec = { replicas: 1, template: { spec: { containers: spec.containers } } };
+
+      return [
+        owner,
+        object("Pod", "v1", `${name}-0`, { owner, labels, spec, status: running }),
+        object("Service", "v1", name, { spec: { selector: labels } }),
+        pvc(`data-${name}`),
+        pv(`data-${name}`),
+      ];
+    };
+    const graph = build(
+      [
+        ...database("one"),
+        ...database("two"),
+        object("StorageClass", "storage.k8s.io/v1", "fast", { namespace: "" }),
+        object("Ingress", "networking.k8s.io/v1", "one", {
+          spec: { rules: [{ http: { paths: [{ backend: { service: { name: "one" } } }] } }] },
+        }),
+      ],
+      { referenceKinds: new Set(["/ConfigMap"]) },
+    );
+    const around = (kind: string, apiVersion: string, name: string) =>
+      [...reachAround(graph, [id(kind, apiVersion, name)]).nodes.values()]
+        .map((node) => `${node.kind} ${node.name}`)
+        .sort();
+    const storage = [
+      "PersistentVolume pv-data-one",
+      "PersistentVolumeClaim data-one",
+      "Pod one-0",
+      "Service one",
+      "StatefulSet one",
+      "StorageClass fast",
+    ];
+
+    expect(around("StatefulSet", "apps/v1", "one")).toEqual(["ConfigMap settings", "Ingress one", ...storage]);
+    expect(around("PersistentVolumeClaim", "v1", "data-one")).toEqual(["Ingress one", ...storage]);
   });
 
   it("shows what a built-in object is, such as its version, its schedule or its size", () => {

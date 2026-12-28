@@ -9,9 +9,9 @@ import type { ResourceGraph, ResourceMapKindRef } from "./types";
 
 type Ways = Map<string, string[]>;
 
-/** The ways along the lines of a graph, and those against them. */
+/** The ways along the lines of a graph, those against them, and those from an owner to what it owns. */
 const waysOf = ({ edges }: ResourceGraph) => {
-  const [forward, backward]: [Ways, Ways] = [new Map(), new Map()];
+  const [forward, backward, owned]: [Ways, Ways, Ways] = [new Map(), new Map(), new Map()];
   const connect = (ways: Ways, from: string, to: string) => {
     const list = ways.get(from);
 
@@ -23,11 +23,14 @@ const waysOf = ({ edges }: ResourceGraph) => {
     connect(forward, source, target);
     connect(backward, target, source);
 
-    // A Service leads to pods, and those to the workload they belong to.
-    if (label === "owns") connect(forward, target, source);
+    if (label === "owns") {
+      connect(owned, source, target);
+      // A Service leads to pods, and those to the workload they belong to.
+      connect(forward, target, source);
+    }
   }
 
-  return { forward, backward };
+  return { forward, backward, owned };
 };
 
 const walk = (starts: Iterable<string>, ways: Ways): Set<string> => {
@@ -62,6 +65,15 @@ export const reachFrom = (
   starts.push(...ids.filter((id) => graph.nodes.has(id)));
 
   const { forward, backward } = waysOf(graph);
+
+  return partOf(graph, walk(starts, forward).union(walk(starts, backward)));
+};
+
+/** The part of a graph with the given objects, and what leads to or from them. */
+export const reachAround = (graph: ResourceGraph, ids: readonly string[]): ResourceGraph => {
+  const { forward, backward, owned } = waysOf(graph);
+  // A Service leads to the pods of a workload, and not to the workload itself, so the ways start from the pods too.
+  const starts = walk(ids, owned);
 
   return partOf(graph, walk(starts, forward).union(walk(starts, backward)));
 };

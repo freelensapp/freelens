@@ -112,6 +112,7 @@ describe("<ResourceMap />", () => {
       });
       vi.advanceTimersByTime(500);
     });
+  const settle = () => act(() => void vi.advanceTimersByTime(500));
   const renderMap = (props: Partial<ResourceMapProps> = {}) => render(<ResourceMap kinds={kinds} {...props} />);
 
   beforeEach(() => {
@@ -243,8 +244,8 @@ describe("<ResourceMap />", () => {
     expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-1")).toBeInTheDocument();
   });
 
-  it("shows a claim that does not exist, on which a click does nothing", () => {
-    const rendered = renderMap();
+  it("shows a claim that does not exist, on which a click opens nothing", () => {
+    const rendered = renderMap({ onObjectClick: "details" });
 
     load(app("web", { claim: "data" }));
 
@@ -274,8 +275,8 @@ describe("<ResourceMap />", () => {
     expect(rendered.queryByTestId("resource-map-toolbar-collapse-all")).not.toBeInTheDocument();
   });
 
-  it("opens the details of an object on a click, and keeps the drawer open that closes on a click outside it", () => {
-    const rendered = renderMap();
+  it("opens the details at once when a click should, and keeps the drawer open that closes on a click outside it", () => {
+    const rendered = renderMap({ onObjectClick: "details" });
 
     load(app("web"));
 
@@ -286,6 +287,203 @@ describe("<ResourceMap />", () => {
 
     fireEvent.click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"));
     expect(showDetails).toHaveBeenLastCalledWith("/Secret/shop/web-secret", false);
+  });
+
+  describe("narrowed down to an object", () => {
+    const web = "resource-map-node-apps/Deployment/shop/web";
+    const api = "resource-map-node-apps/Deployment/shop/api";
+    const wholeMap = "resource-map-toolbar-whole-map";
+    const click = (element: HTMLElement, detail = 1) => fireEvent.click(element, { detail });
+
+    it("shows only what is connected with it on the first click, and its details on the second one", () => {
+      const rendered = renderMap();
+
+      load(app("web", { claim: "data" }), app("api"));
+      expect(rendered.getByTestId(web)).toHaveAttribute(
+        "title",
+        expect.stringContaining("Click to show only what is connected"),
+      );
+      expect(click(rendered.getByTestId(web))).toBe(false);
+
+      expect(rendered.getByTestId(web)).toHaveAttribute("aria-current", "true");
+      expect(rendered.getByTestId(web)).toHaveClass("current");
+      expect(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret")).toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web")).toBeInTheDocument();
+      expect(rendered.queryByTestId(api)).not.toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^5 objects$/);
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment web");
+      expect(showDetails).not.toHaveBeenCalled();
+
+      click(rendered.getByTestId(web));
+      expect(showDetails).toHaveBeenCalledExactlyOnceWith("/Deployment/shop/web", false);
+
+      // Another object takes its place.
+      click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"));
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Secret web-secret");
+      expect(showDetails).toHaveBeenCalledOnce();
+
+      click(rendered.getByTestId(wholeMap));
+      expect(rendered.getByTestId(api)).toBeInTheDocument();
+      expect(rendered.queryByTestId(wholeMap)).not.toBeInTheDocument();
+      expect(rendered.getByTestId(web)).not.toHaveAttribute("aria-current");
+    });
+
+    it("opens the details on a double click, wherever the second click lands on the narrowed map", () => {
+      const rendered = renderMap();
+
+      load(app("web"), app("api"));
+      click(rendered.getByTestId(web));
+      expect(click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"), 2)).toBe(false);
+
+      expect(showDetails).toHaveBeenCalledExactlyOnceWith("/Deployment/shop/web", false);
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment web");
+
+      // A third one opens nothing more, and the next click is on its own.
+      click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"), 3);
+      expect(showDetails).toHaveBeenCalledOnce();
+      click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"));
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Secret web-secret");
+    });
+
+    it("does not take the second click on the pods of a workload for one on the pod that comes in their place", () => {
+      const rendered = renderMap();
+
+      load(app("web"), app("api"));
+      click(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web"));
+      click(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-1"), 2);
+
+      expect(rendered.queryByTestId(wholeMap)).not.toBeInTheDocument();
+      expect(showDetails).not.toHaveBeenCalled();
+    });
+
+    it("never opens the details when a click should only narrow the map", () => {
+      const rendered = renderMap({ onObjectClick: "narrow" });
+
+      load(app("web"), app("api"));
+      click(rendered.getByTestId(web));
+      click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"), 2);
+
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment web");
+      expect(rendered.getByTestId(web)).toBeDisabled();
+      expect(showDetails).not.toHaveBeenCalled();
+    });
+
+    it("does not narrow the map when a click on an object should do nothing, and still opens the pods", () => {
+      const rendered = renderMap({ onObjectClick: "none" });
+
+      load(app("web"), app("api"));
+      expect(rendered.getByTestId(web)).toBeDisabled();
+      expect(rendered.getByTestId(web).title).not.toContain("Click");
+
+      click(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web"));
+      expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-1")).toBeDisabled();
+    });
+
+    /** The width that a map takes in the canvas, which is that of its content and its margins. */
+    const contentWidth = (canvas: HTMLElement) =>
+      Number.parseFloat((canvas.querySelector(".content") as HTMLElement).style.width);
+
+    it("goes back to where the whole map was scrolled and zoomed to", () => {
+      const rendered = renderMap();
+      const canvasOf = () => rendered.container.querySelector(".canvas") as HTMLElement;
+
+      load(app("web"), app("api"));
+      settle();
+
+      const initialWidth = contentWidth(canvasOf());
+
+      fireEvent.click(rendered.getByText("remove"));
+
+      const zoomedWidth = contentWidth(canvasOf());
+
+      expect(zoomedWidth).toBeLessThan(initialWidth);
+      Object.assign(canvasOf(), { scrollLeft: 30, scrollTop: 70 });
+
+      fireEvent.click(rendered.getByTestId(web), { detail: 1, clientX: 100, clientY: 50 });
+      // The zoom that showed all of the map would make the few cards small.
+      expect(contentWidth(canvasOf())).toBe(initialWidth);
+      settle();
+      scrollTo.mockClear();
+
+      // The place is that of the whole map, and not of a narrowed one.
+      Object.assign(canvasOf(), { scrollLeft: 1, scrollTop: 2 });
+      click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"));
+      settle();
+      scrollTo.mockClear();
+
+      click(rendered.getByTestId(wholeMap));
+      settle();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith(30, 70);
+      expect(contentWidth(canvasOf())).toBe(zoomedWidth);
+    });
+
+    it("goes back by itself when the object is deleted, and to the beginning when other namespaces are selected", () => {
+      const rendered = renderMap();
+      const canvas = () => rendered.container.querySelector(".canvas") as HTMLElement;
+
+      load(app("web"), app("api"));
+      settle();
+      Object.assign(canvas(), { scrollLeft: 30, scrollTop: 70 });
+      click(rendered.getByTestId(web));
+      settle();
+      scrollTo.mockClear();
+
+      load(app("api"));
+      expect(rendered.getByTestId(api)).toBeInTheDocument();
+      expect(rendered.queryByTestId(wholeMap)).not.toBeInTheDocument();
+      settle();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith(30, 70);
+
+      click(rendered.getByTestId(api));
+      settle();
+      scrollTo.mockClear();
+      act(() => {
+        runInAction(() => {
+          clusterContext.hasSelectedAll = false;
+        });
+      });
+      settle();
+      expect(rendered.getByTestId(wholeMap)).toBeInTheDocument();
+      click(rendered.getByTestId(wholeMap));
+      settle();
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    });
+
+    it("stays narrowed down while the cluster changes, without moving", () => {
+      const rendered = renderMap();
+
+      load(app("web"), app("api"));
+      click(rendered.getByTestId(web));
+      settle();
+      scrollTo.mockClear();
+
+      load(app("web", { claim: "data" }), app("api"), app("new"));
+      settle();
+      expect(rendered.getByTestId("resource-map-node-/PersistentVolumeClaim/shop/data")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-node-apps/Deployment/shop/new")).not.toBeInTheDocument();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
+  it("narrows the map down to the problems that it has no room for, and keeps them when they are over", () => {
+    const rendered = renderMap({ maxNodes: 1 });
+    const missing = "resource-map-node-/PersistentVolumeClaim/shop/gone";
+    const claim = object("PersistentVolumeClaim", "v1", "gone", { status: { phase: "Bound" } });
+
+    load(app("web", { claim: "gone" }), app("api", { namespace: "other" }));
+    fireEvent.click(rendered.getByTestId("resource-map-summary-problems"));
+    rendered.rerender(<ResourceMap kinds={kinds} maxNodes={5} />);
+
+    expect(rendered.getByTestId(missing)).toHaveClass("missing");
+    expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web")).toBeInTheDocument();
+    expect(rendered.queryByTestId("resource-map-node-apps/Deployment/other/api")).not.toBeInTheDocument();
+    expect(rendered.getByTestId("resource-map-toolbar-whole-map")).toHaveTextContent("Problems");
+
+    load({ ...app("web", { claim: "gone" }), PersistentVolumeClaim: [claim] }, app("api", { namespace: "other" }));
+    expect(rendered.getByTestId(missing)).toHaveClass("ok");
+
+    fireEvent.click(rendered.getByTestId("resource-map-toolbar-whole-map"));
+    expect(rendered.getByTestId("resource-map-node-namespace:other")).toBeInTheDocument();
   });
 
   it("follows the cluster, at most twice a second", () => {
@@ -367,8 +565,6 @@ describe("<ResourceMap />", () => {
 
   it("moves to a namespace that the user opens or to its beginning, and not with a change in the cluster", () => {
     const rendered = renderMap({ maxNodes: 5 });
-    const settle = () => act(() => void vi.advanceTimersByTime(500));
-
     load(app("web"), app("api", { namespace: "other" }));
     settle();
     expect(scrollTo).toHaveBeenCalled();

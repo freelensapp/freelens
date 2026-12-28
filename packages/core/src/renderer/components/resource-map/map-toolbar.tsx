@@ -9,6 +9,9 @@ import { Select, type SelectOption } from "../select";
 import type { ResourceMapGroupBy } from "./grouping";
 
 export interface MapToolbarProps {
+  /** What the map is narrowed down to. */
+  readonly narrowedTo?: string;
+  readonly onShowWholeMap: () => void;
   /** The labels that the map can be grouped by. */
   readonly labels: readonly string[];
   readonly groupBy: ResourceMapGroupBy;
@@ -23,6 +26,8 @@ export interface MapToolbarProps {
 const zoomStep = 1.2;
 
 export const MapToolbar = ({
+  narrowedTo,
+  onShowWholeMap,
   labels,
   groupBy,
   onGroupBy,
@@ -39,6 +44,18 @@ export const MapToolbar = ({
 
   return (
     <div className="toolbar" data-testid={testId}>
+      {narrowedTo && (
+        <button
+          type="button"
+          className="filter active"
+          title="Show the whole map"
+          onClick={onShowWholeMap}
+          data-testid={`${testId}-whole-map`}
+        >
+          <span className="object">{narrowedTo}</span>
+          <Icon material="close" smallest />
+        </button>
+      )}
       <Select<ResourceMapGroupBy, SelectOption<ResourceMapGroupBy>, false>
         id={`${testId}-group-by`}
         className="group-by"

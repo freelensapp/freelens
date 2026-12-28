@@ -21,14 +21,18 @@ import { MapToolbar } from "./map-toolbar";
 import { selectView } from "./select-view";
 import { keyOfKinds, type ResourceMapKind, resolveKinds } from "./source";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
+import { useMapClicks } from "./use-map-clicks";
 import { type MapDataDependencies, useMapData } from "./use-map-data";
 import { edgeTypes, nodeTypes, useMapElements } from "./use-map-elements";
+import { useMapTarget } from "./use-map-target";
+import { type MapFocus, useNarrowedGraph } from "./use-narrowed-graph";
 
 import type { MouseEvent } from "react";
 
 import type { ShowDetails } from "../kube-detail-params/show-details.injectable";
 import type { ResourceMapLane } from "./lanes";
-import type { ViewNode } from "./select-view";
+import type { Point } from "./layout";
+import type { ResourceMapObjectClick } from "./object-click";
 
 export interface ResourceMapProps {
   /**
@@ -43,6 +47,8 @@ export interface ResourceMapProps {
   lanes?: readonly ResourceMapLane[];
   /** What the frames hold together until the user chooses another grouping. */
   defaultGroupBy?: ResourceMapGroupBy;
+  /** What a click on an object does. */
+  onObjectClick?: ResourceMapObjectClick;
   /** The most nodes to show at once. */
   maxNodes?: number;
   /**
@@ -61,10 +67,20 @@ interface Dependencies extends MapDataDependencies {
 const namespaceNodePrefix = "namespace:";
 const nothingOpened: ReadonlySet<string> = new Set();
 
+/** Where the pointer is on the canvas. A click of the keyboard has none, so the middle of the card stands for it. */
+const pointerOf = ({ detail, clientX, clientY, currentTarget }: MouseEvent, canvas: HTMLDivElement | null): Point => {
+  const { left = 0, top = 0 } = canvas?.getBoundingClientRect() ?? {};
+  const card = currentTarget.getBoundingClientRect();
+  const [x, y] = detail > 0 ? [clientX, clientY] : [card.left + card.width / 2, card.top + card.height / 2];
+
+  return { x: x - left, y: y - top };
+};
+
 const NonInjectedResourceMap = ({
   kinds,
   lanes,
   defaultGroupBy = "namespace",
+  onObjectClick = "narrow-then-details",
   maxNodes = 300,
   height = 480,
   className,
@@ -81,8 +97,8 @@ const NonInjectedResourceMap = ({
 
   /** The ids of the nodes that the user opened: the pods of a workload, or a namespace. */
   const [expanded, setExpanded] = useState(nothingOpened);
-  /** Where the map goes to: to the frame of a namespace, or to its beginning. A new object goes there again. */
-  const [target, setTarget] = useState<{ namespace?: string }>({});
+  const [focus, setFocus] = useState<MapFocus>();
+  const { graph, isNarrowed, focused } = useNarrowedGraph(data.graph, focus);
   const [chosenGroupBy, setChosenGroupBy] = useState(defaultGroupBy);
 
   const labels = useMemo(() => sharedLabels(data.graph, hiddenKinds), [data.graph, hiddenKinds]);
@@ -90,10 +106,10 @@ const NonInjectedResourceMap = ({
   // The objects with the label can be gone, or in a namespace that is no longer selected.
   const groupBy = isOffered ? chosenGroupBy : "namespace";
 
-  const { canvas, setCanvas, setChosenZoom, maxMapWidth, zoomFor } = useMapCanvas();
+  const { canvas, setCanvas, chosenZoom, setChosenZoom, maxMapWidth, zoomFor } = useMapCanvas();
   const view = useMemo(
-    () => selectView(data.graph, { hiddenKinds, expanded, maxNodes }),
-    [data.graph, hiddenKinds, expanded, maxNodes],
+    () => selectView(graph, { hiddenKinds, expanded, maxNodes }),
+    [graph, hiddenKinds, expanded, maxNodes],
   );
   const layout = useMemo(
     () => layoutView(view, { lanes, groupBy, maxWidth: maxMapWidth }),
@@ -101,6 +117,36 @@ const NonInjectedResourceMap = ({
   );
   const zoom = zoomFor(layout.width);
   const { zoomTo, fit } = useZoom({ canvas, zoom, setChosenZoom });
+  const contentKey = [data.selection, kindsKey, groupBy].join("\n");
+  const goTo = useMapTarget({ canvas, layout, zoom, contentKey });
+
+  /** How the whole map was scrolled and zoomed when the user narrowed it down, for the way back. */
+  const wholeMap = useRef<{ place: Point; zoom?: number }>(undefined);
+
+  // The place is that of something else on another map.
+  useEffect(() => {
+    wholeMap.current = undefined;
+  }, [contentKey]);
+
+  const leaveWholeMap = () => {
+    if (isNarrowed) return;
+
+    wholeMap.current = { place: { x: canvas?.scrollLeft ?? 0, y: canvas?.scrollTop ?? 0 }, zoom: chosenZoom };
+    // The user can have zoomed out to see all of the map, and the narrowed one is much smaller.
+    setChosenZoom(undefined);
+  };
+  const showWholeMap = () => {
+    const { place, zoom } = wholeMap.current ?? {};
+
+    setFocus(undefined);
+    setChosenZoom(zoom);
+    goTo(place ? { place } : {});
+  };
+
+  // What the map was narrowed down to was deleted, or its namespace is no longer selected.
+  useEffect(() => {
+    if (focus && !isNarrowed && !data.isLoading) showWholeMap();
+  }, [focus, isNarrowed, data.isLoading]);
 
   const openedNamespaces = useMemo(
     () =>
@@ -113,43 +159,33 @@ const NonInjectedResourceMap = ({
         : nothingOpened,
     [view.opened, groupBy],
   );
-  const onSelect = useCallback(
-    (event: MouseEvent, node: ViewNode) => {
-      // An open details drawer closes on a click outside it, unless the click is marked as handled.
-      event.preventDefault();
-
-      if (node.type === "object") {
-        showDetails(node.selfLink, false);
-
-        return;
-      }
-
-      setExpanded((current) => new Set(current).add(node.id));
-      if (node.type === "namespace") setTarget({ namespace: node.label });
+  const { onSelect, onClickCapture } = useMapClicks({
+    onObjectClick,
+    focusedId: focused?.id,
+    onNarrow: (event, { id }) => {
+      leaveWholeMap();
+      setFocus({ objectId: id });
+      goTo({ objectId: id, pointer: pointerOf(event, canvas) });
     },
-    [showDetails],
-  );
+    onExpand: ({ id, type, label }) => {
+      setExpanded((current) => new Set(current).add(id));
+      if (type === "namespace") goTo({ namespace: label });
+    },
+    onShowDetails: (selfLink) => showDetails(selfLink, false),
+  });
   const onCollapse = useCallback((namespace: string) => {
     setExpanded((current) => new Set([...current].filter((id) => id !== `${namespaceNodePrefix}${namespace}`)));
-    setTarget({});
+    goTo({});
   }, []);
-  const { nodes, edges } = useMapElements({ view, layout, openedNamespaces, onCollapse, onSelect });
-
-  const latest = useRef({ layout, zoom });
-
-  latest.current = { layout, zoom };
-
-  // Only the user moves the map: with a change in the cluster it would move away under the pointer.
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const { layout, zoom } = latest.current;
-      const box = layout.groups.find(({ title }) => title === target.namespace);
-
-      canvas?.scrollTo((box?.x ?? 0) * zoom, (box?.y ?? 0) * zoom);
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [canvas, target, data.selection, kindsKey, groupBy]);
+  const { nodes, edges } = useMapElements({
+    view,
+    layout,
+    openedNamespaces,
+    onCollapse,
+    onSelect,
+    onObjectClick,
+    focusedId: focused?.id,
+  });
 
   useEffect(() => setChosenZoom(undefined), [kindsKey, groupBy]);
 
@@ -162,11 +198,24 @@ const NonInjectedResourceMap = ({
       className={cssNames("ResourceMap", { fill: height === "fill" }, className)}
       style={{ maxHeight: height === "fill" ? undefined : height }}
       data-testid={testId}
+      onClickCapture={onClickCapture}
     >
       <div className="header" ref={headerRef}>
-        <MapSummary data={data} view={view} data-testid={`${testId}-summary`} />
+        <MapSummary
+          data={data}
+          view={view}
+          onShowProblems={() => {
+            leaveWholeMap();
+            // The same objects stay on the map when their problems are over.
+            setFocus({ problemIds: view.omittedProblems });
+            goTo({});
+          }}
+          data-testid={`${testId}-summary`}
+        />
         {view.nodes.length > 0 && (
           <MapToolbar
+            narrowedTo={isNarrowed ? (focused ? `${focused.kind} ${focused.name}` : "Problems") : undefined}
+            onShowWholeMap={showWholeMap}
             labels={labels}
             groupBy={groupBy}
             onGroupBy={setChosenGroupBy}
@@ -174,7 +223,7 @@ const NonInjectedResourceMap = ({
               view.opened.size > 0
                 ? () => {
                     setExpanded(nothingOpened);
-                    setTarget({});
+                    goTo({});
                   }
                 : undefined
             }

@@ -64,6 +64,19 @@
       margin-left: $padding * 2;
       color: var(--colorWarning);
     }
+
+    button.warning {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
+    }
   }
 
   .toolbar {
@@ -76,6 +89,37 @@
 
   .group-by {
     width: 200px;
+  }
+
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: $padding * 0.5;
+    padding: 2px $padding;
+    border: 0;
+    border-radius: $radius;
+    background: none;
+    color: var(--textColorPrimary);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--textColorAccent);
+    }
+
+    &.active {
+      background: var(--layoutBackground);
+      color: var(--textColorAccent);
+    }
+
+    .object {
+      overflow: hidden;
+      max-width: 240px;
+      text-overflow: ellipsis;
+    }
   }
 
   .empty {
@@ -131,6 +175,10 @@
 
   &:disabled {
     cursor: default;
+  }
+
+  &.current {
+    box-shadow: 0 0 0 2px var(--textColorAccent);
   }
 
   &:not(:disabled):hover,
