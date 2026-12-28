@@ -33,9 +33,9 @@ export type GetMetrics = (
 ) => Promise<unknown>;
 
 /**
- * Fetch metrics directly from a Prometheus URL, bypassing the K8s service proxy.
- * Used for environments like OpenShift where Prometheus requires bearer token
- * authentication via kube-rbac-proxy.
+ * Fetch metrics directly from a Prometheus-compatible URL, bypassing the K8s
+ * service proxy. Used when a directUrl is configured (e.g. OpenShift routes,
+ * external Mimir endpoints with custom headers such as X-Scope-OrgID).
  */
 async function fetchDirectMetrics(
   proxyFetch: ProxyFetch,
@@ -46,13 +46,20 @@ async function fetchDirectMetrics(
   params: URLSearchParams,
   signal: AbortSignal | undefined,
 ): Promise<unknown> {
-  const queryRangePath = `${directUrl.replace(/\/+$/, "")}${prometheusPrefix}/api/v1/query_range`;
+  const useHttps = cluster.preferences.prometheus?.https;
+  const normalizedUrl = useHttps ? directUrl.replace(/^http:\/\//i, "https://") : directUrl;
+  const queryRangePath = `${normalizedUrl.replace(/\/+$/, "")}${prometheusPrefix}/api/v1/query_range`;
   const url = requestMethod === "GET" ? `${queryRangePath}?${params.toString()}` : queryRangePath;
   const headers: Record<string, string> = {};
   const bearerToken = cluster.preferences.prometheus?.bearerToken;
+  const customHeaders = cluster.preferences.prometheus?.customHeaders;
 
   if (bearerToken) {
     headers.Authorization = `Bearer ${bearerToken}`;
+  }
+
+  if (customHeaders) {
+    Object.assign(headers, customHeaders);
   }
 
   if (requestMethod === "POST") {
@@ -104,12 +111,16 @@ const getMetricsInjectable = getInjectable({
       }
 
       const queryRangePath = `/api/v1/namespaces/${prometheusPath}/proxy${prometheusPrefix}/api/v1/query_range`;
+      // The service proxy of the Kubernetes API passes these on to the service, e.g. the X-Scope-OrgID tenant that a
+      // multi-tenant Mimir needs inside the cluster as well.
+      const customHeaders = cluster.preferences.prometheus?.customHeaders ?? {};
 
       if (requestMethod === "GET") {
         return k8sRequest(cluster, `${queryRangePath}?${params.toString()}`, {
           timeout: metricsQueryTimeoutMs,
           method: "GET",
           signal,
+          headers: { ...customHeaders },
         });
       }
 
@@ -117,6 +128,7 @@ const getMetricsInjectable = getInjectable({
         timeout: metricsQueryTimeoutMs,
         method: "POST",
         headers: {
+          ...customHeaders,
           "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
         },
         body: params.toString(),
