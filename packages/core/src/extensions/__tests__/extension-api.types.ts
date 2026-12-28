@@ -68,6 +68,8 @@ export type CommonDockTabComponents = Common.Types.DockTabComponents;
 export type CommonDockTabContentProps = Common.Types.DockTabContentProps;
 export type CommonDockTabIconProps = Common.Types.DockTabIconProps;
 export type CommonExtensionDockTab = Common.Types.ExtensionDockTab;
+export type CommonResourceMapRegistration = Common.Types.ResourceMapRegistration;
+export type CommonResourceMapSection = Common.Types.ResourceMapSection;
 export type CommonOpenDockTabOptions = Common.Types.OpenDockTabOptions;
 export type CommonNotifyDockTabOptions = Common.Types.NotifyDockTabOptions;
 export type CommonDockTabNotificationLevel = Common.Types.DockTabNotificationLevel;
@@ -250,6 +252,30 @@ export type CommonOverviewStyleIsCardsOrCharts = Holds<
     : false
 >;
 
+// The resource map: the component, and every type that its props are written in.
+export type RendererResourceMapProps = Renderer.Component.ResourceMapProps;
+export type RendererResourceMapKind = Renderer.Component.ResourceMapKind;
+export type RendererResourceMapKindRef = Renderer.Component.ResourceMapKindRef;
+export type RendererResourceMapObjectRef = Renderer.Component.ResourceMapObjectRef;
+export type RendererResourceMapRelated = Renderer.Component.ResourceMapRelated;
+export type RendererResourceMapStatus = Renderer.Component.ResourceMapStatus;
+export type RendererResourceMapScope = Renderer.Component.ResourceMapScope;
+export type RendererResourceMapExpected = Renderer.Component.ResourceMapExpected;
+export type RendererResourceMapExpectations = Renderer.Component.ResourceMapExpectations;
+export type RendererResourceMapLane = Renderer.Component.ResourceMapLane;
+export type RendererResourceMapLanePlace = Renderer.Component.ResourceMapLanePlace;
+export type RendererResourceMapGroupBy = Renderer.Component.ResourceMapGroupBy;
+export type RendererResourceMapStyle = Renderer.Component.ResourceMapStyle;
+export type RendererResourceMapExpand = Renderer.Component.ResourceMapExpand;
+export type RendererResourceMapObjectClick = Renderer.Component.ResourceMapObjectClick;
+export type RendererResourceMapTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ResourceMap>[0] extends RendererResourceMapProps
+    ? RendererResourceMapProps extends Parameters<typeof Renderer.Component.ResourceMap>[0]
+      ? true
+      : false
+    : false
+>;
+
 // The custom-resource vocabulary: both published extensions declare their CRDs
 // with these four and register the result with `apiManager`.
 export type RendererKubeObjectMetadata = Renderer.K8sApi.KubeObjectMetadata;
@@ -411,5 +437,63 @@ export function checkCustomResourceColumns(extension: RendererExtension) {
     columnsFor(ExampleV1alpha1, { columns: { Ready: {} } }),
     // @ts-expect-error `hidden` is only ever `true`
     columnsFor(ExampleV1alpha1, { columns: { Ready: { hidden: false } } }),
+  ];
+}
+
+// The functions of a kind are typed with the object as `any`, so that one
+// written for a model class fits, a built-in class or an extension's own.
+declare const example: ExampleV1alpha1;
+
+export function checkResourceMaps(extension: RendererExtension): RendererResourceMapProps[] {
+  const ref = { kind: "Example", apiVersion: "example.freelens.app/v1alpha1" };
+  const service = { kind: "Service", apiVersion: "v1" };
+  const kinds: RendererResourceMapKind[] = [
+    {
+      ...ref,
+      shortName: "EX",
+      lane: { before: service },
+      onlyConnected: (object: ExampleV1alpha1, { isWholeCluster }) => !isWholeCluster && !object.spec.active,
+      relate: (object: ExampleV1alpha1) => [
+        { ref: { ...service, name: object.getName(), namespace: object.getNs() }, label: "routes to" },
+        { ref: { ...service, name: "gateway" }, direction: "from" },
+      ],
+      statusOf: (object: ExampleV1alpha1) => ({ health: object.spec.active ? "ok" : "unknown", status: "Active" }),
+      shortStatusOf: (object: ExampleV1alpha1) => (object.spec.active ? undefined : "II"),
+      detailOf: (object: ExampleV1alpha1) => object.spec.title,
+      expects: () => ({ after: { what: "Service", kinds: [service], isInAnyNamespace: true } }),
+    },
+    { kind: "Pod", apiVersion: "v1", onlyConnected: true, detailOf: (pod: Renderer.K8sApi.Pod) => pod.getNodeName() },
+  ];
+
+  extension.resourceMaps = [
+    { maps: ["workloads", "network", "storage", "access-control"], kinds },
+    // @ts-expect-error there is no map of this section
+    { maps: ["overview"], kinds },
+    // @ts-expect-error a registration names its maps
+    { kinds },
+    // @ts-expect-error a kind without its `apiVersion`
+    { maps: ["network"], kinds: [{ kind: "Example" }] },
+    // @ts-expect-error a lane is one of `with`, `before` and `after`
+    { maps: ["network"], kinds: [{ ...ref, lane: { above: service } }] },
+    // @ts-expect-error a related object has a name
+    { maps: ["network"], kinds: [{ ...ref, relate: () => [{ ref: service }] }] },
+    // @ts-expect-error there is no such health
+    { maps: ["network"], kinds: [{ ...ref, statusOf: () => ({ health: "green" }) }] },
+    // @ts-expect-error a detail is a text
+    { maps: ["network"], kinds: [{ ...ref, detailOf: () => 1 }] },
+    // @ts-expect-error what is expected has kinds
+    { maps: ["network"], kinds: [{ ...ref, expects: () => ({ after: { what: "Service" } }) }] },
+  ];
+
+  return [
+    {},
+    { kinds, height: "fill", lanes: [{ title: "In", kinds: [service] }], defaultGroupBy: "label:app" },
+    { kinds, objects: [example, { ...service, name: "web" }], current: example, exclude: [example], expand: "related" },
+    // @ts-expect-error an object is named by its kind, its version and its name
+    { objects: [service] },
+    // @ts-expect-error there is no such click
+    { onObjectClick: "open" },
+    // @ts-expect-error a map has no nodes of its own
+    { nodes: [] },
   ];
 }
