@@ -40,8 +40,11 @@ export interface ResourceMapKind extends ResourceMapKindRef {
    * loads them.
    */
   readonly relate?: (object: any) => readonly ResourceMapRelated[];
-  /** The health and the status of an object. By default those of its `Ready` condition. */
-  readonly statusOf?: (object: any) => ResourceMapStatus;
+  /**
+   * The health and the status of an object. Without them, the map shows those that it knows by itself, such as the ones of
+   * the `Ready` condition.
+   */
+  readonly statusOf?: (object: any) => ResourceMapStatus | undefined;
   /**
    * The status of an object in at most five characters, such as `1/3`, which stands next to its bead. The bead has the
    * color of the health already, so it is for what that does not tell. The mark of a missing connection takes its place.

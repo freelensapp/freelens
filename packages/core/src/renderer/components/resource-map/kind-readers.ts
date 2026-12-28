@@ -51,23 +51,11 @@ export interface ReaderFailure {
 
 const healths: ReadonlySet<unknown> = new Set<ResourceMapStatus["health"]>(["ok", "warning", "error", "unknown"]);
 
-const isNamed = (ref: Partial<ResourceMapKindRef> | undefined) => Boolean(ref?.kind && ref.apiVersion);
+const isName = (value: unknown) => typeof value === "string" && value !== "";
+const isNamed = (ref: Partial<ResourceMapKindRef> | undefined) => isName(ref?.kind) && isName(ref?.apiVersion);
 
 // An extension can be written without types, or read a field that an object turns out not to have. What a function
 // returns is checked here, where only what it says about the object is lost.
-
-const checkRelated = ({ ref, label, direction }: ResourceMapRelated): ResourceMapRelated => {
-  if (!isNamed(ref) || !ref.name) throw new Error('a "ref" has no "kind", "apiVersion" or "name"');
-
-  // An object in no namespace often comes with an empty one, such as from the inventory of a Kustomization.
-  return { ref: { ...ref, namespace: ref.namespace || undefined }, label: label || undefined, direction };
-};
-
-const checkStatus = (value: ResourceMapStatus): ResourceMapStatus => {
-  if (!healths.has(value?.health)) throw new Error(`there is no health "${value?.health}"`);
-
-  return { health: value.health, status: value.status };
-};
 
 const checkText = (value: unknown): string | undefined => {
   if (value && typeof value !== "string") throw new Error(`it returned a ${typeof value} in place of a text`);
@@ -75,9 +63,23 @@ const checkText = (value: unknown): string | undefined => {
   return (value as string) || undefined;
 };
 
+const checkRelated = ({ ref, label, direction }: ResourceMapRelated): ResourceMapRelated => {
+  if (!isNamed(ref) || !isName(ref.name)) throw new Error('a "ref" has no "kind", "apiVersion" or "name"');
+
+  // An object in no namespace often comes with an empty one, such as from the inventory of a Kustomization.
+  return { ref: { ...ref, namespace: checkText(ref.namespace) }, label: checkText(label), direction };
+};
+
+const checkStatus = (value: ResourceMapStatus | undefined): ResourceMapStatus | undefined => {
+  if (!value) return undefined;
+  if (!healths.has(value.health)) throw new Error(`there is no health "${value.health}"`);
+
+  return { health: value.health, status: checkText(value.status) };
+};
+
 const checkExpectations = ({ before, after }: ResourceMapExpectations): ResourceMapExpectations => {
   for (const expected of [before, after]) {
-    if (expected && !(expected.what && expected.kinds.every(isNamed))) {
+    if (expected && !(isName(expected.what) && expected.kinds.every(isNamed))) {
       throw new Error('it expects something without "what", or of a kind without "kind" or "apiVersion"');
     }
   }

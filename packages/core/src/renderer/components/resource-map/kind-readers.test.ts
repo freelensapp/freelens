@@ -88,12 +88,16 @@ describe("what the kinds on a resource map say about their objects", () => {
       ["relate", Promise.resolve([])],
       ["relate", [{ ref: { ...service, name: undefined } }]],
       ["relate", [undefined]],
-      ["statusOf", undefined],
+      ["relate", [{ ref: { ...service, name: { key: "web" } } }]],
+      ["relate", [{ ref: { ...service, name: "web", namespace: 1 } }]],
+      ["relate", [{ ref: { ...service, name: "web" }, label: {} }]],
       ["statusOf", { health: "green" }],
+      ["statusOf", { health: "ok", status: { phase: "Ready" } }],
       ["shortStatusOf", 3],
       ["detailOf", { version: "1.2.3" }],
       ["expects", undefined],
       ["expects", { after: { what: "Service" } }],
+      ["expects", { after: { what: {}, kinds: [service] } }],
       ["expects", { before: { what: "Gateway", kinds: [{ kind: "Gateway" }] } }],
     ] as [ReaderName, unknown][])("takes one for failed when %s returns %j", (reader, value) => {
       const readWith = cases.find(([name]) => name === reader)?.[1];
@@ -104,10 +108,19 @@ describe("what the kinds on a resource map say about their objects", () => {
       expect(onFailure).toHaveBeenCalledOnce();
     });
 
-    it("takes an empty text for none", () => {
-      const readers = read({ ...release, detailOf: () => "", shortStatusOf: () => null as never });
+    it("takes an empty text and no status for none", () => {
+      const readers = read({
+        ...release,
+        statusOf: () => undefined,
+        detailOf: () => "",
+        shortStatusOf: () => null as never,
+      });
 
-      expect([readers.detailOf(web), readers.shortStatusOf(web)]).toEqual([undefined, undefined]);
+      expect([readers.statusOf(web), readers.detailOf(web), readers.shortStatusOf(web)]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
       expect(onFailure).not.toHaveBeenCalled();
     });
   });
@@ -150,6 +163,13 @@ describe("what the kinds on a resource map say about their objects", () => {
       expect(readers.statusOf(web)).toEqual({ health: "error", status: "Stalled" });
       expect(readers.shortStatusOf(web)).toBe("II");
       expect(readers.detailOf(web)).toBe("v2");
+    });
+
+    it("takes the status before the last one, when that one leaves the object to the others", () => {
+      const last: ResourceMapKind = { ...release, statusOf: () => undefined };
+
+      expect(read({ ...release, statusOf: () => ({ health: "warning" }) }, last).statusOf(web)?.health).toBe("warning");
+      expect(onFailure).not.toHaveBeenCalled();
     });
 
     it("takes the first expectation on each side", () => {

@@ -991,7 +991,9 @@ cannot know by itself, all of it optional:
   The line is named with it for a screen reader, and it has no other effect.
 - `statusOf`: the `health` of an object, `ok`, `warning`, `error` or `unknown`,
   which gives it its color, and a `status` in a word or two
-  (`ResourceMapStatus`). By default those of its `Ready` condition.
+  (`ResourceMapStatus`). It returns nothing for an object that it has nothing to say
+  about, which then keeps what the map knows by itself, such as the status of its
+  `Ready` condition.
 - `shortStatusOf`: a status of at most five characters, for a bead whose color
   does not say enough.
 - `detailOf`: what an object is, in a word or two, such as its version.
