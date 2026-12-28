@@ -4,6 +4,7 @@
  */
 
 import { Icon } from "@freelensapp/icon";
+import { cssNames } from "@freelensapp/utilities";
 import { memo, useMemo, useState } from "react";
 import { Select, type SelectOption } from "../select";
 import { findObjects, objectIndexOf } from "./find-objects";
@@ -87,7 +88,7 @@ export const MapFinder = memo(
                 <span className="kind">{node.kind}</span>
                 <span className="name">{node.name}</span>
                 {node.namespace && <span className="namespace">{node.namespace}</span>}
-                {placeholder && <span className="note">{placeholder}</span>}
+                {placeholder && <span className={cssNames("note", node.placeholder)}>{placeholder}</span>}
                 {filteredKinds.has(kindKeyOf(node)) && <span className="note">Hidden kind</span>}
               </span>
             )

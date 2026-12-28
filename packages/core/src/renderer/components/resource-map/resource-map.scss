@@ -94,8 +94,15 @@
     padding: $padding * 0.5;
   }
 
+  // As wide with a long text as without one, and as high as the select next to it.
   .find {
-    min-width: 160px;
+    width: 180px;
+    min-width: 0;
+
+    .Select__input-container {
+      margin: 0;
+      padding: 2px 0;
+    }
   }
 
   .group-by {
@@ -505,7 +512,12 @@
   }
 
   .note {
-    color: var(--colorWarning);
+    font-style: italic;
+
+    &.missing,
+    &.unreadable {
+      color: var(--colorWarning);
+    }
   }
 }
 

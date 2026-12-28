@@ -979,6 +979,12 @@ it asks the functions of the kind. It also promises that:
   map to the object and opens its details with the next click, `narrow` and
   `details` do one of them, and `none`, the default of a map of `objects`,
   does nothing.
+
+  **A map that a click narrows has a field that does the same.** It finds an object
+  by its kind, its name or both, and narrows the map to it, also when the object is
+  in a collapsed namespace, is left out for want of room, or is of a kind that the
+  user hid. The object is then shown, and the others of its kind stay hidden. A map
+  with `details` or `none` does not have the field.
 - `maxNodes`: the most nodes to show at once, 300 by default.
 - `height`: the most height in pixels, 480 by default, or `fill` for all that is
   left in the parent, a flex column.
