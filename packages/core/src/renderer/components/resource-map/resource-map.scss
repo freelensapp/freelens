@@ -202,7 +202,8 @@
   }
 
   &.missing,
-  &.reference {
+  &.reference,
+  &.unreadable {
     border-style: dashed;
     border-left-style: solid;
   }
@@ -414,7 +415,7 @@
     border-color: var(--colorError);
   }
 
-  &:is(.missing, .reference) .bead {
+  &:is(.missing, .reference, .unreadable) .bead {
     border-style: dashed;
   }
 }

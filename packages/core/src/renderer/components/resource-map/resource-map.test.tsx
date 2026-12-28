@@ -7,6 +7,7 @@ import { KubeObject } from "@freelensapp/kube-object";
 import { act, createEvent, fireEvent } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
@@ -84,6 +85,7 @@ const createStore = (kind: string, apiVersion: string) =>
     {
       api: { kind, apiVersionWithGroup: apiVersion },
       contextItems: [] as KubeObject[],
+      items: [] as KubeObject[],
       isLoaded: false,
       failedLoading: false,
       loadErrors: [] as Error[],
@@ -98,6 +100,8 @@ describe("<ResourceMap />", () => {
   let render: DiRender;
   const showDetails = vi.fn();
   const unsubscribe = vi.fn();
+  /** The stores that a map made for itself, by their kinds. */
+  const ownStores: typeof stores = {};
   const subscribeStores = vi.fn(() => unsubscribe);
   // jsdom has no layout, and does not define it.
   const scrollTo = vi.fn();
@@ -141,6 +145,15 @@ describe("<ResourceMap />", () => {
     di.override(clusterFrameContextForNamespacedResourcesInjectable, () => clusterContext as any);
     di.override(subscribeStoresInjectable, () => subscribeStores);
     di.override(showDetailsInjectable, () => showDetails);
+    di.override(
+      createCustomResourceStoreInjectable,
+      () =>
+        ((api: { kind: string; apiVersionWithGroup: string }) => {
+          ownStores[api.kind] = createStore(api.kind, api.apiVersionWithGroup);
+
+          return ownStores[api.kind];
+        }) as any,
+    );
     render = renderFor(di);
   });
 
@@ -816,6 +829,119 @@ describe("<ResourceMap />", () => {
       click(rendered.getByTestId(style));
       expect(rendered.getByTestId("resource-map-frame-shop")).toBeInTheDocument();
       expect(rendered.queryByTestId("resource-map-frame-Deployment")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("of given objects", () => {
+    const web = "resource-map-node-apps/Deployment/hidden/web";
+    const secret = "resource-map-node-/Secret/hidden/web-secret";
+    const ref = { kind: "Deployment", apiVersion: "apps/v1", name: "web", namespace: "hidden" };
+    /** Loads the stores of the map itself. */
+    const loadOwn = (...apps: Partial<Record<string, KubeObject[]>>[]) =>
+      act(() => {
+        runInAction(() => {
+          for (const [kind, store] of Object.entries(ownStores)) {
+            store.items = apps.flatMap((objects) => objects[kind] ?? []);
+            store.isLoaded = true;
+          }
+        });
+        vi.advanceTimersByTime(500);
+      });
+
+    beforeEach(() => {
+      for (const kind of Object.keys(ownStores)) delete ownStores[kind];
+      runInAction(() => {
+        clusterContext.hasSelectedAll = false;
+      });
+    });
+
+    it("loads their namespaces into stores of its own, and leaves those of the application alone", () => {
+      const rendered = renderMap({ objects: [ref], expand: "related" });
+      const watched = subscribeStores.mock.calls.flatMap(([watchedStores]: any) => watchedStores);
+
+      expect(subscribeStores).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({ namespaces: ["hidden"] }),
+      );
+      expect(watched.map(({ api }: any) => api.kind)).toEqual([
+        "Deployment",
+        "Pod",
+        "PersistentVolumeClaim",
+        "ReplicaSet",
+      ]);
+      for (const store of Object.values(stores)) expect(watched).not.toContain(store);
+
+      loadOwn(app("web", { namespace: "hidden" }), app("api", { namespace: "hidden" }));
+
+      expect(rendered.getByTestId(web)).toHaveClass("ResourceMapBead", "ok");
+      expect(rendered.getByTestId(secret)).toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-/Pod/hidden/web-abc-1")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-node-apps/Deployment/hidden/api")).not.toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-frame-hidden")).not.toBeInTheDocument();
+      for (const store of Object.values(stores)) expect(store).toMatchObject({ items: [], isLoaded: false });
+    });
+
+    it("shows them alone by default, and a click does nothing", () => {
+      const rendered = renderMap({ kinds: undefined, objects: [ref, { ...ref, name: "gone" }] });
+
+      loadOwn(app("web", { namespace: "hidden" }));
+
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^2 objects1 to check$/);
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/hidden/gone")).toHaveClass("missing");
+      expect(rendered.getByTestId(web).tagName).toBe("DIV");
+      expect(rendered.getByTestId(web).title).not.toContain("Click");
+    });
+
+    it("lets the object stand out whose details it is in, and opens the details of the others", () => {
+      const rendered = renderMap({ objects: [ref], current: ref, expand: "related", onObjectClick: "details" });
+
+      loadOwn(app("web", { namespace: "hidden" }));
+
+      expect(rendered.getByTestId(web)).toHaveAttribute("aria-current", "true");
+      fireEvent.click(rendered.getByTestId(web));
+      expect(showDetails).not.toHaveBeenCalled();
+      expect(rendered.getByLabelText("Deployment (1)")).toBeDisabled();
+
+      expect(fireEvent.click(rendered.getByTestId(secret))).toBe(false);
+      expect(showDetails).toHaveBeenCalledExactlyOnceWith("/Secret/hidden/web-secret", false);
+    });
+
+    it("leaves out what it should, also from the kinds and from what is to check", () => {
+      const rendered = renderMap({
+        objects: [ref],
+        expand: "related",
+        exclude: [
+          { kind: "Secret", apiVersion: "v1", name: "web-secret", namespace: "hidden" },
+          { kind: "PersistentVolumeClaim", apiVersion: "v1", name: "gone", namespace: "hidden" },
+        ],
+      });
+
+      loadOwn(app("web", { namespace: "hidden", claim: "gone" }));
+
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^3 objects$/);
+      expect(rendered.queryByTestId(secret)).not.toBeInTheDocument();
+      expect(rendered.queryByLabelText("Secret (1)")).not.toBeInTheDocument();
+    });
+
+    it("does not load again when the objects come as new ones of the same names", () => {
+      const props = { kinds, expand: "related" } as const;
+      const [deployment, changed] = [1, 2].map(() => app("web", { namespace: "hidden" }).Deployment[0]);
+      const rendered = renderMap({ ...props, objects: [deployment], current: deployment });
+
+      rendered.rerender(<ResourceMap {...props} objects={[changed]} current={changed} />);
+      expect(subscribeStores).toHaveBeenCalledOnce();
+    });
+
+    it("says of one that could not be listed that it could not be read", () => {
+      const rendered = renderMap({ objects: [ref] });
+
+      runInAction(() => {
+        ownStores.Deployment.loadErrors = [new Error("forbidden")];
+      });
+      loadOwn();
+
+      expect(rendered.getByTestId(web)).toHaveAccessibleName("Deployment, web, Could not be read");
+      expect(rendered.getByTestId(web)).toHaveClass("unreadable", "unknown");
     });
   });
 

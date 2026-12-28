@@ -16,6 +16,8 @@ export interface ViewOptions {
    * pods.
    */
   readonly hiddenKinds: ReadonlySet<string>;
+  /** The ids of the objects to leave out. */
+  readonly excluded?: ReadonlySet<string>;
   /** Shows the pods of an owner as one node, which it does above `maxNodes` in any case. True by default. */
   readonly collapsePods?: boolean;
   /** Ids of the view nodes the user opened: pods of an owner, or a namespace. */
@@ -88,13 +90,15 @@ const problemsOf = (members: readonly Draft[]) => {
 
 /** Chooses what the map shows of a graph: hides, collapses and limits. The graph is not changed. */
 export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphView => {
-  const { hiddenKinds, expanded, maxNodes } = options;
+  const { hiddenKinds, excluded, expanded, maxNodes } = options;
   const servedNamespaces = servedNamespacesOf(graph);
   const ownerOf = new Map<string, string>();
 
   for (const edge of graph.edges) {
     if (edge.label === "owns") ownerOf.set(edge.target, edge.source);
   }
+
+  const isHidden = (node: GraphNode) => hiddenKinds.has(kindKeyOf(node)) || excluded?.has(node.id);
 
   /** The nearest owner that is shown. The set ends a chain that owns itself, which the API does not rule out. */
   const visibleOwnerOf = (id: string): string | undefined => {
@@ -104,7 +108,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     while (owner !== undefined && !seen.has(owner)) {
       const node = graph.nodes.get(owner);
 
-      if (node && !hiddenKinds.has(kindKeyOf(node))) return owner;
+      if (node && !isHidden(node)) return owner;
       seen.add(owner);
       owner = ownerOf.get(owner);
     }
@@ -120,7 +124,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
   const opened = new Set<string>();
 
   for (const node of graph.nodes.values()) {
-    if (hiddenKinds.has(kindKeyOf(node))) continue;
+    if (isHidden(node)) continue;
 
     const owner = visibleOwnerOf(node.id);
 

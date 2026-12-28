@@ -82,6 +82,15 @@ class GraphDraft {
     else this.addEdge(id, other, label);
   }
 
+  /** Draws an object that the map was asked for, whether anything is known about it or not. */
+  addAsked(ref: ResourceMapObjectRef) {
+    const id = nodeId(ref);
+
+    if (!this.nodes.has(id) && !this.addPlaceholder(id, ref)) {
+      this.nodes.set(id, { ...ref, id, health: "unknown", placeholder: "unreadable" });
+    }
+  }
+
   /** Whether an object is in a namespace that the map does not show. */
   private isOutOfSight({ namespace, ...kind }: ResourceMapObjectRef): boolean {
     const { isListed, namespaces } = this.input;
@@ -243,6 +252,8 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
       workloads.add(object, template?.metadata?.labels);
     }
   }
+
+  for (const ref of input.refs ?? []) draft.addAsked(ref);
 
   /**
    * Whether an owner on the map names in its template what the object uses, so that it is drawn once and not for each

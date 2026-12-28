@@ -24,16 +24,18 @@ export interface ShownKindsParams {
   readonly part: ResourceGraph;
   /** The kinds that are never shown. */
   readonly hiddenKinds: ReadonlySet<string>;
+  /** The ids of the objects that are left out. */
+  readonly excluded?: ReadonlySet<string>;
 }
 
 /** The kinds on a map by their names, with the number of their objects. */
-export const shownKindsOf = ({ graph, part, hiddenKinds }: ShownKindsParams): ShownKind[] => {
+export const shownKindsOf = ({ graph, part, hiddenKinds, excluded }: ShownKindsParams): ShownKind[] => {
   const kinds = new Map<string, ShownKind>();
 
   for (const { id, kind, apiVersion } of graph.nodes.values()) {
     const key = kindKeyOf({ kind, apiVersion });
 
-    if (hiddenKinds.has(key)) continue;
+    if (hiddenKinds.has(key) || excluded?.has(id)) continue;
 
     const count = (kinds.get(key)?.count ?? 0) + (part.nodes.has(id) ? 1 : 0);
 

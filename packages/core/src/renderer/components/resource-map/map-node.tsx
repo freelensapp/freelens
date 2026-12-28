@@ -35,7 +35,9 @@ export const NodeName = ({ node: { kind, label } }: { node: ViewNode }) => {
   );
 };
 
-export const statusOf = ({ placeholder, status }: ViewNode) => (placeholder === "missing" ? "Not found" : status);
+const placeholderTexts = { reference: undefined, missing: "Not found", unreadable: "Could not be read" };
+
+export const statusOf = ({ placeholder, status }: ViewNode) => (placeholder ? placeholderTexts[placeholder] : status);
 
 export const gapsOf = ({ gaps }: ViewNode): Gap[] => [gaps?.before, gaps?.after].filter((gap) => gap !== undefined);
 

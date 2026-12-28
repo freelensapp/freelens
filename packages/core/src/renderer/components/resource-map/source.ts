@@ -8,6 +8,7 @@ import { groupOf, kindKeyOf } from "./kind-key";
 import type { KubeObject } from "@freelensapp/kube-object";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
+import type { MapObjects } from "./map-objects";
 import type { ResourceMapExpectations, ResourceMapKindRef, ResourceMapScope } from "./types";
 
 /** A kind on a map. */
@@ -50,6 +51,17 @@ const referencedKinds: ReadonlySet<string> = new Set([
 
 const replicaSet: ResourceMapKindRef = { kind: "ReplicaSet", apiVersion: "apps/v1" };
 const job: ResourceMapKindRef = { kind: "Job", apiVersion: "batch/v1" };
+const pod: ResourceMapKindRef = { kind: "Pod", apiVersion: "v1" };
+
+/** The keys of the kinds that own pods, which `expand` adds to a map of given objects. */
+const podOwners: ReadonlySet<string> = new Set([
+  "apps/Deployment",
+  "apps/StatefulSet",
+  "apps/DaemonSet",
+  "apps/ReplicaSet",
+  "batch/Job",
+  "batch/CronJob",
+]);
 
 export interface ResolvedKinds {
   /** The kinds whose objects are all shown. */
@@ -66,9 +78,16 @@ export interface ResolvedKinds {
   readonly hiddenKinds: ReadonlySet<string>;
 }
 
-/** What a map does with the kinds on it. */
-export const resolveKinds = (kinds: readonly ResourceMapKind[]): ResolvedKinds => {
-  const wanted = new Map(kinds.map((ref) => [kindKeyOf(ref), ref as ResourceMapKindRef]));
+/** What a map does with the kinds on it. A map of given objects also has the kinds of those. */
+export const resolveKinds = (kinds: readonly ResourceMapKind[], objects?: MapObjects): ResolvedKinds => {
+  const wanted = new Map(
+    [...(objects?.refs ?? []), ...kinds].map((ref) => [kindKeyOf(ref), ref as ResourceMapKindRef]),
+  );
+
+  if (objects && objects.expand !== "none" && !podOwners.isDisjointFrom(new Set(wanted.keys()))) {
+    wanted.set(kindKeyOf(pod), pod);
+  }
+
   const hiddenKinds = new Set<string>();
   const deciders = new Map(
     kinds.flatMap(({ onlyConnected, ...ref }) =>

@@ -9,22 +9,25 @@ import { useEffect, useState } from "react";
 import { buildGraph } from "./build-graph";
 import { kindKeyOf } from "./kind-key";
 import { nodeId, refOf } from "./object-ref";
-import { reachFrom } from "./reach";
+import { reachAround, reachFrom } from "./reach";
 import { type ResolvedKinds, resolveApis } from "./source";
 
 import type { KubeApi } from "@freelensapp/kube-api";
 import type { KubeObject } from "@freelensapp/kube-object";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
+import type { CreateCustomResourceStore } from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import type { KubeObjectStore } from "../../../common/k8s-api/kube-object.store";
 import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
 import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
+import type { MapObjects } from "./map-objects";
 import type { ResourceGraph } from "./types";
 
 type MapStore = KubeObjectStore<KubeObject, KubeApi<KubeObject>>;
 
 export interface MapDataDependencies {
   apiManager: ApiManager;
+  createStore: CreateCustomResourceStore;
   clusterContext: ClusterContext;
   subscribeStores: SubscribeStores;
 }
@@ -52,8 +55,9 @@ const keyOfStore = ({ api }: MapStore) => kindKeyOf({ kind: api.kind, apiVersion
 
 const readStores = (
   stores: readonly MapStore[],
+  asked: MapObjects | undefined,
   { mainKinds, isShownAlone, expectsOf, loadedKinds, referenceKinds, hiddenKinds }: ResolvedKinds,
-  { apiManager, clusterContext }: MapDataDependencies,
+  { apiManager, clusterContext }: Pick<MapDataDependencies, "apiManager" | "clusterContext">,
 ): MapData => {
   if (stores.some((store) => !store.isLoaded && !store.failedLoading)) return emptyData;
 
@@ -62,40 +66,47 @@ const readStores = (
   const listedKinds = new Set(stores.map(keyOfStore)).difference(failedKinds);
   // There is nothing of a kind that the cluster does not have.
   const completeKinds = new Set(loadedKinds.map(kindKeyOf)).difference(failedKinds);
-  const namespaces = clusterContext.hasSelectedAll ? undefined : new Set(clusterContext.contextNamespaces);
-  const objects = stores.flatMap((store) => store.contextItems);
-  const scope = { isWholeCluster: clusterContext.hasSelectedAll };
+  const selected = asked || clusterContext.hasSelectedAll ? undefined : new Set(clusterContext.contextNamespaces);
+  const objects = stores.flatMap((store) => (asked ? store.items.slice() : store.contextItems));
   const graph = buildGraph({
     objects,
+    refs: asked?.refs,
     referenceKinds,
     hiddenKinds,
-    namespaces,
+    namespaces: asked ? new Set(asked.namespaces) : selected,
     isListed: (kindKey) => listedKinds.has(kindKey),
     isComplete: (kindKey) => completeKinds.has(kindKey),
     expectsOf,
     linkOf: (ref) => apiManager.lookupApiLink(ref),
   });
 
+  /** The objects that are on a map of kinds without a connection, although others of their kinds are not. */
+  const aloneIds = () => {
+    const scope = { isWholeCluster: clusterContext.hasSelectedAll };
+
+    return objects.filter((object) => isShownAlone(object, scope)).map((object) => nodeId(refOf(object)));
+  };
+
   return {
     // The graph is reached through the hidden kinds, which the view leaves out afterwards.
-    graph: reachFrom(
-      graph,
-      mainKinds,
-      objects.filter((object) => isShownAlone(object, scope)).map((object) => nodeId(refOf(object))),
-    ),
+    graph: asked ? reachAround(graph, asked.refs.map(nodeId), asked.expand) : reachFrom(graph, mainKinds, aloneIds()),
     isLoading: false,
     failedKinds: failedStores.map((store) => store.api.kind),
-    selection: namespaces ? [...namespaces].sort().join(" ") : "",
+    selection: selected ? [...selected].sort().join(" ") : "",
   };
 };
 
 /**
- * Loads the kinds of a map into the stores of the application, which hold the selected namespaces, and follows them.
- * The kinds have to be the same object for as long as they do not change.
+ * Loads the kinds of a map and follows them. A map of kinds uses the stores of the application, which hold the selected
+ * namespaces. A map of given objects gets stores of its own, because its objects can be in namespaces that are not
+ * selected, and loading those into the stores of the application would show them on every other view.
+ *
+ * The kinds and the objects have to be the same ones for as long as they do not change.
  */
 export const useMapData = (
   kinds: ResolvedKinds,
-  { apiManager, clusterContext, subscribeStores }: MapDataDependencies,
+  objects: MapObjects | undefined,
+  { apiManager, clusterContext, createStore, subscribeStores }: MapDataDependencies,
 ): MapData => {
   const [data, setData] = useState(emptyData);
 
@@ -103,9 +114,12 @@ export const useMapData = (
     let stop = noop;
     const follow = (stores: MapStore[]) => {
       // The map says itself which kinds could not be listed.
-      const unsubscribe = subscribeStores(stores, { onLoadFailure: noop });
+      const unsubscribe = subscribeStores(stores, {
+        namespaces: objects && [...objects.namespaces],
+        onLoadFailure: noop,
+      });
       const stopReaction = reaction(
-        () => readStores(stores, kinds, { apiManager, clusterContext, subscribeStores }),
+        () => readStores(stores, objects, kinds, { apiManager, clusterContext }),
         setData,
         // Every event of a watch changes the items: a busy cluster would otherwise rebuild the map many times a second.
         { delay: updateInterval, fireImmediately: true },
@@ -122,7 +136,11 @@ export const useMapData = (
       () => resolveApis(apiManager, kinds.loadedKinds),
       (apis) => {
         stop();
-        stop = follow(apis.map((api) => apiManager.getStore(api)).filter((store) => store !== undefined) as MapStore[]);
+        stop = follow(
+          apis
+            .map((api) => (objects ? createStore(api) : apiManager.getStore(api)))
+            .filter((store) => store !== undefined) as MapStore[],
+        );
       },
       { equals: compareShallow, fireImmediately: true },
     );
@@ -131,7 +149,7 @@ export const useMapData = (
       stopApis();
       stop();
     };
-  }, [kinds, apiManager, clusterContext, subscribeStores]);
+  }, [kinds, objects, apiManager, clusterContext, createStore, subscribeStores]);
 
   return data;
 };

@@ -38,14 +38,17 @@ export interface MapElementsParams {
   readonly onObjectClick: ResourceMapObjectClick;
   /** The id of the object that the map is narrowed down to. */
   readonly focusedId?: string;
+  /** The id of the object whose details the map is in. */
+  readonly currentId?: string;
 }
 
 /** What a click on a node does, if anything. */
 const actionOf = (
   { id, type, selfLink }: ViewNode,
-  { onObjectClick, focusedId }: Pick<MapElementsParams, "onObjectClick" | "focusedId">,
+  { onObjectClick, focusedId, currentId }: Pick<MapElementsParams, "onObjectClick" | "focusedId" | "currentId">,
 ) => {
   if (type !== "object") return "Click to show each of them";
+  if (id === currentId) return undefined;
   if (narrowsMap(onObjectClick) && id !== focusedId) return "Click to show only what is connected";
 
   return opensDetails(onObjectClick) && selfLink ? "Click to open the details" : undefined;
@@ -62,6 +65,7 @@ export const useMapElements = ({
   onSelect,
   onObjectClick,
   focusedId,
+  currentId,
 }: MapElementsParams) => {
   const laidOutNodes = useMemo(
     (): Node[] => [
@@ -78,7 +82,7 @@ export const useMapElements = ({
         }),
       ),
       ...view.nodes.map((node): Node<MapNodeData> => {
-        const action = actionOf(node, { onObjectClick, focusedId });
+        const action = actionOf(node, { onObjectClick, focusedId, currentId });
 
         return {
           id: node.id,
@@ -87,11 +91,16 @@ export const useMapElements = ({
           ...nodeSizes[style],
           // A node that can be dragged would take the pointer in the empty space around the bead too.
           style: { pointerEvents: "none" },
-          data: { node, isCurrent: node.id === focusedId, action, onSelect: action ? onSelect : undefined },
+          data: {
+            node,
+            isCurrent: node.id === focusedId || node.id === currentId,
+            action,
+            onSelect: action ? onSelect : undefined,
+          },
         };
       }),
     ],
-    [view, layout, style, openedNamespaces, onCollapse, onSelect, onObjectClick, focusedId],
+    [view, layout, style, openedNamespaces, onCollapse, onSelect, onObjectClick, focusedId, currentId],
   );
   const nodes = useMemo(
     () =>

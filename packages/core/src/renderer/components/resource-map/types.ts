@@ -67,10 +67,10 @@ export interface GraphNode {
   readonly detail?: string;
   readonly selfLink?: string;
   /**
-   * Set for a node without an object: `reference` when its kind is drawn from the references to it alone, and
-   * `missing` when its kind was listed without it.
+   * Set for a node without an object: `reference` when its kind is drawn from the references to it alone, `missing`
+   * when its kind was listed without it, and `unreadable` when its kind could not be listed.
    */
-  readonly placeholder?: "reference" | "missing";
+  readonly placeholder?: "reference" | "missing" | "unreadable";
   readonly gaps?: { readonly before?: Gap; readonly after?: Gap };
 }
 
@@ -90,6 +90,8 @@ export interface ResourceGraph {
 export interface GraphInput {
   /** The objects of the kinds that were loaded. */
   readonly objects: readonly KubeObject[];
+  /** The objects that the map was asked for, which are on it even when nothing loaded them. */
+  readonly refs?: readonly ResourceMapObjectRef[];
   /** The keys of the kinds drawn from the references to them, without loading them. */
   readonly referenceKinds: ReadonlySet<string>;
   /** The API path of an object that is drawn from a reference, for its details. */
@@ -102,6 +104,6 @@ export interface GraphInput {
   readonly expectsOf?: (object: KubeObject) => ResourceMapExpectations | undefined;
   /** The keys of the kinds that only connect others, and that the map does not show. */
   readonly hiddenKinds?: ReadonlySet<string>;
-  /** The namespaces that the objects are from, or all of them. */
+  /** The namespaces that the map shows, or all of them. */
   readonly namespaces?: ReadonlySet<string>;
 }
