@@ -11,6 +11,9 @@ import { debounce } from "es-toolkit/compat";
 import { compareStructural, observable, reaction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
+import { Dropdown } from "../dropdown/dropdown";
+import { MenuItem } from "../menu";
 import namespaceStoreInjectable from "../namespaces/store.injectable";
 import persistentSearchStoreInjectable from "./persistent-search-store.injectable";
 import { SearchInput } from "./search-input";
@@ -26,6 +29,7 @@ export interface SearchInputUrlProps extends InputProps {
 interface Dependencies {
   searchUrlParam: PageParam<string>;
   persistentSearchStore: ReturnType<typeof persistentSearchStoreInjectable.instantiate>;
+  userPreferencesState: ReturnType<typeof userPreferencesStateInjectable.instantiate>;
   namespaceStore?: ReturnType<typeof namespaceStoreInjectable.instantiate>;
 }
 
@@ -239,8 +243,78 @@ class NonInjectedSearchInputUrl extends React.Component<SearchInputUrlProps & De
     super(props);
   }
 
+  private get savedSearchesKey(): string {
+    return this.props.placeholder || "default";
+  }
+
+  get savedSearches(): string[] {
+    return this.props.userPreferencesState.savedSearches.get(this.savedSearchesKey) ?? [];
+  }
+
+  saveCurrentSearch = () => {
+    const value = this.inputVal.trim();
+
+    if (!value) {
+      return;
+    }
+
+    const { savedSearches } = this.props.userPreferencesState;
+    const existing = savedSearches.get(this.savedSearchesKey) ?? [];
+
+    if (!existing.includes(value)) {
+      savedSearches.set(this.savedSearchesKey, [...existing, value]);
+    }
+  };
+
+  applySavedSearch = (value: string) => {
+    this.setValue(value);
+    this.updateUrl.flush();
+    this.updateStorage.flush();
+  };
+
+  deleteSavedSearch = (value: string) => {
+    const { savedSearches } = this.props.userPreferencesState;
+    const existing = savedSearches.get(this.savedSearchesKey) ?? [];
+
+    savedSearches.set(
+      this.savedSearchesKey,
+      existing.filter((search) => search !== value),
+    );
+  };
+
+  renderSavedSearches() {
+    const savedSearches = this.savedSearches;
+
+    return (
+      <Dropdown
+        id="saved-searches-toggle"
+        className="SavedSearches"
+        contentForToggle={
+          <Icon small material="push_pin" tooltip="Saved searches" className={savedSearches.length ? "saved" : ""} />
+        }
+      >
+        {savedSearches.length === 0 && <MenuItem disabled>No saved searches</MenuItem>}
+        {savedSearches.map((search) => (
+          <MenuItem key={search} onClick={() => this.applySavedSearch(search)}>
+            <span className="grow">{search}</span>
+            <Icon
+              small
+              material="close"
+              onClick={(evt) => {
+                evt.stopPropagation();
+                this.deleteSavedSearch(search);
+              }}
+            />
+          </MenuItem>
+        ))}
+        {this.inputVal.trim() && <MenuItem onClick={this.saveCurrentSearch}>Save current search</MenuItem>}
+      </Dropdown>
+    );
+  }
+
   render() {
-    const { searchUrlParam, persistentSearchStore, namespaceStore, ...searchInputProps } = this.props;
+    const { searchUrlParam, persistentSearchStore, userPreferencesState, namespaceStore, ...searchInputProps } =
+      this.props;
 
     return (
       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -253,6 +327,7 @@ class NonInjectedSearchInputUrl extends React.Component<SearchInputUrlProps & De
           onClear={this.clear}
           {...searchInputProps}
         />
+        {this.renderSavedSearches()}
         <Icon
           small
           material={persistentSearchStore.isEnabled ? "link" : "link_off"}
@@ -272,6 +347,7 @@ export const SearchInputUrl = withInjectables<Dependencies, SearchInputUrlProps>
       ...props,
       searchUrlParam: di.inject(searchUrlPageParamInjectable),
       persistentSearchStore: di.inject(persistentSearchStoreInjectable),
+      userPreferencesState: di.inject(userPreferencesStateInjectable),
       namespaceStore: canCreateStores ? di.inject(namespaceStoreInjectable) : undefined,
     };
   },

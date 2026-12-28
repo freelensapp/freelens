@@ -70,6 +70,7 @@ export type PreferenceDescriptors = {
   readonly showTrayIcon: PreferenceDescription<boolean>;
   readonly hotbarAutoHide: PreferenceDescription<boolean>;
   readonly persistentSearch: PreferenceDescription<boolean>;
+  readonly savedSearches: PreferenceDescription<[string, string[]][], Map<string, string[]>>;
   readonly logViewerPreferences: PreferenceDescription<Partial<LogViewerPreferences>, LogViewerPreferences>;
   readonly terminalCopyOnSelect: PreferenceDescription<boolean>;
   readonly hiddenTableColumns: PreferenceDescription<[string, string[]][], Map<string, Set<string>>>;
@@ -213,6 +214,20 @@ const userPreferenceDescriptorsInjectable = getInjectable({
       terminalCopyOnSelect: getPreferenceDescriptor<boolean>({
         fromStore: (val) => val ?? false,
         toStore: (val) => (!val ? undefined : val),
+      }),
+      savedSearches: getPreferenceDescriptor<[string, string[]][], Map<string, string[]>>({
+        fromStore: (val = []) => new Map(val),
+        toStore: (val) => {
+          const res: [string, string[]][] = [];
+
+          for (const [key, searches] of val) {
+            if (searches.length) {
+              res.push([key, searches]);
+            }
+          }
+
+          return res.length ? res : undefined;
+        },
       }),
       hiddenTableColumns: getPreferenceDescriptor<[string, string[]][], Map<string, Set<string>>>({
         fromStore: (val = []) => new Map(val.map(([tableId, columnIds]) => [tableId, new Set(columnIds)])),
