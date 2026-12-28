@@ -8,29 +8,22 @@ import { cssNames } from "@freelensapp/utilities";
 import { useId } from "react";
 import { Checkbox } from "../checkbox";
 
+import type { KindChoice } from "./kind-choice";
 import type { ShownKind } from "./shown-kinds";
 
 export interface MapKindFilterProps {
   readonly kinds: readonly ShownKind[];
-  /** The keys of the kinds that the user hid. */
-  readonly hidden: ReadonlySet<string>;
+  readonly choice: KindChoice;
   /** The keys of the kinds of the objects that the map is about, which stay. */
   readonly required: ReadonlySet<string>;
-  readonly onChange: (hidden: ReadonlySet<string>) => void;
   readonly "data-testid": string;
 }
 
 /** The list of the kinds on a map, to hide some of them. */
-export const MapKindFilter = ({ kinds, hidden, required, onChange, "data-testid": testId }: MapKindFilterProps) => {
+export const MapKindFilter = ({ kinds, choice, required, "data-testid": testId }: MapKindFilterProps) => {
   const id = useId();
+  const { hidden, toggle, showAll } = choice;
   const hiddenCount = kinds.filter(({ key }) => hidden.has(key)).length;
-  const toggle = (key: string) => {
-    const next = new Set(hidden);
-
-    if (!next.delete(key)) next.add(key);
-
-    onChange(next);
-  };
 
   return (
     <>
@@ -50,12 +43,18 @@ export const MapKindFilter = ({ kinds, hidden, required, onChange, "data-testid"
             <Checkbox
               label={`${kind} (${count})`}
               value={!hidden.has(key)}
-              disabled={required.has(key)}
+              // The choice is shared by the clusters, so the kind can have been hidden on the map of another one.
+              disabled={required.has(key) && !hidden.has(key)}
               onChange={() => toggle(key)}
             />
           </div>
         ))}
-        <button type="button" className="all" disabled={hiddenCount === 0} onClick={() => onChange(new Set())}>
+        <button
+          type="button"
+          className="all"
+          disabled={hiddenCount === 0}
+          onClick={() => showAll(kinds.map(({ key }) => key))}
+        >
           Show all
         </button>
       </div>

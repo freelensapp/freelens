@@ -19,6 +19,7 @@ import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.inj
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { isToCheck } from "./gaps";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
+import { type KindChoice, useKindChoice } from "./kind-choice";
 import { kindKeyOf } from "./kind-key";
 import { addToLanes, defaultLanes, type ResourceMapLane } from "./lanes";
 import { nodeSizes, type ResourceMapStyle } from "./layout";
@@ -102,6 +103,10 @@ export interface ResourceMapProps {
   "data-testid"?: string;
 }
 
+export interface ResourceMapWithChoiceProps extends ResourceMapProps {
+  kindChoice: KindChoice;
+}
+
 interface Dependencies extends MapDataDependencies {
   showDetails: ShowDetails;
   logger: Logger;
@@ -134,10 +139,11 @@ const NonInjectedResourceMap = ({
   height = 480,
   className,
   "data-testid": testId = "resource-map",
+  kindChoice,
   showDetails,
   logger,
   ...dependencies
-}: Dependencies & ResourceMapProps) => {
+}: Dependencies & ResourceMapWithChoiceProps) => {
   // The lists can come as new arrays with every render of the parent, so their content decides whether to load again.
   const latestObjects = objects && mapObjectsOf(objects, expand);
   const objectsKey = JSON.stringify(latestObjects);
@@ -167,7 +173,7 @@ const NonInjectedResourceMap = ({
   const [focus, setFocus] = useState<MapFocus>();
   const { graph, isNarrowed, focused } = useNarrowedGraph(data.graph, focus);
   /** The keys of the kinds that the user hid. */
-  const [filteredKinds, setFilteredKinds] = useState(nothing);
+  const { hidden: filteredKinds } = kindChoice;
   const [style, setStyle] = useState(defaultStyle);
   const [chosenGroupBy, setChosenGroupBy] = useState(defaultGroupBy);
 
@@ -351,9 +357,8 @@ const NonInjectedResourceMap = ({
             onShowWholeMap={showWholeMap}
             kindFilter={{
               kinds: shownKinds,
-              hidden: filteredKinds,
+              choice: kindChoice,
               required: requiredKinds,
-              onChange: setFilteredKinds,
             }}
             style={style}
             onStyle={(next) => {
@@ -437,7 +442,7 @@ const NonInjectedResourceMap = ({
   );
 };
 
-const InjectedResourceMap = withInjectables<Dependencies, ResourceMapProps>(NonInjectedResourceMap, {
+const InjectedResourceMap = withInjectables<Dependencies, ResourceMapWithChoiceProps>(NonInjectedResourceMap, {
   getProps: (di, props) => ({
     ...props,
     apiManager: di.inject(apiManagerInjectable),
@@ -450,9 +455,14 @@ const InjectedResourceMap = withInjectables<Dependencies, ResourceMapProps>(NonI
   }),
 });
 
-/** A map of objects of the cluster and the relations between them. */
-export const ResourceMap = (props: ResourceMapProps) => (
+/** A map whose parent keeps the kinds that the user hides. */
+export const ResourceMapWithChoice = (props: ResourceMapWithChoiceProps) => (
   <ReactFlowProvider>
     <InjectedResourceMap {...props} />
   </ReactFlowProvider>
+);
+
+/** A map of objects of the cluster and the relations between them. */
+export const ResourceMap = (props: ResourceMapProps) => (
+  <ResourceMapWithChoice {...props} kindChoice={useKindChoice()} />
 );

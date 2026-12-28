@@ -13,6 +13,9 @@ import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-man
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import { keyOfNameList, type NameList } from "../../../features/object-names/common/object-names";
 import createObjectNamesInjectable from "../../../features/object-names/renderer/create-object-names.injectable";
+import userPreferencesStateInjectable, {
+  type UserPreferencesState,
+} from "../../../features/user-preferences/common/state.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
@@ -102,6 +105,7 @@ describe("<ResourceMap />", () => {
   let stores: Record<string, ReturnType<typeof createStore>>;
   let clusterContext: { hasSelectedAll: boolean; contextNamespaces: string[] };
   let render: DiRender;
+  let preferences: UserPreferencesState;
   const showDetails = vi.fn();
   const logError = vi.fn();
   const unsubscribe = vi.fn();
@@ -180,6 +184,7 @@ describe("<ResourceMap />", () => {
           return ownStores[api.kind];
         }) as any,
     );
+    preferences = di.inject(userPreferencesStateInjectable);
     render = renderFor(di);
   });
 
@@ -840,6 +845,21 @@ describe("<ResourceMap />", () => {
 
       fireEvent.click(rendered.getByTestId("resource-map-toolbar-whole-map"));
       expect(rendered.getByLabelText("Deployment (2)")).toBeEnabled();
+    });
+
+    it("forgets them when it closes, and stores nothing", () => {
+      const rendered = renderMap();
+
+      load(app("web"));
+      fireEvent.click(rendered.getByLabelText("Deployment (1)"));
+      expect(rendered.getByTestId(kindsButton)).toHaveTextContent("Kinds: 1 hidden");
+      expect(preferences.hiddenResourceMapKinds.size).toBe(0);
+      rendered.unmount();
+
+      const again = renderMap();
+
+      settle();
+      expect(again.getByTestId(web)).toBeInTheDocument();
     });
 
     it("does not move the map", () => {

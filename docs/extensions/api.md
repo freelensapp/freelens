@@ -1420,6 +1420,10 @@ resourceMaps: Common.Types.ResourceMapRegistration[] = [
 The kinds are on the maps while the extension is enabled for the cluster, and come and
 go on an open map. A kind that the cluster does not have changes nothing.
 
+The user can hide each of the kinds on a map. The maps of the sections remember that for
+every cluster, also while the extension is disabled, so its kind can be hidden from the
+start when the extension is enabled again.
+
 Several entries can be for one kind: that of the host, and those of any number of
 extensions. They add up, in the order of registration, with the host first:
 

@@ -9,8 +9,9 @@ import { SiblingsInTabLayout } from "../layout/siblings-in-tab-layout";
 import { NamespaceSelectFilter } from "../namespaces/namespace-select-filter";
 import registeredResourceMapKindsInjectable from "./registered-kinds.injectable";
 import { type ResourceMapSection, withRegisteredKinds } from "./registration";
-import { ResourceMap } from "./resource-map";
+import { ResourceMapWithChoice } from "./resource-map";
 import styles from "./resource-map-page.module.scss";
+import storedKindChoiceInjectable, { type StoredKindChoice } from "./stored-kind-choice.injectable";
 
 import type { IComputedValue } from "mobx";
 
@@ -23,18 +24,20 @@ export interface ResourceMapPageProps {
 
 interface Dependencies {
   registeredKinds: IComputedValue<ResourceMapKind[]>;
+  storedKindChoice: StoredKindChoice;
 }
 
 const NonInjectedResourceMapPage = observer(
-  ({ section, kinds, registeredKinds }: Dependencies & ResourceMapPageProps) => (
+  ({ section, kinds, registeredKinds, storedKindChoice }: Dependencies & ResourceMapPageProps) => (
     <SiblingsInTabLayout>
       <div className={styles.page} data-testid={`page-for-${section}-map`}>
         <div className={styles.header}>
           <h5>Resource Map</h5>
           <NamespaceSelectFilter id={`${section}-map-namespace-select-filter-input`} />
         </div>
-        <ResourceMap
+        <ResourceMapWithChoice
           kinds={withRegisteredKinds(kinds, registeredKinds.get())}
+          kindChoice={{ ...storedKindChoice, hidden: storedKindChoice.hidden.get() }}
           height="fill"
           data-testid={`${section}-map`}
         />
@@ -48,5 +51,6 @@ export const ResourceMapPage = withInjectables<Dependencies, ResourceMapPageProp
   getProps: (di, props) => ({
     ...props,
     registeredKinds: di.inject(registeredResourceMapKindsInjectable, props.section),
+    storedKindChoice: di.inject(storedKindChoiceInjectable, props.section),
   }),
 });
