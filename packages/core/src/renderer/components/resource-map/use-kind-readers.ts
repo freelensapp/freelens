@@ -36,7 +36,7 @@ export const useKindReaders = (kinds: readonly ResourceMapKind[], logger: Logger
 
     failed.current.add(key);
     logger.error(
-      `[RESOURCE-MAP]: "${reader}" of ${kind} failed for ${[namespace, name].filter(Boolean).join("/")}: ${error}`,
+      `[RESOURCE-MAP]: "${reader}" of ${kind} failed for ${[namespace, name].filter(Boolean).join("/")}`,
       error,
     );
   };

@@ -1018,7 +1018,7 @@ them is in the props.
 type says, costs what it says about that object: the map shows the object with what
 it knows by itself. `onlyConnected` then counts as `true`. The host logs the
 error once for each function of a kind while the map is open:
-`[RESOURCE-MAP]: "relate" of Release failed for shop/web: …`. A kind that could not
+`[RESOURCE-MAP]: "relate" of Release failed for shop/web`. A kind that could not
 be listed is named above the map, and the others are shown. A kind that the cluster
 does not have is left out without a word. A `ref` without the `namespace` of an
 object that is in one names no object, so it is drawn as "Not found". The map

@@ -574,7 +574,7 @@ describe("<ResourceMap />", () => {
       expect(rendered.queryByTestId(node)).not.toBeInTheDocument();
       expect(logError.mock.calls.map(([message]) => message).sort()).toEqual(
         ["detailOf", "expects", "onlyConnected", "relate", "shortStatusOf", "statusOf"].map(
-          (name) => `[RESOURCE-MAP]: "${name}" of Release failed for shop/web: Error: no spec`,
+          (name) => `[RESOURCE-MAP]: "${name}" of Release failed for shop/web`,
         ),
       );
     });
