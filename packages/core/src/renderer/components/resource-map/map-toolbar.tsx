@@ -23,6 +23,8 @@ export interface MapToolbarProps {
   readonly onGroupBy: (groupBy: ResourceMapGroupBy) => void;
   /** Set when the user opened something. */
   readonly onCollapseAll?: () => void;
+  /** Set when the user moved beads. */
+  readonly onResetLayout?: () => void;
   readonly onZoom: (factor: number) => void;
   readonly onFit: () => void;
   readonly "data-testid": string;
@@ -40,6 +42,7 @@ export const MapToolbar = ({
   groupBy,
   onGroupBy,
   onCollapseAll,
+  onResetLayout,
   onZoom,
   onFit,
   "data-testid": testId,
@@ -90,6 +93,15 @@ export const MapToolbar = ({
           tooltip="Collapse all"
           onClick={onCollapseAll}
           data-testid={`${testId}-collapse-all`}
+        />
+      )}
+      {onResetLayout && (
+        <Icon
+          material="restart_alt"
+          small
+          tooltip="Reset layout"
+          onClick={onResetLayout}
+          data-testid={`${testId}-reset-layout`}
         />
       )}
       <Icon material="add" small tooltip="Zoom in" onClick={() => onZoom(zoomStep)} />

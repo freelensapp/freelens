@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { canvasMargin, type MapSize } from "./use-map-canvas";
 
 import type { Layout, Point } from "./layout";
+import type { PlacedBeads } from "./moved-beads";
 
 /** Where a map goes to: to the frame of a namespace, to a place where it was before, or to its beginning. */
 export type MapTarget =
@@ -18,6 +19,8 @@ export type MapTarget =
 interface MapTargetParams {
   readonly canvas: HTMLDivElement | null;
   readonly layout: Layout;
+  /** Where the user dragged beads to. */
+  readonly placed: PlacedBeads;
   readonly nodeSize: MapSize;
   readonly zoom: number;
   /** Changes when the user lets the map show something else, which begins at its beginning. */
@@ -28,24 +31,25 @@ interface MapTargetParams {
  * Moves a map to where the user sends it. A new target sends it there again. Only the user moves a map: with a change
  * in the cluster it would move away under the pointer.
  */
-export const useMapTarget = ({ canvas, layout, nodeSize, zoom, contentKey }: MapTargetParams) => {
+export const useMapTarget = ({ canvas, layout, placed, nodeSize, zoom, contentKey }: MapTargetParams) => {
   const [target, setTarget] = useState<MapTarget>({});
   const reached = useRef<MapTarget>(undefined);
-  const latest = useRef({ layout, nodeSize, zoom });
+  const latest = useRef({ layout, placed, nodeSize, zoom });
 
-  latest.current = { layout, nodeSize, zoom };
+  latest.current = { layout, placed, nodeSize, zoom };
 
   useEffect(() => {
     if (!canvas) return;
 
     /** The target of an earlier content can be anywhere on this one, except for the frame of a namespace. */
     const placeOf = (target: MapTarget, isNew: boolean): Point => {
-      const { layout, nodeSize, zoom } = latest.current;
+      const { layout, placed, nodeSize, zoom } = latest.current;
 
       if ("place" in target) return isNew ? target.place : { x: 0, y: 0 };
 
       if ("objectId" in target) {
-        const position = isNew ? layout.positions.get(target.objectId) : undefined;
+        const { objectId } = target;
+        const position = isNew ? (placed.positions.get(objectId) ?? layout.positions.get(objectId)) : undefined;
 
         if (!position) return { x: 0, y: 0 };
 

@@ -20,15 +20,18 @@ import { kindKeyOf } from "./kind-key";
 import { nodeSizes, type ResourceMapStyle } from "./layout";
 import { MapSummary } from "./map-summary";
 import { MapToolbar } from "./map-toolbar";
+import { placeMovedBeads } from "./moved-beads";
 import { selectView } from "./select-view";
 import { shownKindsOf } from "./shown-kinds";
 import { keyOfKinds, type ResourceMapKind, resolveKinds } from "./source";
+import { useBeadDrag } from "./use-bead-drag";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
 import { useMapClicks } from "./use-map-clicks";
 import { type MapDataDependencies, useMapData } from "./use-map-data";
 import { edgeTypes, nodeTypes, useMapElements } from "./use-map-elements";
 import { useMapLayout } from "./use-map-layout";
 import { useMapTarget } from "./use-map-target";
+import { useMovedBeads } from "./use-moved-beads";
 import { type MapFocus, useNarrowedGraph } from "./use-narrowed-graph";
 
 import type { MouseEvent } from "react";
@@ -146,11 +149,33 @@ const NonInjectedResourceMap = ({
   const isOnToCheck =
     focusedGroup?.reason === "to-check" && new Set(toCheckIds).isSubsetOf(new Set(focusedGroup.objectIds));
   const hiddenCount = shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0);
-  const layout = useMapLayout({ view, style, lanes, groupBy, maxWidth: maxMapWidth, isNarrowed });
+  const mapKey = JSON.stringify([kindsKey, groupBy, isNarrowed && focus]);
+  const { moved, resets, ...movedBeads } = useMovedBeads(mapKey);
+  const layout = useMapLayout({
+    view,
+    style,
+    lanes,
+    groupBy,
+    maxWidth: maxMapWidth,
+    isNarrowed,
+    mapKey,
+    moved,
+    resets,
+  });
+  const placed = useMemo(() => placeMovedBeads(layout, moved), [layout, moved]);
   const zoom = zoomFor(layout.width);
   const { zoomTo, fit } = useZoom({ canvas, zoom, setChosenZoom });
   const contentKey = [data.selection, kindsKey, style, groupBy].join("\n");
-  const goTo = useMapTarget({ canvas, layout, nodeSize: nodeSizes[style], zoom, contentKey });
+  const drag = useBeadDrag({
+    canvas,
+    zoom,
+    layout,
+    placed,
+    // The map grows with a bead that is dragged out of it, and would get smaller under the pointer.
+    onStart: () => setChosenZoom(zoom),
+    onMove: movedBeads.move,
+  });
+  const goTo = useMapTarget({ canvas, layout, placed, nodeSize: nodeSizes[style], zoom, contentKey });
 
   /** How the whole map was scrolled and zoomed when the user narrowed it down, for the way back. */
   const wholeMap = useRef<{ place: Point; zoom?: number }>(undefined);
@@ -222,6 +247,7 @@ const NonInjectedResourceMap = ({
   const { nodes, edges } = useMapElements({
     view,
     layout,
+    placed,
     style,
     openedNamespaces,
     onCollapse,
@@ -264,10 +290,16 @@ const NonInjectedResourceMap = ({
               onChange: setFilteredKinds,
             }}
             style={style}
-            onStyle={setStyle}
+            onStyle={(next) => {
+              setStyle(next);
+              movedBeads.forget();
+            }}
             labels={labels}
             groupBy={groupBy}
-            onGroupBy={setChosenGroupBy}
+            onGroupBy={(next) => {
+              setChosenGroupBy(next);
+              movedBeads.forget();
+            }}
             onCollapseAll={
               view.opened.size > 0
                 ? () => {
@@ -276,8 +308,9 @@ const NonInjectedResourceMap = ({
                   }
                 : undefined
             }
+            onResetLayout={placed.positions.size > 0 ? movedBeads.reset : undefined}
             onZoom={(factor) => zoomTo(zoom * factor)}
-            onFit={() => fit(layout, fitHeight)}
+            onFit={() => fit(placed, fitHeight)}
             data-testid={`${testId}-toolbar`}
           />
         )}
@@ -287,12 +320,12 @@ const NonInjectedResourceMap = ({
       ) : view.nodes.length === 0 ? (
         <p className="empty">{hiddenCount > 0 ? "All kinds are hidden" : "No resources to show"}</p>
       ) : (
-        <div className="canvas" ref={setCanvas} {...dragToScroll}>
+        <div className="canvas" ref={setCanvas} onScroll={drag.onScroll} {...dragToScroll}>
           <div
             className="content"
             style={{
-              width: layout.width * zoom + 2 * canvasMargin,
-              height: layout.height * zoom + 2 * canvasMargin,
+              width: placed.width * zoom + 2 * canvasMargin,
+              height: placed.height * zoom + 2 * canvasMargin,
             }}
           >
             <ReactFlow
@@ -301,7 +334,15 @@ const NonInjectedResourceMap = ({
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
               // The column of a card says what it is, so the cards stay in place.
-              nodesDraggable={false}
+              nodesDraggable={style === "beads"}
+              // Less is a click that slipped.
+              nodeDragThreshold={4}
+              onNodesChange={drag.onNodesChange}
+              onNodeDragStart={drag.onNodeDragStart}
+              onNodeDrag={drag.onNodeDrag}
+              onNodeDragStop={drag.onNodeDragStop}
+              // It would move the viewport of React Flow, but the canvas scrolls here.
+              autoPanOnNodeDrag={false}
               nodesConnectable={false}
               nodesFocusable={false}
               edgesFocusable={false}

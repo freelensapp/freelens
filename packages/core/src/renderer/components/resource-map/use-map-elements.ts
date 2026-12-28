@@ -18,6 +18,7 @@ import type { Edge, Node } from "@xyflow/react";
 
 import type { Layout, Point } from "./layout";
 import type { MapNodeData } from "./map-node";
+import type { PlacedBeads } from "./moved-beads";
 import type { GraphView, ViewNode } from "./select-view";
 
 // `group` is the name of a type of React Flow, which has a style of its own.
@@ -27,6 +28,8 @@ export const edgeTypes = { line: MapLine };
 export interface MapElementsParams {
   readonly view: GraphView;
   readonly layout: Layout;
+  /** Where the user dragged beads to. */
+  readonly placed: PlacedBeads;
   readonly style: ResourceMapStyle;
   /** The namespaces that the user opened, which can be collapsed again. */
   readonly openedNamespaces: ReadonlySet<string>;
@@ -52,6 +55,7 @@ const actionOf = (
 export const useMapElements = ({
   view,
   layout,
+  placed,
   style,
   openedNamespaces,
   onCollapse,
@@ -59,7 +63,7 @@ export const useMapElements = ({
   onObjectClick,
   focusedId,
 }: MapElementsParams) => {
-  const nodes = useMemo(
+  const laidOutNodes = useMemo(
     (): Node[] => [
       ...layout.groups.map(
         ({ title, lanes, x, y, width, height }): Node<MapFrameData> => ({
@@ -68,6 +72,7 @@ export const useMapElements = ({
           position: { x, y },
           width,
           height,
+          draggable: false,
           zIndex: -1,
           data: { title, lanes, onCollapse: openedNamespaces.has(title) ? onCollapse : undefined },
         }),
@@ -80,11 +85,23 @@ export const useMapElements = ({
           type: style,
           position: layout.positions.get(node.id) as Point,
           ...nodeSizes[style],
+          // A node that can be dragged would take the pointer in the empty space around the bead too.
+          style: { pointerEvents: "none" },
           data: { node, isCurrent: node.id === focusedId, action, onSelect: action ? onSelect : undefined },
         };
       }),
     ],
     [view, layout, style, openedNamespaces, onCollapse, onSelect, onObjectClick, focusedId],
+  );
+  const nodes = useMemo(
+    () =>
+      laidOutNodes.map((node) => {
+        const position = placed.positions.get(node.id);
+
+        // With its size, React Flow keeps the ends of the lines; it would measure them again with every move.
+        return position ? { ...node, position, measured: nodeSizes.beads } : node;
+      }),
+    [laidOutNodes, placed],
   );
   const edges = useMemo(() => {
     // The columns of the cards say where a line leads to, and the lines go around the cards. Beads are placed so that a

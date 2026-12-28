@@ -7,11 +7,14 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 
 import type { Force, SimulationNodeDatum } from "d3-force";
 
-import type { Block, Neighbours } from "./layout";
+import type { Block, Neighbours, Point } from "./layout";
 import type { ViewNode } from "./select-view";
 
 /** The size of a bead with its name under it. The bead itself is 32 pixels wide. */
 export const beadSize = { width: 88, height: 52 } as const;
+
+/** The space between beads that are not connected with each other. */
+export const beadSpace = { x: 32, y: 32 } as const;
 
 type BeadPoint = SimulationNodeDatum & { id: string };
 
@@ -144,5 +147,72 @@ export const layoutBeads = (nodes: readonly ViewNode[], neighbours: Neighbours):
     positions: new Map(points.map((point, index) => [point.id, { x: xs[index] - left, y: ys[index] - top }])),
     width: Math.max(...xs) - left + width,
     height: Math.max(...ys) - top + height,
+  };
+};
+
+/**
+ * Keeps the pinned beads where they are, and finds room for the others next to what they are connected with. All of
+ * them make one block, as the user can have put what is connected anywhere in it.
+ */
+export const layoutAroundPinned = (
+  nodes: readonly ViewNode[],
+  neighbours: Neighbours,
+  pinned: ReadonlyMap<string, Point>,
+): Block => {
+  const { width, height } = beadSize;
+  const ids = new Set(nodes.map((node) => node.id));
+  const starts = new Map([...pinned].filter(([id]) => ids.has(id)));
+  let left = nodes.filter(({ id }) => !starts.has(id));
+
+  while (left.length > 0) {
+    const next = left.find(({ id }) => neighbours.get(id)?.some((other) => starts.has(other))) ?? left[0];
+    const around = (neighbours.get(next.id) ?? []).flatMap((other) => starts.get(other) ?? []);
+    const angle = left.length * 2.4;
+
+    starts.set(
+      next.id,
+      around.length > 0
+        ? {
+            x: around.reduce((sum, { x }) => sum + x, 0) / around.length + 60 * Math.cos(angle),
+            y: around.reduce((sum, { y }) => sum + y, 0) / around.length + 60 * Math.sin(angle),
+          }
+        : { x: 0, y: Math.max(...[...starts.values()].map(({ y }) => y)) + height + beadSpace.y },
+    );
+    left = left.filter((node) => node !== next);
+  }
+
+  const startOf = ({ id }: BeadPoint) => starts.get(id) as Point;
+  const points = nodes.map(({ id }): BeadPoint => {
+    const { x, y } = starts.get(id) as Point;
+
+    return pinned.has(id) ? { id, x, y, fx: x, fy: y } : { id, x, y };
+  });
+  const free = points.filter(({ id }) => !pinned.has(id));
+
+  if (free.length > 0) {
+    const ticks = 100;
+    const simulation = simulateBeads(points, neighbours)
+      // It comes to rest in the ticks below.
+      .alphaDecay(1 - 0.001 ** (1 / ticks))
+      .force("x", forceX<BeadPoint>((point) => startOf(point).x).strength(0.05))
+      .force("y", forceY<BeadPoint>((point) => startOf(point).y).strength(0.05));
+
+    for (let tick = 0; tick < ticks; tick++) {
+      simulation.tick();
+
+      // The block grows to the right and down only: the places of the pinned beads count from its corner.
+      for (const point of free) {
+        point.x = Math.max(0, point.x as number);
+        point.y = Math.max(0, point.y as number);
+      }
+    }
+  }
+
+  const positions = new Map(points.map(({ id, x, y }) => [id, { x: x as number, y: y as number }]));
+
+  return {
+    positions,
+    width: Math.max(...[...positions.values()].map(({ x }) => x)) + width,
+    height: Math.max(...[...positions.values()].map(({ y }) => y)) + height,
   };
 };

@@ -19,7 +19,7 @@ const maxStatusLength = 5;
 /** An object of the map, or what stands for several of them, as a circle with the letters of its kind and its name. */
 export const MapBead = memo(({ data: { node, isCurrent, action, onSelect } }: NodeProps<Node<MapNodeData>>) => {
   const { id, kind, health, placeholder, shortStatus, type } = node;
-  // A disabled button would keep the pointer from the node around it.
+  // A disabled button would keep the pointer from the node around it, which could not be dragged then.
   const [Bead, props] = onSelect
     ? (["button", { type: "button", onClick: (event: MouseEvent) => onSelect(event, node) }] as const)
     : (["div", { role: "img" }] as const);

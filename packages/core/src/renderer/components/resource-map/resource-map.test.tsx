@@ -4,7 +4,7 @@
  */
 
 import { KubeObject } from "@freelensapp/kube-object";
-import { act, fireEvent } from "@testing-library/react";
+import { act, createEvent, fireEvent } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
@@ -695,6 +695,107 @@ describe("<ResourceMap />", () => {
 
       load(app("web"), app("api", { namespace: "other" }), app("more", { namespace: "other" }));
       expect(rendered.getByTestId("resource-map-node-namespace:other")).toHaveClass("ResourceMapBead");
+    });
+
+    describe("that the user moves", () => {
+      const reset = "resource-map-toolbar-reset-layout";
+      const wrapperOf = (element: HTMLElement) => element.closest(".react-flow__node") as HTMLElement;
+      const placeOf = (element: HTMLElement) =>
+        (/translate\((.+)px, ?(.+)px\)/.exec(wrapperOf(element).style.transform) ?? []).slice(1).map(Number);
+      /** Drags a bead by some pixels, and lets it go, which is a click for the browser. */
+      const drag = (element: HTMLElement, x: number, y: number) => {
+        const send = (type: "mouseDown" | "mouseMove" | "mouseUp", part: number) => {
+          const event = createEvent[type](element, {
+            button: 0,
+            clientX: 500 + x * part,
+            clientY: 500 + y * part,
+          });
+
+          // jsdom takes no `view` that is a proxy of its window, as the one of Vitest is.
+          Object.defineProperty(event, "view", { value: window });
+          fireEvent(element, event);
+        };
+
+        send("mouseDown", 0);
+        for (const part of [0.5, 1]) send("mouseMove", part);
+        send("mouseUp", 1);
+        fireEvent.click(element, { detail: 1 });
+        // The next click is one of its own.
+        settle();
+      };
+
+      it("puts a bead where it is dragged to, without a click, and back with a reset", () => {
+        const rendered = renderMap({ defaultStyle: "beads", defaultGroupBy: "none" });
+
+        load(app("web"), app("api"));
+
+        const before = placeOf(rendered.getByTestId(web));
+        const other = placeOf(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api"));
+
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+        drag(rendered.getByTestId(web), 40, 60);
+
+        const after = placeOf(rendered.getByTestId(web));
+
+        expect(after).not.toEqual(before);
+        expect(placeOf(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api"))).toEqual(other);
+        expect(rendered.queryByTestId("resource-map-toolbar-whole-map")).not.toBeInTheDocument();
+        expect(showDetails).not.toHaveBeenCalled();
+
+        // It stays there when the cluster changes.
+        load(app("web"), app("api"), app("new"));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(after);
+
+        click(rendered.getByTestId(reset));
+        load(app("web"), app("api"));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(before);
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+      });
+
+      it("has the moved beads again on the way back from a narrowed map, and not after the cards", () => {
+        const rendered = renderMap({ defaultStyle: "beads", defaultGroupBy: "none" });
+
+        load(app("web"), app("api"));
+
+        const before = placeOf(rendered.getByTestId(web));
+
+        drag(rendered.getByTestId(web), 40, 60);
+
+        const after = placeOf(rendered.getByTestId(web));
+
+        expect(after).not.toEqual(before);
+        click(rendered.getByTestId(web));
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+        click(rendered.getByTestId("resource-map-toolbar-whole-map"));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(after);
+
+        click(rendered.getByTestId(style));
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+        click(rendered.getByTestId(style));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(before);
+      });
+
+      it("takes a click that slips by a few pixels for a click", () => {
+        const rendered = renderMap({ defaultStyle: "beads" });
+
+        load(app("web"), app("api"));
+        drag(rendered.getByTestId(web), 2, 1);
+
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+        expect(rendered.getByTestId("resource-map-toolbar-whole-map")).toHaveTextContent("Deployment web");
+      });
+
+      it("leaves the cards in their columns", () => {
+        const rendered = renderMap({ onObjectClick: "none" });
+
+        load(app("web"));
+
+        const before = placeOf(rendered.getByTestId(web));
+
+        drag(rendered.getByTestId(web), 40, 60);
+        expect(placeOf(rendered.getByTestId(web))).toEqual(before);
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+      });
     });
 
     it("is no button when a click on it does nothing", () => {
