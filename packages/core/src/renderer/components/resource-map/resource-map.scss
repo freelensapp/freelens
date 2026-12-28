@@ -161,6 +161,13 @@
   .react-flow__edge.uses .react-flow__edge-path {
     stroke-dasharray: 4 4;
   }
+
+  // The lines of the object under the pointer, or that has the focus, in the color of its outline.
+  .react-flow__edge.lit .react-flow__edge-path {
+    stroke: var(--primary);
+    stroke-opacity: 1;
+    stroke-width: 2;
+  }
 }
 
 .ResourceMapCard {

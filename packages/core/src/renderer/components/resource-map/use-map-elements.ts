@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { linePathsOf } from "./card-lines";
 import { kindKeyOf } from "./kind-key";
 import { nodeSizes, type ResourceMapStyle } from "./layout";
+import { withLitLines } from "./lit-lines";
 import { MapBead } from "./map-bead";
 import { MapCard } from "./map-card";
 import { MapFrame, type MapFrameData } from "./map-frame";
@@ -43,6 +44,8 @@ export interface MapElementsParams {
   readonly focusedId?: string;
   /** The id of the object whose details the map is in. */
   readonly currentId?: string;
+  /** The id of the node under the pointer, or that has the focus. */
+  readonly litId?: string;
 }
 
 /** What a click on a node does, if anything. */
@@ -70,6 +73,7 @@ export const useMapElements = ({
   onObjectClick,
   focusedId,
   currentId,
+  litId,
 }: MapElementsParams) => {
   const laidOutNodes = useMemo(
     (): Node[] => [
@@ -144,5 +148,9 @@ export const useMapElements = ({
     });
   }, [view, layout, style]);
 
-  return { nodes: useUnchanged(nodes), edges: useUnchanged(edges) };
+  const unchangedEdges = useUnchanged(edges);
+  // The lines of the object that the map is narrowed down to stand out for as long as nothing else has the attention.
+  const litEdges = useMemo(() => withLitLines(unchangedEdges, litId ?? focusedId), [unchangedEdges, litId, focusedId]);
+
+  return { nodes: useUnchanged(nodes), edges: litEdges };
 };
