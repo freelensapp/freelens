@@ -39,6 +39,8 @@ const spaces = {
 const clusterTitle = "Cluster";
 /** The width divided by the height that the map tends to. */
 const aspect = 2.4;
+/** About the width of a letter in the title of a frame, and the most width that a title gets before it is cut off. */
+const titleWidth = { letter: 8, most: 240 };
 /** That of the frame of a kind, which stands next to those of the others as a column does. */
 const columnAspect = 0.5;
 
@@ -306,13 +308,15 @@ export const layoutView = (
     // It stands in no frame, and not with the others that do not.
     if (node.type === "namespace") return node.id;
     if (groupBy === "namespace") return node.home ?? clusterTitle;
-    if (groupBy === "kind") return placedLanes.titles[placedLanes.laneOf(node)];
+    if (groupBy === "kind") return node.kind;
 
     return node.labels?.[groupBy.slice("label:".length)] ?? "";
   };
   const isCluster = (title: string) => groupBy === "namespace" && title === clusterTitle;
+  /** The frames of the kinds are in the order of the lanes. */
+  const laneOfKind = new Map(view.nodes.map((node) => [node.kind, placedLanes.laneOf(node)]));
   const orderOf = (title: string) =>
-    isByKind ? placedLanes.titles.indexOf(title) : isCluster(title) ? 0 : title ? 1 : 2;
+    isByKind ? (laneOfKind.get(title) as number) : isCluster(title) ? 0 : title ? 1 : 2;
   const { objects = [], collapsed = [] } = Object.groupBy(view.nodes, (node) =>
     node.type === "namespace" ? "collapsed" : "objects",
   );
@@ -360,7 +364,10 @@ export const layoutView = (
 
   const headerOf = ({ title, headings }: Section) => (title ? groupHeader + (headings.length > 0 ? laneHeader : 0) : 0);
   const boxes = sections.map((section) => ({
-    width: section.packed.width + 2 * groupPadding,
+    width: Math.max(
+      section.packed.width + 2 * groupPadding,
+      Math.min(section.title.length * titleWidth.letter, titleWidth.most) + groupPadding,
+    ),
     height: section.packed.height + 2 * groupPadding + headerOf(section),
     isAloneInRow: isCluster(section.title),
   }));
@@ -379,7 +386,7 @@ export const layoutView = (
     const area = {
       x: offset.x + groupPadding,
       y: offset.y + groupPadding + headerOf(section),
-      width: packed.width,
+      width: boxes[index].width - 2 * groupPadding,
       height: packed.height,
     };
 

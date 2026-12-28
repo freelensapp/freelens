@@ -92,14 +92,20 @@ describe("the beads of a resource map", () => {
   });
 
   it("have frames of their kinds next to each other, in the order of the lanes", () => {
-    const [service, deployment, pod] = ["Service", "Deployment", "Pod"].map((kind) => ({
+    const [service, deployment, statefulSet, pod, claim] = [
+      "Service",
+      "Deployment",
+      "StatefulSet",
+      "Pod",
+      "PersistentVolumeClaim",
+    ].map((kind) => ({
       ...node("shop", "web", kind),
       id: kind,
-      apiVersion: kind === "Deployment" ? "apps/v1" : "v1",
+      apiVersion: ["Deployment", "StatefulSet"].includes(kind) ? "apps/v1" : "v1",
     }));
     const { groups } = layoutOf(
       viewOf(
-        [pod, deployment, service],
+        [claim, pod, statefulSet, deployment, service],
         [
           [service, deployment],
           [deployment, pod],
@@ -108,7 +114,15 @@ describe("the beads of a resource map", () => {
       { groupBy: "kind", maxWidth: 100 },
     );
 
-    expect(groups.map(({ title }) => title)).toEqual(["Service", "Deployment", "Pod"]);
+    expect(groups.map(({ title }) => title)).toEqual([
+      "Service",
+      "Deployment",
+      "StatefulSet",
+      "Pod",
+      "PersistentVolumeClaim",
+    ]);
+    // Its title is wider than the only bead in it.
+    expect(groups[4].width).toBeGreaterThan(groups[3].width);
     expect(new Set(groups.map(({ y }) => y)).size).toBe(1);
     expect(groups.map(({ x }) => x)).toEqual(groups.map(({ x }) => x).sort((a, b) => a - b));
     expect(groups.flatMap(({ lanes }) => lanes)).toEqual([]);

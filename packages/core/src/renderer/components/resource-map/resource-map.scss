@@ -139,6 +139,7 @@
   .ResourceMapCard,
   .ResourceMapBead .bead,
   .ResourceMapBead .name,
+  .ResourceMapFrame .text,
   .ResourceMapFrame .lane,
   .ResourceMapFrame .Icon {
     pointer-events: all;
@@ -466,6 +467,12 @@
     gap: $padding;
     color: var(--textColorAccent);
     font-weight: bold;
+    white-space: nowrap;
+
+    .text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   .lane {
