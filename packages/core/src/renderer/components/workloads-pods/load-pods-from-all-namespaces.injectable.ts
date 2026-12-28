@@ -17,6 +17,14 @@ const loadPodsFromAllNamespacesInjectable = getInjectable({
     const showErrorNotification = di.inject(showErrorNotificationInjectable);
 
     return () => {
+      // A subscription of the pod store with no namespaces of its own already
+      // lists every selected namespace, and follows that selection. When every
+      // namespace is selected, that list is the whole cluster, so listing it
+      // again here would page through the same pods a second time.
+      if (context.hasSelectedAll) {
+        return;
+      }
+
       podStore.loadAll({
         namespaces: context.allNamespaces,
         onLoadFailure: (error) => showErrorNotification(`Can not load Pods. ${String(error)}`),
