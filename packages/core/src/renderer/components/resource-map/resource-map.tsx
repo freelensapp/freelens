@@ -393,6 +393,7 @@ const NonInjectedResourceMap = ({
             isListed: (key) => loadedKinds.has(key) && !failedKinds.has(key),
             // There is nothing of a kind that the cluster does not have.
             isComplete: (key) => wantedKeys.has(key) && !failedKinds.has(key),
+            hiddenKinds,
             namespaces: refs
               ? new Set(namespacesOf(refs))
               : clusterContext.hasSelectedAll

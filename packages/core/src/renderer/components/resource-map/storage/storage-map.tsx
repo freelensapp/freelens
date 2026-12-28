@@ -4,11 +4,12 @@
  */
 
 import { ResourceMapPage } from "../resource-map-page";
+import { expectsOfClaim } from "./storage-expectations";
 
 import type { ResourceMapKind } from "../kinds";
 
 const kinds: ResourceMapKind[] = [
-  { kind: "PersistentVolumeClaim", apiVersion: "v1" },
+  { kind: "PersistentVolumeClaim", apiVersion: "v1", expects: expectsOfClaim },
   { kind: "Deployment", apiVersion: "apps/v1", onlyConnected: true },
   { kind: "StatefulSet", apiVersion: "apps/v1", onlyConnected: true },
   { kind: "DaemonSet", apiVersion: "apps/v1", onlyConnected: true },

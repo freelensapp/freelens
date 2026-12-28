@@ -4,6 +4,7 @@
  */
 
 import { ResourceMapPage } from "../resource-map-page";
+import { expectsOfBinding, expectsOfRole } from "./access-control-expectations";
 
 import type { ResourceMapKind } from "../kinds";
 
@@ -13,8 +14,8 @@ const rbac = "rbac.authorization.k8s.io/v1";
 // cluster roles and bindings of its own.
 const kinds: ResourceMapKind[] = [
   { kind: "ServiceAccount", apiVersion: "v1" },
-  { kind: "RoleBinding", apiVersion: rbac },
-  { kind: "Role", apiVersion: rbac },
+  { kind: "RoleBinding", apiVersion: rbac, expects: expectsOfBinding },
+  { kind: "Role", apiVersion: rbac, expects: expectsOfRole },
   { kind: "ClusterRoleBinding", apiVersion: rbac, onlyConnected: true },
   { kind: "ClusterRole", apiVersion: rbac, onlyConnected: true },
   { kind: "User", apiVersion: rbac, onlyConnected: true },

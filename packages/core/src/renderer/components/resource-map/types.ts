@@ -130,6 +130,8 @@ export interface GraphInput {
   readonly isListed: (kindKey: string) => boolean;
   /** Whether there is no other object of the kind than the given ones. By default when it could be listed. */
   readonly isComplete?: (kindKey: string) => boolean;
+  /** The keys of the kinds that only connect others, and that the map does not show. */
+  readonly hiddenKinds?: ReadonlySet<string>;
   /** The namespaces that the objects are from, or all of them. */
   readonly namespaces?: ReadonlySet<string>;
 }

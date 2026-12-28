@@ -7,6 +7,7 @@ import { KubeObject } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
 import { buildGraph, nodeId } from "./build-graph";
 import { sharedLabels } from "./grouping";
+import { kindKeyOf } from "./kind-key";
 import { contentOf } from "./kinds";
 import { addToLanes, defaultLanes } from "./lanes";
 import { beadClearance, layoutView, nodeSizes } from "./layout";
@@ -68,8 +69,18 @@ const app = (name: string, { namespace = "shop", pods = 3, podStatus = running a
   ];
 };
 
-const build = (objects: KubeObject[], input: Partial<GraphInput> = {}) =>
-  buildGraph({ objects, referenceKinds: new Set(), relations: [], isListed: () => true, ...input });
+/** The kinds of the given objects are those that the map has loaded. */
+const build = (objects: KubeObject[], input: Partial<GraphInput> = {}) => {
+  const listed = new Set(objects.map(kindKeyOf));
+
+  return buildGraph({
+    objects,
+    referenceKinds: new Set(),
+    relations: [],
+    isListed: (kindKey) => listed.has(kindKey),
+    ...input,
+  });
+};
 
 const options = {
   hiddenKinds: new Set(["apps/ReplicaSet"]),

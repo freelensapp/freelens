@@ -53,6 +53,12 @@ interface Container {
 
 const rbacGroup = "rbac.authorization.k8s.io";
 
+interface VolumeFields {
+  readonly volumeName?: string;
+  readonly storageClassName?: string;
+  readonly claimRef?: { readonly name?: string; readonly namespace?: string };
+}
+
 interface RoleBindingFields {
   readonly subjects?: readonly { readonly kind: string; readonly name: string; readonly namespace?: string }[];
   readonly roleRef?: { readonly kind: string; readonly name: string };
@@ -105,6 +111,15 @@ class LabelIndex {
   }
 }
 
+/**
+ * The bindings that Kubernetes makes in every cluster also name the accounts of controllers that this one does not run.
+ */
+const isBuiltIn = (object: KubeObject) => object.metadata.labels?.["kubernetes.io/bootstrapping"] !== undefined;
+
+/** A pod that has ended needs nothing that it names anymore, and a claim can be deleted before it. */
+const hasEnded = (object: KubeObject) =>
+  object.kind === "Pod" && ["Succeeded", "Failed"].includes((object.status as { phase?: string })?.phase ?? "");
+
 const serviceWorkloads = new Set(["apps/Deployment", "apps/StatefulSet", "apps/DaemonSet"]);
 
 type Side = "before" | "after";
@@ -144,9 +159,43 @@ const referencesOf = (spec: PodSpec): Map<string, { kind: string; name: string }
   return found;
 };
 
+/**
+ * Connects a StatefulSet with the claims that it keeps for the pods it does not have now, as when it is scaled down. No
+ * pod names them then, and only their names tell what they are for.
+ */
+const addUnusedClaims = (
+  objects: readonly KubeObject[],
+  edges: ReadonlyMap<string, GraphEdge>,
+  addEdge: (source: string, target: string, label: string) => void,
+) => {
+  const used = new Set([...edges.values()].map(({ target }) => target));
+  const keepers = new Map<string, string>();
+
+  for (const object of objects) {
+    if (kindKeyOf(object) !== "apps/StatefulSet") continue;
+
+    const { volumeClaimTemplates = [] } = (object.spec ?? {}) as {
+      volumeClaimTemplates?: readonly { metadata?: { name?: string } }[];
+    };
+
+    for (const { metadata } of volumeClaimTemplates) {
+      keepers.set(`${object.getNs()}/${metadata?.name}-${object.getName()}`, nodeId(refOf(object)));
+    }
+  }
+
+  for (const object of keepers.size > 0 ? objects : []) {
+    if (kindKeyOf(object) !== "/PersistentVolumeClaim") continue;
+
+    const id = nodeId(refOf(object));
+    const keeper = keepers.get(`${object.getNs()}/${object.getName().replace(/-\d+$/, "")}`);
+
+    if (keeper && !used.has(id)) addEdge(keeper, id, "keeps");
+  }
+};
+
 /** Marks the objects without a connection that they should have. */
 const addGaps = (
-  { objects, expectations = [], isListed, isComplete = isListed, namespaces }: GraphInput,
+  { objects, expectations = [], isListed, isComplete = isListed, hiddenKinds, namespaces }: GraphInput,
   nodes: Map<string, GraphNode>,
   edges: Iterable<GraphEdge>,
   outOfSight: ReadonlyMap<string, Partial<Record<Side, ResourceMapObjectRef>>>,
@@ -155,20 +204,34 @@ const addGaps = (
 
   if (readers.size === 0 && outOfSight.size === 0) return;
 
-  /** The kinds that each object is connected with. */
-  const connected = { before: new Map<string, Set<string>>(), after: new Map<string, Set<string>>() };
+  const next = { before: new Map<string, string[]>(), after: new Map<string, string[]>() };
   const connect = (side: Side, id: string, other: string) => {
-    const kindKey = kindKeyOf(nodes.get(other) as GraphNode);
-    const kinds = connected[side].get(id);
+    const others = next[side].get(id);
 
-    if (kinds) kinds.add(kindKey);
-    else connected[side].set(id, new Set([kindKey]));
+    if (others) others.push(other);
+    else next[side].set(id, [other]);
   };
 
   for (const { source, target } of edges) {
     connect("after", source, target);
     connect("before", target, source);
   }
+
+  /** The kinds an object is connected with. What the map does not show, such as a ReplicaSet, only leads to others. */
+  const connectedKindsOf = (side: Side, id: string) => {
+    const kinds = new Set<string>();
+    const ways = new Set(next[side].get(id));
+
+    // A set visits what is added to it while it is walked.
+    for (const other of ways) {
+      const kindKey = kindKeyOf(nodes.get(other) as GraphNode);
+
+      if (hiddenKinds?.has(kindKey)) next[side].get(other)?.forEach((further) => ways.add(further));
+      else kinds.add(kindKey);
+    }
+
+    return kinds;
+  };
 
   for (const object of objects) {
     const id = nodeId(refOf(object));
@@ -179,11 +242,11 @@ const addGaps = (
     if (!node || (expected.length === 0 && !named)) continue;
 
     const gapOn = (side: Side): Gap | undefined => {
-      const kinds = connected[side].get(id);
+      const kinds = connectedKindsOf(side, id);
       const wanted = expected.find((expectations) => expectations[side])?.[side];
       const other = named?.[side];
 
-      if (wanted ? wanted.kinds.some((kind) => kinds?.has(kindKeyOf(kind))) : kinds) return undefined;
+      if (wanted ? wanted.kinds.some((kind) => kinds.has(kindKeyOf(kind))) : kinds.size > 0) return undefined;
 
       if (other) {
         return {
@@ -230,7 +293,7 @@ const addGaps = (
 export const buildGraph = (input: GraphInput): ResourceGraph => {
   const nodes = new Map<string, GraphNode>();
   const edges = new Map<string, GraphEdge>();
-  const byUid = new Map<string, string>();
+  const byUid = new Map<string, { id: string; object: KubeObject }>();
   const pods = new LabelIndex();
   const workloads = new LabelIndex();
   /** The objects that others name, on a side of them, and that are in a namespace the map does not show. */
@@ -288,6 +351,21 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     else addEdge(id, other, label);
   };
 
+  /**
+   * Whether an owner on the map names in its template what the object uses, so that it is drawn once and not for each
+   * pod. The owner of a pod can also be of a kind that the map does not load, such as the one of an operator.
+   */
+  const isDrawnByOwner = (object: KubeObject, seen = new Set<KubeObject>()): boolean =>
+    (object.metadata.ownerReferences ?? []).some(({ uid }) => {
+      const owner = byUid.get(uid)?.object;
+
+      if (!owner || seen.has(owner)) return false;
+
+      seen.add(owner);
+
+      return (podSpecOf(owner) && !input.hiddenKinds?.has(kindKeyOf(owner))) || isDrawnByOwner(owner, seen);
+    });
+
   const statusReaders = new Map(input.statuses?.map((reader) => [kindKeyOf(reader), reader.statusOf]));
 
   for (const object of input.objects) {
@@ -296,7 +374,7 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     const id = nodeId(ref);
 
     nodes.set(id, { ...ref, id, labels: object.metadata.labels, ...statusOf(object), selfLink: object.selfLink });
-    byUid.set(object.getId(), id);
+    byUid.set(object.getId(), { id, object });
 
     if (kindKeyOf(ref) === "/Pod") pods.add(object, object.metadata.labels);
 
@@ -318,47 +396,53 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     const namespace = object.getNs();
 
     for (const owner of object.metadata.ownerReferences ?? []) {
-      const ownerId = byUid.get(owner.uid);
+      const known = byUid.get(owner.uid);
 
-      if (ownerId) addEdge(ownerId, id, "owns");
+      if (known) addEdge(known.id, id, "owns");
     }
 
-    // The references of a pod with an owner are those of the template of its owner, which draws them once.
-    if (kindKey !== "/Pod" || !object.metadata.ownerReferences?.length) {
-      const isTopOwner = !object.metadata.ownerReferences?.some((owner) => byUid.has(owner.uid));
-      const podSpec = isTopOwner ? podSpecOf(object) : undefined;
+    const addUsed = (ref: ResourceMapObjectRef) => {
+      if (hasEnded(object) && !input.referenceKinds.has(kindKeyOf(ref))) addEdge(id, nodeId(ref), "uses");
+      else addNamed(id, ref, "uses");
+    };
+    const podSpec = input.hiddenKinds?.has(kindKey) ? undefined : podSpecOf(object);
 
-      for (const { kind, name } of podSpec ? referencesOf(podSpec).values() : []) {
-        const ref = { apiVersion: "v1", kind, name, namespace };
+    if (podSpec && !isDrawnByOwner(object)) {
+      for (const { kind, name } of referencesOf(podSpec).values()) addUsed({ apiVersion: "v1", kind, name, namespace });
 
-        if (input.referenceKinds.has(kindKeyOf(ref))) addEdge(id, addReference(ref), "uses");
-        else addEdge(id, nodeId(ref), "uses");
-      }
-
-      if (podSpec) {
-        const name = podSpec.serviceAccountName || "default";
-
-        addEdge(id, nodeId({ apiVersion: "v1", kind: "ServiceAccount", name, namespace }), "uses");
-      }
-    }
-
-    // The claims of a StatefulSet are made from its templates, one for each pod, so only the pods name them.
-    if (kindKey === "/Pod" && object.metadata.ownerReferences?.some((owner) => owner.kind === "StatefulSet")) {
+      addUsed({ apiVersion: "v1", kind: "ServiceAccount", name: podSpec.serviceAccountName || "default", namespace });
+    } else if (kindKey === "/Pod" && object.metadata.ownerReferences?.some(({ kind }) => kind === "StatefulSet")) {
+      // The claims of a StatefulSet are made from its templates, one for each pod, so only the pods name them.
       for (const { kind, name } of referencesOf(object.spec as PodSpec).values()) {
-        if (kind === "PersistentVolumeClaim") addEdge(id, nodeId({ apiVersion: "v1", kind, name, namespace }), "uses");
+        if (kind === "PersistentVolumeClaim") addUsed({ apiVersion: "v1", kind, name, namespace });
       }
     }
 
     if (kindKey === "/PersistentVolumeClaim" || kindKey === "/PersistentVolume") {
-      const spec = object.spec as { volumeName?: string; storageClassName?: string } | undefined;
+      const spec = object.spec as VolumeFields | undefined;
+      const storageClass = {
+        apiVersion: "storage.k8s.io/v1",
+        kind: "StorageClass",
+        name: spec?.storageClassName ?? "",
+      };
 
-      // A claim without a volume waits for its class to make one.
       if (spec?.volumeName) {
-        addEdge(id, nodeId({ apiVersion: "v1", kind: "PersistentVolume", name: spec.volumeName }), "is bound to");
+        addNamed(id, { apiVersion: "v1", kind: "PersistentVolume", name: spec.volumeName }, "is bound to");
       } else if (spec?.storageClassName) {
-        const ref = { apiVersion: "storage.k8s.io/v1", kind: "StorageClass", name: spec.storageClassName };
+        // A claim without a volume waits for its class to make one. A volume made by hand can have a class in name only.
+        if (kindKey === "/PersistentVolumeClaim") addNamed(id, storageClass, "is of");
+        else addEdge(id, nodeId(storageClass), "is of");
+      }
 
-        addEdge(id, nodeId(ref), "is of");
+      // A volume that outlives its claim keeps its data, and takes no other claim until someone cleans it up.
+      if (spec?.claimRef?.name && (object.status as { phase?: string })?.phase === "Released") {
+        const { name, namespace: claimNamespace } = spec.claimRef;
+        const claim = { apiVersion: "v1", kind: "PersistentVolumeClaim", name, namespace: claimNamespace };
+
+        const known = nodes.get(nodeId(claim));
+
+        // A new claim of the same name is not the one that the volume belonged to.
+        if (!known || known.placeholder) addNamed(id, claim, "was bound to", "before");
       }
     }
 
@@ -392,20 +476,23 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
       const { subjects, roleRef } = object as RoleBindingFields;
 
       for (const { kind, name, namespace: subjectNamespace } of subjects ?? []) {
-        const subject =
-          kind === "ServiceAccount"
-            ? { apiVersion: "v1", kind, name, namespace: subjectNamespace ?? namespace }
-            : { apiVersion: `${rbacGroup}/v1`, kind, name };
+        if (kind !== "ServiceAccount") {
+          addNamed(id, { apiVersion: `${rbacGroup}/v1`, kind, name }, "is in", "before");
+          continue;
+        }
 
-        addEdge(input.referenceKinds.has(kindKeyOf(subject)) ? addReference(subject) : nodeId(subject), id, "is in");
+        const account = { apiVersion: "v1", kind, name, namespace: subjectNamespace ?? namespace };
+
+        if (isBuiltIn(object)) addEdge(nodeId(account), id, "is in");
+        else addNamed(id, account, "is in", "before");
       }
 
       if (roleRef) {
-        const roleNamespace = roleRef.kind === "Role" ? namespace : undefined;
+        const { kind, name } = roleRef;
 
-        addEdge(
+        addNamed(
           id,
-          nodeId({ apiVersion: `${rbacGroup}/v1`, kind: roleRef.kind, name: roleRef.name, namespace: roleNamespace }),
+          { apiVersion: `${rbacGroup}/v1`, kind, name, namespace: kind === "Role" ? namespace : undefined },
           "grants",
         );
       }
@@ -418,6 +505,7 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     }
   }
 
+  addUnusedClaims(input.objects, edges, addEdge);
   addGaps(input, nodes, edges.values(), outOfSight);
 
   return { nodes, edges: [...edges.values()] };
