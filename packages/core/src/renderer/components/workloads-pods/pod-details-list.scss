@@ -15,6 +15,11 @@
     margin: 0 (-$margin * 3);
   }
 
+  .TableRow .TableCell:is(.name, .node, .namespace) a {
+    display: flex;
+    align-items: center;
+  }
+
   .TableCell {
     &:first-child {
       margin-left: $margin;
