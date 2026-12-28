@@ -31,6 +31,7 @@ import { shownKindsOf } from "./shown-kinds";
 import { type ResourceMapKind, resolveKinds } from "./source";
 import { useBeadDrag } from "./use-bead-drag";
 import { useKindReaders } from "./use-kind-readers";
+import { useLitNode } from "./use-lit-node";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
 import { useMapClicks } from "./use-map-clicks";
 import { type MapDataDependencies, useMapData } from "./use-map-data";
@@ -301,6 +302,7 @@ const NonInjectedResourceMap = ({
     setExpanded((current) => new Set([...current].filter((id) => id !== `${namespaceNodePrefix}${namespace}`)));
     goTo({});
   }, []);
+  const { litId, handlers: litHandlers } = useLitNode();
   const { nodes, edges } = useMapElements({
     view,
     layout,
@@ -313,6 +315,7 @@ const NonInjectedResourceMap = ({
     onObjectClick,
     focusedId: focused?.id,
     currentId,
+    litId,
   });
 
   useEffect(() => setChosenZoom(undefined), [sourceKey, style, groupBy]);
@@ -382,7 +385,7 @@ const NonInjectedResourceMap = ({
       ) : view.nodes.length === 0 ? (
         <p className="empty">{hiddenCount > 0 ? "All kinds are hidden" : "No resources to show"}</p>
       ) : (
-        <div className="canvas" ref={setCanvas} onScroll={drag.onScroll} {...dragToScroll}>
+        <div className="canvas" ref={setCanvas} onScroll={drag.onScroll} {...dragToScroll} {...litHandlers}>
           <div
             className="content"
             style={{
