@@ -4,9 +4,10 @@
  */
 
 import { KubeObject } from "@freelensapp/kube-object";
-import { act, fireEvent } from "@testing-library/react";
+import { act, createEvent, fireEvent } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
@@ -14,6 +15,7 @@ import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.inj
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { type DiRender, renderFor } from "../test-utils/renderFor";
 import { ResourceMap } from "./resource-map";
+import { expectsOfReplicas } from "./workloads/workloads-expectations";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { ResourceMapProps } from "./resource-map";
@@ -83,6 +85,7 @@ const createStore = (kind: string, apiVersion: string) =>
     {
       api: { kind, apiVersionWithGroup: apiVersion },
       contextItems: [] as KubeObject[],
+      items: [] as KubeObject[],
       isLoaded: false,
       failedLoading: false,
       loadErrors: [] as Error[],
@@ -97,6 +100,8 @@ describe("<ResourceMap />", () => {
   let render: DiRender;
   const showDetails = vi.fn();
   const unsubscribe = vi.fn();
+  /** The stores that a map made for itself, by their kinds. */
+  const ownStores: typeof stores = {};
   const subscribeStores = vi.fn(() => unsubscribe);
   // jsdom has no layout, and does not define it.
   const scrollTo = vi.fn();
@@ -140,6 +145,15 @@ describe("<ResourceMap />", () => {
     di.override(clusterFrameContextForNamespacedResourcesInjectable, () => clusterContext as any);
     di.override(subscribeStoresInjectable, () => subscribeStores);
     di.override(showDetailsInjectable, () => showDetails);
+    di.override(
+      createCustomResourceStoreInjectable,
+      () =>
+        ((api: { kind: string; apiVersionWithGroup: string }) => {
+          ownStores[api.kind] = createStore(api.kind, api.apiVersionWithGroup);
+
+          return ownStores[api.kind];
+        }) as any,
+    );
     render = renderFor(di);
   });
 
@@ -310,7 +324,7 @@ describe("<ResourceMap />", () => {
       expect(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret")).toBeInTheDocument();
       expect(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web")).toBeInTheDocument();
       expect(rendered.queryByTestId(api)).not.toBeInTheDocument();
-      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^5 objects$/);
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^5 objects1 to check$/);
       expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment web");
       expect(showDetails).not.toHaveBeenCalled();
 
@@ -486,6 +500,79 @@ describe("<ResourceMap />", () => {
     expect(rendered.getByTestId("resource-map-node-namespace:other")).toBeInTheDocument();
   });
 
+  describe("with something to check", () => {
+    const toCheck = "resource-map-summary-to-check";
+    const wholeMap = "resource-map-toolbar-whole-map";
+    const denied = "resource-map-node-apps/Deployment/shop/denied";
+    const checkedKinds = kinds.map((kind) =>
+      kind.kind === "Deployment" ? { ...kind, expects: expectsOfReplicas } : kind,
+    );
+    /** A workload that gets no pods. */
+    const withoutPods = (name: string) => ({ ...app(name), Pod: [] });
+
+    it("says on the card what is missing, in place of what the object is, and why in the tooltip", () => {
+      const rendered = renderMap({ kinds: checkedKinds });
+
+      load(withoutPods("denied"), app("web"));
+
+      const card = rendered.getByTestId(denied);
+
+      expect(card).toHaveAccessibleName("Deployment, denied, 2/2 ready, v1.2.3, no pods");
+      expect(card).toHaveTextContent(/deniedno pods$/);
+      expect(card.title).toContain("It leads to no pods");
+      expect(card.querySelector(".stub.after.suspicious")).toBeInTheDocument();
+      expect(card.querySelector(".stub.before")).not.toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web").querySelector(".stub")).toBeNull();
+    });
+
+    it("counts it with what does not exist, and narrows the map down to both", () => {
+      const rendered = renderMap({ kinds: checkedKinds });
+
+      load(withoutPods("denied"), app("web", { claim: "gone" }), app("api"));
+      expect(rendered.getByTestId(toCheck)).toHaveTextContent(/^2 to check$/);
+      fireEvent.click(rendered.getByTestId(toCheck));
+
+      expect(rendered.getByTestId(denied)).toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-/PersistentVolumeClaim/shop/gone")).toHaveClass("missing");
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-node-apps/Deployment/shop/api")).not.toBeInTheDocument();
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("To check");
+      expect(rendered.queryByTestId(toCheck)).not.toBeInTheDocument();
+
+      // One of them is fine now and stays, and another one is new.
+      load(app("denied"), withoutPods("new"), app("web", { claim: "gone" }), app("api"));
+      expect(rendered.getByTestId(denied)).not.toHaveAccessibleName(expect.stringContaining("no pods"));
+      expect(rendered.getByTestId(toCheck)).toHaveTextContent(/^2 to check$/);
+
+      fireEvent.click(rendered.getByTestId(wholeMap));
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api")).toBeInTheDocument();
+    });
+
+    it("does not change with the kinds that the user hides, except for the objects of them", () => {
+      const rendered = renderMap({ kinds: checkedKinds });
+
+      load(withoutPods("denied"), app("web"));
+      fireEvent.click(rendered.getByLabelText("Pod (2)"));
+      expect(rendered.getByTestId(toCheck)).toHaveTextContent(/^1 to check$/);
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web").querySelector(".stub")).toBeNull();
+
+      fireEvent.click(rendered.getByLabelText("Deployment (2)"));
+      expect(rendered.queryByTestId(toCheck)).not.toBeInTheDocument();
+    });
+
+    it("suspects nothing when the kind on the other side could not be listed", () => {
+      const rendered = renderMap({ kinds: checkedKinds });
+
+      runInAction(() => {
+        stores.Pod.loadErrors = [new Error("forbidden")];
+      });
+      load(withoutPods("denied"));
+
+      expect(rendered.getByTestId(denied)).toBeInTheDocument();
+      expect(rendered.queryByTestId(toCheck)).not.toBeInTheDocument();
+    });
+  });
+
   describe("with hidden kinds", () => {
     const web = "resource-map-node-apps/Deployment/shop/web";
     const kindsButton = "resource-map-toolbar-kinds";
@@ -537,7 +624,7 @@ describe("<ResourceMap />", () => {
       fireEvent.click(rendered.getByLabelText("Secret (2)"));
       fireEvent.click(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api"), { detail: 1 });
 
-      expect(rendered.getByTestId(summary)).toHaveTextContent(/^3 objects, 1 hidden$/);
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^3 objects, 1 hidden1 to check$/);
       expect(rendered.getByLabelText("PersistentVolumeClaim (0)")).toBeEnabled();
       expect(rendered.getByLabelText("Deployment (1)")).toBeDisabled();
 
@@ -554,6 +641,307 @@ describe("<ResourceMap />", () => {
       fireEvent.click(rendered.getByLabelText("Secret (2)"));
       settle();
       expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("as beads", () => {
+    const web = "resource-map-node-apps/Deployment/shop/web";
+    const style = "resource-map-toolbar-style";
+    const click = (element: HTMLElement) => fireEvent.click(element, { detail: 1 });
+
+    it("shows every pod as a bead with the letters of its kind, and the cards again", () => {
+      const rendered = renderMap();
+
+      load(app("web"));
+      click(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web"));
+      expect(rendered.getByTestId("resource-map-toolbar-collapse-all")).toBeInTheDocument();
+      settle();
+      scrollTo.mockClear();
+      click(rendered.getByTestId(style));
+
+      expect(rendered.getByTestId(web)).toHaveClass("ResourceMapBead", "ok");
+      expect(rendered.getByTestId(web)).toHaveTextContent(/^DEPweb$/);
+      expect(rendered.getByTestId(web)).toHaveAccessibleName("Deployment, web, 2/2 ready, v1.2.3");
+      expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-1")).toHaveTextContent(/^PODweb-abc-1$/);
+      expect(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret")).toHaveClass("reference");
+      // There is nothing to collapse, and the map is another one.
+      expect(rendered.queryByTestId("resource-map-toolbar-collapse-all")).not.toBeInTheDocument();
+      settle();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+
+      click(rendered.getByTestId(style));
+      expect(rendered.getByTestId(web)).toHaveClass("ResourceMapCard");
+    });
+
+    it("tells by a short status how many pods are ready when some are not, and by a mark what is missing", () => {
+      const rendered = renderMap({
+        defaultStyle: "beads",
+        kinds: kinds.map((kind) => (kind.kind === "Deployment" ? { ...kind, expects: expectsOfReplicas } : kind)),
+      });
+      const [web, api] = [app("web"), app("api")];
+
+      for (const { Deployment } of [web, api]) Deployment[0].status = { readyReplicas: 1 };
+      load(web, { ...api, Pod: [] });
+
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web")).toHaveTextContent(/^DEP1\/2web$/);
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api")).toHaveTextContent(/^DEP!api$/);
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api").title).toContain("It leads to no pods");
+
+      click(rendered.getByTestId("resource-map-summary-to-check"));
+      expect(rendered.queryByTestId("resource-map-node-apps/Deployment/shop/web")).not.toBeInTheDocument();
+    });
+
+    it("narrows down, hides kinds and collapses namespaces as with the cards", () => {
+      const rendered = renderMap({ defaultStyle: "beads", maxNodes: 8 });
+
+      load(app("web"), app("api"));
+      click(rendered.getByTestId(web));
+      expect(rendered.getByTestId(web)).toHaveAttribute("aria-current", "true");
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^4 objects$/);
+      click(rendered.getByTestId(web));
+      expect(showDetails).toHaveBeenCalledExactlyOnceWith("/Deployment/shop/web", false);
+
+      fireEvent.click(rendered.getByLabelText("Secret (1)"));
+      expect(rendered.queryByTestId("resource-map-node-/Secret/shop/web-secret")).not.toBeInTheDocument();
+      fireEvent.click(rendered.getByText("Show all"));
+      click(rendered.getByTestId("resource-map-toolbar-whole-map"));
+
+      load(app("web"), app("api", { namespace: "other" }), app("more", { namespace: "other" }));
+      expect(rendered.getByTestId("resource-map-node-namespace:other")).toHaveClass("ResourceMapBead");
+    });
+
+    describe("that the user moves", () => {
+      const reset = "resource-map-toolbar-reset-layout";
+      const wrapperOf = (element: HTMLElement) => element.closest(".react-flow__node") as HTMLElement;
+      const placeOf = (element: HTMLElement) =>
+        (/translate\((.+)px, ?(.+)px\)/.exec(wrapperOf(element).style.transform) ?? []).slice(1).map(Number);
+      /** Drags a bead by some pixels, and lets it go, which is a click for the browser. */
+      const drag = (element: HTMLElement, x: number, y: number) => {
+        const send = (type: "mouseDown" | "mouseMove" | "mouseUp", part: number) => {
+          const event = createEvent[type](element, {
+            button: 0,
+            clientX: 500 + x * part,
+            clientY: 500 + y * part,
+          });
+
+          // jsdom takes no `view` that is a proxy of its window, as the one of Vitest is.
+          Object.defineProperty(event, "view", { value: window });
+          fireEvent(element, event);
+        };
+
+        send("mouseDown", 0);
+        for (const part of [0.5, 1]) send("mouseMove", part);
+        send("mouseUp", 1);
+        fireEvent.click(element, { detail: 1 });
+        // The next click is one of its own.
+        settle();
+      };
+
+      it("puts a bead where it is dragged to, without a click, and back with a reset", () => {
+        const rendered = renderMap({ defaultStyle: "beads", defaultGroupBy: "none" });
+
+        load(app("web"), app("api"));
+
+        const before = placeOf(rendered.getByTestId(web));
+        const other = placeOf(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api"));
+
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+        drag(rendered.getByTestId(web), 40, 60);
+
+        const after = placeOf(rendered.getByTestId(web));
+
+        expect(after).not.toEqual(before);
+        expect(placeOf(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api"))).toEqual(other);
+        expect(rendered.queryByTestId("resource-map-toolbar-whole-map")).not.toBeInTheDocument();
+        expect(showDetails).not.toHaveBeenCalled();
+
+        // It stays there when the cluster changes.
+        load(app("web"), app("api"), app("new"));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(after);
+
+        click(rendered.getByTestId(reset));
+        load(app("web"), app("api"));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(before);
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+      });
+
+      it("has the moved beads again on the way back from a narrowed map, and not after the cards", () => {
+        const rendered = renderMap({ defaultStyle: "beads", defaultGroupBy: "none" });
+
+        load(app("web"), app("api"));
+
+        const before = placeOf(rendered.getByTestId(web));
+
+        drag(rendered.getByTestId(web), 40, 60);
+
+        const after = placeOf(rendered.getByTestId(web));
+
+        expect(after).not.toEqual(before);
+        click(rendered.getByTestId(web));
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+        click(rendered.getByTestId("resource-map-toolbar-whole-map"));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(after);
+
+        click(rendered.getByTestId(style));
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+        click(rendered.getByTestId(style));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(before);
+      });
+
+      it("takes a click that slips by a few pixels for a click", () => {
+        const rendered = renderMap({ defaultStyle: "beads" });
+
+        load(app("web"), app("api"));
+        drag(rendered.getByTestId(web), 2, 1);
+
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+        expect(rendered.getByTestId("resource-map-toolbar-whole-map")).toHaveTextContent("Deployment web");
+      });
+
+      it("leaves the cards in their columns", () => {
+        const rendered = renderMap({ onObjectClick: "none" });
+
+        load(app("web"));
+
+        const before = placeOf(rendered.getByTestId(web));
+
+        drag(rendered.getByTestId(web), 40, 60);
+        expect(placeOf(rendered.getByTestId(web))).toEqual(before);
+        expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+      });
+    });
+
+    it("is no button when a click on it does nothing", () => {
+      const rendered = renderMap({ defaultStyle: "beads", onObjectClick: "none" });
+
+      load(app("web"));
+      expect(rendered.getByRole("img", { name: "Deployment, web, 2/2 ready, v1.2.3" })).toBe(rendered.getByTestId(web));
+    });
+
+    it("has frames of the kinds, in place of which the cards have those of the namespaces", () => {
+      const rendered = renderMap({ defaultStyle: "beads", defaultGroupBy: "kind" });
+
+      load(app("web"));
+      expect(rendered.getByTestId("resource-map-frame-Deployment")).toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-frame-Pod")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-frame-shop")).not.toBeInTheDocument();
+
+      click(rendered.getByTestId(style));
+      expect(rendered.getByTestId("resource-map-frame-shop")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-frame-Deployment")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("of given objects", () => {
+    const web = "resource-map-node-apps/Deployment/hidden/web";
+    const secret = "resource-map-node-/Secret/hidden/web-secret";
+    const ref = { kind: "Deployment", apiVersion: "apps/v1", name: "web", namespace: "hidden" };
+    /** Loads the stores of the map itself. */
+    const loadOwn = (...apps: Partial<Record<string, KubeObject[]>>[]) =>
+      act(() => {
+        runInAction(() => {
+          for (const [kind, store] of Object.entries(ownStores)) {
+            store.items = apps.flatMap((objects) => objects[kind] ?? []);
+            store.isLoaded = true;
+          }
+        });
+        vi.advanceTimersByTime(500);
+      });
+
+    beforeEach(() => {
+      for (const kind of Object.keys(ownStores)) delete ownStores[kind];
+      runInAction(() => {
+        clusterContext.hasSelectedAll = false;
+      });
+    });
+
+    it("loads their namespaces into stores of its own, and leaves those of the application alone", () => {
+      const rendered = renderMap({ objects: [ref], expand: "related" });
+      const watched = subscribeStores.mock.calls.flatMap(([watchedStores]: any) => watchedStores);
+
+      expect(subscribeStores).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        expect.objectContaining({ namespaces: ["hidden"] }),
+      );
+      expect(watched.map(({ api }: any) => api.kind)).toEqual([
+        "Deployment",
+        "Pod",
+        "PersistentVolumeClaim",
+        "ReplicaSet",
+      ]);
+      for (const store of Object.values(stores)) expect(watched).not.toContain(store);
+
+      loadOwn(app("web", { namespace: "hidden" }), app("api", { namespace: "hidden" }));
+
+      expect(rendered.getByTestId(web)).toHaveClass("ResourceMapBead", "ok");
+      expect(rendered.getByTestId(secret)).toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-/Pod/hidden/web-abc-1")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-node-apps/Deployment/hidden/api")).not.toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-frame-hidden")).not.toBeInTheDocument();
+      for (const store of Object.values(stores)) expect(store).toMatchObject({ items: [], isLoaded: false });
+    });
+
+    it("shows them alone by default, and a click does nothing", () => {
+      const rendered = renderMap({ kinds: undefined, objects: [ref, { ...ref, name: "gone" }] });
+
+      loadOwn(app("web", { namespace: "hidden" }));
+
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^2 objects1 to check$/);
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/hidden/gone")).toHaveClass("missing");
+      expect(rendered.getByTestId(web).tagName).toBe("DIV");
+      expect(rendered.getByTestId(web).title).not.toContain("Click");
+    });
+
+    it("lets the object stand out whose details it is in, and opens the details of the others", () => {
+      const rendered = renderMap({ objects: [ref], current: ref, expand: "related", onObjectClick: "details" });
+
+      loadOwn(app("web", { namespace: "hidden" }));
+
+      expect(rendered.getByTestId(web)).toHaveAttribute("aria-current", "true");
+      fireEvent.click(rendered.getByTestId(web));
+      expect(showDetails).not.toHaveBeenCalled();
+      expect(rendered.getByLabelText("Deployment (1)")).toBeDisabled();
+
+      expect(fireEvent.click(rendered.getByTestId(secret))).toBe(false);
+      expect(showDetails).toHaveBeenCalledExactlyOnceWith("/Secret/hidden/web-secret", false);
+    });
+
+    it("leaves out what it should, also from the kinds and from what is to check", () => {
+      const rendered = renderMap({
+        objects: [ref],
+        expand: "related",
+        exclude: [
+          { kind: "Secret", apiVersion: "v1", name: "web-secret", namespace: "hidden" },
+          { kind: "PersistentVolumeClaim", apiVersion: "v1", name: "gone", namespace: "hidden" },
+        ],
+      });
+
+      loadOwn(app("web", { namespace: "hidden", claim: "gone" }));
+
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^3 objects$/);
+      expect(rendered.queryByTestId(secret)).not.toBeInTheDocument();
+      expect(rendered.queryByLabelText("Secret (1)")).not.toBeInTheDocument();
+    });
+
+    it("does not load again when the objects come as new ones of the same names", () => {
+      const props = { kinds, expand: "related" } as const;
+      const [deployment, changed] = [1, 2].map(() => app("web", { namespace: "hidden" }).Deployment[0]);
+      const rendered = renderMap({ ...props, objects: [deployment], current: deployment });
+
+      rendered.rerender(<ResourceMap {...props} objects={[changed]} current={changed} />);
+      expect(subscribeStores).toHaveBeenCalledOnce();
+    });
+
+    it("says of one that could not be listed that it could not be read", () => {
+      const rendered = renderMap({ objects: [ref] });
+
+      runInAction(() => {
+        ownStores.Deployment.loadErrors = [new Error("forbidden")];
+      });
+      loadOwn();
+
+      expect(rendered.getByTestId(web)).toHaveAccessibleName("Deployment, web, Could not be read");
+      expect(rendered.getByTestId(web)).toHaveClass("unreadable", "unknown");
     });
   });
 

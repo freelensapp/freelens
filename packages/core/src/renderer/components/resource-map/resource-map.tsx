@@ -9,25 +9,35 @@ import { Spinner } from "@freelensapp/spinner";
 import { cssNames } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { ReactFlow, ReactFlowProvider } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
+import { isToCheck } from "./gaps";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
-import { layoutView } from "./layout";
+import { nodeSizes, type ResourceMapStyle } from "./layout";
+import { mapObjectsOf, toRef } from "./map-objects";
 import { MapSummary } from "./map-summary";
 import { MapToolbar } from "./map-toolbar";
+import { placeMovedBeads } from "./moved-beads";
+import { nodeId } from "./object-ref";
 import { selectView } from "./select-view";
 import { shownKindsOf } from "./shown-kinds";
 import { keyOfKinds, type ResourceMapKind, resolveKinds } from "./source";
+import { useBeadDrag } from "./use-bead-drag";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
 import { useMapClicks } from "./use-map-clicks";
 import { type MapDataDependencies, useMapData } from "./use-map-data";
 import { edgeTypes, nodeTypes, useMapElements } from "./use-map-elements";
+import { useMapLayout } from "./use-map-layout";
 import { useMapTarget } from "./use-map-target";
+import { useMovedBeads } from "./use-moved-beads";
 import { type MapFocus, useNarrowedGraph } from "./use-narrowed-graph";
+
+import type { KubeObject } from "@freelensapp/kube-object";
 
 import type { MouseEvent } from "react";
 
@@ -35,21 +45,45 @@ import type { ShowDetails } from "../kube-detail-params/show-details.injectable"
 import type { ResourceMapLane } from "./lanes";
 import type { Point } from "./layout";
 import type { ResourceMapObjectClick } from "./object-click";
+import type { ResourceMapExpand } from "./reach";
+import type { ResourceMapObjectRef } from "./types";
 
 export interface ResourceMapProps {
   /**
    * The kinds on the map: every object of them in the selected namespaces, or those that are connected with another
-   * kind.
+   * kind. On a map of `objects`, the kinds that `expand` finds others in.
    */
-  kinds: readonly ResourceMapKind[];
+  kinds?: readonly ResourceMapKind[];
+  /**
+   * The objects on the map, in place of every object of `kinds`. They are shown in any namespace, also in one that is
+   * not selected.
+   */
+  objects?: readonly (ResourceMapObjectRef | KubeObject)[];
+  /** How far a map of `objects` goes from them. `none` by default. */
+  expand?: ResourceMapExpand;
+  /** The object whose details the map is in. It stands out on the map, and a click on it does nothing. */
+  current?: ResourceMapObjectRef | KubeObject;
+  /** Objects to leave out. */
+  exclude?: readonly (ResourceMapObjectRef | KubeObject)[];
+  /**
+   * How the map looks until the user switches it. By default `beads` for a map of `objects`, which stands in the narrow
+   * details of one of them, and `cards` for a map of kinds.
+   */
+  defaultStyle?: ResourceMapStyle;
   /**
    * The columns of the cards, from left to right, and the kinds in each. By default the columns of the built-in kinds,
    * from Ingress to the pods and what they use. A kind in none of the lanes gets a column of its own by its relations.
    */
   lanes?: readonly ResourceMapLane[];
-  /** What the frames hold together until the user chooses another grouping. */
+  /**
+   * What the frames hold together until the user chooses another grouping. The namespaces by default, and nothing for a
+   * map of `objects`, so that those of any namespace stand around the one that connects them.
+   */
   defaultGroupBy?: ResourceMapGroupBy;
-  /** What a click on an object does. */
+  /**
+   * What a click on an object does. `narrow-then-details` by default, and `none` for a map of `objects`, which is narrow
+   * already.
+   */
   onObjectClick?: ResourceMapObjectClick;
   /** The most nodes to show at once. */
   maxNodes?: number;
@@ -68,21 +102,27 @@ interface Dependencies extends MapDataDependencies {
 
 const namespaceNodePrefix = "namespace:";
 const nothing: ReadonlySet<string> = new Set();
+const noKinds: readonly ResourceMapKind[] = [];
 
-/** Where the pointer is on the canvas. A click of the keyboard has none, so the middle of the card stands for it. */
+/** Where the pointer is on the canvas. A click of the keyboard has none, so the middle of the node stands for it. */
 const pointerOf = ({ detail, clientX, clientY, currentTarget }: MouseEvent, canvas: HTMLDivElement | null): Point => {
   const { left = 0, top = 0 } = canvas?.getBoundingClientRect() ?? {};
-  const card = currentTarget.getBoundingClientRect();
-  const [x, y] = detail > 0 ? [clientX, clientY] : [card.left + card.width / 2, card.top + card.height / 2];
+  const node = currentTarget.getBoundingClientRect();
+  const [x, y] = detail > 0 ? [clientX, clientY] : [node.left + node.width / 2, node.top + node.height / 2];
 
   return { x: x - left, y: y - top };
 };
 
 const NonInjectedResourceMap = ({
-  kinds,
+  kinds = noKinds,
+  objects,
+  expand = "none",
+  current,
+  exclude,
+  defaultStyle = objects ? "beads" : "cards",
   lanes,
-  defaultGroupBy = "namespace",
-  onObjectClick = "narrow-then-details",
+  defaultGroupBy = objects ? "none" : "namespace",
+  onObjectClick = objects ? "none" : "narrow-then-details",
   maxNodes = 300,
   height = 480,
   className,
@@ -91,11 +131,16 @@ const NonInjectedResourceMap = ({
   ...dependencies
 }: Dependencies & ResourceMapProps) => {
   // The lists can come as new arrays with every render of the parent, so their content decides whether to load again.
-  const kindsKey = keyOfKinds(kinds);
-  const lanesKey = JSON.stringify(lanes);
-  const resolvedKinds = useMemo(() => resolveKinds(kinds), [kindsKey]);
+  const latestObjects = objects && mapObjectsOf(objects, expand);
+  const objectsKey = JSON.stringify(latestObjects);
+  const mapObjects = useMemo(() => latestObjects, [objectsKey]);
+  const sourceKey = [keyOfKinds(kinds), objectsKey].join("\n");
+  const resolvedKinds = useMemo(() => resolveKinds(kinds, mapObjects), [sourceKey]);
   const { hiddenKinds } = resolvedKinds;
-  const data = useMapData(resolvedKinds, dependencies);
+  const data = useMapData(resolvedKinds, mapObjects, dependencies);
+  const currentId = current && nodeId(toRef(current));
+  const excludedKey = JSON.stringify(exclude?.map((object) => nodeId(toRef(object))) ?? []);
+  const excluded = useMemo((): ReadonlySet<string> => new Set(JSON.parse(excludedKey)), [excludedKey]);
 
   /** The ids of the nodes that the user opened: the pods of a workload, or a namespace. */
   const [expanded, setExpanded] = useState(nothing);
@@ -103,31 +148,73 @@ const NonInjectedResourceMap = ({
   const { graph, isNarrowed, focused } = useNarrowedGraph(data.graph, focus);
   /** The keys of the kinds that the user hid. */
   const [filteredKinds, setFilteredKinds] = useState(nothing);
+  const [style, setStyle] = useState(defaultStyle);
   const [chosenGroupBy, setChosenGroupBy] = useState(defaultGroupBy);
 
   const labels = useMemo(() => sharedLabels(data.graph, hiddenKinds), [data.graph, hiddenKinds]);
-  const isOffered = !chosenGroupBy.startsWith("label:") || labels.some((label) => chosenGroupBy === `label:${label}`);
   // The objects with the label can be gone, or in a namespace that is no longer selected.
-  const groupBy = isOffered ? chosenGroupBy : "namespace";
+  const isOffered =
+    chosenGroupBy === "kind"
+      ? style === "beads"
+      : !chosenGroupBy.startsWith("label:") || labels.some((label) => chosenGroupBy === `label:${label}`);
+  const groupBy = isOffered ? chosenGroupBy : objects ? "none" : "namespace";
 
   const { canvas, setCanvas, chosenZoom, setChosenZoom, maxMapWidth, zoomFor } = useMapCanvas();
   const view = useMemo(
-    () => selectView(graph, { hiddenKinds: hiddenKinds.union(filteredKinds), expanded, maxNodes }),
-    [graph, hiddenKinds, filteredKinds, expanded, maxNodes],
+    () =>
+      selectView(graph, {
+        hiddenKinds: hiddenKinds.union(filteredKinds),
+        excluded,
+        collapsePods: style === "cards",
+        expanded,
+        maxNodes,
+      }),
+    [graph, hiddenKinds, filteredKinds, excluded, style, expanded, maxNodes],
   );
   const shownKinds = useMemo(
-    () => shownKindsOf({ graph: data.graph, part: graph, hiddenKinds }),
-    [data.graph, graph, hiddenKinds],
+    () => shownKindsOf({ graph: data.graph, part: graph, hiddenKinds, excluded }),
+    [data.graph, graph, hiddenKinds, excluded],
   );
+  /** Of the whole map, so that narrowing it down does not hide them. */
+  const toCheckIds = useMemo(
+    () =>
+      [...data.graph.nodes.values()]
+        .filter((node) => isToCheck(node) && !filteredKinds.has(kindKeyOf(node)) && !excluded.has(node.id))
+        .map(({ id }) => id),
+    [data.graph, filteredKinds, excluded],
+  );
+  const focusedGroup = isNarrowed && focus && "reason" in focus ? focus : undefined;
+  /** All that is to check is what the map is narrowed down to. */
+  const isOnToCheck =
+    focusedGroup?.reason === "to-check" && new Set(toCheckIds).isSubsetOf(new Set(focusedGroup.objectIds));
   const hiddenCount = shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0);
-  const layout = useMemo(
-    () => layoutView(view, { lanes, groupBy, maxWidth: maxMapWidth }),
-    [view, lanesKey, groupBy, maxMapWidth],
-  );
+  const mapKey = JSON.stringify([sourceKey, groupBy, isNarrowed && focus]);
+  const { moved, resets, ...movedBeads } = useMovedBeads(mapKey);
+  const layout = useMapLayout({
+    view,
+    style,
+    lanes,
+    groupBy,
+    maxWidth: maxMapWidth,
+    isNarrowed,
+    mapKey,
+    moved,
+    resets,
+  });
+  const placed = useMemo(() => placeMovedBeads(layout, moved), [layout, moved]);
   const zoom = zoomFor(layout.width);
   const { zoomTo, fit } = useZoom({ canvas, zoom, setChosenZoom });
-  const contentKey = [data.selection, kindsKey, groupBy].join("\n");
-  const goTo = useMapTarget({ canvas, layout, zoom, contentKey });
+  const contentKey = [data.selection, sourceKey, style, groupBy].join("\n");
+  const drag = useBeadDrag({
+    canvas,
+    zoom,
+    layout,
+    placed,
+    // The map grows with a bead that is dragged out of it, and would get smaller under the pointer.
+    onStart: () => setChosenZoom(zoom),
+    onMove: movedBeads.move,
+  });
+  const goTo = useMapTarget({ canvas, layout, placed, nodeSize: nodeSizes[style], zoom, contentKey });
 
   /** How the whole map was scrolled and zoomed when the user narrowed it down, for the way back. */
   const wholeMap = useRef<{ place: Point; zoom?: number }>(undefined);
@@ -151,6 +238,16 @@ const NonInjectedResourceMap = ({
     setChosenZoom(zoom);
     goTo(place ? { place } : {});
   };
+
+  /** Narrows the map down to several objects. */
+  const showObjects = (objectIds: readonly string[], reason: "problems" | "to-check") => {
+    leaveWholeMap();
+    setFocus({ objectIds, reason });
+    goTo({});
+  };
+  const narrowedTo = focused
+    ? `${focused.kind} ${focused.name}`
+    : focusedGroup && { problems: "Problems", "to-check": "To check" }[focusedGroup.reason];
 
   // What the map was narrowed down to was deleted, or its namespace is no longer selected.
   useEffect(() => {
@@ -189,15 +286,20 @@ const NonInjectedResourceMap = ({
   const { nodes, edges } = useMapElements({
     view,
     layout,
+    placed,
+    style,
     openedNamespaces,
     onCollapse,
     onSelect,
     onObjectClick,
     focusedId: focused?.id,
+    currentId,
   });
 
-  useEffect(() => setChosenZoom(undefined), [kindsKey, groupBy]);
+  useEffect(() => setChosenZoom(undefined), [sourceKey, style, groupBy]);
 
+  const requiredKinds = new Set([focused, current].flatMap((object) => (object ? [kindKeyOf(object)] : [])));
+  const flowId = useId();
   const headerRef = useRef<HTMLDivElement>(null);
   // A map that is lower than it could be has a canvas that is as low.
   const fitHeight = height === "fill" ? undefined : height - (headerRef.current?.clientHeight ?? 0);
@@ -213,28 +315,34 @@ const NonInjectedResourceMap = ({
         <MapSummary
           data={data}
           view={view}
+          followsSelection={!objects}
           hiddenCount={hiddenCount}
-          onShowProblems={() => {
-            leaveWholeMap();
-            // The same objects stay on the map when their problems are over.
-            setFocus({ problemIds: view.omittedProblems });
-            goTo({});
-          }}
+          toCheckCount={isOnToCheck ? 0 : toCheckIds.length}
+          onShowToCheck={() => showObjects(toCheckIds, "to-check")}
+          onShowProblems={() => showObjects(view.omittedProblems, "problems")}
           data-testid={`${testId}-summary`}
         />
         {data.graph.nodes.size > 0 && (
           <MapToolbar
-            narrowedTo={isNarrowed ? (focused ? `${focused.kind} ${focused.name}` : "Problems") : undefined}
+            narrowedTo={narrowedTo}
             onShowWholeMap={showWholeMap}
             kindFilter={{
               kinds: shownKinds,
               hidden: filteredKinds,
-              required: focused && kindKeyOf(focused),
+              required: requiredKinds,
               onChange: setFilteredKinds,
+            }}
+            style={style}
+            onStyle={(next) => {
+              setStyle(next);
+              movedBeads.forget();
             }}
             labels={labels}
             groupBy={groupBy}
-            onGroupBy={setChosenGroupBy}
+            onGroupBy={(next) => {
+              setChosenGroupBy(next);
+              movedBeads.forget();
+            }}
             onCollapseAll={
               view.opened.size > 0
                 ? () => {
@@ -243,8 +351,9 @@ const NonInjectedResourceMap = ({
                   }
                 : undefined
             }
+            onResetLayout={placed.positions.size > 0 ? movedBeads.reset : undefined}
             onZoom={(factor) => zoomTo(zoom * factor)}
-            onFit={() => fit(layout, fitHeight)}
+            onFit={() => fit(placed, fitHeight)}
             data-testid={`${testId}-toolbar`}
           />
         )}
@@ -254,21 +363,31 @@ const NonInjectedResourceMap = ({
       ) : view.nodes.length === 0 ? (
         <p className="empty">{hiddenCount > 0 ? "All kinds are hidden" : "No resources to show"}</p>
       ) : (
-        <div className="canvas" ref={setCanvas} {...dragToScroll}>
+        <div className="canvas" ref={setCanvas} onScroll={drag.onScroll} {...dragToScroll}>
           <div
             className="content"
             style={{
-              width: layout.width * zoom + 2 * canvasMargin,
-              height: layout.height * zoom + 2 * canvasMargin,
+              width: placed.width * zoom + 2 * canvasMargin,
+              height: placed.height * zoom + 2 * canvasMargin,
             }}
           >
             <ReactFlow
+              // There can be one in the details over another one.
+              id={flowId}
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
               // The column of a card says what it is, so the cards stay in place.
-              nodesDraggable={false}
+              nodesDraggable={style === "beads"}
+              // Less is a click that slipped.
+              nodeDragThreshold={4}
+              onNodesChange={drag.onNodesChange}
+              onNodeDragStart={drag.onNodeDragStart}
+              onNodeDrag={drag.onNodeDrag}
+              onNodeDragStop={drag.onNodeDragStop}
+              // It would move the viewport of React Flow, but the canvas scrolls here.
+              autoPanOnNodeDrag={false}
               nodesConnectable={false}
               nodesFocusable={false}
               edgesFocusable={false}
@@ -299,6 +418,7 @@ const InjectedResourceMap = withInjectables<Dependencies, ResourceMapProps>(NonI
   getProps: (di, props) => ({
     ...props,
     apiManager: di.inject(apiManagerInjectable),
+    createStore: di.inject(createCustomResourceStoreInjectable),
     clusterContext: di.inject(clusterFrameContextForNamespacedResourcesInjectable),
     subscribeStores: di.inject(subscribeStoresInjectable),
     showDetails: di.inject(showDetailsInjectable),

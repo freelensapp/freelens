@@ -9,8 +9,14 @@ import type { MapData } from "./use-map-data";
 export interface MapSummaryProps {
   readonly data: MapData;
   readonly view: GraphView;
+  /** The map shows the namespaces that the user selects. */
+  readonly followsSelection: boolean;
   /** How many objects are of the kinds that the user hid. */
   readonly hiddenCount: number;
+  /** How many objects do not exist or have nothing connected where something should be. */
+  readonly toCheckCount: number;
+  /** Narrows the map down to them. */
+  readonly onShowToCheck: () => void;
   /** Narrows the map down to the objects with a problem that it has no room for. */
   readonly onShowProblems: () => void;
   readonly "data-testid": string;
@@ -19,11 +25,20 @@ export interface MapSummaryProps {
 const countOf = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
 /** Says how many objects the map stands for, how many it leaves out or hides, and what could not be listed. */
-export const MapSummary = ({ data, view, hiddenCount, onShowProblems, "data-testid": testId }: MapSummaryProps) => {
+export const MapSummary = ({
+  data,
+  view,
+  followsSelection,
+  hiddenCount,
+  toCheckCount,
+  onShowToCheck,
+  onShowProblems,
+  "data-testid": testId,
+}: MapSummaryProps) => {
   const { total, omitted, omittedProblems } = view;
-  const hasSeveralNamespaces =
-    new Set([...data.graph.nodes.values()].flatMap(({ namespace }) => namespace ?? [])).size > 1;
-  const waysToSeeAll = hasSeveralNamespaces ? "hide some kinds or select fewer namespaces" : "hide some kinds";
+  const canSelectFewer =
+    followsSelection && new Set([...data.graph.nodes.values()].flatMap(({ namespace }) => namespace ?? [])).size > 1;
+  const waysToSeeAll = canSelectFewer ? "hide some kinds or select fewer namespaces" : "hide some kinds";
 
   return (
     <p className="summary" data-testid={testId}>
@@ -39,6 +54,17 @@ export const MapSummary = ({ data, view, hiddenCount, onShowProblems, "data-test
           data-testid={`${testId}-problems`}
         >
           {`${omittedProblems.length} with problems not shown`}
+        </button>
+      )}
+      {toCheckCount > 0 && (
+        <button
+          type="button"
+          className="warning"
+          title="Show what does not exist or has nothing connected where something should be"
+          onClick={onShowToCheck}
+          data-testid={`${testId}-to-check`}
+        >
+          {`${toCheckCount} to check`}
         </button>
       )}
       {data.failedKinds.length > 0 && (

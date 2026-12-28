@@ -122,7 +122,12 @@ export const dragToScroll = {
     const { left, top } = canvas.getBoundingClientRect();
     const isOnScrollbar = event.clientX - left >= canvas.clientWidth || event.clientY - top >= canvas.clientHeight;
 
-    if (event.button !== 0 || isOnScrollbar || (event.target as Element).closest("button, a, .Icon")) return;
+    if (
+      event.button !== 0 ||
+      isOnScrollbar ||
+      (event.target as Element).closest("button, a, .Icon, .react-flow__node.draggable")
+    )
+      return;
 
     canvas.setPointerCapture(event.pointerId);
   },

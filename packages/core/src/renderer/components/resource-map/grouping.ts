@@ -8,10 +8,11 @@ import { kindKeyOf } from "./kind-key";
 import type { ResourceGraph } from "./types";
 
 /**
- * What the frames of the map hold together: the objects of a namespace, or those with the same value of a label. With
- * `none` there are no frames.
+ * What the frames of the map hold together: the objects of a namespace, those of a kind, or those with the same value of
+ * a label. With `none` there are no frames. Only beads can be grouped by their kinds, as the columns of the cards show
+ * them already.
  */
-export type ResourceMapGroupBy = "none" | "namespace" | `label:${string}`;
+export type ResourceMapGroupBy = "none" | "namespace" | "kind" | `label:${string}`;
 
 /** Labels that a controller sets to tell its own objects apart, which say nothing to the user. */
 const technicalLabels = new Set([

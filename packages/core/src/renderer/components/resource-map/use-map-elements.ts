@@ -6,8 +6,9 @@
 import { MarkerType } from "@xyflow/react";
 import { useMemo } from "react";
 import { linePathsOf } from "./card-lines";
-import { cardSize } from "./layout";
-import { MapCard, type MapCardData } from "./map-card";
+import { nodeSizes, type ResourceMapStyle } from "./layout";
+import { MapBead } from "./map-bead";
+import { MapCard } from "./map-card";
 import { MapFrame, type MapFrameData } from "./map-frame";
 import { MapLine, type MapLineData } from "./map-line";
 import { narrowsMap, opensDetails, type ResourceMapObjectClick } from "./object-click";
@@ -16,46 +17,57 @@ import { useUnchanged } from "./use-unchanged";
 import type { Edge, Node } from "@xyflow/react";
 
 import type { Layout, Point } from "./layout";
+import type { MapNodeData } from "./map-node";
+import type { PlacedBeads } from "./moved-beads";
 import type { GraphView, ViewNode } from "./select-view";
 
 // `group` is the name of a type of React Flow, which has a style of its own.
-export const nodeTypes = { card: MapCard, frame: MapFrame };
+export const nodeTypes = { cards: MapCard, beads: MapBead, frame: MapFrame };
 export const edgeTypes = { line: MapLine };
 
 export interface MapElementsParams {
   readonly view: GraphView;
   readonly layout: Layout;
+  /** Where the user dragged beads to. */
+  readonly placed: PlacedBeads;
+  readonly style: ResourceMapStyle;
   /** The namespaces that the user opened, which can be collapsed again. */
   readonly openedNamespaces: ReadonlySet<string>;
   readonly onCollapse: (namespace: string) => void;
-  readonly onSelect: MapCardData["onSelect"];
+  readonly onSelect: MapNodeData["onSelect"];
   readonly onObjectClick: ResourceMapObjectClick;
   /** The id of the object that the map is narrowed down to. */
   readonly focusedId?: string;
+  /** The id of the object whose details the map is in. */
+  readonly currentId?: string;
 }
 
-/** What a click on a card does, if anything. */
+/** What a click on a node does, if anything. */
 const actionOf = (
   { id, type, selfLink }: ViewNode,
-  { onObjectClick, focusedId }: Pick<MapElementsParams, "onObjectClick" | "focusedId">,
+  { onObjectClick, focusedId, currentId }: Pick<MapElementsParams, "onObjectClick" | "focusedId" | "currentId">,
 ) => {
   if (type !== "object") return "Click to show each of them";
+  if (id === currentId) return undefined;
   if (narrowsMap(onObjectClick) && id !== focusedId) return "Click to show only what is connected";
 
   return opensDetails(onObjectClick) && selfLink ? "Click to open the details" : undefined;
 };
 
-/** The cards, the frames and the lines of a map, as React Flow takes them. */
+/** The cards or the beads, the frames and the lines of a map, as React Flow takes them. */
 export const useMapElements = ({
   view,
   layout,
+  placed,
+  style,
   openedNamespaces,
   onCollapse,
   onSelect,
   onObjectClick,
   focusedId,
+  currentId,
 }: MapElementsParams) => {
-  const nodes = useMemo(
+  const laidOutNodes = useMemo(
     (): Node[] => [
       ...layout.groups.map(
         ({ title, lanes, x, y, width, height }): Node<MapFrameData> => ({
@@ -64,39 +76,60 @@ export const useMapElements = ({
           position: { x, y },
           width,
           height,
+          draggable: false,
           zIndex: -1,
           data: { title, lanes, onCollapse: openedNamespaces.has(title) ? onCollapse : undefined },
         }),
       ),
-      ...view.nodes.map((node): Node<MapCardData> => {
-        const action = actionOf(node, { onObjectClick, focusedId });
+      ...view.nodes.map((node): Node<MapNodeData> => {
+        const action = actionOf(node, { onObjectClick, focusedId, currentId });
 
         return {
           id: node.id,
-          type: "card",
+          type: style,
           position: layout.positions.get(node.id) as Point,
-          ...cardSize,
-          data: { node, isCurrent: node.id === focusedId, action, onSelect: action ? onSelect : undefined },
+          ...nodeSizes[style],
+          // A node that can be dragged would take the pointer in the empty space around the bead too.
+          style: { pointerEvents: "none" },
+          data: {
+            node,
+            isCurrent: node.id === focusedId || node.id === currentId,
+            action,
+            onSelect: action ? onSelect : undefined,
+          },
         };
       }),
     ],
-    [view, layout, openedNamespaces, onCollapse, onSelect, onObjectClick, focusedId],
+    [view, layout, style, openedNamespaces, onCollapse, onSelect, onObjectClick, focusedId, currentId],
+  );
+  const nodes = useMemo(
+    () =>
+      laidOutNodes.map((node) => {
+        const position = placed.positions.get(node.id);
+
+        // With its size, React Flow keeps the ends of the lines; it would measure them again with every move.
+        return position ? { ...node, position, measured: nodeSizes.beads } : node;
+      }),
+    [laidOutNodes, placed],
   );
   const edges = useMemo(() => {
-    const paths = linePathsOf(layout, view.edges);
+    // The columns of the cards say where a line leads to, and the lines go around the cards. Beads are placed so that a
+    // straight line is in nobody's way.
+    const paths = style === "cards" ? linePathsOf(layout, view.edges) : undefined;
 
-    return view.edges.map(
-      ({ id, source, target, label }): Edge<MapLineData> => ({
-        id,
-        source,
-        target,
+    return view.edges.map(({ id, source, target, label }): Edge => {
+      const edge = { id, source, target, className: label.replaceAll(" ", "-") };
+
+      if (!paths) return { ...edge, type: "straight" };
+
+      return {
+        ...edge,
         type: "line",
-        className: label.replaceAll(" ", "-"),
         markerEnd: { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" },
-        data: { path: paths.get(id) as string },
-      }),
-    );
-  }, [view, layout]);
+        data: { path: paths.get(id) as string } satisfies MapLineData,
+      };
+    });
+  }, [view, layout, style]);
 
   return { nodes: useUnchanged(nodes), edges: useUnchanged(edges) };
 };

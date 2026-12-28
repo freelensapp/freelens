@@ -273,6 +273,9 @@ catalogs:
     '@types/command-line-args':
       specifier: 5.2.3
       version: 5.2.3
+    '@types/d3-force':
+      specifier: 3.0.10
+      version: 3.0.10
     '@types/fs-extra':
       specifier: 11.0.4
       version: 11.0.4
@@ -369,6 +372,9 @@ catalogs:
     cronstrue:
       specifier: 3.70.0
       version: 3.70.0
+    d3-force:
+      specifier: 3.0.0
+      version: 3.0.0
     dompurify:
       specifier: 3.5.1
       version: 3.5.1
@@ -1177,6 +1183,9 @@ importers:
       cronstrue:
         specifier: 'catalog:'
         version: 3.70.0
+      d3-force:
+        specifier: 'catalog:'
+        version: 3.0.0
       dompurify:
         specifier: 'catalog:'
         version: 3.5.1
@@ -1316,6 +1325,9 @@ importers:
       '@testing-library/user-event':
         specifier: 'catalog:'
         version: 14.6.15(@testing-library/dom@10.4.2)
+      '@types/d3-force':
+        specifier: 'catalog:'
+        version: 3.0.10
       '@types/fs-extra':
         specifier: 'catalog:'
         version: 11.0.4
@@ -4324,6 +4336,9 @@ packages:
   '@types/d3-drag@3.0.7':
     resolution: {integrity: sha512-HE3jVKlzU9AaMazNufooRJ5ZpWmLIoc90A37WU2JMmeq28w1FQqCZswHZ3xR+SuxYftzHq6WU6KJHvqxKzTxxQ==}
 
+  '@types/d3-force@3.0.10':
+    resolution: {integrity: sha512-ZYeSaCF3p73RdOKcjj+swRlZfnYpK1EbaDiYICEEp5Q6sUiqFaFQ9qgoshp5CzIyyb/yD09kD9o2zEltCexlgw==}
+
   '@types/d3-interpolate@3.0.4':
     resolution: {integrity: sha512-mgLPETlrpVV1YRJIglr4Ez47g7Yxjl1lj7YKsiMCb27VJH9W8NVM6Bb9d8kkpG/uAQS5AmbA48q2IAolKKo1MA==}
 
@@ -5084,8 +5099,16 @@ packages:
     resolution: {integrity: sha512-B5znKqRmKROAN4oHWQ50W/qisVjA9GXh2WMsVKdFVp4DxWmcrOsweqgUOUVsv5th96kwaZlokU6SlV4J3gak1w==}
     engines: {node: '>=12'}
 
+  d3-force@3.0.0:
+    resolution: {integrity: sha512-zxV/SsA+U4yte8051P4ECydjD/S+qeYtnaIyAs9tgHCqfguma/aAQDjo85A9Z6EKhBirHRJHXIgJUlffT4wdLg==}
+    engines: {node: '>=12'}
+
   d3-interpolate@3.0.2:
     resolution: {integrity: sha512-IRzGU62DtxhvsnSTWMQIdnoZ6gA+BCWwBon1EJI6SjoN595799b6z/QRBzXfFhE8iupUPp3042yBNo0STPqnzQ==}
+    engines: {node: '>=12'}
+
+  d3-quadtree@3.0.2:
+    resolution: {integrity: sha512-9Lu9mqJKRbIk0d6mKDjpvPURaPdwHVK5CYbcdd0/4vBgz4ldz/7TIOse3kNERsByGNfld58KEco507AztJWyTQ==}
     engines: {node: '>=12'}
 
   d3-selection@3.0.1:
@@ -8871,6 +8894,8 @@ snapshots:
     dependencies:
       '@types/d3-selection': 3.0.14
 
+  '@types/d3-force@3.0.10': {}
+
   '@types/d3-interpolate@3.0.4':
     dependencies:
       '@types/d3-color': 3.1.3
@@ -9572,9 +9597,17 @@ snapshots:
 
   d3-ease@3.0.2: {}
 
+  d3-force@3.0.0:
+    dependencies:
+      d3-dispatch: 3.0.2
+      d3-quadtree: 3.0.2
+      d3-timer: 3.0.2
+
   d3-interpolate@3.0.2:
     dependencies:
       d3-color: 3.1.1
+
+  d3-quadtree@3.0.2: {}
 
   d3-selection@3.0.1: {}
 

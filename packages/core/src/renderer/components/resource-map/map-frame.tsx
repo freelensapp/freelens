@@ -22,7 +22,9 @@ export interface MapFrameData extends Record<string, unknown> {
 export const MapFrame = memo(({ data: { title: group, lanes, onCollapse } }: NodeProps<Node<MapFrameData>>) => (
   <div className="ResourceMapFrame" data-testid={`resource-map-frame-${group}`}>
     <div className="title">
-      {group}
+      <span className="text" title={group}>
+        {group}
+      </span>
       {onCollapse && <Icon material="unfold_less" small tooltip="Collapse" onClick={() => onCollapse(group)} />}
     </div>
     {lanes.map(({ title, x }) => (

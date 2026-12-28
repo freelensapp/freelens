@@ -137,6 +137,9 @@
   // React Flow turns the pointer off for nodes that can be neither dragged nor selected. The headings of the lanes have
   // a tooltip, as they are cut off when many kinds share a lane.
   .ResourceMapCard,
+  .ResourceMapBead .bead,
+  .ResourceMapBead .name,
+  .ResourceMapFrame .text,
   .ResourceMapFrame .lane,
   .ResourceMapFrame .Icon {
     pointer-events: all;
@@ -161,6 +164,7 @@
 }
 
 .ResourceMapCard {
+  position: relative;
   display: grid;
   grid-template: auto auto / auto 1fr;
   gap: 0 $padding;
@@ -199,7 +203,8 @@
   }
 
   &.missing,
-  &.reference {
+  &.reference,
+  &.unreadable {
     border-style: dashed;
     border-left-style: solid;
   }
@@ -237,10 +242,62 @@
   }
 
   .name {
+    color: var(--textColorAccent);
+  }
+
+  .detail {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  // What is missing is never cut off by the name.
+  .line.gaps {
+    flex-wrap: nowrap;
+  }
+
+  .gap {
+    flex-shrink: 0;
+    overflow: hidden;
+    max-width: 60%;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.suspicious {
+      color: var(--colorWarning);
+    }
+  }
+
+  // A line that ends before it gets anywhere, shorter than where the lines of other cards turn.
+  .stub {
+    position: absolute;
+    top: 50%;
+    border-top: 2px dashed var(--textColorPrimary);
+    opacity: 0.7;
+
+    &.before {
+      right: calc(100% + 4px);
+      width: 14px;
+    }
+
+    &.after {
+      left: calc(100% + 1px);
+      width: 18px;
+    }
+
+    &.suspicious {
+      border-color: var(--colorWarning);
+      opacity: 1;
+    }
+  }
+}
+
+.ResourceMapCard,
+.ResourceMapBead {
+  .name {
     display: flex;
     max-width: 100%;
     min-width: 0;
-    color: var(--textColorAccent);
     white-space: nowrap;
   }
 
@@ -254,10 +311,113 @@
     color: var(--textColorPrimary);
     opacity: 0.7;
   }
+}
 
-  .detail {
-    font-size: 11px;
+.ResourceMapBead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--textColorPrimary);
+  font: inherit;
+  // Only what is seen of it takes the pointer: around that, it can lie over a bead next to it.
+  pointer-events: none;
+
+  .bead {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--colorVague);
+    border-radius: 50%;
+    background: var(--layoutBackground);
+    color: var(--textColorAccent);
+    font-size: 10px;
+    font-weight: bold;
+  }
+
+  .mark {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--colorWarning);
+    color: var(--layoutBackground);
+    line-height: 14px;
+    text-align: center;
+  }
+
+  // It grows away from the letters of the bead.
+  .short-status {
+    position: absolute;
+    top: -7px;
+    left: 20px;
+    padding: 0 4px;
+    border: 1px solid var(--colorVague);
+    border-radius: 7px;
+    background: var(--layoutBackground);
+    font-size: 9px;
+    line-height: 12px;
     white-space: nowrap;
+  }
+
+  // The lines go from middle to middle, under the beads.
+  .react-flow__handle {
+    top: 50%;
+    left: 50%;
+    width: 0;
+    min-width: 0;
+    height: 0;
+    min-height: 0;
+    transform: none;
+  }
+
+  .name {
+    justify-content: center;
+    font-size: 9px;
+  }
+
+  &.current {
+    .bead {
+      box-shadow:
+        0 0 0 2px var(--layoutBackground),
+        0 0 0 4px var(--textColorAccent);
+    }
+
+    .name {
+      color: var(--textColorAccent);
+      font-weight: bold;
+    }
+  }
+
+  &:is(button) {
+    cursor: pointer;
+  }
+
+  &:is(button):hover .bead,
+  &:focus-visible .bead {
+    outline: 2px solid var(--primary);
+  }
+
+  &.ok :is(.bead, .short-status) {
+    border-color: var(--colorOk);
+  }
+
+  &.warning :is(.bead, .short-status) {
+    border-color: var(--colorWarning);
+  }
+
+  &.error :is(.bead, .short-status) {
+    border-color: var(--colorError);
+  }
+
+  &:is(.missing, .reference, .unreadable) .bead {
+    border-style: dashed;
   }
 }
 
@@ -307,6 +467,12 @@
     gap: $padding;
     color: var(--textColorAccent);
     font-weight: bold;
+    white-space: nowrap;
+
+    .text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   .lane {

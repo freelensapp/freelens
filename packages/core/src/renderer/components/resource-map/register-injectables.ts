@@ -7,6 +7,7 @@
  */
 
 import { registerInjectables as registerAccessControlInjectables } from "./access-control/register-injectables";
+import { registerInjectables as registerDetailsInjectables } from "./details/register-injectables";
 import { registerInjectables as registerNetworkInjectables } from "./network/register-injectables";
 import { registerInjectables as registerStorageInjectables } from "./storage/register-injectables";
 import { registerInjectables as registerWorkloadsInjectables } from "./workloads/register-injectables";
@@ -16,6 +17,11 @@ import type { DiContainerForInjection } from "@ogre-tools/injectable";
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
     registerAccessControlInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerDetailsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

@@ -14,8 +14,8 @@ export interface MapKindFilterProps {
   readonly kinds: readonly ShownKind[];
   /** The keys of the kinds that the user hid. */
   readonly hidden: ReadonlySet<string>;
-  /** The key of the kind of the object that the map is about, which stays. */
-  readonly required?: string;
+  /** The keys of the kinds of the objects that the map is about, which stay. */
+  readonly required: ReadonlySet<string>;
   readonly onChange: (hidden: ReadonlySet<string>) => void;
   readonly "data-testid": string;
 }
@@ -50,7 +50,7 @@ export const MapKindFilter = ({ kinds, hidden, required, onChange, "data-testid"
             <Checkbox
               label={`${kind} (${count})`}
               value={!hidden.has(key)}
-              disabled={key === required}
+              disabled={required.has(key)}
               onChange={() => toggle(key)}
             />
           </div>
