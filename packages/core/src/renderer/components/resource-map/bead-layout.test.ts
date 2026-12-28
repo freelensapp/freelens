@@ -91,7 +91,7 @@ describe("the beads of a resource map", () => {
     expect(crossed).toEqual([]);
   });
 
-  it("have frames of their kinds next to each other, in the order of the lanes", () => {
+  it("have frames of their kinds, in columns in the order of the lanes", () => {
     const [service, deployment, statefulSet, pod, claim] = [
       "Service",
       "Deployment",
@@ -123,8 +123,15 @@ describe("the beads of a resource map", () => {
     ]);
     // Its title is wider than the only bead in it.
     expect(groups[4].width).toBeGreaterThan(groups[3].width);
-    expect(new Set(groups.map(({ y }) => y)).size).toBe(1);
-    expect(groups.map(({ x }) => x)).toEqual(groups.map(({ x }) => x).sort((a, b) => a - b));
+
+    const [services, deployments, statefulSets, pods, claims] = groups;
+
+    expect([services, deployments, pods, claims].map(({ y }) => y)).toEqual([0, 0, 0, 0]);
+    expect(statefulSets.x).toBe(deployments.x);
+    expect(statefulSets.y).toBeGreaterThan(deployments.y + deployments.height);
+    expect(deployments.x).toBeGreaterThan(services.x + services.width);
+    expect(pods.x).toBeGreaterThan(deployments.x + deployments.width);
+    expect(claims.x).toBeGreaterThan(pods.x + pods.width);
     expect(groups.flatMap(({ lanes }) => lanes)).toEqual([]);
   });
 

@@ -41,7 +41,7 @@ const clusterTitle = "Cluster";
 const aspect = 2.4;
 /** About the width of a letter in the title of a frame, and the most width that a title gets before it is cut off. */
 const titleWidth = { letter: 8, most: 240 };
-/** That of the frame of a kind, which stands next to those of the others as a column does. */
+/** That of the frame of a kind, which stands in a column. */
 const columnAspect = 0.5;
 
 export interface Box {
@@ -165,7 +165,7 @@ const layoutLanes = (nodes: readonly ViewNode[], neighbours: Neighbours, lanes: 
 
 /**
  * Puts blocks in rows, from left to right, so that all of them take about the aspect ratio, and no more than the
- * width unless a single block is wider. An aspect of 0 puts them below each other, and an infinite one next to each other.
+ * width unless a single block is wider. An aspect of 0 puts them below each other.
  */
 const pack = (
   blocks: readonly { width: number; height: number; isAloneInRow?: boolean }[],
@@ -192,6 +192,33 @@ const pack = (
   }
 
   return { offsets, width, height: y + rowHeight };
+};
+
+/** Puts blocks of the same column below each other, and the columns next to each other in their order. */
+const packColumns = (
+  blocks: readonly { width: number; height: number }[],
+  columns: readonly number[],
+  space: Point,
+) => {
+  const offsets: Point[] = [];
+  let [x, height] = [0, 0];
+
+  for (const column of [...new Set(columns)].sort((a, b) => a - b)) {
+    let [y, width] = [0, 0];
+
+    for (const [index, block] of blocks.entries()) {
+      if (columns[index] !== column) continue;
+
+      offsets[index] = { x, y };
+      y += block.height + space.y;
+      width = Math.max(width, block.width);
+    }
+
+    x += width + space.x;
+    height = Math.max(height, y - space.y);
+  }
+
+  return { offsets, width: x - space.x, height };
 };
 
 export interface LayoutOptions {
@@ -251,8 +278,8 @@ const connectedBlocks = (nodes: readonly ViewNode[], neighbours: Neighbours) => 
  * Places the nodes of a view: objects that are connected make a block, the blocks of a namespace, or of what `groupBy`
  * says, a group, and the groups the map. Blocks and groups are in the order of their names, so that a change moves as
  * little as it can. What belongs to no single namespace has a frame above those of the namespaces. The cards of a group
- * stand in the lanes of their kinds, so its blocks are below each other. Beads have no lanes, and frames of their kinds
- * stand next to each other instead.
+ * stand in the lanes of their kinds, so its blocks are below each other. Of beads, the frames of the kinds stand in the
+ * lanes instead.
  */
 export const layoutView = (
   view: GraphView,
@@ -363,18 +390,23 @@ export const layoutView = (
   }
 
   const headerOf = ({ title, headings }: Section) => (title ? groupHeader + (headings.length > 0 ? laneHeader : 0) : 0);
+  /** The frames of the cards are wide enough, and have to keep the cards in the same columns. */
+  const titleWidthOf = ({ title }: Section) =>
+    style === "beads" ? Math.min(title.length * titleWidth.letter, titleWidth.most) + groupPadding : 0;
   const boxes = sections.map((section) => ({
-    width: Math.max(
-      section.packed.width + 2 * groupPadding,
-      Math.min(section.title.length * titleWidth.letter, titleWidth.most) + groupPadding,
-    ),
+    width: Math.max(section.packed.width + 2 * groupPadding, titleWidthOf(section)),
     height: section.packed.height + 2 * groupPadding + headerOf(section),
     isAloneInRow: isCluster(section.title),
   }));
   // Lines between groups read from left to right only when the lanes of the groups are below each other.
   const isLinked = view.edges.some(({ source, target }) => groupOf(byId.get(source)) !== groupOf(byId.get(target)));
   const { offsets, width, height } = isByKind
-    ? pack(boxes, spaces[style].group, Number.POSITIVE_INFINITY)
+    ? packColumns(
+        boxes,
+        // The collapsed namespaces, which are of no kind on the map, come last.
+        sections.map(({ title }) => laneOfKind.get(title) ?? placedLanes.titles.length),
+        spaces[style].group,
+      )
     : pack(boxes, spaces[style].group, isLinked && style === "cards" ? 0 : aspect, maxWidth);
   const positions = new Map<string, Point>();
   const groups: GroupBox[] = [];
