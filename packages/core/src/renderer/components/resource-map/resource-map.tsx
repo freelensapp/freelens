@@ -113,6 +113,8 @@ const NonInjectedResourceMap = ({
         : nothingOpened,
     [view.collapsed, groupBy, expanded],
   );
+  // A namespace that the user opened stays so when the map becomes small enough to show all of them.
+  const canCollapse = [...expanded].some((id) => view.collapsed || !id.startsWith(namespaceNodePrefix));
   const onSelect = useCallback(
     (event: MouseEvent, node: ViewNode) => {
       // An open details drawer closes on a click outside it, unless the click is marked as handled.
@@ -171,7 +173,7 @@ const NonInjectedResourceMap = ({
             groupBy={groupBy}
             onGroupBy={setChosenGroupBy}
             onCollapseAll={
-              expanded.size > 0
+              canCollapse
                 ? () => {
                     setExpanded(nothingOpened);
                     setTarget({});

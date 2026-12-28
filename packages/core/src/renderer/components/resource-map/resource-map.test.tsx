@@ -322,6 +322,18 @@ describe("<ResourceMap />", () => {
     expect(rendered.getByTestId("resource-map-node-namespace:shop")).toBeInTheDocument();
   });
 
+  it("does not offer to collapse an opened namespace on a map that has become small enough for all of them", () => {
+    const rendered = renderMap({ maxNodes: 5 });
+
+    load(app("web"), app("api", { namespace: "other" }));
+    fireEvent.click(rendered.getByTestId("resource-map-node-namespace:shop"));
+    expect(rendered.getByTestId("resource-map-toolbar-collapse-all")).toBeInTheDocument();
+
+    load(app("web"));
+    expect(rendered.getByTestId("resource-map-frame-shop").querySelector(".Icon")).toBeNull();
+    expect(rendered.queryByTestId("resource-map-toolbar-collapse-all")).not.toBeInTheDocument();
+  });
+
   it("moves to a namespace that the user opens or to its beginning, and not with a change in the cluster", () => {
     const rendered = renderMap({ maxNodes: 5 });
     const settle = () => act(() => void vi.advanceTimersByTime(500));
