@@ -261,6 +261,40 @@
   }
 }
 
+.ResourceMapKinds {
+  // Under the button that opens it.
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block;
+  margin: 4px 0;
+  max-height: 60vh;
+  padding: $padding;
+  overflow: auto;
+  border: 1px solid var(--borderColor);
+  background: var(--contentColor);
+  color: var(--textColorPrimary);
+  font-size: 12px;
+
+  .Checkbox {
+    padding: 2px 0;
+  }
+
+  .all {
+    margin-top: $padding;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    cursor: pointer;
+
+    &:disabled {
+      color: var(--textColorPrimary);
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}
+
 .ResourceMapFrame {
   width: 100%;
   height: 100%;

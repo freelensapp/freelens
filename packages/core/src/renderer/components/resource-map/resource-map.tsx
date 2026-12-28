@@ -15,10 +15,12 @@ import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-f
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
+import { kindKeyOf } from "./kind-key";
 import { layoutView } from "./layout";
 import { MapSummary } from "./map-summary";
 import { MapToolbar } from "./map-toolbar";
 import { selectView } from "./select-view";
+import { shownKindsOf } from "./shown-kinds";
 import { keyOfKinds, type ResourceMapKind, resolveKinds } from "./source";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
 import { useMapClicks } from "./use-map-clicks";
@@ -65,7 +67,7 @@ interface Dependencies extends MapDataDependencies {
 }
 
 const namespaceNodePrefix = "namespace:";
-const nothingOpened: ReadonlySet<string> = new Set();
+const nothing: ReadonlySet<string> = new Set();
 
 /** Where the pointer is on the canvas. A click of the keyboard has none, so the middle of the card stands for it. */
 const pointerOf = ({ detail, clientX, clientY, currentTarget }: MouseEvent, canvas: HTMLDivElement | null): Point => {
@@ -96,9 +98,11 @@ const NonInjectedResourceMap = ({
   const data = useMapData(resolvedKinds, dependencies);
 
   /** The ids of the nodes that the user opened: the pods of a workload, or a namespace. */
-  const [expanded, setExpanded] = useState(nothingOpened);
+  const [expanded, setExpanded] = useState(nothing);
   const [focus, setFocus] = useState<MapFocus>();
   const { graph, isNarrowed, focused } = useNarrowedGraph(data.graph, focus);
+  /** The keys of the kinds that the user hid. */
+  const [filteredKinds, setFilteredKinds] = useState(nothing);
   const [chosenGroupBy, setChosenGroupBy] = useState(defaultGroupBy);
 
   const labels = useMemo(() => sharedLabels(data.graph, hiddenKinds), [data.graph, hiddenKinds]);
@@ -108,9 +112,14 @@ const NonInjectedResourceMap = ({
 
   const { canvas, setCanvas, chosenZoom, setChosenZoom, maxMapWidth, zoomFor } = useMapCanvas();
   const view = useMemo(
-    () => selectView(graph, { hiddenKinds, expanded, maxNodes }),
-    [graph, hiddenKinds, expanded, maxNodes],
+    () => selectView(graph, { hiddenKinds: hiddenKinds.union(filteredKinds), expanded, maxNodes }),
+    [graph, hiddenKinds, filteredKinds, expanded, maxNodes],
   );
+  const shownKinds = useMemo(
+    () => shownKindsOf({ graph: data.graph, part: graph, hiddenKinds }),
+    [data.graph, graph, hiddenKinds],
+  );
+  const hiddenCount = shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0);
   const layout = useMemo(
     () => layoutView(view, { lanes, groupBy, maxWidth: maxMapWidth }),
     [view, lanesKey, groupBy, maxMapWidth],
@@ -156,7 +165,7 @@ const NonInjectedResourceMap = ({
               .filter((id) => id.startsWith(namespaceNodePrefix))
               .map((id) => id.slice(namespaceNodePrefix.length)),
           )
-        : nothingOpened,
+        : nothing,
     [view.opened, groupBy],
   );
   const { onSelect, onClickCapture } = useMapClicks({
@@ -204,6 +213,7 @@ const NonInjectedResourceMap = ({
         <MapSummary
           data={data}
           view={view}
+          hiddenCount={hiddenCount}
           onShowProblems={() => {
             leaveWholeMap();
             // The same objects stay on the map when their problems are over.
@@ -212,17 +222,23 @@ const NonInjectedResourceMap = ({
           }}
           data-testid={`${testId}-summary`}
         />
-        {view.nodes.length > 0 && (
+        {data.graph.nodes.size > 0 && (
           <MapToolbar
             narrowedTo={isNarrowed ? (focused ? `${focused.kind} ${focused.name}` : "Problems") : undefined}
             onShowWholeMap={showWholeMap}
+            kindFilter={{
+              kinds: shownKinds,
+              hidden: filteredKinds,
+              required: focused && kindKeyOf(focused),
+              onChange: setFilteredKinds,
+            }}
             labels={labels}
             groupBy={groupBy}
             onGroupBy={setChosenGroupBy}
             onCollapseAll={
               view.opened.size > 0
                 ? () => {
-                    setExpanded(nothingOpened);
+                    setExpanded(nothing);
                     goTo({});
                   }
                 : undefined
@@ -236,7 +252,7 @@ const NonInjectedResourceMap = ({
       {data.isLoading ? (
         <Spinner center data-testid={`${testId}-spinner`} />
       ) : view.nodes.length === 0 ? (
-        <p className="empty">No resources to show</p>
+        <p className="empty">{hiddenCount > 0 ? "All kinds are hidden" : "No resources to show"}</p>
       ) : (
         <div className="canvas" ref={setCanvas} {...dragToScroll}>
           <div

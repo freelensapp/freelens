@@ -486,6 +486,77 @@ describe("<ResourceMap />", () => {
     expect(rendered.getByTestId("resource-map-node-namespace:other")).toBeInTheDocument();
   });
 
+  describe("with hidden kinds", () => {
+    const web = "resource-map-node-apps/Deployment/shop/web";
+    const kindsButton = "resource-map-toolbar-kinds";
+    const summary = "resource-map-summary";
+
+    it("hides the kinds that the user chooses, says so, and shows all of them again", () => {
+      const rendered = renderMap();
+
+      load(app("web"), app("api"));
+      expect(rendered.getByTestId(kindsButton)).toHaveTextContent(/^Kinds/);
+      expect(rendered.getByText("Show all")).toBeDisabled();
+      expect(
+        [...rendered.getByTestId(`${kindsButton}-list`).querySelectorAll(".label")].map((label) => label.textContent),
+      ).toEqual(["Deployment (2)", "Pod (4)", "Secret (2)"]);
+
+      fireEvent.click(rendered.getByLabelText("Deployment (2)"));
+      fireEvent.click(rendered.getByLabelText("Secret (2)"));
+
+      expect(rendered.queryByTestId(web)).not.toBeInTheDocument();
+      // They stand alone without their workload.
+      expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-1")).toBeInTheDocument();
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^4 objects, 4 hidden$/);
+      expect(rendered.getByTestId(kindsButton)).toHaveTextContent("Kinds: 2 hidden");
+
+      fireEvent.click(rendered.getByLabelText("Deployment (2)"));
+      expect(rendered.getByTestId(web)).toBeInTheDocument();
+
+      fireEvent.click(rendered.getByText("Show all"));
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^8 objects$/);
+    });
+
+    it("keeps the list when every kind is hidden", () => {
+      const rendered = renderMap();
+
+      load({ Pod: [object("Pod", "v1", "alone")] });
+      fireEvent.click(rendered.getByLabelText("Pod (1)"));
+
+      expect(rendered.getByText("All kinds are hidden")).toBeInTheDocument();
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^0 objects, 1 hidden$/);
+
+      fireEvent.click(rendered.getByLabelText("Pod (1)"));
+      expect(rendered.getByTestId("resource-map-node-/Pod/shop/alone")).toBeInTheDocument();
+    });
+
+    it("keeps the kinds of a narrowed map with its numbers, and that of the object which it is about", () => {
+      const rendered = renderMap();
+
+      load(app("web", { claim: "data" }), app("api"));
+      fireEvent.click(rendered.getByLabelText("Secret (2)"));
+      fireEvent.click(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api"), { detail: 1 });
+
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^3 objects, 1 hidden$/);
+      expect(rendered.getByLabelText("PersistentVolumeClaim (0)")).toBeEnabled();
+      expect(rendered.getByLabelText("Deployment (1)")).toBeDisabled();
+
+      fireEvent.click(rendered.getByTestId("resource-map-toolbar-whole-map"));
+      expect(rendered.getByLabelText("Deployment (2)")).toBeEnabled();
+    });
+
+    it("does not move the map", () => {
+      const rendered = renderMap();
+
+      load(app("web"), app("api"));
+      settle();
+      scrollTo.mockClear();
+      fireEvent.click(rendered.getByLabelText("Secret (2)"));
+      settle();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
   it("follows the cluster, at most twice a second", () => {
     const rendered = renderMap();
 
@@ -600,7 +671,7 @@ describe("<ResourceMap />", () => {
 
     load(app("web", { claim: "gone" }), app("api", { namespace: "other" }));
     expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(
-      "9 objects, 5 not shown: select fewer namespaces to see them1 with problems not shown",
+      "9 objects, 5 not shown: hide some kinds or select fewer namespaces to see them1 with problems not shown",
     );
   });
 
