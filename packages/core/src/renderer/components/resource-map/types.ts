@@ -1,0 +1,70 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import type { KubeObject } from "@freelensapp/kube-object";
+
+/** Names one object. The namespace is left out for a cluster-scoped object. */
+export interface ResourceMapObjectRef {
+  readonly apiVersion: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly namespace?: string;
+}
+
+/** Names one kind of object. */
+export interface ResourceMapKindRef {
+  readonly kind: string;
+  readonly apiVersion: string;
+}
+
+export type Health = "ok" | "warning" | "error" | "unknown";
+
+export interface GraphNode {
+  readonly id: string;
+  readonly kind: string;
+  readonly apiVersion: string;
+  readonly name: string;
+  readonly namespace?: string;
+  readonly labels?: Readonly<Partial<Record<string, string>>>;
+  readonly health: Health;
+  /** The status in a word or two. */
+  readonly status?: string;
+  /** What the object is, such as its version, and not how it does. */
+  readonly detail?: string;
+  readonly selfLink?: string;
+  /**
+   * Set for a node without an object: `reference` when its kind is drawn from the references to it alone, and
+   * `missing` when its kind was listed without it.
+   */
+  readonly placeholder?: "reference" | "missing";
+}
+
+export interface GraphEdge {
+  readonly source: string;
+  readonly target: string;
+  /** The relation in a word or two, such as `owns`. */
+  readonly label: string;
+}
+
+export interface ResourceGraph {
+  readonly nodes: ReadonlyMap<string, GraphNode>;
+  readonly edges: readonly GraphEdge[];
+}
+
+/** What the graph is built from. The builder reads no store, so it is a pure function of this. */
+export interface GraphInput {
+  /** The objects of the kinds that were loaded. */
+  readonly objects: readonly KubeObject[];
+  /** The keys of the kinds drawn from the references to them, without loading them. */
+  readonly referenceKinds: ReadonlySet<string>;
+  /** The API path of an object that is drawn from a reference, for its details. */
+  readonly linkOf?: (ref: ResourceMapObjectRef) => string;
+  /** Whether the kind could be listed. */
+  readonly isListed: (kindKey: string) => boolean;
+  /** The keys of the kinds that only connect others, and that the map does not show. */
+  readonly hiddenKinds?: ReadonlySet<string>;
+  /** The namespaces that the objects are from, or all of them. */
+  readonly namespaces?: ReadonlySet<string>;
+}

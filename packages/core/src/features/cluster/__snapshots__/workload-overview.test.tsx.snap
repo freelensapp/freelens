@@ -482,6 +482,19 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
             <div
               class="Tab flex gap-2 items-center"
               data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
               data-testid="tab-link-for-sidebar-item-pods"
               role="tab"
               tabindex="0"
@@ -1272,6 +1285,19 @@ exports[`workload overview > when navigating to workload overview > when the ove
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div
