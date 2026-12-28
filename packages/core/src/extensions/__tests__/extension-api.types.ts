@@ -456,6 +456,7 @@ export function checkResourceMaps(extension: RendererExtension): RendererResourc
       relate: (object: ExampleV1alpha1) => [
         { ref: { ...service, name: object.getName(), namespace: object.getNs() }, label: "routes to" },
         { ref: { ...service, name: "gateway" }, direction: "from" },
+        { ref: { kind: "ConfigMap", apiVersion: "v1", name: "values", namespace: object.getNs() }, optional: true },
       ],
       statusOf: (object: ExampleV1alpha1) => ({ health: object.spec.active ? "ok" : "unknown", status: "Active" }),
       shortStatusOf: (object: ExampleV1alpha1) => (object.spec.active ? undefined : "II"),

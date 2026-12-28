@@ -11,6 +11,8 @@ import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
+import { keyOfNameList, type NameList } from "../../../features/object-names/common/object-names";
+import createObjectNamesInjectable from "../../../features/object-names/renderer/create-object-names.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
@@ -105,6 +107,9 @@ describe("<ResourceMap />", () => {
   const unsubscribe = vi.fn();
   /** The stores that a map made for itself, by their kinds. */
   const ownStores: typeof stores = {};
+  /** The names that arrived, by their lists, and the lists that each open map asks for. */
+  const names = observable.map<string, readonly string[] | "failed">([], { deep: false });
+  const followedLists: { lists: readonly NameList[] }[] = [];
   const subscribeStores = vi.fn(() => unsubscribe);
   // jsdom has no layout, and does not define it.
   const scrollTo = vi.fn();
@@ -126,6 +131,8 @@ describe("<ResourceMap />", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    names.clear();
+    followedLists.length = 0;
     Element.prototype.scrollTo = scrollTo;
 
     stores = {
@@ -148,6 +155,21 @@ describe("<ResourceMap />", () => {
     di.override(clusterFrameContextForNamespacedResourcesInjectable, () => clusterContext as any);
     di.override(subscribeStoresInjectable, () => subscribeStores);
     di.override(showDetailsInjectable, () => showDetails);
+    di.override(createObjectNamesInjectable, () => () => {
+      const followed: (typeof followedLists)[number] = { lists: [] };
+
+      followedLists.push(followed);
+
+      return {
+        follow: (lists) => void (followed.lists = lists),
+        namesOf: (list) => {
+          const known = names.get(keyOfNameList(list));
+
+          return known === "failed" ? undefined : known && new Set(known);
+        },
+        isFailed: (list) => names.get(keyOfNameList(list)) === "failed",
+      };
+    });
     di.override(loggerInjectionToken, () => ({ error: logError, warn: noop, info: noop, debug: noop, silly: noop }));
     di.override(
       createCustomResourceStoreInjectable,
@@ -274,6 +296,90 @@ describe("<ResourceMap />", () => {
     expect(claim).toBeDisabled();
     fireEvent.click(claim);
     expect(showDetails).not.toHaveBeenCalled();
+  });
+
+  describe("with the names of the Secrets", () => {
+    const secret = "resource-map-node-/Secret/shop/web-secret";
+    const shop = { kind: "Secret", namespace: "shop" };
+    const arrive = (known: readonly string[] | "failed", namespace = "shop") => {
+      runInAction(() => names.set(`Secret/${namespace}`, known));
+      settle();
+    };
+
+    it("shows a Secret as not found from when it is known that it does not exist, and until it does", () => {
+      const rendered = renderMap();
+
+      load(app("web"));
+      expect(rendered.getByTestId(secret)).toHaveAccessibleName("Secret, web-secret");
+
+      arrive([]);
+      expect(rendered.getByTestId(secret)).toHaveAccessibleName("Secret, web-secret, Not found");
+      expect(rendered.getByTestId(secret)).toHaveClass("missing", "error");
+      expect(rendered.getByTestId("resource-map-summary-to-check")).toHaveTextContent("1 to check");
+
+      arrive(["web-secret"]);
+      expect(rendered.getByTestId(secret)).toHaveAccessibleName("Secret, web-secret");
+      expect(rendered.getByTestId(secret)).toHaveClass("reference");
+      expect(rendered.queryByTestId("resource-map-summary-to-check")).not.toBeInTheDocument();
+
+      arrive([]);
+      expect(rendered.getByTestId(secret)).toHaveClass("missing");
+    });
+
+    it("names the kind that could not be listed, and says nothing about its objects", () => {
+      const rendered = renderMap();
+
+      load(app("web"), app("api", { namespace: "other" }));
+      arrive("failed");
+      arrive("failed", "other");
+
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^8 objectsCould not list: Secret$/);
+      expect(rendered.getByTestId(secret)).toHaveAccessibleName("Secret, web-secret");
+    });
+
+    it("follows the lists of the namespaces on the map, and none when it is closed", () => {
+      const rendered = renderMap();
+
+      expect(followedLists).toEqual([{ lists: [] }]);
+
+      load(app("web"), app("api"), app("web", { namespace: "other" }));
+      expect(followedLists).toEqual([{ lists: [shop, { ...shop, namespace: "other" }] }]);
+
+      load(app("web"));
+      expect(followedLists).toEqual([{ lists: [shop] }]);
+
+      rendered.unmount();
+      expect(followedLists).toEqual([{ lists: [] }]);
+    });
+
+    it("follows none when the map has no Secrets", () => {
+      renderMap({ kinds: kinds.filter(({ kind }) => kind !== "Secret") });
+      load(app("web"));
+
+      expect(followedLists).toEqual([{ lists: [] }]);
+    });
+
+    it("follows only that of a map of given objects, also when its namespace is not selected", () => {
+      const { Deployment, ReplicaSet, Pod } = app("web", { namespace: "hidden" });
+      const rendered = renderMap({ objects: Deployment, expand: "related" });
+
+      act(() => {
+        runInAction(() => {
+          for (const [kind, store] of Object.entries(ownStores)) {
+            store.items = { Deployment, ReplicaSet, Pod }[kind] ?? [];
+            store.isLoaded = true;
+          }
+        });
+        vi.advanceTimersByTime(500);
+      });
+      expect(followedLists).toEqual([{ lists: [{ ...shop, namespace: "hidden" }] }]);
+
+      arrive([], "hidden");
+      expect(rendered.getByTestId("resource-map-node-/Secret/hidden/web-secret")).toHaveClass("missing");
+
+      rendered.unmount();
+      expect(followedLists).toEqual([{ lists: [] }]);
+    });
   });
 
   it("opens the pods of a workload on a click, and collapses them again", () => {
