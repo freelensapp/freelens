@@ -8,12 +8,15 @@ import { Select, type SelectOption } from "../select";
 import { MapKindFilter, type MapKindFilterProps } from "./map-kind-filter";
 
 import type { ResourceMapGroupBy } from "./grouping";
+import type { ResourceMapStyle } from "./layout";
 
 export interface MapToolbarProps {
   /** What the map is narrowed down to. */
   readonly narrowedTo?: string;
   readonly onShowWholeMap: () => void;
   readonly kindFilter: Omit<MapKindFilterProps, "data-testid">;
+  readonly style: ResourceMapStyle;
+  readonly onStyle: (style: ResourceMapStyle) => void;
   /** The labels that the map can be grouped by. */
   readonly labels: readonly string[];
   readonly groupBy: ResourceMapGroupBy;
@@ -31,6 +34,8 @@ export const MapToolbar = ({
   narrowedTo,
   onShowWholeMap,
   kindFilter,
+  style,
+  onStyle,
   labels,
   groupBy,
   onGroupBy,
@@ -42,6 +47,7 @@ export const MapToolbar = ({
   const options: SelectOption<ResourceMapGroupBy>[] = [
     { value: "none", label: "No groups" },
     { value: "namespace", label: "Namespace" },
+    ...(style === "beads" ? [{ value: "kind" as const, label: "Kind" }] : []),
     ...labels.map((label) => ({ value: `label:${label}` as const, label })),
   ];
 
@@ -69,6 +75,13 @@ export const MapToolbar = ({
         options={options}
         value={groupBy}
         onChange={(option) => option && onGroupBy(option.value)}
+      />
+      <Icon
+        material={style === "cards" ? "bubble_chart" : "view_agenda"}
+        small
+        tooltip={style === "cards" ? "Show as beads" : "Show as cards"}
+        onClick={() => onStyle(style === "cards" ? "beads" : "cards")}
+        data-testid={`${testId}-style`}
       />
       {onCollapseAll && (
         <Icon

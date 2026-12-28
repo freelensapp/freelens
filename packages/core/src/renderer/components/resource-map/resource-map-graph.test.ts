@@ -114,11 +114,23 @@ describe("resource map graph", () => {
     expect(view.nodes.filter((node) => node.kind === "Pod")).toHaveLength(3);
   });
 
+  it("shows every pod where the pods are not collapsed, unless there are too many", () => {
+    const pods = (maxNodes: number) =>
+      selectView(several, { ...options, collapsePods: false, maxNodes }).nodes.filter((node) => node.kind === "Pod");
+
+    expect(pods(300)).toHaveLength(9);
+    expect(pods(10)).toHaveLength(3);
+  });
+
   it("shows the health of the worst pod on the collapsed pods", () => {
     const waiting = { phase: "Running", containerStatuses: [{ state: { waiting: { reason: "CrashLoopBackOff" } } }] };
     const view = selectView(build(app("web", { podStatus: waiting })), options);
 
-    expect(view.nodes.find((node) => node.type === "pods")).toMatchObject({ health: "error", status: "0/3 ready" });
+    expect(view.nodes.find((node) => node.type === "pods")).toMatchObject({
+      health: "error",
+      status: "0/3 ready",
+      shortStatus: "0/3",
+    });
   });
 
   it("draws a Secret from the references alone, once for the workload and not for each pod", () => {

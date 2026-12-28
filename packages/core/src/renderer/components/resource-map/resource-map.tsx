@@ -17,7 +17,7 @@ import showDetailsInjectable from "../kube-detail-params/show-details.injectable
 import { isToCheck } from "./gaps";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
-import { layoutView } from "./layout";
+import { nodeSizes, type ResourceMapStyle } from "./layout";
 import { MapSummary } from "./map-summary";
 import { MapToolbar } from "./map-toolbar";
 import { selectView } from "./select-view";
@@ -27,6 +27,7 @@ import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from ".
 import { useMapClicks } from "./use-map-clicks";
 import { type MapDataDependencies, useMapData } from "./use-map-data";
 import { edgeTypes, nodeTypes, useMapElements } from "./use-map-elements";
+import { useMapLayout } from "./use-map-layout";
 import { useMapTarget } from "./use-map-target";
 import { type MapFocus, useNarrowedGraph } from "./use-narrowed-graph";
 
@@ -43,6 +44,8 @@ export interface ResourceMapProps {
    * kind.
    */
   kinds: readonly ResourceMapKind[];
+  /** How the map looks until the user switches it. */
+  defaultStyle?: ResourceMapStyle;
   /**
    * The columns of the cards, from left to right, and the kinds in each. By default the columns of the built-in kinds,
    * from Ingress to the pods and what they use. A kind in none of the lanes gets a column of its own by its relations.
@@ -70,17 +73,18 @@ interface Dependencies extends MapDataDependencies {
 const namespaceNodePrefix = "namespace:";
 const nothing: ReadonlySet<string> = new Set();
 
-/** Where the pointer is on the canvas. A click of the keyboard has none, so the middle of the card stands for it. */
+/** Where the pointer is on the canvas. A click of the keyboard has none, so the middle of the node stands for it. */
 const pointerOf = ({ detail, clientX, clientY, currentTarget }: MouseEvent, canvas: HTMLDivElement | null): Point => {
   const { left = 0, top = 0 } = canvas?.getBoundingClientRect() ?? {};
-  const card = currentTarget.getBoundingClientRect();
-  const [x, y] = detail > 0 ? [clientX, clientY] : [card.left + card.width / 2, card.top + card.height / 2];
+  const node = currentTarget.getBoundingClientRect();
+  const [x, y] = detail > 0 ? [clientX, clientY] : [node.left + node.width / 2, node.top + node.height / 2];
 
   return { x: x - left, y: y - top };
 };
 
 const NonInjectedResourceMap = ({
   kinds,
+  defaultStyle = "cards",
   lanes,
   defaultGroupBy = "namespace",
   onObjectClick = "narrow-then-details",
@@ -93,7 +97,6 @@ const NonInjectedResourceMap = ({
 }: Dependencies & ResourceMapProps) => {
   // The lists can come as new arrays with every render of the parent, so their content decides whether to load again.
   const kindsKey = keyOfKinds(kinds);
-  const lanesKey = JSON.stringify(lanes);
   const resolvedKinds = useMemo(() => resolveKinds(kinds), [kindsKey]);
   const { hiddenKinds } = resolvedKinds;
   const data = useMapData(resolvedKinds, dependencies);
@@ -104,17 +107,27 @@ const NonInjectedResourceMap = ({
   const { graph, isNarrowed, focused } = useNarrowedGraph(data.graph, focus);
   /** The keys of the kinds that the user hid. */
   const [filteredKinds, setFilteredKinds] = useState(nothing);
+  const [style, setStyle] = useState(defaultStyle);
   const [chosenGroupBy, setChosenGroupBy] = useState(defaultGroupBy);
 
   const labels = useMemo(() => sharedLabels(data.graph, hiddenKinds), [data.graph, hiddenKinds]);
-  const isOffered = !chosenGroupBy.startsWith("label:") || labels.some((label) => chosenGroupBy === `label:${label}`);
   // The objects with the label can be gone, or in a namespace that is no longer selected.
+  const isOffered =
+    chosenGroupBy === "kind"
+      ? style === "beads"
+      : !chosenGroupBy.startsWith("label:") || labels.some((label) => chosenGroupBy === `label:${label}`);
   const groupBy = isOffered ? chosenGroupBy : "namespace";
 
   const { canvas, setCanvas, chosenZoom, setChosenZoom, maxMapWidth, zoomFor } = useMapCanvas();
   const view = useMemo(
-    () => selectView(graph, { hiddenKinds: hiddenKinds.union(filteredKinds), expanded, maxNodes }),
-    [graph, hiddenKinds, filteredKinds, expanded, maxNodes],
+    () =>
+      selectView(graph, {
+        hiddenKinds: hiddenKinds.union(filteredKinds),
+        collapsePods: style === "cards",
+        expanded,
+        maxNodes,
+      }),
+    [graph, hiddenKinds, filteredKinds, style, expanded, maxNodes],
   );
   const shownKinds = useMemo(
     () => shownKindsOf({ graph: data.graph, part: graph, hiddenKinds }),
@@ -133,14 +146,11 @@ const NonInjectedResourceMap = ({
   const isOnToCheck =
     focusedGroup?.reason === "to-check" && new Set(toCheckIds).isSubsetOf(new Set(focusedGroup.objectIds));
   const hiddenCount = shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0);
-  const layout = useMemo(
-    () => layoutView(view, { lanes, groupBy, maxWidth: maxMapWidth }),
-    [view, lanesKey, groupBy, maxMapWidth],
-  );
+  const layout = useMapLayout({ view, style, lanes, groupBy, maxWidth: maxMapWidth, isNarrowed });
   const zoom = zoomFor(layout.width);
   const { zoomTo, fit } = useZoom({ canvas, zoom, setChosenZoom });
-  const contentKey = [data.selection, kindsKey, groupBy].join("\n");
-  const goTo = useMapTarget({ canvas, layout, zoom, contentKey });
+  const contentKey = [data.selection, kindsKey, style, groupBy].join("\n");
+  const goTo = useMapTarget({ canvas, layout, nodeSize: nodeSizes[style], zoom, contentKey });
 
   /** How the whole map was scrolled and zoomed when the user narrowed it down, for the way back. */
   const wholeMap = useRef<{ place: Point; zoom?: number }>(undefined);
@@ -212,6 +222,7 @@ const NonInjectedResourceMap = ({
   const { nodes, edges } = useMapElements({
     view,
     layout,
+    style,
     openedNamespaces,
     onCollapse,
     onSelect,
@@ -219,7 +230,7 @@ const NonInjectedResourceMap = ({
     focusedId: focused?.id,
   });
 
-  useEffect(() => setChosenZoom(undefined), [kindsKey, groupBy]);
+  useEffect(() => setChosenZoom(undefined), [kindsKey, style, groupBy]);
 
   const headerRef = useRef<HTMLDivElement>(null);
   // A map that is lower than it could be has a canvas that is as low.
@@ -252,6 +263,8 @@ const NonInjectedResourceMap = ({
               required: focused && kindKeyOf(focused),
               onChange: setFilteredKinds,
             }}
+            style={style}
+            onStyle={setStyle}
             labels={labels}
             groupBy={groupBy}
             onGroupBy={setChosenGroupBy}

@@ -54,6 +54,10 @@ const replicas = (ready: number, desired: number): ObjectHealth => ({
   status: `${ready}/${desired} ready`,
 });
 
+/** The status of a workload that needs a look, as short as a bead has room for. */
+export const shortStatusOf = ({ health, status }: ObjectHealth): string | undefined =>
+  isProblem(health) ? /^\d+\/\d+(?= ready$)/.exec(status ?? "")?.[0] : undefined;
+
 const podHealth = (status: ObjectStatus): ObjectHealth => {
   const containers = status.containerStatuses ?? [];
   // The phase of a pod whose containers restart in a loop is `Running`, or `Pending` when they are init containers.

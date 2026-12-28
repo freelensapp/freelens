@@ -4,8 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { cardSize } from "./layout";
-import { canvasMargin } from "./use-map-canvas";
+import { canvasMargin, type MapSize } from "./use-map-canvas";
 
 import type { Layout, Point } from "./layout";
 
@@ -19,6 +18,7 @@ export type MapTarget =
 interface MapTargetParams {
   readonly canvas: HTMLDivElement | null;
   readonly layout: Layout;
+  readonly nodeSize: MapSize;
   readonly zoom: number;
   /** Changes when the user lets the map show something else, which begins at its beginning. */
   readonly contentKey: string;
@@ -28,19 +28,19 @@ interface MapTargetParams {
  * Moves a map to where the user sends it. A new target sends it there again. Only the user moves a map: with a change
  * in the cluster it would move away under the pointer.
  */
-export const useMapTarget = ({ canvas, layout, zoom, contentKey }: MapTargetParams) => {
+export const useMapTarget = ({ canvas, layout, nodeSize, zoom, contentKey }: MapTargetParams) => {
   const [target, setTarget] = useState<MapTarget>({});
   const reached = useRef<MapTarget>(undefined);
-  const latest = useRef({ layout, zoom });
+  const latest = useRef({ layout, nodeSize, zoom });
 
-  latest.current = { layout, zoom };
+  latest.current = { layout, nodeSize, zoom };
 
   useEffect(() => {
     if (!canvas) return;
 
     /** The target of an earlier content can be anywhere on this one, except for the frame of a namespace. */
     const placeOf = (target: MapTarget, isNew: boolean): Point => {
-      const { layout, zoom } = latest.current;
+      const { layout, nodeSize, zoom } = latest.current;
 
       if ("place" in target) return isNew ? target.place : { x: 0, y: 0 };
 
@@ -50,8 +50,8 @@ export const useMapTarget = ({ canvas, layout, zoom, contentKey }: MapTargetPara
         if (!position) return { x: 0, y: 0 };
 
         return {
-          x: canvasMargin + (position.x + cardSize.width / 2) * zoom - target.pointer.x,
-          y: canvasMargin + (position.y + cardSize.height / 2) * zoom - target.pointer.y,
+          x: canvasMargin + (position.x + nodeSize.width / 2) * zoom - target.pointer.x,
+          y: canvasMargin + (position.y + nodeSize.height / 2) * zoom - target.pointer.y,
         };
       }
 

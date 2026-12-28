@@ -5,7 +5,7 @@
 
 import { KubeObject } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
-import { healthOf, worstHealth } from "./health";
+import { healthOf, shortStatusOf, worstHealth } from "./health";
 
 const object = (kind: string, apiVersion: string, { spec, status }: any = {}) =>
   new KubeObject({
@@ -65,6 +65,14 @@ describe("the health of an object on a resource map", () => {
     expect(healthOf(object("DaemonSet", "apps/v1", { status: { desiredNumberScheduled: 2, numberReady: 1 } }))).toEqual(
       { health: "warning", status: "1/2 ready" },
     );
+  });
+
+  it("has a short status only for a workload that waits for pods", () => {
+    const shortStatus = (readyReplicas: number) =>
+      shortStatusOf(healthOf(object("Deployment", "apps/v1", { spec: { replicas: 3 }, status: { readyReplicas } })));
+
+    expect([shortStatus(3), shortStatus(1), shortStatus(0)]).toEqual([undefined, "1/3", "0/3"]);
+    expect(shortStatusOf(pod({ phase: "Failed" }))).toBeUndefined();
   });
 
   it("reads the Ready condition of a kind it does not know, also one that shares its name with a built-in kind", () => {

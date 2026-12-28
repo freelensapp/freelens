@@ -61,6 +61,8 @@ export interface GraphNode {
   readonly health: Health;
   /** The status in a word or two. */
   readonly status?: string;
+  /** The status in a few characters, for a bead, when the color of the health does not say enough. */
+  readonly shortStatus?: string;
   /** What the object is, such as its version, and not how it does. */
   readonly detail?: string;
   readonly selfLink?: string;

@@ -5,7 +5,7 @@
 
 import { detailOf } from "./detail";
 import { gapsOf, type OutOfSight, type Side } from "./gaps";
-import { healthOf } from "./health";
+import { healthOf, shortStatusOf } from "./health";
 import { kindKeyOf } from "./kind-key";
 import { LabelIndex, type Labels } from "./label-index";
 import { nodeId, refOf } from "./object-ref";
@@ -222,12 +222,14 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     const ref = refOf(object);
     const id = nodeId(ref);
     const kindKey = kindKeyOf(ref);
+    const health = healthOf(object);
 
     draft.nodes.set(id, {
       ...ref,
       id,
       labels: object.metadata.labels,
-      ...healthOf(object),
+      ...health,
+      shortStatus: shortStatusOf(health),
       detail: detailOf(object),
       selfLink: object.selfLink,
     });

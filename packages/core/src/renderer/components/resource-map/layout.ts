@@ -3,14 +3,20 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { beadSize, blockKeyOf, layoutBeads } from "./bead-layout";
 import { defaultLanes, placeLanes } from "./lanes";
 
 import type { ResourceMapGroupBy } from "./grouping";
 import type { PlacedLanes, ResourceMapLane } from "./lanes";
 import type { GraphView, ViewNode } from "./select-view";
 
+/** `cards` places the objects in columns, and `beads` puts what is connected around each other. */
+export type ResourceMapStyle = "cards" | "beads";
+
 /** The size of a card. */
 export const cardSize = { width: 210, height: 48 } as const;
+
+export const nodeSizes = { cards: cardSize, beads: beadSize } as const satisfies Record<ResourceMapStyle, object>;
 
 /** The width of the gap between two columns of cards. */
 export const cardGap = 56;
@@ -25,12 +31,18 @@ export const cardHeader = groupPadding + groupHeader + laneHeader;
  * The space between frames, and between the collapsed namespaces. All the cards of a map stand in columns with the same
  * gap between them, in whatever frames they are, so that the lines have their ways between the columns.
  */
-const groupSpace = { x: cardGap - 2 * groupPadding, y: 28 };
-const collapsedSpace = { x: cardGap, y: 32 };
+const spaces = {
+  cards: { group: { x: cardGap - 2 * groupPadding, y: 28 }, collapsed: { x: cardGap, y: 32 } },
+  beads: { group: { x: 28, y: 28 }, collapsed: { x: 32, y: 32 } },
+};
+/** The space between beads that are not connected with each other. */
+const beadSpace = { x: 32, y: 32 };
 /** The title of the frame of what belongs to no single namespace. No namespace can have a capital in its name. */
 const clusterTitle = "Cluster";
 /** The width divided by the height that the map tends to. */
 const aspect = 2.4;
+/** That of the frame of a kind, which stands next to those of the others as a column does. */
+const columnAspect = 0.5;
 
 export interface Box {
   readonly x: number;
@@ -60,15 +72,18 @@ export interface Layout {
   readonly height: number;
   readonly positions: ReadonlyMap<string, Point>;
   readonly groups: readonly GroupBox[];
+  /** The blocks of the beads by what they are made of, for the next layout to take over. */
+  readonly blocks: ReadonlyMap<string, Block>;
 }
 
-interface Block {
+/** The places of the nodes that belong together, from the corner of the block. */
+export interface Block {
   readonly width: number;
   readonly height: number;
   readonly positions: ReadonlyMap<string, Point>;
 }
 
-type Neighbours = ReadonlyMap<string, readonly string[]>;
+export type Neighbours = ReadonlyMap<string, readonly string[]>;
 
 /** Places the nodes that are connected with each other in the lanes of their kinds, each next to its neighbours. */
 const layoutLanes = (nodes: readonly ViewNode[], neighbours: Neighbours, lanes: PlacedLanes): Block => {
@@ -146,10 +161,10 @@ const layoutLanes = (nodes: readonly ViewNode[], neighbours: Neighbours, lanes: 
 
 /**
  * Puts blocks in rows, from left to right, so that all of them take about the aspect ratio, and no more than the
- * width unless a single block is wider. An aspect of 0 puts them below each other.
+ * width unless a single block is wider. An aspect of 0 puts them below each other, and an infinite one next to each other.
  */
 const pack = (
-  blocks: readonly { width: number; height: number }[],
+  blocks: readonly { width: number; height: number; isAloneInRow?: boolean }[],
   space: Point,
   aspect: number,
   maxWidth = Number.POSITIVE_INFINITY,
@@ -159,8 +174,8 @@ const pack = (
   const offsets: Point[] = [];
   let [x, y, rowHeight, width] = [0, 0, 0, 0];
 
-  for (const block of blocks) {
-    if (x > 0 && (aspect === 0 || x + block.width > limit)) {
+  for (const [index, block] of blocks.entries()) {
+    if (x > 0 && (aspect === 0 || blocks[index - 1].isAloneInRow || x + block.width > limit)) {
       x = 0;
       y += rowHeight + space.y;
       rowHeight = 0;
@@ -176,12 +191,18 @@ const pack = (
 };
 
 export interface LayoutOptions {
-  /** The columns of the cards. */
+  readonly style?: ResourceMapStyle;
+  /** The columns of the cards, and the order of the frames of the kinds. */
   readonly lanes?: readonly ResourceMapLane[];
   /** What a frame holds together. A frame for each namespace by default. */
   readonly groupBy?: ResourceMapGroupBy;
   /** The width the frames and what is in them are wrapped at, so that the map scrolls down rather than sideways. */
   readonly maxWidth?: number;
+  /**
+   * The layout before a change. Beads whose block stayed the same take their places from it instead of computing them
+   * again, which takes a few hundred milliseconds for a large map. It has no influence on the shape of a block.
+   */
+  readonly previous?: Layout;
 }
 
 interface Section {
@@ -224,11 +245,12 @@ const connectedBlocks = (nodes: readonly ViewNode[], neighbours: Neighbours) => 
  * Places the nodes of a view: objects that are connected make a block, the blocks of a namespace, or of what `groupBy`
  * says, a group, and the groups the map. Blocks and groups are in the order of their names, so that a change moves as
  * little as it can. What belongs to no single namespace has a frame above those of the namespaces. The cards of a group
- * stand in the lanes of their kinds, so its blocks are below each other.
+ * stand in the lanes of their kinds, so its blocks are below each other. Beads have no lanes, and frames of their kinds
+ * stand next to each other instead.
  */
 export const layoutView = (
   view: GraphView,
-  { lanes = defaultLanes, groupBy = "namespace", maxWidth }: LayoutOptions = {},
+  { style = "cards", lanes = defaultLanes, groupBy = "namespace", maxWidth, previous }: LayoutOptions = {},
 ): Layout => {
   const placedLanes = placeLanes(view, lanes);
   const neighbours = new Map<string, string[]>(view.nodes.map((node) => [node.id, []]));
@@ -241,16 +263,29 @@ export const layoutView = (
   // The order of the edges changes with that of the objects, and the shape of a block would change with it.
   for (const others of neighbours.values()) others.sort();
 
+  const beadBlocks = new Map<string, Block>();
+  const placeBeads = (nodes: readonly ViewNode[]) => {
+    const key = blockKeyOf(nodes, neighbours);
+    const block = previous?.blocks.get(key) ?? layoutBeads(nodes, neighbours);
+
+    beadBlocks.set(key, block);
+
+    return block;
+  };
+  const isByKind = groupBy === "kind";
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
   const groupOf = (node: ViewNode | undefined): string => {
     if (!node || groupBy === "none") return "";
     // It stands in no frame, and not with the others that do not.
     if (node.type === "namespace") return node.id;
     if (groupBy === "namespace") return node.home ?? clusterTitle;
+    if (groupBy === "kind") return placedLanes.titles[placedLanes.laneOf(node)];
 
     return node.labels?.[groupBy.slice("label:".length)] ?? "";
   };
-  const orderOf = (title: string) => (groupBy === "namespace" && title === clusterTitle ? 0 : title ? 1 : 2);
+  const isCluster = (title: string) => groupBy === "namespace" && title === clusterTitle;
+  const orderOf = (title: string) =>
+    isByKind ? placedLanes.titles.indexOf(title) : isCluster(title) ? 0 : title ? 1 : 2;
   const { objects = [], collapsed = [] } = Object.groupBy(view.nodes, (node) =>
     node.type === "namespace" ? "collapsed" : "objects",
   );
@@ -260,6 +295,19 @@ export const layoutView = (
     .sort(([a], [b]) => orderOf(a) - orderOf(b) || a.localeCompare(b))
     .map(([title, members]): Section => {
       const { connected, single } = connectedBlocks(members, neighbours);
+
+      if (style === "beads") {
+        const blocks = [...connected, ...single.map((node) => [node])].map(placeBeads);
+        const packed = pack(
+          blocks,
+          beadSpace,
+          isByKind ? columnAspect : aspect,
+          maxWidth && maxWidth - 2 * groupPadding,
+        );
+
+        return { title, blocks, packed, headings: [] };
+      }
+
       const blocks = [...connected, single]
         .filter((block) => block.length > 0)
         .map((block) => layoutLanes(block, neighbours, placedLanes));
@@ -270,24 +318,27 @@ export const layoutView = (
   if (collapsed.length > 0) {
     const blocks = collapsed
       .sort(byName)
-      .map((node): Block => ({ ...cardSize, positions: new Map([[node.id, { x: 0, y: 0 }]]) }));
+      .map((node): Block => ({ ...nodeSizes[style], positions: new Map([[node.id, { x: 0, y: 0 }]]) }));
 
     sections.push({
       title: "",
       blocks,
-      packed: pack(blocks, collapsedSpace, aspect, maxWidth && maxWidth - 2 * groupPadding),
+      packed: pack(blocks, spaces[style].collapsed, aspect, maxWidth && maxWidth - 2 * groupPadding),
       headings: [],
     });
   }
 
-  const headerOf = ({ title }: Section) => (title ? groupHeader + laneHeader : 0);
+  const headerOf = ({ title, headings }: Section) => (title ? groupHeader + (headings.length > 0 ? laneHeader : 0) : 0);
   const boxes = sections.map((section) => ({
     width: section.packed.width + 2 * groupPadding,
     height: section.packed.height + 2 * groupPadding + headerOf(section),
+    isAloneInRow: isCluster(section.title),
   }));
   // Lines between groups read from left to right only when the lanes of the groups are below each other.
   const isLinked = view.edges.some(({ source, target }) => groupOf(byId.get(source)) !== groupOf(byId.get(target)));
-  const { offsets, width, height } = pack(boxes, groupSpace, isLinked ? 0 : aspect, maxWidth);
+  const { offsets, width, height } = isByKind
+    ? pack(boxes, spaces[style].group, Number.POSITIVE_INFINITY)
+    : pack(boxes, spaces[style].group, isLinked && style === "cards" ? 0 : aspect, maxWidth);
   const positions = new Map<string, Point>();
   const groups: GroupBox[] = [];
 
@@ -299,7 +350,8 @@ export const layoutView = (
       groups.push({
         title,
         ...offset,
-        ...boxes[index],
+        width: boxes[index].width,
+        height: boxes[index].height,
         lanes: headings.map((heading, lane) => ({ title: heading, x: groupPadding + lane * laneWidth })),
       });
     }
@@ -314,5 +366,5 @@ export const layoutView = (
     });
   });
 
-  return { positions, groups, width, height };
+  return { positions, groups, width, height, blocks: beadBlocks };
 };

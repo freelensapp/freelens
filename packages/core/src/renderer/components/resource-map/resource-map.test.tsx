@@ -631,6 +631,93 @@ describe("<ResourceMap />", () => {
     });
   });
 
+  describe("as beads", () => {
+    const web = "resource-map-node-apps/Deployment/shop/web";
+    const style = "resource-map-toolbar-style";
+    const click = (element: HTMLElement) => fireEvent.click(element, { detail: 1 });
+
+    it("shows every pod as a bead with the letters of its kind, and the cards again", () => {
+      const rendered = renderMap();
+
+      load(app("web"));
+      click(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web"));
+      expect(rendered.getByTestId("resource-map-toolbar-collapse-all")).toBeInTheDocument();
+      settle();
+      scrollTo.mockClear();
+      click(rendered.getByTestId(style));
+
+      expect(rendered.getByTestId(web)).toHaveClass("ResourceMapBead", "ok");
+      expect(rendered.getByTestId(web)).toHaveTextContent(/^DEPweb$/);
+      expect(rendered.getByTestId(web)).toHaveAccessibleName("Deployment, web, 2/2 ready, v1.2.3");
+      expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-1")).toHaveTextContent(/^PODweb-abc-1$/);
+      expect(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret")).toHaveClass("reference");
+      // There is nothing to collapse, and the map is another one.
+      expect(rendered.queryByTestId("resource-map-toolbar-collapse-all")).not.toBeInTheDocument();
+      settle();
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+
+      click(rendered.getByTestId(style));
+      expect(rendered.getByTestId(web)).toHaveClass("ResourceMapCard");
+    });
+
+    it("tells by a short status how many pods are ready when some are not, and by a mark what is missing", () => {
+      const rendered = renderMap({
+        defaultStyle: "beads",
+        kinds: kinds.map((kind) => (kind.kind === "Deployment" ? { ...kind, expects: expectsOfReplicas } : kind)),
+      });
+      const [web, api] = [app("web"), app("api")];
+
+      for (const { Deployment } of [web, api]) Deployment[0].status = { readyReplicas: 1 };
+      load(web, { ...api, Pod: [] });
+
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web")).toHaveTextContent(/^DEP1\/2web$/);
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api")).toHaveTextContent(/^DEP!api$/);
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api").title).toContain("It leads to no pods");
+
+      click(rendered.getByTestId("resource-map-summary-to-check"));
+      expect(rendered.queryByTestId("resource-map-node-apps/Deployment/shop/web")).not.toBeInTheDocument();
+    });
+
+    it("narrows down, hides kinds and collapses namespaces as with the cards", () => {
+      const rendered = renderMap({ defaultStyle: "beads", maxNodes: 8 });
+
+      load(app("web"), app("api"));
+      click(rendered.getByTestId(web));
+      expect(rendered.getByTestId(web)).toHaveAttribute("aria-current", "true");
+      expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^4 objects$/);
+      click(rendered.getByTestId(web));
+      expect(showDetails).toHaveBeenCalledExactlyOnceWith("/Deployment/shop/web", false);
+
+      fireEvent.click(rendered.getByLabelText("Secret (1)"));
+      expect(rendered.queryByTestId("resource-map-node-/Secret/shop/web-secret")).not.toBeInTheDocument();
+      fireEvent.click(rendered.getByText("Show all"));
+      click(rendered.getByTestId("resource-map-toolbar-whole-map"));
+
+      load(app("web"), app("api", { namespace: "other" }), app("more", { namespace: "other" }));
+      expect(rendered.getByTestId("resource-map-node-namespace:other")).toHaveClass("ResourceMapBead");
+    });
+
+    it("is no button when a click on it does nothing", () => {
+      const rendered = renderMap({ defaultStyle: "beads", onObjectClick: "none" });
+
+      load(app("web"));
+      expect(rendered.getByRole("img", { name: "Deployment, web, 2/2 ready, v1.2.3" })).toBe(rendered.getByTestId(web));
+    });
+
+    it("has frames of the kinds, in place of which the cards have those of the namespaces", () => {
+      const rendered = renderMap({ defaultStyle: "beads", defaultGroupBy: "kind" });
+
+      load(app("web"));
+      expect(rendered.getByTestId("resource-map-frame-Deployment")).toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-frame-Pod")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-frame-shop")).not.toBeInTheDocument();
+
+      click(rendered.getByTestId(style));
+      expect(rendered.getByTestId("resource-map-frame-shop")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-frame-Deployment")).not.toBeInTheDocument();
+    });
+  });
+
   it("follows the cluster, at most twice a second", () => {
     const rendered = renderMap();
 
