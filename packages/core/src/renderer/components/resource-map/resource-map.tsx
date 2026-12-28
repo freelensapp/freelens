@@ -22,7 +22,7 @@ import { selectView } from "./select-view";
 import { keyOfKinds, type ResourceMapKind, resolveKinds } from "./source";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
 import { type MapDataDependencies, useMapData } from "./use-map-data";
-import { nodeTypes, useMapElements } from "./use-map-elements";
+import { edgeTypes, nodeTypes, useMapElements } from "./use-map-elements";
 
 import type { MouseEvent } from "react";
 
@@ -201,6 +201,7 @@ const NonInjectedResourceMap = ({
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               // The column of a card says what it is, so the cards stay in place.
               nodesDraggable={false}
               nodesConnectable={false}

@@ -5,18 +5,21 @@
 
 import { MarkerType } from "@xyflow/react";
 import { useMemo } from "react";
+import { linePathsOf } from "./card-lines";
 import { cardSize } from "./layout";
 import { MapCard, type MapCardData } from "./map-card";
 import { MapFrame, type MapFrameData } from "./map-frame";
+import { MapLine, type MapLineData } from "./map-line";
 import { useUnchanged } from "./use-unchanged";
 
-import type { BuiltInEdge, Node } from "@xyflow/react";
+import type { Edge, Node } from "@xyflow/react";
 
 import type { Layout, Point } from "./layout";
 import type { GraphView, ViewNode } from "./select-view";
 
 // `group` is the name of a type of React Flow, which has a style of its own.
 export const nodeTypes = { card: MapCard, frame: MapFrame };
+export const edgeTypes = { line: MapLine };
 
 export interface MapElementsParams {
   readonly view: GraphView;
@@ -32,13 +35,6 @@ const actionOf = ({ type, selfLink }: ViewNode) => {
   if (type !== "object") return "Click to show each of them";
 
   return selfLink ? "Click to open the details" : undefined;
-};
-
-/** Turns a line right after its card, as the middle of a line over several lanes can be under a card. */
-const stepOf = (from = 0, to = 0) => {
-  const length = to - from - cardSize.width;
-
-  return length > 0 ? Math.min(0.5, 28 / length) : 0.5;
 };
 
 /** The cards, the frames and the lines of a map, as React Flow takes them. */
@@ -70,21 +66,21 @@ export const useMapElements = ({ view, layout, openedNamespaces, onCollapse, onS
     ],
     [view, layout, openedNamespaces, onCollapse, onSelect],
   );
-  const edges = useMemo(
-    () =>
-      view.edges.map(
-        ({ id, source, target, label }): BuiltInEdge => ({
-          id,
-          source,
-          target,
-          type: "smoothstep",
-          className: label.replaceAll(" ", "-"),
-          markerEnd: { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" },
-          pathOptions: { stepPosition: stepOf(layout.positions.get(source)?.x, layout.positions.get(target)?.x) },
-        }),
-      ),
-    [view, layout],
-  );
+  const edges = useMemo(() => {
+    const paths = linePathsOf(layout, view.edges);
+
+    return view.edges.map(
+      ({ id, source, target, label }): Edge<MapLineData> => ({
+        id,
+        source,
+        target,
+        type: "line",
+        className: label.replaceAll(" ", "-"),
+        markerEnd: { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" },
+        data: { path: paths.get(id) as string },
+      }),
+    );
+  }, [view, layout]);
 
   return { nodes: useUnchanged(nodes), edges: useUnchanged(edges) };
 };
