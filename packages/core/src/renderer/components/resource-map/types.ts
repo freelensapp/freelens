@@ -39,6 +39,17 @@ export interface ResourceMapRelation extends ResourceMapKindRef {
   readonly relate: (object: any) => readonly ResourceMapRelated[];
 }
 
+/** What the map shows a part of. */
+export interface ResourceMapScope {
+  /** Every namespace is selected. */
+  readonly isWholeCluster: boolean;
+}
+
+/** Whether an object of a kind is shown only when it is connected with those of another one. */
+export interface ResourceMapScopeReader extends ResourceMapKindRef {
+  readonly isOnlyConnected: (object: any, scope: ResourceMapScope) => boolean;
+}
+
 export type Health = "ok" | "warning" | "error" | "unknown";
 
 export interface ResourceMapStatus {

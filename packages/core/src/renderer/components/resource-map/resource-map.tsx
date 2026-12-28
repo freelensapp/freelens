@@ -28,7 +28,7 @@ import { kindKeyOf } from "./kind-key";
 import { contentOf } from "./kinds";
 import { type LaneHeading, layoutView, nodeSizes, type ResourceMapStyle } from "./layout";
 import { moveBead, noMovedBeads, placeMovedBeads, scrollSpeedOf } from "./moved-beads";
-import { reach, reachFrom } from "./reach";
+import { reach, reachFrom, shownAlone } from "./reach";
 import { selectView } from "./select-view";
 import { shortKindOf } from "./short-kind";
 import { shownKindsOf } from "./shown-kinds";
@@ -382,8 +382,9 @@ const NonInjectedResourceMap = ({
 
           const failed = stores.filter((store) => store.loadErrors.length > 0).map((store) => store.api);
           const failedKinds = new Set(failed.map(keyOfApi));
+          const items = stores.flatMap((store) => (refs ? store.items.slice() : store.contextItems));
           const graph = buildGraph({
-            objects: stores.flatMap((store) => (refs ? store.items.slice() : store.contextItems)),
+            objects: items,
             refs,
             referenceKinds: refs ? referenceKinds : referenceKinds.intersection(new Set(kinds.map(kindKeyOf))),
             linkOf: (ref) => apiManager.lookupApiLink(ref),
@@ -403,7 +404,13 @@ const NonInjectedResourceMap = ({
 
           return {
             // The graph is reached from every seed through the hidden kinds, which the view leaves out afterwards.
-            graph: refs ? reach(graph, refs, expand) : reachFrom(graph, mainKinds),
+            graph: refs
+              ? reach(graph, refs, expand)
+              : reachFrom(
+                  graph,
+                  mainKinds,
+                  shownAlone(items, contentRef.current.scopes, { isWholeCluster: clusterContext.hasSelectedAll }),
+                ),
             isLoading: false,
             failedKinds: failed.map((api) => api.kind),
           };

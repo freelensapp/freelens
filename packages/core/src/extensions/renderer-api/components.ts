@@ -180,6 +180,7 @@ export {
   type ResourceMapObjectRef,
   type ResourceMapProps,
   type ResourceMapRelated,
+  type ResourceMapScope,
   type ResourceMapStatus,
   type ResourceMapStyle,
 } from "../../renderer/components/resource-map";

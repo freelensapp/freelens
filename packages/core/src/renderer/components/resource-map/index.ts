@@ -16,5 +16,6 @@ export type {
   ResourceMapKindRef,
   ResourceMapObjectRef,
   ResourceMapRelated,
+  ResourceMapScope,
   ResourceMapStatus,
 } from "./types";

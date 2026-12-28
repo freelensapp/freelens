@@ -4,7 +4,7 @@
  */
 
 import { ResourceMapPage } from "../resource-map-page";
-import { expectsOfBinding, expectsOfRole } from "./access-control-expectations";
+import { expectsOfBinding, expectsOfRole, isOnlyConnectedBinding } from "./access-control-expectations";
 
 import type { ResourceMapKind } from "../kinds";
 
@@ -16,7 +16,12 @@ const kinds: ResourceMapKind[] = [
   { kind: "ServiceAccount", apiVersion: "v1" },
   { kind: "RoleBinding", apiVersion: rbac, expects: expectsOfBinding },
   { kind: "Role", apiVersion: rbac, expects: expectsOfRole },
-  { kind: "ClusterRoleBinding", apiVersion: rbac, onlyConnected: true },
+  {
+    kind: "ClusterRoleBinding",
+    apiVersion: rbac,
+    onlyConnected: isOnlyConnectedBinding,
+    expects: expectsOfBinding,
+  },
   { kind: "ClusterRole", apiVersion: rbac, onlyConnected: true },
   { kind: "User", apiVersion: rbac, onlyConnected: true },
   { kind: "Group", apiVersion: rbac, onlyConnected: true },

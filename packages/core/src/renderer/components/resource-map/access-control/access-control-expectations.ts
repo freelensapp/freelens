@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import type { ResourceMapExpectations } from "../types";
+import type { ResourceMapExpectations, ResourceMapScope } from "../types";
 
 interface RbacObject {
   readonly metadata: { readonly labels?: Readonly<Partial<Record<string, string>>> };
@@ -18,6 +18,13 @@ export const expectsOfBinding = (binding: RbacObject): ResourceMapExpectations =
   isBuiltIn(binding) || binding.subjects?.length
     ? {}
     : { before: { what: "subject", kinds: [{ kind: "ServiceAccount", apiVersion: "v1" }] } };
+
+/**
+ * A binding of users and groups alone, such as the one that makes a group the admins of the cluster, belongs to no
+ * namespace, so it would be out of place among the objects of a selected one.
+ */
+export const isOnlyConnectedBinding = (binding: RbacObject, { isWholeCluster }: ResourceMapScope) =>
+  !isWholeCluster || isBuiltIn(binding);
 
 export const expectsOfRole = (role: RbacObject): ResourceMapExpectations =>
   isBuiltIn(role)

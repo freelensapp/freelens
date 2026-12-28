@@ -3,10 +3,18 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { nodeId } from "./build-graph";
+import { nodeId, refOf } from "./build-graph";
 import { kindKeyOf } from "./kind-key";
 
-import type { ResourceGraph, ResourceMapKindRef, ResourceMapObjectRef } from "./types";
+import type { KubeObject } from "@freelensapp/kube-object";
+
+import type {
+  ResourceGraph,
+  ResourceMapKindRef,
+  ResourceMapObjectRef,
+  ResourceMapScope,
+  ResourceMapScopeReader,
+} from "./types";
 
 /**
  * How far a map of given objects goes from them: `none` shows them alone, `owned` adds what they own, such as the
@@ -73,13 +81,33 @@ export const reach = (
   return partOf(graph, expand === "owned" ? own : walk(own, forward).union(walk(own, backward)));
 };
 
+/** The ids of the objects that are shown without a connection, although others of their kinds are not. */
+export const shownAlone = (
+  objects: readonly KubeObject[],
+  scopes: readonly ResourceMapScopeReader[],
+  scope: ResourceMapScope,
+): string[] => {
+  const readers = Map.groupBy(scopes, kindKeyOf);
+
+  return objects
+    .filter((object) => readers.get(kindKeyOf(object))?.some(({ isOnlyConnected }) => !isOnlyConnected(object, scope)))
+    .map((object) => nodeId(refOf(object)));
+};
+
 /**
- * The objects of the kinds and what leads to or from them. A way does not turn around: two claims of one storage class
+ * The objects of the kinds and the given ones, and what leads to or from them. A way does not turn around: two claims of one storage class
  * are both reached from it, and would otherwise bring everything else that uses the class.
  */
-export const reachFrom = (graph: ResourceGraph, kinds: readonly ResourceMapKindRef[]): ResourceGraph => {
+export const reachFrom = (
+  graph: ResourceGraph,
+  kinds: readonly ResourceMapKindRef[],
+  ids: readonly string[] = [],
+): ResourceGraph => {
   const main = new Set(kinds.map(kindKeyOf));
   const starts = [...graph.nodes.values()].filter((node) => main.has(kindKeyOf(node))).map((node) => node.id);
+
+  starts.push(...ids.filter((id) => graph.nodes.has(id)));
+
   const { forward, backward } = waysOf(graph);
 
   return partOf(graph, walk(starts, forward).union(walk(starts, backward)));

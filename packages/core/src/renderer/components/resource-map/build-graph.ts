@@ -14,7 +14,7 @@ import type { Gap, GraphEdge, GraphInput, GraphNode, ResourceGraph, ResourceMapO
 export const nodeId = ({ apiVersion, kind, name, namespace }: ResourceMapObjectRef) =>
   `${groupOf(apiVersion)}/${kind}/${namespace ?? ""}/${name}`;
 
-const refOf = (object: KubeObject): ResourceMapObjectRef => ({
+export const refOf = (object: KubeObject): ResourceMapObjectRef => ({
   apiVersion: object.apiVersion,
   kind: object.kind,
   name: object.getName(),

@@ -5,11 +5,11 @@
 
 import { KubeObject } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
-import { expectsOfBinding, expectsOfRole } from "./access-control/access-control-expectations";
+import { expectsOfBinding, expectsOfRole, isOnlyConnectedBinding } from "./access-control/access-control-expectations";
 import { buildGraph } from "./build-graph";
 import { contentOf } from "./kinds";
 import { expectsOfIngress, expectsOfService } from "./network/network-expectations";
-import { reachFrom } from "./reach";
+import { reachFrom, shownAlone } from "./reach";
 import { selectView } from "./select-view";
 import { expectsOfClaim } from "./storage/storage-expectations";
 import { expectsOfDaemonSet, expectsOfReplicas } from "./workloads/workloads-expectations";
@@ -260,6 +260,54 @@ describe("what the workloads, the volumes and the roles of a resource map miss",
     expect(missingOf(objects)).toEqual([]);
     expect(hintsOf(objects)).toEqual({});
     expect(linesOf(objects)).toEqual(["known is in leader", "leader grants leader"]);
+  });
+
+  it("shows the cluster bindings of users and groups on the map of the whole cluster only", () => {
+    const clusterBinding = (name: string, subjects: object[], labels?: object) =>
+      Object.assign(object("ClusterRoleBinding", rbac, name, { namespace: null, labels }), {
+        roleRef: { kind: "ClusterRole", name: "cluster-admin" },
+        subjects,
+      });
+    const objects = [
+      account("app"),
+      object("ClusterRole", rbac, "cluster-admin", { namespace: null }),
+      clusterBinding("admins", [{ kind: "Group", name: "admins" }]),
+      clusterBinding("masters", [{ kind: "Group", name: "masters" }], builtIn),
+      clusterBinding("nobody", []),
+      clusterBinding("operator", [{ kind: "ServiceAccount", name: "app", namespace: "shop" }]),
+    ];
+    const { mainKinds, scopes, expectations } = contentOf(
+      [
+        { kind: "ServiceAccount", apiVersion: "v1" },
+        {
+          kind: "ClusterRoleBinding",
+          apiVersion: rbac,
+          onlyConnected: isOnlyConnectedBinding,
+          expects: expectsOfBinding,
+        },
+        { kind: "ClusterRole", apiVersion: rbac, onlyConnected: true },
+      ],
+      {
+        onError: (reader, error) => {
+          throw error;
+        },
+      },
+    );
+    const graph = buildHost(objects, { expectations, referenceKinds: new Set(["rbac.authorization.k8s.io/Group"]) });
+    const shownOn = (isWholeCluster: boolean) =>
+      [...reachFrom(graph, mainKinds, shownAlone(objects, scopes, { isWholeCluster })).nodes.values()]
+        .map(({ kind, name, gaps }) => [kind, name, gaps?.before?.text].filter(Boolean).join(" "))
+        .sort();
+
+    expect(shownOn(false)).toEqual(["ClusterRole cluster-admin", "ClusterRoleBinding operator", "ServiceAccount app"]);
+    expect(shownOn(true)).toEqual([
+      "ClusterRole cluster-admin",
+      "ClusterRoleBinding admins",
+      "ClusterRoleBinding nobody no subject",
+      "ClusterRoleBinding operator",
+      "Group admins",
+      "ServiceAccount app",
+    ]);
   });
 
   it("names the account in a namespace that is not selected", () => {

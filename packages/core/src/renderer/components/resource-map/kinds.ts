@@ -13,6 +13,8 @@ import type {
   ResourceMapKindRef,
   ResourceMapRelated,
   ResourceMapRelation,
+  ResourceMapScope,
+  ResourceMapScopeReader,
   ResourceMapStatus,
   ResourceMapStatusReader,
 } from "./types";
@@ -21,9 +23,10 @@ import type {
 export interface ResourceMapKind extends ResourceMapKindRef {
   /**
    * Shows only the objects that are connected with those of another kind on the map, as the workloads behind a Service
-   * are.
+   * are. A function decides for each object, as for one in no namespace, which nothing may lead to and which concerns
+   * the whole cluster more than the namespaces that are selected.
    */
-  readonly onlyConnected?: boolean;
+  readonly onlyConnected?: boolean | ((object: any, scope: ResourceMapScope) => boolean);
   /**
    * The letters of the beads, such as `HR` of a HelmRelease, for a kind whose own ones are not known or are those of
    * another kind. More than four do not fit and are cut off. By default they are made from the capitals of the kind.
@@ -48,6 +51,8 @@ export interface ResourceMapKind extends ResourceMapKindRef {
 export interface MapContent {
   readonly mainKinds: readonly ResourceMapKindRef[];
   readonly connectedKinds: readonly ResourceMapKindRef[];
+  /** Which objects of the connected kinds are shown without a connection too. */
+  readonly scopes: readonly ResourceMapScopeReader[];
   readonly lanes: readonly ResourceMapLane[];
   readonly relations: readonly ResourceMapRelation[];
   readonly statuses: readonly ResourceMapStatusReader[];
@@ -71,10 +76,10 @@ export const contentOf = (
 ): MapContent => {
   /** An object that cannot be read costs what is said about that object, and not the whole map. */
   const guard =
-    <Result>(name: string, read: (object: any) => Result, fallback: Result) =>
-    (object: any) => {
+    <Result, Rest extends unknown[]>(name: string, read: (object: any, ...rest: Rest) => Result, fallback: Result) =>
+    (object: any, ...rest: Rest) => {
       try {
-        return read(object);
+        return read(object, ...rest);
       } catch (error) {
         onError(name, error);
 
@@ -85,6 +90,11 @@ export const contentOf = (
   return {
     mainKinds: entries.filter(({ onlyConnected }) => !onlyConnected),
     connectedKinds: entries.filter(({ onlyConnected }) => onlyConnected),
+    scopes: entries.flatMap(({ kind, apiVersion, onlyConnected }) =>
+      typeof onlyConnected === "function"
+        ? [{ kind, apiVersion, isOnlyConnected: guard(`"onlyConnected" of ${kind}`, onlyConnected, true) }]
+        : [],
+    ),
     lanes: addToLanes(lanes, entries),
     // The first entry of a kind wins, as the last one of a key does in a Map.
     shortNames: new Map(
@@ -105,7 +115,13 @@ export const contentOf = (
       lanes,
       ...entries.map((entry) => [
         kindKeyOf(entry),
-        { ...entry, relate: !entry.relate, statusOf: !entry.statusOf, expects: !entry.expects },
+        {
+          ...entry,
+          onlyConnected: Boolean(entry.onlyConnected),
+          relate: !entry.relate,
+          statusOf: !entry.statusOf,
+          expects: !entry.expects,
+        },
       ]),
     ]),
   };
