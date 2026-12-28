@@ -272,6 +272,7 @@ describe("hidden kinds of the resource maps", () => {
     );
     await waitFor(() => expect(rendered.queryByTestId(webPod)).not.toBeInTheDocument());
 
+    expect(rendered.getByLabelText("Pod (1)")).toBeEnabled();
     await click("Pod (1)");
     expect(rendered.getByTestId(webPod)).toBeInTheDocument();
   });
