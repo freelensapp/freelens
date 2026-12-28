@@ -579,13 +579,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runs-on: macos-26 # datasource=github-runners
+          # Intel, because GitHub has too few arm64 Macs: it cancels a job that
+          # gets none within about 15 minutes, and the security scan, which
+          # needs this job, is then skipped as well.
+          - runs-on: macos-26-intel # datasource=github-runners
             os: macos
-            arch: arm64
+            arch: x64
 
-          # - runs-on: macos-26-intel
+          # - runs-on: macos-26
           #   os: macos
-          #   arch: x64
+          #   arch: arm64
 
           # - runs-on: windows-11-arm
           #   os: windows
