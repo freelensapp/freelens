@@ -333,7 +333,7 @@ const NonInjectedResourceMap = ({
     setExpanded((current) => new Set([...current].filter((id) => id !== `${namespaceNodePrefix}${namespace}`)));
     goTo({});
   }, []);
-  const { litId, handlers: litHandlers } = useLitNode();
+  const { litId, handlers: litHandlers } = useLitNode(canvas);
   const { nodes, edges } = useMapElements({
     view: placedView,
     layout,

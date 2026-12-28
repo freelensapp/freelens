@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { FocusEvent, PointerEvent } from "react";
 
@@ -16,7 +16,7 @@ const nodeIdOf = (target: EventTarget) =>
  * The handlers are for all of the canvas. Those of React Flow would make the frames take the pointer too, and the canvas
  * could not be dragged there.
  */
-export const useLitNode = () => {
+export const useLitNode = (canvas: HTMLDivElement | null) => {
   const [hoveredId, setHoveredId] = useState<string>();
   const [focusedId, setFocusedId] = useState<string>();
   const handlers = useMemo(
@@ -28,6 +28,25 @@ export const useLitNode = () => {
     }),
     [],
   );
+
+  // A map without any places yet has no canvas, so the node that was clicked to get there lost the focus with it.
+  useEffect(() => {
+    if (!canvas || focusedId === undefined) return;
+
+    // The nodes come after the canvas.
+    const request = requestAnimationFrame(() => {
+      const nodes = [...canvas.querySelectorAll<HTMLElement>(".react-flow__node")];
+
+      if (document.activeElement !== document.body) return;
+
+      nodes
+        .find(({ dataset }) => dataset.id === focusedId)
+        ?.querySelector("button")
+        ?.focus({ preventScroll: true });
+    });
+
+    return () => cancelAnimationFrame(request);
+  }, [canvas]);
 
   return { litId: hoveredId ?? focusedId, handlers };
 };
