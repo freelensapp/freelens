@@ -6,7 +6,7 @@
 import { noop } from "@freelensapp/utilities";
 import { compareShallow, reaction } from "mobx";
 import { useEffect, useState } from "react";
-import { buildGraph } from "./build-graph";
+import { buildGraph, nodeId, refOf } from "./build-graph";
 import { kindKeyOf } from "./kind-key";
 import { reachFrom } from "./reach";
 import { type ResolvedKinds, resolveApis } from "./source";
@@ -51,7 +51,7 @@ const keyOfStore = ({ api }: MapStore) => kindKeyOf({ kind: api.kind, apiVersion
 
 const readStores = (
   stores: readonly MapStore[],
-  { mainKinds, referenceKinds, hiddenKinds }: ResolvedKinds,
+  { mainKinds, isShownAlone, referenceKinds, hiddenKinds }: ResolvedKinds,
   { apiManager, clusterContext }: MapDataDependencies,
 ): MapData => {
   if (stores.some((store) => !store.isLoaded && !store.failedLoading)) return emptyData;
@@ -59,8 +59,10 @@ const readStores = (
   const failedStores = stores.filter((store) => store.loadErrors.length > 0);
   const listedKinds = new Set(stores.map(keyOfStore)).difference(new Set(failedStores.map(keyOfStore)));
   const namespaces = clusterContext.hasSelectedAll ? undefined : new Set(clusterContext.contextNamespaces);
+  const objects = stores.flatMap((store) => store.contextItems);
+  const scope = { isWholeCluster: clusterContext.hasSelectedAll };
   const graph = buildGraph({
-    objects: stores.flatMap((store) => store.contextItems),
+    objects,
     referenceKinds,
     hiddenKinds,
     namespaces,
@@ -70,7 +72,11 @@ const readStores = (
 
   return {
     // The graph is reached through the hidden kinds, which the view leaves out afterwards.
-    graph: reachFrom(graph, mainKinds),
+    graph: reachFrom(
+      graph,
+      mainKinds,
+      objects.filter((object) => isShownAlone(object, scope)).map((object) => nodeId(refOf(object))),
+    ),
     isLoading: false,
     failedKinds: failedStores.map((store) => store.api.kind),
     selection: namespaces ? [...namespaces].sort().join(" ") : "",

@@ -17,7 +17,7 @@ import type { GraphEdge, GraphInput, GraphNode, ResourceGraph, ResourceMapObject
 export const nodeId = ({ apiVersion, kind, name, namespace }: ResourceMapObjectRef) =>
   `${groupOf(apiVersion)}/${kind}/${namespace ?? ""}/${name}`;
 
-const refOf = (object: KubeObject): ResourceMapObjectRef => ({
+export const refOf = (object: KubeObject): ResourceMapObjectRef => ({
   apiVersion: object.apiVersion,
   kind: object.kind,
   name: object.getName(),
@@ -51,7 +51,7 @@ const phaseOf = (object: KubeObject) => (object.status as { phase?: string } | u
 /**
  * The bindings that Kubernetes makes in every cluster also name the accounts of controllers that this one does not run.
  */
-const isBuiltIn = (object: KubeObject) => object.metadata.labels?.["kubernetes.io/bootstrapping"] !== undefined;
+export const isBuiltIn = (object: KubeObject) => object.metadata.labels?.["kubernetes.io/bootstrapping"] !== undefined;
 
 /** A pod that has ended needs nothing that it names anymore, and a claim can be deleted before it. */
 const hasEnded = (object: KubeObject) =>

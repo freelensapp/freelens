@@ -41,18 +41,27 @@ const walk = (starts: Iterable<string>, ways: Ways): Set<string> => {
   return visited;
 };
 
+const partOf = (graph: ResourceGraph, ids: ReadonlySet<string>): ResourceGraph => ({
+  nodes: new Map([...graph.nodes].filter(([id]) => ids.has(id))),
+  edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)),
+});
+
 /**
- * The part of a graph with the objects of the kinds, and what leads to or from them. A way does not turn around: two
- * claims of one storage class are both reached from it, and would otherwise bring everything else that uses the class.
+ * The part of a graph with the objects of the kinds and the given ones, and what leads to or from them. A way does not
+ * turn around: two claims of one storage class are both reached from it, and would otherwise bring everything else that
+ * uses the class.
  */
-export const reachFrom = (graph: ResourceGraph, kinds: readonly ResourceMapKindRef[]): ResourceGraph => {
+export const reachFrom = (
+  graph: ResourceGraph,
+  kinds: readonly ResourceMapKindRef[],
+  ids: readonly string[] = [],
+): ResourceGraph => {
   const main = new Set(kinds.map(kindKeyOf));
   const starts = [...graph.nodes.values()].filter((node) => main.has(kindKeyOf(node))).map((node) => node.id);
-  const { forward, backward } = waysOf(graph);
-  const reached = walk(starts, forward).union(walk(starts, backward));
 
-  return {
-    nodes: new Map([...graph.nodes].filter(([id]) => reached.has(id))),
-    edges: graph.edges.filter((edge) => reached.has(edge.source) && reached.has(edge.target)),
-  };
+  starts.push(...ids.filter((id) => graph.nodes.has(id)));
+
+  const { forward, backward } = waysOf(graph);
+
+  return partOf(graph, walk(starts, forward).union(walk(starts, backward)));
 };

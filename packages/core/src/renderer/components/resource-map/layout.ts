@@ -17,6 +17,8 @@ const laneWidth = cardSize.width + gap.column;
 const groupPadding = 16;
 const groupHeader = 32;
 const laneHeader = 20;
+/** The title of the frame of what belongs to no single namespace. No namespace can have a capital in its name. */
+const clusterTitle = "Cluster";
 /** The width divided by the height that the map tends to. */
 const aspect = 2.4;
 
@@ -148,7 +150,7 @@ const pack = (
   let [x, y, rowHeight, width] = [0, 0, 0, 0];
 
   for (const block of blocks) {
-    if (x > 0 && x + block.width > limit) {
+    if (x > 0 && (aspect === 0 || x + block.width > limit)) {
       x = 0;
       y += rowHeight + space;
       rowHeight = 0;
@@ -211,7 +213,8 @@ const connectedBlocks = (nodes: readonly ViewNode[], neighbours: Neighbours) => 
 /**
  * Places the nodes of a view: objects that are connected make a block, the blocks of a namespace, or of what `groupBy`
  * says, a group, and the groups the map. Blocks and groups are in the order of their names, so that a change moves as
- * little as it can. The cards of a group stand in the lanes of their kinds, so its blocks are below each other.
+ * little as it can. What belongs to no single namespace has a frame above those of the namespaces. The cards of a group
+ * stand in the lanes of their kinds, so its blocks are below each other.
  */
 export const layoutView = (
   view: GraphView,
@@ -231,17 +234,20 @@ export const layoutView = (
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
   const groupOf = (node: ViewNode | undefined): string => {
     if (!node || groupBy === "none") return "";
-    if (groupBy === "namespace") return node.namespace ?? "";
+    // It stands in no frame, and not with the others that do not.
+    if (node.type === "namespace") return node.id;
+    if (groupBy === "namespace") return node.home ?? clusterTitle;
 
     return node.labels?.[groupBy.slice("label:".length)] ?? "";
   };
+  const orderOf = (title: string) => (groupBy === "namespace" && title === clusterTitle ? 0 : title ? 1 : 2);
   const { objects = [], collapsed = [] } = Object.groupBy(view.nodes, (node) =>
     node.type === "namespace" ? "collapsed" : "objects",
   );
 
   const sections = [...Map.groupBy(objects, groupOf)]
-    // What is in no frame comes last.
-    .sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b))
+    // What the namespaces share comes before them, and what is in no frame last.
+    .sort(([a], [b]) => orderOf(a) - orderOf(b) || a.localeCompare(b))
     .map(([title, members]): Section => {
       const { connected, single } = connectedBlocks(members, neighbours);
       const blocks = [...connected, single]

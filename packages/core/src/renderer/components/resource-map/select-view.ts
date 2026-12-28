@@ -6,6 +6,7 @@
 import { isProblem, worstHealth } from "./health";
 import { kindKeyOf } from "./kind-key";
 import { limitNodes } from "./limit-nodes";
+import { servedNamespacesOf } from "./served-namespaces";
 
 import type { GraphNode, Health, ResourceGraph } from "./types";
 
@@ -34,8 +35,9 @@ export interface ViewNode {
   readonly health: Health;
   readonly status?: string;
   readonly detail?: string;
-  /** The namespace of the node, which the layout groups it by. */
   readonly namespace?: string;
+  /** The namespace that the node stands with: its own, or the only one that an object in none serves. */
+  readonly home?: string;
   readonly labels?: GraphNode["labels"];
   readonly selfLink?: string;
   readonly placeholder?: GraphNode["placeholder"];
@@ -83,6 +85,7 @@ const problemsOf = (members: readonly Draft[]) => {
 /** Chooses what the map shows of a graph: hides, collapses and limits. The graph is not changed. */
 export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphView => {
   const { hiddenKinds, expanded, maxNodes } = options;
+  const servedNamespaces = servedNamespacesOf(graph);
   const ownerOf = new Map<string, string>();
 
   for (const edge of graph.edges) {
@@ -126,7 +129,13 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
       else podsByOwner.set(owner, [node]);
     }
 
-    drafts.set(node.id, { ...node, type: "object", label: node.name, size: 1 });
+    drafts.set(node.id, {
+      ...node,
+      type: "object",
+      label: node.name,
+      home: node.namespace ?? servedNamespaces.get(node.id),
+      size: 1,
+    });
     shownAs.set(node.id, node.id);
   }
 
@@ -154,6 +163,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
       health: worstHealth(pods.map((pod) => pod.health)),
       status: `${countHealthy(pods)}/${pods.length} ready`,
       namespace: pods[0].namespace,
+      home: pods[0].namespace,
       labels: pods[0].labels,
       size: pods.length,
     });
@@ -166,7 +176,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     /** The collapsed namespace of each view node, so that the graph nodes are walked once and not per namespace. */
     const collapsedInto = new Map<string, string>();
 
-    for (const [namespace, members] of Map.groupBy(drafts.values(), (draft) => draft.namespace)) {
+    for (const [namespace, members] of Map.groupBy(drafts.values(), (draft) => draft.home)) {
       const id = `namespace:${namespace}`;
 
       if (namespace === undefined || members.length < 2) continue;

@@ -19,7 +19,7 @@ import { layoutView } from "./layout";
 import { MapSummary } from "./map-summary";
 import { MapToolbar } from "./map-toolbar";
 import { selectView } from "./select-view";
-import { type ResourceMapKind, resolveKinds } from "./source";
+import { keyOfKinds, type ResourceMapKind, resolveKinds } from "./source";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
 import { type MapDataDependencies, useMapData } from "./use-map-data";
 import { nodeTypes, useMapElements } from "./use-map-elements";
@@ -73,7 +73,7 @@ const NonInjectedResourceMap = ({
   ...dependencies
 }: Dependencies & ResourceMapProps) => {
   // The lists can come as new arrays with every render of the parent, so their content decides whether to load again.
-  const kindsKey = JSON.stringify(kinds);
+  const kindsKey = keyOfKinds(kinds);
   const lanesKey = JSON.stringify(lanes);
   const resolvedKinds = useMemo(() => resolveKinds(kinds), [kindsKey]);
   const { hiddenKinds } = resolvedKinds;
