@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { mimirFilterLabelOpt, mimirFilterValueOpt } from "@freelensapp/prometheus";
 import { CoreV1Api } from "@kubernetes/client-node";
 
 import type { Logger } from "@freelensapp/logger";
@@ -19,6 +20,7 @@ import type { LoadProxyKubeconfig } from "../load-proxy-kubeconfig.injectable";
 export interface PrometheusDetails {
   prometheusPath: string;
   provider: PrometheusProvider;
+  prefix?: string;
   /**
    * The options the provider found with the service, to add to the options of every query.
    */
@@ -31,6 +33,7 @@ interface PrometheusServicePreferences {
   port: number;
   prefix: string;
   https?: boolean;
+  directUrl?: string;
 }
 
 interface Dependencies {
@@ -93,7 +96,11 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
   const getPrometheusService = async (): Promise<PrometheusService> => {
     setupPrometheus(cluster.preferences);
 
-    if (prometheus && prometheusProvider) {
+    if (
+      prometheus &&
+      prometheusProvider &&
+      (prometheus.directUrl || (prometheus.namespace && prometheus.service && prometheus.port))
+    ) {
       // When a user has configured both provider type and service preferences,
       // use them directly without re-running service discovery.
       return {
@@ -132,8 +139,20 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     const service = await getPrometheusService();
     const prometheusPath = ensurePrometheusPath(service, prometheus?.https);
     const provider = ensurePrometheusProvider(service);
+    const filter = cluster.preferences.mimirClusterFilter;
+    const queryOpts = {
+      ...service.queryOpts,
+      ...(provider?.kind === "mimir" && filter
+        ? { [mimirFilterLabelOpt]: filter.label, [mimirFilterValueOpt]: filter.value }
+        : {}),
+    };
 
-    return { prometheusPath, provider, queryOpts: service.queryOpts };
+    return {
+      prometheusPath,
+      provider,
+      prefix: prometheus?.prefix || service.prefix || prometheus?.prefix,
+      queryOpts: Object.keys(queryOpts).length ? queryOpts : undefined,
+    };
   };
 
   setupPrometheus(cluster.preferences);

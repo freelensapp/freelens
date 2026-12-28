@@ -132,6 +132,23 @@ describe("the metrics route", () => {
     expect(sentParams).toEqual([{ query: "up", start: "100", end: "200", step: "60" }]);
   });
 
+  it("passes the discovered service prefix to metric requests", async () => {
+    const calls: unknown[][] = [];
+
+    getPrometheusDetails = async () => ({
+      prometheusPath: "monitoring/services/mimir:8080",
+      provider,
+      prefix: "/prometheus",
+    });
+    getMetrics = async (...args) => {
+      calls.push(args);
+      return {};
+    };
+
+    await request();
+    expect(calls[0][4]).toBe("/prometheus");
+  });
+
   describe("given a provider that has no query for some names", () => {
     let sentQueries: string[];
 

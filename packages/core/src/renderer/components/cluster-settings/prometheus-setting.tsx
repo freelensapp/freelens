@@ -15,7 +15,7 @@ import {
 } from "@freelensapp/prometheus";
 import { Spinner } from "@freelensapp/spinner";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { autorun, computed, observable } from "mobx";
+import { autorun, computed, observable, reaction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import { initialFilesystemMountpoints } from "../../../common/cluster-types";
@@ -100,6 +100,8 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   @observable accessor bearerToken = ""; // bearer token for Prometheus authentication
   @observable accessor anonymousTenant = false; // Mimir: send X-Scope-OrgID: anonymous
   @observable accessor customHeaders = observable.array<{ key: string; value: string }>();
+  @observable accessor mimirFilterLabel = "";
+  @observable accessor mimirFilterValue = "";
   @observable accessor connectionMode: "direct" | "service" = "service"; // Mimir: K8s service (default) or direct URL
   @observable accessor requestMethod: PrometheusRequestMethod = "POST";
   @observable accessor selectedOption: ProviderValue = autoDetectPrometheus;
@@ -173,10 +175,12 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
           const headers = prometheus.customHeaders || {};
 
-          this.anonymousTenant = headers["X-Scope-OrgID"] === "anonymous";
+          this.anonymousTenant = Object.entries(headers).some(
+            ([key, value]) => key.toLowerCase() === "x-scope-orgid" && value === "anonymous",
+          );
 
           const nonOrgIdHeaders = Object.entries(headers)
-            .filter(([key]) => key !== "X-Scope-OrgID")
+            .filter(([key, value]) => key.toLowerCase() !== "x-scope-orgid" || value !== "anonymous")
             .map(([key, value]) => ({ key, value }));
 
           this.customHeaders.replace(nonOrgIdHeaders);
@@ -205,6 +209,17 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           this.mountpoints = filesystemMountpoints;
         }
       }),
+    );
+
+    this.disposers.push(
+      reaction(
+        () => cluster.preferences.mimirClusterFilter,
+        (filter) => {
+          this.mimirFilterLabel = filter?.label ?? "";
+          this.mimirFilterValue = filter?.value ?? "";
+        },
+        { fireImmediately: true },
+      ),
     );
 
     this.props.requestMetricsProviders().then((values) => {
@@ -252,15 +267,13 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     const allHeaders = this.buildCustomHeaders();
 
     // For directUrl-only providers (OpenShift, Mimir) allow saving without a service path
-    if ((this.isOpenShift || this.isMimir) && this.directUrl) {
+    if (this.directUrl) {
       const parsed = this.path ? this.path.split(/\/|:/, 3) : [];
 
       return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken, allHeaders);
     }
 
-    if (!this.path) {
-      return undefined;
-    }
+    if (!this.path) return buildPrometheusConfig([], prefix, this.useHttps, undefined, this.bearerToken, allHeaders);
 
     const parsed = this.path.split(/\/|:/, 3);
 
@@ -282,6 +295,17 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
   onSaveMountpoints = () => {
     this.props.cluster.preferences.filesystemMountpoints = this.mountpoints;
+  };
+
+  onSaveMimirFilter = () => {
+    const label = this.mimirFilterLabel.trim();
+    const value = this.mimirFilterValue;
+
+    if (!label && !value) {
+      this.props.cluster.preferences.mimirClusterFilter = undefined;
+    } else if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(label) && label !== "__name__" && value) {
+      this.props.cluster.preferences.mimirClusterFilter = { label, value };
+    }
   };
 
   onSaveRequestMethod = () => {
@@ -337,7 +361,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
         </section>
         {this.canEditPrometheusPath && (
           <>
-            {this.isMimir && (
+            {!this.isOpenShift && (
               <>
                 <hr />
                 <section>
@@ -362,17 +386,50 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                     themeName="lens"
                   />
                   <small className="hint">
-                    Choose how to reach Mimir. Use &quot;External URL&quot; for a remote endpoint accessible over the
-                    network, or &quot;In-cluster K8s service&quot; if Mimir runs inside the cluster.
+                    Choose how to reach Prometheus. Use &quot;External URL&quot; for a remote endpoint accessible over
+                    the network, or &quot;In-cluster K8s service&quot; for a service in the cluster.
                   </small>
                 </section>
+                {this.isMimir && (
+                  <>
+                    <hr />
+                    <section>
+                      <SubTitle title="Cluster label filter" />
+                      <Input
+                        theme="round-black"
+                        placeholder="Cluster label name (e.g. cluster)"
+                        value={this.mimirFilterLabel}
+                        onChange={(value) => (this.mimirFilterLabel = value)}
+                        onBlur={this.onSaveMimirFilter}
+                      />
+                      <Input
+                        theme="round-black"
+                        placeholder="Cluster label value"
+                        value={this.mimirFilterValue}
+                        onChange={(value) => (this.mimirFilterValue = value)}
+                        onBlur={this.onSaveMimirFilter}
+                      />
+                      <small className="hint">
+                        Optional exact-match label added to every series in generated Mimir queries. Both fields are
+                        required; clear both to remove the filter. Raw PromQL is not filtered. All relevant series must
+                        carry the label. The filter is not a security boundary.
+                      </small>
+                      {(this.mimirFilterLabel || this.mimirFilterValue) &&
+                        (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(this.mimirFilterLabel.trim()) ||
+                          this.mimirFilterLabel.trim() === "__name__" ||
+                          !this.mimirFilterValue) && (
+                          <small className="hint">Enter a valid label name and a value to save the filter.</small>
+                        )}
+                    </section>
+                  </>
+                )}
               </>
             )}
-            {this.isMimir && this.isDirectMode ? (
+            {!this.isOpenShift && this.isDirectMode ? (
               <>
                 <hr />
                 <section>
-                  <SubTitle title="Mimir endpoint URL" />
+                  <SubTitle title="Prometheus endpoint URL" />
                   <Input
                     theme="round-black"
                     value={this.directUrl}
@@ -381,7 +438,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                     placeholder="https://mimir.example.com"
                   />
                   <small className="hint">
-                    The URL of your Mimir query endpoint. Queries are sent directly to this URL, bypassing the
+                    The URL of your Prometheus query endpoint. Queries are sent directly to this URL, bypassing the
                     Kubernetes API service proxy.
                   </small>
                 </section>
@@ -398,7 +455,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                   />
                   <small className="hint">
                     When enabled, automatically upgrades http:// endpoint URLs to https://. Recommended for external
-                    Mimir endpoints.
+                    endpoints.
                   </small>
                 </section>
               </>
@@ -487,6 +544,8 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               <small className="hint">
                 An optional path prefix added to all Prometheus requests. Useful if Prometheus expects e.g. /prometheus
                 to be added to all requests.
+                {this.isMimir &&
+                  " A discovered Mimir service defaults to /prometheus; to use no prefix, enter its service address explicitly."}
               </small>
             </section>
             {this.isOpenShift && (
@@ -546,56 +605,56 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                     no-auth mode.
                   </small>
                 </section>
-                <hr />
-                <section>
-                  <SubTitle title="Additional headers" />
-                  {this.customHeaders.map((header, index) => (
-                    <div key={index} style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "center" }}>
-                      <Input
-                        theme="round-black"
-                        value={header.key}
-                        onChange={(value) => (this.customHeaders[index].key = value)}
-                        onBlur={this.onSaveAll}
-                        placeholder="Header name"
-                        style={{ flex: 1 }}
-                      />
-                      <Input
-                        theme="round-black"
-                        value={header.value}
-                        onChange={(value) => (this.customHeaders[index].value = value)}
-                        onBlur={this.onSaveAll}
-                        placeholder="Header value"
-                        style={{ flex: 1 }}
-                      />
-                      <button
-                        type="button"
-                        className="btn-link"
-                        onClick={() => {
-                          this.customHeaders.splice(index, 1);
-                          this.onSaveAll();
-                        }}
-                        style={{ cursor: "pointer", padding: "4px 8px", color: "var(--colorError)" }}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
+              </>
+            )}
+            <hr />
+            <section>
+              <SubTitle title="Additional headers" />
+              {this.customHeaders.map((header, index) => (
+                <div key={index} style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "center" }}>
+                  <Input
+                    theme="round-black"
+                    value={header.key}
+                    onChange={(value) => (this.customHeaders[index].key = value)}
+                    onBlur={this.onSaveAll}
+                    placeholder="Header name"
+                    style={{ flex: 1 }}
+                  />
+                  <Input
+                    theme="round-black"
+                    value={header.value}
+                    onChange={(value) => (this.customHeaders[index].value = value)}
+                    onBlur={this.onSaveAll}
+                    placeholder="Header value"
+                    style={{ flex: 1 }}
+                  />
                   <button
                     type="button"
                     className="btn-link"
-                    onClick={() => this.customHeaders.push({ key: "", value: "" })}
-                    style={{ cursor: "pointer", padding: "4px 0" }}
+                    onClick={() => {
+                      this.customHeaders.splice(index, 1);
+                      this.onSaveAll();
+                    }}
+                    style={{ cursor: "pointer", padding: "4px 8px", color: "var(--colorError)" }}
                   >
-                    + Add header
+                    Remove
                   </button>
-                  <br />
-                  <small className="hint">
-                    Custom HTTP headers sent with every metrics request. Useful for authentication tokens, routing, or
-                    tenant identification.
-                  </small>
-                </section>
-              </>
-            )}
+                </div>
+              ))}
+              <button
+                type="button"
+                className="btn-link"
+                onClick={() => this.customHeaders.push({ key: "", value: "" })}
+                style={{ cursor: "pointer", padding: "4px 0" }}
+              >
+                + Add header
+              </button>
+              <br />
+              <small className="hint">
+                Custom HTTP headers sent with every metrics request. Useful for authentication tokens, routing, or
+                tenant identification.
+              </small>
+            </section>
           </>
         )}
         <>

@@ -73,6 +73,22 @@ describe("ClusterPrometheusSetting", () => {
     expect(dom.queryByTestId("cluster-prometheus-gke-hint")).toBeNull();
   });
 
+  it("allows an operator provider to use a direct endpoint and custom headers", async () => {
+    const cluster = clusterWithProvider("operator");
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+    await waitFor(() => expect(dom.container.querySelector("#mimir-connection-mode")).not.toBeNull());
+    await selectEvent.select(dom.container.querySelector<HTMLElement>("#mimir-connection-mode")!, "External URL", {
+      container: document.body,
+    });
+    const url = await dom.findByPlaceholderText("https://mimir.example.com");
+
+    fireEvent.change(url, { target: { value: "https://prometheus.example.com" } });
+    fireEvent.blur(url);
+    expect(cluster.preferences.prometheus?.directUrl).toBe("https://prometheus.example.com");
+    expect(dom.getByText("Additional headers")).toBeInTheDocument();
+  });
+
   it("shows no hint for the GMP frontend with Auto Detect", async () => {
     const dom = render(<ClusterPrometheusSetting cluster={clusterWithProvider()} />);
 
@@ -157,5 +173,54 @@ describe("ClusterPrometheusSetting with the Mimir provider", () => {
     expect(await dom.findByDisplayValue("mimir/mimir-query-frontend:8080")).toBeInTheDocument();
     expect(cluster.preferences.prometheus).toMatchObject({ namespace: "mimir", prefix: "/prometheus" });
     expect(cluster.preferences.prometheus?.directUrl).toBeUndefined();
+  });
+
+  it("keeps a named tenant in the additional headers when another setting is saved", async () => {
+    cluster.preferences.prometheus = {
+      ...cluster.preferences.prometheus!,
+      customHeaders: { "X-Scope-OrgID": "team-a" },
+    };
+
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+    const tenant = await dom.findByDisplayValue("team-a");
+    const prefix = dom.getByPlaceholderText("/prometheus");
+
+    expect(tenant).toBeInTheDocument();
+    fireEvent.change(prefix, { target: { value: "/metrics" } });
+    fireEvent.blur(prefix);
+
+    expect(cluster.preferences.prometheus?.customHeaders).toEqual({ "X-Scope-OrgID": "team-a" });
+  });
+
+  it("saves and clears a cluster label filter independently of the endpoint", async () => {
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+    const name = await dom.findByPlaceholderText("Cluster label name (e.g. cluster)");
+    const value = dom.getByPlaceholderText("Cluster label value");
+
+    fireEvent.change(name, { target: { value: "cluster_name" } });
+    fireEvent.blur(name);
+    expect(cluster.preferences.mimirClusterFilter).toBeUndefined();
+    fireEvent.change(value, { target: { value: "prod" } });
+    fireEvent.blur(value);
+    expect(cluster.preferences.mimirClusterFilter).toEqual({ label: "cluster_name", value: "prod" });
+
+    fireEvent.change(name, { target: { value: "" } });
+    fireEvent.blur(name);
+    fireEvent.change(value, { target: { value: "" } });
+    fireEvent.blur(value);
+    expect(cluster.preferences.mimirClusterFilter).toBeUndefined();
+  });
+
+  it("keeps tenant headers when the Mimir service will be auto-detected", async () => {
+    cluster.preferences.prometheus = undefined;
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+    const checkbox = await dom.findByLabelText("Anonymous tenant (send X-Scope-OrgID: anonymous)");
+    await userEvent.setup().click(checkbox);
+    expect(cluster.preferences.prometheus).toMatchObject({
+      namespace: "",
+      service: "",
+      customHeaders: { "X-Scope-OrgID": "anonymous" },
+    });
   });
 });

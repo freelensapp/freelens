@@ -17,6 +17,8 @@ export interface PrometheusServiceInfo {
   namespace: string;
   service: string;
   port: number;
+  /** Default request path prefix discovered with this service. */
+  prefix?: string;
   /**
    * Options that the provider found with the service and that are added to the options of every query sent to it,
    * such as the name of the cluster to filter on when a metrics backend holds the series of several clusters.

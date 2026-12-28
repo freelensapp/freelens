@@ -38,6 +38,17 @@ describe("getMetrics", () => {
   });
 
   describe("through the service proxy of the Kubernetes API", () => {
+    it("uses the discovered prefix without changing the cluster preferences", async () => {
+      const cluster = clusterWith({});
+
+      await getMetrics(cluster, servicePath, { query: "up" }, undefined, "/prometheus");
+      expect(k8sRequest).toHaveBeenCalledWith(
+        cluster,
+        "/api/v1/namespaces/mimir/services/mimir-query-frontend:8080/proxy/prometheus/api/v1/query_range",
+        expect.anything(),
+      );
+      expect(cluster.preferences.prometheus).toBeUndefined();
+    });
     it("sends the custom headers with a POST request", async () => {
       await getMetrics(clusterWith({ prometheus: { ...service, customHeaders: tenant } }), servicePath, {
         query: "up",

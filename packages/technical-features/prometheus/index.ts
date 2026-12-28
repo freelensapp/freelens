@@ -6,4 +6,5 @@
 
 export { prometheusFeature } from "./src/feature";
 export * from "./src/gke-frontend";
+export { mimirFilterLabelOpt, mimirFilterValueOpt } from "./src/mimir-provider.injectable";
 export * from "./src/provider";
