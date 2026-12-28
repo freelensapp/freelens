@@ -12,11 +12,23 @@ import type { GraphView, ViewNode } from "./select-view";
 /** The size of a card. */
 export const cardSize = { width: 210, height: 48 } as const;
 
-const gap = { column: 56, row: 12, block: 32, group: 28 };
-const laneWidth = cardSize.width + gap.column;
+/** The width of the gap between two columns of cards. */
+export const cardGap = 56;
+const rowGap = 12;
+const laneWidth = cardSize.width + cardGap;
 const groupPadding = 16;
 const groupHeader = 32;
 const laneHeader = 20;
+/** The height of what is above the cards of a frame. */
+export const cardHeader = groupPadding + groupHeader + laneHeader;
+/**
+ * The space between frames, and between the collapsed namespaces. All the cards of a map stand in columns with the same
+ * gap between them, in whatever frames they are, so that the lines have their ways between the columns.
+ */
+const groupSpace = { x: cardGap - 2 * groupPadding, y: 28 };
+const collapsedSpace = { x: cardGap, y: 32 };
+/** The title of the frame of what belongs to no single namespace. No namespace can have a capital in its name. */
+const clusterTitle = "Cluster";
 /** The width divided by the height that the map tends to. */
 const aspect = 2.4;
 
@@ -120,15 +132,15 @@ const layoutLanes = (nodes: readonly ViewNode[], neighbours: Neighbours, lanes: 
     for (const id of column) {
       positions.set(id, {
         x: index * laneWidth,
-        y: (rows.get(id) as number) * (cardSize.height + gap.row),
+        y: (rows.get(id) as number) * (cardSize.height + rowGap),
       });
     }
   });
 
   return {
     positions,
-    width: columns.length * laneWidth - gap.column,
-    height: (Math.max(...rows.values()) + 1) * (cardSize.height + gap.row) - gap.row,
+    width: columns.length * laneWidth - cardGap,
+    height: (Math.max(...rows.values()) + 1) * (cardSize.height + rowGap) - rowGap,
   };
 };
 
@@ -138,25 +150,25 @@ const layoutLanes = (nodes: readonly ViewNode[], neighbours: Neighbours, lanes: 
  */
 const pack = (
   blocks: readonly { width: number; height: number }[],
-  space: number,
+  space: Point,
   aspect: number,
   maxWidth = Number.POSITIVE_INFINITY,
 ) => {
-  const area = blocks.reduce((sum, block) => sum + (block.width + space) * (block.height + space), 0);
+  const area = blocks.reduce((sum, block) => sum + (block.width + space.x) * (block.height + space.y), 0);
   const limit = Math.max(Math.min(Math.sqrt(area * aspect), maxWidth), ...blocks.map((block) => block.width));
   const offsets: Point[] = [];
   let [x, y, rowHeight, width] = [0, 0, 0, 0];
 
   for (const block of blocks) {
-    if (x > 0 && x + block.width > limit) {
+    if (x > 0 && (aspect === 0 || x + block.width > limit)) {
       x = 0;
-      y += rowHeight + space;
+      y += rowHeight + space.y;
       rowHeight = 0;
     }
 
     offsets.push({ x, y });
-    x += block.width + space;
-    width = Math.max(width, x - space);
+    x += block.width + space.x;
+    width = Math.max(width, x - space.x);
     rowHeight = Math.max(rowHeight, block.height);
   }
 
@@ -211,7 +223,8 @@ const connectedBlocks = (nodes: readonly ViewNode[], neighbours: Neighbours) => 
 /**
  * Places the nodes of a view: objects that are connected make a block, the blocks of a namespace, or of what `groupBy`
  * says, a group, and the groups the map. Blocks and groups are in the order of their names, so that a change moves as
- * little as it can. The cards of a group stand in the lanes of their kinds, so its blocks are below each other.
+ * little as it can. What belongs to no single namespace has a frame above those of the namespaces. The cards of a group
+ * stand in the lanes of their kinds, so its blocks are below each other.
  */
 export const layoutView = (
   view: GraphView,
@@ -231,24 +244,27 @@ export const layoutView = (
   const byId = new Map(view.nodes.map((node) => [node.id, node]));
   const groupOf = (node: ViewNode | undefined): string => {
     if (!node || groupBy === "none") return "";
-    if (groupBy === "namespace") return node.namespace ?? "";
+    // It stands in no frame, and not with the others that do not.
+    if (node.type === "namespace") return node.id;
+    if (groupBy === "namespace") return node.home ?? clusterTitle;
 
     return node.labels?.[groupBy.slice("label:".length)] ?? "";
   };
+  const orderOf = (title: string) => (groupBy === "namespace" && title === clusterTitle ? 0 : title ? 1 : 2);
   const { objects = [], collapsed = [] } = Object.groupBy(view.nodes, (node) =>
     node.type === "namespace" ? "collapsed" : "objects",
   );
 
   const sections = [...Map.groupBy(objects, groupOf)]
-    // What is in no frame comes last.
-    .sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b))
+    // What the namespaces share comes before them, and what is in no frame last.
+    .sort(([a], [b]) => orderOf(a) - orderOf(b) || a.localeCompare(b))
     .map(([title, members]): Section => {
       const { connected, single } = connectedBlocks(members, neighbours);
       const blocks = [...connected, single]
         .filter((block) => block.length > 0)
         .map((block) => layoutLanes(block, neighbours, placedLanes));
 
-      return { title, blocks, packed: pack(blocks, gap.row, 0), headings: placedLanes.titles };
+      return { title, blocks, packed: pack(blocks, { x: 0, y: rowGap }, 0), headings: placedLanes.titles };
     });
 
   if (collapsed.length > 0) {
@@ -259,7 +275,7 @@ export const layoutView = (
     sections.push({
       title: "",
       blocks,
-      packed: pack(blocks, gap.block, aspect, maxWidth && maxWidth - 2 * groupPadding),
+      packed: pack(blocks, collapsedSpace, aspect, maxWidth && maxWidth - 2 * groupPadding),
       headings: [],
     });
   }
@@ -271,7 +287,7 @@ export const layoutView = (
   }));
   // Lines between groups read from left to right only when the lanes of the groups are below each other.
   const isLinked = view.edges.some(({ source, target }) => groupOf(byId.get(source)) !== groupOf(byId.get(target)));
-  const { offsets, width, height } = pack(boxes, gap.group, isLinked ? 0 : aspect, maxWidth);
+  const { offsets, width, height } = pack(boxes, groupSpace, isLinked ? 0 : aspect, maxWidth);
   const positions = new Map<string, Point>();
   const groups: GroupBox[] = [];
 

@@ -5,9 +5,11 @@
 
 import { KubeObject } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
-import { buildGraph } from "./build-graph";
+import { isOnlyConnectedBinding } from "./access-control/is-only-connected-binding";
+import { buildGraph, nodeId, refOf } from "./build-graph";
 import { reachFrom } from "./reach";
 import { selectView } from "./select-view";
+import { resolveKinds } from "./source";
 
 import type { GraphInput } from "./types";
 
@@ -190,6 +192,43 @@ describe("the relations of the built-in kinds on a resource map", () => {
 
     expect(missingOf(objects)).toEqual([]);
     expect(linesOf(objects)).toEqual(["known is in leader", "leader grants leader"]);
+  });
+
+  it("shows the cluster bindings of users and groups on the map of the whole cluster only", () => {
+    const clusterBinding = (name: string, subjects: object[], labels?: object) =>
+      Object.assign(object("ClusterRoleBinding", rbac, name, { namespace: null, labels }), {
+        roleRef: { kind: "ClusterRole", name: "cluster-admin" },
+        subjects,
+      });
+    const objects = [
+      account("app"),
+      object("ClusterRole", rbac, "cluster-admin", { namespace: null }),
+      clusterBinding("admins", [{ kind: "Group", name: "admins" }]),
+      clusterBinding("masters", [{ kind: "Group", name: "masters" }], {
+        "kubernetes.io/bootstrapping": "rbac-defaults",
+      }),
+      clusterBinding("operator", [{ kind: "ServiceAccount", name: "app", namespace: "shop" }]),
+    ];
+    const { mainKinds, isShownAlone } = resolveKinds([
+      { kind: "ServiceAccount", apiVersion: "v1" },
+      { kind: "ClusterRoleBinding", apiVersion: rbac, onlyConnected: isOnlyConnectedBinding },
+      { kind: "ClusterRole", apiVersion: rbac, onlyConnected: true },
+    ]);
+    const graph = build(objects, { referenceKinds: new Set(["rbac.authorization.k8s.io/Group"]) });
+    const shownOn = (isWholeCluster: boolean) => {
+      const alone = objects.filter((each) => isShownAlone(each, { isWholeCluster })).map((each) => nodeId(refOf(each)));
+
+      return [...reachFrom(graph, mainKinds, alone).nodes.values()].map(({ kind, name }) => `${kind} ${name}`).sort();
+    };
+
+    expect(shownOn(false)).toEqual(["ClusterRole cluster-admin", "ClusterRoleBinding operator", "ServiceAccount app"]);
+    expect(shownOn(true)).toEqual([
+      "ClusterRole cluster-admin",
+      "ClusterRoleBinding admins",
+      "ClusterRoleBinding operator",
+      "Group admins",
+      "ServiceAccount app",
+    ]);
   });
 
   it("does not take what is in a namespace that is not selected for missing", () => {

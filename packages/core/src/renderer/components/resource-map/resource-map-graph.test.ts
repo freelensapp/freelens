@@ -9,7 +9,7 @@ import { buildGraph, nodeId } from "./build-graph";
 import { sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
 import { cardSize, layoutView } from "./layout";
-import { reachFrom } from "./reach";
+import { reachAround, reachFrom } from "./reach";
 import { selectView } from "./select-view";
 
 import type { ResourceMapGroupBy } from "./grouping";
@@ -357,6 +357,69 @@ describe("resource map graph", () => {
     expect([...reached.nodes.keys()].filter((name) => /unrelated|other|admins/.test(name))).toEqual([]);
   });
 
+  it("puts what the namespaces share in a frame above theirs, and what serves only one of them in its frame", () => {
+    const claim = (name: string, namespace: string) =>
+      object("PersistentVolumeClaim", "v1", name, { namespace, spec: { volumeName: `pv-${name}` } });
+    const volume = (name: string, storageClassName: string) =>
+      object("PersistentVolume", "v1", `pv-${name}`, { namespace: null, spec: { storageClassName } });
+    const storageClass = (name: string) => object("StorageClass", "storage.k8s.io/v1", name, { namespace: null });
+    const graph = build([
+      claim("a", "alpha"),
+      claim("b", "beta"),
+      claim("c", "beta"),
+      volume("a", "shared"),
+      volume("b", "shared"),
+      volume("c", "own"),
+      storageClass("shared"),
+      storageClass("own"),
+    ]);
+    const view = selectView(graph, options);
+    const { groups, positions } = layoutView(view);
+    const frameOf = (kind: string, name: string) => {
+      const { y } = positions.get(view.nodes.find((node) => node.kind === kind && node.label === name)!.id)!;
+
+      return groups.find((group) => y > group.y && y < group.y + group.height)?.title;
+    };
+
+    expect(groups.map(({ title }) => title)).toEqual(["Cluster", "alpha", "beta"]);
+    expect(["a", "b", "c"].map((name) => frameOf("PersistentVolume", `pv-${name}`))).toEqual(["alpha", "beta", "beta"]);
+    expect(["shared", "own"].map((name) => frameOf("StorageClass", name))).toEqual(["Cluster", "beta"]);
+    expect(layoutView(view, { groupBy: "none" }).groups).toEqual([]);
+
+    const collapsed = selectView(graph, { ...options, maxNodes: 4 });
+
+    // The volumes would otherwise be left without their claims.
+    expect(collapsed.nodes.map(({ label, status }) => [label, status])).toEqual([
+      ["shared", undefined],
+      ["alpha", "2 objects"],
+      ["beta", "5 objects"],
+    ]);
+    expect(layoutView(collapsed).groups.map(({ title }) => title)).toEqual(["Cluster"]);
+  });
+
+  it("puts the frames below each other when lines go between them, however wide the collapsed namespaces are", () => {
+    const names = Array.from({ length: 40 }, (_, index) => `ns-${10 + index}`);
+    const view = selectView(
+      build([
+        ...names.flatMap((namespace) =>
+          ["a", "b"].map((name) =>
+            object("PersistentVolumeClaim", "v1", name, { namespace, spec: { storageClassName: "fast" } }),
+          ),
+        ),
+        object("StorageClass", "storage.k8s.io/v1", "fast", { namespace: null }),
+      ]),
+      { ...options, maxNodes: 60, expanded: new Set(["namespace:ns-10", "namespace:ns-11"]) },
+    );
+    const { groups, width } = layoutView(view, { maxWidth: 3000 });
+
+    expect(groups.map(({ title, x }) => [title, x])).toEqual([
+      ["Cluster", 0],
+      ["ns-10", 0],
+      ["ns-11", 0],
+    ]);
+    expect(width).toBeGreaterThan(2 * groups[0].width);
+  });
+
   it("shows the workloads behind a Service, and none without one", () => {
     const [deployment, replicaSet, ...rest] = app("web", { pods: 1 });
     const batch = app("batch", { pods: 1 }).filter((item) => item.kind !== "Service");
@@ -368,6 +431,67 @@ describe("resource map graph", () => {
       "ReplicaSet web-abc",
       "Service web",
     ]);
+  });
+
+  it("does not reach other workloads over a Secret they share", () => {
+    const shared = { spec: { template: { spec: { volumes: [{ secret: { secretName: "shared" } }] } } } };
+    const graph = build(
+      [object("Deployment", "apps/v1", "one", shared), object("Deployment", "apps/v1", "two", shared)],
+      { referenceKinds: new Set(["/Secret"]) },
+    );
+
+    expect(reachAround(graph, [id("Deployment", "apps/v1", "one")]).nodes.size).toBe(2);
+  });
+
+  it("goes from a workload to its Service, its config and its storage, and not on to others that share them", () => {
+    const pvc = (name: string) =>
+      object("PersistentVolumeClaim", "v1", name, { spec: { volumeName: `pv-${name}`, storageClassName: "fast" } });
+    const pv = (name: string) =>
+      object("PersistentVolume", "v1", `pv-${name}`, { namespace: "", spec: { storageClassName: "fast" } });
+    const database = (name: string) => {
+      const labels = { app: name };
+      const owner = object("StatefulSet", "apps/v1", name, { labels, spec: { replicas: 1 } });
+      const spec = {
+        containers: [{ envFrom: [{ configMapRef: { name: "settings" } }] }],
+        volumes: [{ persistentVolumeClaim: { claimName: `data-${name}` } }],
+      };
+
+      owner.spec = { replicas: 1, template: { spec: { containers: spec.containers } } };
+
+      return [
+        owner,
+        object("Pod", "v1", `${name}-0`, { owner, labels, spec, status: running }),
+        object("Service", "v1", name, { spec: { selector: labels } }),
+        pvc(`data-${name}`),
+        pv(`data-${name}`),
+      ];
+    };
+    const graph = build(
+      [
+        ...database("one"),
+        ...database("two"),
+        object("StorageClass", "storage.k8s.io/v1", "fast", { namespace: "" }),
+        object("Ingress", "networking.k8s.io/v1", "one", {
+          spec: { rules: [{ http: { paths: [{ backend: { service: { name: "one" } } }] } }] },
+        }),
+      ],
+      { referenceKinds: new Set(["/ConfigMap"]) },
+    );
+    const around = (kind: string, apiVersion: string, name: string) =>
+      [...reachAround(graph, [id(kind, apiVersion, name)]).nodes.values()]
+        .map((node) => `${node.kind} ${node.name}`)
+        .sort();
+    const storage = [
+      "PersistentVolume pv-data-one",
+      "PersistentVolumeClaim data-one",
+      "Pod one-0",
+      "Service one",
+      "StatefulSet one",
+      "StorageClass fast",
+    ];
+
+    expect(around("StatefulSet", "apps/v1", "one")).toEqual(["ConfigMap settings", "Ingress one", ...storage]);
+    expect(around("PersistentVolumeClaim", "v1", "data-one")).toEqual(["Ingress one", ...storage]);
   });
 
   it("shows what a built-in object is, such as its version, its schedule or its size", () => {

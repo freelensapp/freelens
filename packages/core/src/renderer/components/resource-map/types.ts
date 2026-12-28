@@ -19,6 +19,12 @@ export interface ResourceMapKindRef {
   readonly apiVersion: string;
 }
 
+/** What a map shows a part of. */
+export interface ResourceMapScope {
+  /** Every namespace is selected. */
+  readonly isWholeCluster: boolean;
+}
+
 export type Health = "ok" | "warning" | "error" | "unknown";
 
 export interface GraphNode {

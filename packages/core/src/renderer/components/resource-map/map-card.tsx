@@ -15,6 +15,8 @@ import type { ViewNode } from "./select-view";
 
 export interface MapCardData extends Record<string, unknown> {
   readonly node: ViewNode;
+  /** It is what the map is about, and stands out. */
+  readonly isCurrent: boolean;
   /** What a click does, for the tooltip. */
   readonly action?: string;
   /** Without it, a click on the card does nothing. */
@@ -39,7 +41,7 @@ const CardName = ({ node: { kind, label } }: { node: ViewNode }) => {
 };
 
 /** An object of the map, or what stands for several of them, with its kind, its status, its name and what it is. */
-export const MapCard = memo(({ data: { node, action, onSelect } }: NodeProps<Node<MapCardData>>) => {
+export const MapCard = memo(({ data: { node, isCurrent, action, onSelect } }: NodeProps<Node<MapCardData>>) => {
   const { id, kind, label, namespace, detail, health, placeholder, type } = node;
   const status = placeholder === "missing" ? "Not found" : node.status;
 
@@ -48,7 +50,8 @@ export const MapCard = memo(({ data: { node, action, onSelect } }: NodeProps<Nod
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <button
         type="button"
-        className={cssNames("ResourceMapCard nopan", type, health, placeholder)}
+        className={cssNames("ResourceMapCard nopan", type, health, placeholder, { current: isCurrent })}
+        aria-current={isCurrent || undefined}
         style={cardSize}
         disabled={!onSelect}
         title={[`${kind} ${label}`, namespace, detail, status, action].filter(Boolean).join("\n")}

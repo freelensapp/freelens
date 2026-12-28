@@ -8,6 +8,7 @@
 
 import { registerInjectables as registerPersistentVolumeClaimsInjectables } from "./persistent-volume-claims/register-injectables";
 import { registerInjectables as registerPersistentVolumesInjectables } from "./persistent-volumes/register-injectables";
+import { registerInjectables as registerResourceMapInjectables } from "./resource-map/register-injectables";
 import { registerInjectables as registerStorageClassesInjectables } from "./storage-classes/register-injectables";
 import { registerInjectables as registerVolumeAttachmentsInjectables } from "./volume-attachments/register-injectables";
 
@@ -21,6 +22,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerPersistentVolumesInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerResourceMapInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

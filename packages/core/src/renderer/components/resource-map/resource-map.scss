@@ -64,6 +64,19 @@
       margin-left: $padding * 2;
       color: var(--colorWarning);
     }
+
+    button.warning {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      cursor: pointer;
+
+      &:hover,
+      &:focus-visible {
+        text-decoration: underline;
+      }
+    }
   }
 
   .toolbar {
@@ -76,6 +89,37 @@
 
   .group-by {
     width: 200px;
+  }
+
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: $padding * 0.5;
+    padding: 2px $padding;
+    border: 0;
+    border-radius: $radius;
+    background: none;
+    color: var(--textColorPrimary);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--textColorAccent);
+    }
+
+    &.active {
+      background: var(--layoutBackground);
+      color: var(--textColorAccent);
+    }
+
+    .object {
+      overflow: hidden;
+      max-width: 240px;
+      text-overflow: ellipsis;
+    }
   }
 
   .empty {
@@ -131,6 +175,10 @@
 
   &:disabled {
     cursor: default;
+  }
+
+  &.current {
+    box-shadow: 0 0 0 2px var(--textColorAccent);
   }
 
   &:not(:disabled):hover,
@@ -210,6 +258,40 @@
   .detail {
     font-size: 11px;
     white-space: nowrap;
+  }
+}
+
+.ResourceMapKinds {
+  // Under the button that opens it.
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block;
+  margin: 4px 0;
+  max-height: 60vh;
+  padding: $padding;
+  overflow: auto;
+  border: 1px solid var(--borderColor);
+  background: var(--contentColor);
+  color: var(--textColorPrimary);
+  font-size: 12px;
+
+  .Checkbox {
+    padding: 2px 0;
+  }
+
+  .all {
+    margin-top: $padding;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    cursor: pointer;
+
+    &:disabled {
+      color: var(--textColorPrimary);
+      opacity: 0.5;
+      cursor: default;
+    }
   }
 }
 

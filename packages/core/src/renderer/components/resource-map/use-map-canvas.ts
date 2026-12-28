@@ -45,6 +45,7 @@ export const useMapCanvas = () => {
   return {
     canvas,
     setCanvas,
+    chosenZoom,
     setChosenZoom,
     /** The width that a map takes without scrolling sideways, as long as it can be read. */
     maxMapWidth: Math.max(1, outerWidth - 4 * canvasMargin) / readableZoom,
