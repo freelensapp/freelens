@@ -59,6 +59,11 @@ export interface GraphView {
   readonly omittedProblems: readonly string[];
   /** The namespaces are collapsed, because their nodes would exceed the limit. */
   readonly collapsed: boolean;
+  /**
+   * The ids of `expanded` that would be collapsed otherwise. The others stand for what is gone, or for what the map
+   * has room for in any case.
+   */
+  readonly opened: ReadonlySet<string>;
 }
 
 interface Draft extends ViewNode {
@@ -105,6 +110,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
   const shownAs = new Map<string, string>();
   const podsByOwner = new Map<string, GraphNode[]>();
   const bridges: { source: string; target: string }[] = [];
+  const opened = new Set<string>();
 
   for (const node of graph.nodes.values()) {
     if (hiddenKinds.has(kindKeyOf(node))) continue;
@@ -127,7 +133,12 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
   for (const [owner, pods] of podsByOwner) {
     const id = `pods:${owner}`;
 
-    if (pods.length < 2 || expanded.has(id)) continue;
+    if (pods.length < 2) continue;
+
+    if (expanded.has(id)) {
+      opened.add(id);
+      continue;
+    }
 
     for (const pod of pods) {
       drafts.delete(pod.id);
@@ -158,7 +169,12 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     for (const [namespace, members] of Map.groupBy(drafts.values(), (draft) => draft.namespace)) {
       const id = `namespace:${namespace}`;
 
-      if (namespace === undefined || members.length < 2 || expanded.has(id)) continue;
+      if (namespace === undefined || members.length < 2) continue;
+
+      if (expanded.has(id)) {
+        opened.add(id);
+        continue;
+      }
 
       for (const member of members) {
         drafts.delete(member.id);
@@ -204,7 +220,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
   const nodes = [...drafts.values()];
 
   if (nodes.length <= maxNodes) {
-    return { nodes, edges: [...edges.values()], total, omitted: 0, omittedProblems: [], collapsed };
+    return { nodes, edges: [...edges.values()], total, omitted: 0, omittedProblems: [], collapsed, opened };
   }
 
   // A collapsed namespace stands for many objects, so it stays, and it does not make one group of all that it is
@@ -228,5 +244,6 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
       .filter(([id, viewId]) => !shown.has(viewId) && isProblem((graph.nodes.get(id) as GraphNode).health))
       .map(([id]) => id),
     collapsed,
+    opened,
   };
 };

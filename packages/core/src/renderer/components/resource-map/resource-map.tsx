@@ -104,17 +104,15 @@ const NonInjectedResourceMap = ({
 
   const openedNamespaces = useMemo(
     () =>
-      view.collapsed && groupBy === "namespace"
+      groupBy === "namespace"
         ? new Set(
-            [...expanded]
+            [...view.opened]
               .filter((id) => id.startsWith(namespaceNodePrefix))
               .map((id) => id.slice(namespaceNodePrefix.length)),
           )
         : nothingOpened,
-    [view.collapsed, groupBy, expanded],
+    [view.opened, groupBy],
   );
-  // A namespace that the user opened stays so when the map becomes small enough to show all of them.
-  const canCollapse = [...expanded].some((id) => view.collapsed || !id.startsWith(namespaceNodePrefix));
   const onSelect = useCallback(
     (event: MouseEvent, node: ViewNode) => {
       // An open details drawer closes on a click outside it, unless the click is marked as handled.
@@ -173,7 +171,7 @@ const NonInjectedResourceMap = ({
             groupBy={groupBy}
             onGroupBy={setChosenGroupBy}
             onCollapseAll={
-              canCollapse
+              view.opened.size > 0
                 ? () => {
                     setExpanded(nothingOpened);
                     setTarget({});

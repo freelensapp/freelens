@@ -334,6 +334,37 @@ describe("<ResourceMap />", () => {
     expect(rendered.queryByTestId("resource-map-toolbar-collapse-all")).not.toBeInTheDocument();
   });
 
+  it("does not offer to collapse the pods of a workload that is gone or has a single one now", () => {
+    const rendered = renderMap();
+    const web = app("web");
+    const collapseAll = () => rendered.queryByTestId("resource-map-toolbar-collapse-all");
+
+    load(web, app("api"));
+    fireEvent.click(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web"));
+    expect(collapseAll()).toBeInTheDocument();
+
+    load({ ...web, Pod: web.Pod.slice(1) }, app("api"));
+    expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-2")).toBeInTheDocument();
+    expect(collapseAll()).not.toBeInTheDocument();
+
+    load(web, app("api"));
+    expect(collapseAll()).toBeInTheDocument();
+
+    load(app("api"));
+    expect(collapseAll()).not.toBeInTheDocument();
+  });
+
+  it("offers to collapse the pods that made the map too large, although their namespace is collapsed then", () => {
+    const rendered = renderMap({ maxNodes: 3 });
+
+    load(app("web"));
+    fireEvent.click(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web"));
+    expect(rendered.getByTestId("resource-map-node-namespace:shop")).toBeInTheDocument();
+
+    fireEvent.click(rendered.getByTestId("resource-map-toolbar-collapse-all"));
+    expect(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web")).toBeInTheDocument();
+  });
+
   it("moves to a namespace that the user opens or to its beginning, and not with a change in the cluster", () => {
     const rendered = renderMap({ maxNodes: 5 });
     const settle = () => act(() => void vi.advanceTimersByTime(500));
