@@ -61,7 +61,10 @@ const isComplete = (object: KubeObject) =>
     ({ type, status }) => type === "Complete" && status === "True",
   ) === true;
 
-/** A pod or a job that has ended needs nothing that it names anymore, and that can be deleted before it. */
+/**
+ * A pod or a job that has ended needs nothing that it names anymore, and that can be deleted before it. A job that failed
+ * can have done so for want of what it names.
+ */
 const hasEnded = (object: KubeObject) =>
   object.kind === "Pod"
     ? ["Succeeded", "Failed"].includes(phaseOf(object) ?? "")
