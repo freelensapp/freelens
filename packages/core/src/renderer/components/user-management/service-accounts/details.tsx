@@ -17,6 +17,7 @@ import secretStoreInjectable from "../../config-secrets/store.injectable";
 import { DrawerItem, DrawerTitle } from "../../drawer";
 import getDetailsUrlInjectable from "../../kube-detail-params/get-details-url.injectable";
 import { ServiceAccountsSecret } from "./secret";
+import { ServiceAccountTokens } from "./tokens";
 
 import type { Secret, ServiceAccount } from "@freelensapp/kube-object";
 
@@ -122,27 +123,16 @@ class NonInjectedServiceAccountsDetails extends React.Component<ServiceAccountsD
   }
 
   render() {
-    const { object: serviceAccount, secretStore } = this.props;
+    const { object: serviceAccount } = this.props;
 
     if (!serviceAccount) {
       return null;
     }
-    const tokens = secretStore.items.filter(
-      (secret) =>
-        secret.getNs() == serviceAccount.getNs() &&
-        secret
-          .getAnnotations()
-          .some((annot) => annot == `kubernetes.io/service-account.name: ${serviceAccount.getName()}`),
-    );
     const imagePullSecrets = serviceAccount.getImagePullSecrets();
 
     return (
       <div className="ServiceAccountsDetails">
-        {tokens.length > 0 && (
-          <DrawerItem name="Tokens" className="links">
-            {this.renderSecretLinks(tokens)}
-          </DrawerItem>
-        )}
+        <ServiceAccountTokens serviceAccount={serviceAccount} />
         {imagePullSecrets.length > 0 && (
           <DrawerItem name="ImagePullSecrets" className="links">
             {this.renderImagePullSecrets()}
