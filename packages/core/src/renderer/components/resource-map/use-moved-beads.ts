@@ -13,21 +13,35 @@ import { type MovedBeads, noMovedBeads } from "./moved-beads";
 export const useMovedBeads = (key: string) => {
   const [moves, setMoves] = useState<ReadonlyMap<string, MovedBeads>>(new Map());
   const [resets, setResets] = useState(0);
+  const [resetKey, setResetKey] = useState<string>();
+  const moved = moves.get(key) ?? noMovedBeads;
+  const isResetting = resetKey === key;
 
   return {
-    moved: moves.get(key) ?? noMovedBeads,
+    moved,
+    /** The beads that a layout has to leave where they are. */
+    pinned: isResetting ? noMovedBeads : moved,
+    /** The beads of this map go back, but there is no layout yet that says where to. */
+    isResetting,
     /** Changes when the beads go back to where the layout puts them. */
     resets,
     move: (change: (moved: MovedBeads) => MovedBeads) =>
       setMoves((current) => new Map(current).set(key, change(current.get(key) ?? noMovedBeads))),
-    /** Puts the beads of this map back. */
+    /** Asks for a layout that puts the beads of this map back. They stay until it is there. */
     reset: () => {
-      setMoves((current) => new Map([...current].filter(([other]) => other !== key)));
+      setResetKey(key);
       setResets((count) => count + 1);
+    },
+    /** Keeps the beads where they are after all. */
+    cancelReset: () => setResetKey(undefined),
+    finishReset: () => {
+      setMoves((current) => new Map([...current].filter(([other]) => other !== key)));
+      setResetKey(undefined);
     },
     /** Forgets the places on all the maps, which mean nothing on one that looks different. */
     forget: () => {
       setMoves(new Map());
+      setResetKey(undefined);
       setResets((count) => count + 1);
     },
   };

@@ -13,6 +13,8 @@ export interface MapSummaryProps {
   readonly followsSelection: boolean;
   /** How many objects are of the kinds that the user hid. */
   readonly hiddenCount: number;
+  /** How many nodes are not on the map yet, as their places are on their way. */
+  readonly placingCount: number;
   /** How many objects do not exist or have nothing connected where something should be. */
   readonly toCheckCount: number;
   /** Narrows the map down to them. */
@@ -30,6 +32,7 @@ export const MapSummary = ({
   view,
   followsSelection,
   hiddenCount,
+  placingCount,
   toCheckCount,
   onShowToCheck,
   onShowProblems,
@@ -45,6 +48,7 @@ export const MapSummary = ({
       {!data.isLoading && countOf(total, "object")}
       {omitted > 0 && `, ${omitted} not shown: ${waysToSeeAll} to see them`}
       {hiddenCount > 0 && `, ${hiddenCount} hidden`}
+      {placingCount > 0 && `, placing ${placingCount}`}
       {omittedProblems.length > 0 && (
         <button
           type="button"

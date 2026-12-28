@@ -22,6 +22,8 @@ export type MapTarget =
 interface MapTargetParams {
   readonly canvas: HTMLDivElement | null;
   readonly layout: Layout;
+  /** The layout is an earlier one, in which the target can have no place yet, or another one than it gets. */
+  readonly isPlacing: boolean;
   /** Where the user dragged beads to. */
   readonly placed: PlacedBeads;
   readonly nodeSize: MapSize;
@@ -33,16 +35,29 @@ interface MapTargetParams {
 /**
  * Moves a map to where the user sends it. A new target sends it there again. Only the user moves a map: with a change
  * in the cluster it would move away under the pointer.
+ *
+ * While a layout is on its way, an object or a frame is not reached yet: the map goes to where it is by now, if it is
+ * anywhere, and to its place in the new layout, unless the user moves the map in the meantime.
  */
-export const useMapTarget = ({ canvas, layout, placed, nodeSize, zoom, contentKey }: MapTargetParams) => {
+export const useMapTarget = ({ canvas, layout, isPlacing, placed, nodeSize, zoom, contentKey }: MapTargetParams) => {
   const [target, setTarget] = useState<MapTarget>({});
-  const reached = useRef<MapTarget>(undefined);
+  const reached = useRef<{ target: MapTarget; contentKey: string; canvas: HTMLDivElement }>(undefined);
   const latest = useRef({ layout, placed, nodeSize, zoom });
 
   latest.current = { layout, placed, nodeSize, zoom };
 
+  const frame = "namespace" in target ? target.namespace : undefined;
+  const isFinal = !isPlacing || (!("objectId" in target) && frame === undefined);
+  const hasPlace =
+    isFinal ||
+    ("objectId" in target ? layout.positions.has(target.objectId) : layout.groups.some(({ title }) => title === frame));
+
   useEffect(() => {
     if (!canvas) return;
+
+    const isNew = reached.current?.target !== target;
+
+    if (isNew ? !hasPlace : reached.current?.contentKey === contentKey && reached.current.canvas === canvas) return;
 
     /** The target of an earlier content can be anywhere on this one, except for the frame of a namespace. */
     const placeOf = (target: MapTarget, isNew: boolean): Point => {
@@ -69,15 +84,31 @@ export const useMapTarget = ({ canvas, layout, placed, nodeSize, zoom, contentKe
     };
 
     // The canvas can scroll as far as the map needs only once that is rendered.
-    const frame = requestAnimationFrame(() => {
-      const { x, y } = placeOf(target, reached.current !== target);
+    const request = requestAnimationFrame(() => {
+      const { x, y } = placeOf(target, isNew);
 
-      reached.current = target;
+      if (isFinal || !isNew) reached.current = { target, contentKey, canvas };
       canvas.scrollTo(x, y);
     });
 
-    return () => cancelAnimationFrame(frame);
-  }, [canvas, target, contentKey]);
+    return () => cancelAnimationFrame(request);
+  }, [canvas, target, contentKey, hasPlace, isFinal]);
+
+  useEffect(() => {
+    if (!canvas || isFinal) return;
+
+    const giveUp = () => {
+      reached.current = { target, contentKey, canvas };
+    };
+
+    canvas.addEventListener("wheel", giveUp, { passive: true });
+    canvas.addEventListener("pointerdown", giveUp);
+
+    return () => {
+      canvas.removeEventListener("wheel", giveUp);
+      canvas.removeEventListener("pointerdown", giveUp);
+    };
+  }, [canvas, target, contentKey, isFinal]);
 
   return setTarget;
 };

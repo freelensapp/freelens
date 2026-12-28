@@ -7,6 +7,7 @@
  */
 
 import { registerInjectables as registerAccessControlInjectables } from "./access-control/register-injectables";
+import createBeadWorkerInjectable from "./create-bead-worker.injectable";
 import { registerInjectables as registerDetailsInjectables } from "./details/register-injectables";
 import extensionResourceMapRegistratorInjectable from "./extension-resource-map-registrator.injectable";
 import { registerInjectables as registerNetworkInjectables } from "./network/register-injectables";
@@ -18,6 +19,11 @@ import { registerInjectables as registerWorkloadsInjectables } from "./workloads
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(createBeadWorkerInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(extensionResourceMapRegistratorInjectable);
   } catch (e) {

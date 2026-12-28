@@ -21,7 +21,7 @@ import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { type DiRender, renderFor } from "../test-utils/renderFor";
-import { layoutView } from "./layout";
+import { prepareLayout } from "./layout";
 import { ResourceMap } from "./resource-map";
 import { expectsOfReplicas } from "./workloads/workloads-expectations";
 
@@ -33,7 +33,7 @@ import type { ResourceMapKind } from "./source";
 vi.mock("./layout", async (importOriginal) => {
   const layout = await importOriginal<typeof import("./layout")>();
 
-  return { ...layout, layoutView: vi.fn(layout.layoutView) };
+  return { ...layout, prepareLayout: vi.fn(layout.prepareLayout) };
 });
 
 const kinds: ResourceMapKind[] = [
@@ -781,13 +781,13 @@ describe("<ResourceMap />", () => {
       renderMap();
 
       load(app("api"), app("web"));
-      vi.mocked(layoutView).mockClear();
+      vi.mocked(prepareLayout).mockClear();
       for (const text of ["d", "de", "deploy", "deploy web"]) type(text);
       press("ArrowDown");
-      expect(layoutView).not.toHaveBeenCalled();
+      expect(prepareLayout).not.toHaveBeenCalled();
 
       press("Enter");
-      expect(layoutView).toHaveBeenCalled();
+      expect(prepareLayout).toHaveBeenCalled();
     });
 
     it("keeps Escape to itself, and chooses nothing when the user leaves it", () => {

@@ -144,6 +144,13 @@
     margin: auto;
   }
 
+  .placing {
+    display: flex;
+    align-items: center;
+    gap: $padding;
+    margin: auto;
+  }
+
   .attribution {
     position: absolute;
     right: 14px;
