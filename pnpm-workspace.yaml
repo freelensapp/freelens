@@ -106,7 +106,7 @@ catalog:
   command-line-args: 6.0.2
   conf: 16.0.0
   cronstrue: 3.70.0
-  d3-force: 3.0.0
+  d3-force: 3.0.1
   dompurify: 3.5.1
   electron-window-state: 5.0.3
   es-toolkit: 1.54.0
