@@ -7,14 +7,14 @@ import { useEffect, useMemo, useRef } from "react";
 import { type Layout, layoutView, type ResourceMapStyle } from "./layout";
 
 import type { ResourceMapGroupBy } from "./grouping";
-import type { ResourceMapLane } from "./lanes";
+import type { ExtendedLane } from "./lanes";
 import type { MovedBeads } from "./moved-beads";
 import type { GraphView } from "./select-view";
 
 export interface MapLayoutParams {
   readonly view: GraphView;
   readonly style: ResourceMapStyle;
-  readonly lanes?: readonly ResourceMapLane[];
+  readonly lanes?: readonly ExtendedLane[];
   readonly groupBy: ResourceMapGroupBy;
   readonly maxWidth: number;
   readonly isNarrowed: boolean;

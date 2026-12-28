@@ -957,8 +957,10 @@ it asks the functions of the kind. It also promises that:
 - `lanes`: the columns of the cards from left to right, each a `ResourceMapLane`
   with its `kinds` (`ResourceMapKindRef`) and an optional `title`. The default ones
   follow a request from the Ingress to the pods and on to what they use. A kind in
-  several lanes is placed by the connections of each object. A kind in none has
-  the column that its `lane` names, or else one of its own.
+  several lanes is placed by the connections of each object: right before what it
+  points to, or else right after what points to it. The `lane` of a kind adds a
+  column to these, also for a kind that is in one of them. A kind in none, and
+  without a `lane`, has a column of its own.
 - `defaultStyle` (`ResourceMapStyle`): `cards`, or `beads`, which is the default
   of a map of `objects`. `defaultGroupBy` (`ResourceMapGroupBy`): `none`, which
   is the default of a map of `objects`, `namespace`, `kind` or `label:<name>`. The
@@ -981,9 +983,18 @@ cannot know by itself, all of it optional:
   `ResourceMapScope`, whose `isWholeCluster` tells whether every namespace is
   selected.
 - `shortName`: the letters of its beads, at most four.
-- `lane` (`ResourceMapLanePlace`): the column of its cards, `{ with }` that of
+- `lane` (`ResourceMapLanePlace`): a column of its cards, `{ with }` that of
   another kind, or `{ before }` or `{ after }` it. The kinds with the same place
-  share a column. A kind that is in one of the lanes already stays there.
+  share a column. A place next to a kind with several columns is next to its first
+  one, and a place next to a kind that has no column adds none.
+
+  **`lane` adds a column, and never takes one away.** That is the same for every
+  kind that has a column already, from the `lanes` of the map or from another entry:
+  it keeps that one, its first, and gets a second. An object stands in the first
+  column for as long as its arrows go from left to right there. Only one with an
+  arrow that would point back goes to another column, right before what it points
+  to, or else right after what points to it. When no column is on that side, it
+  stays in the first. Connections with a kind that has no column do not count.
 - `relate`: what an object is connected with, besides its owner, as a list of
   `ResourceMapRelated`. The arrow goes from the object to the `ref`, or the other
   way with the `direction` `from`, for an object that names what is before it. The
@@ -1403,10 +1414,31 @@ extensions. They add up, in the order of registration, with the host first:
 | `statusOf`, `shortStatusOf`, `detailOf` | the last one that says something, and otherwise what the host shows                                     |
 | `expects`                               | for each side of an object, the first one that expects something there                                  |
 | `onlyConnected`                         | that of the host, or for a kind that only extensions add, all the objects when one of them asks for all |
-| `shortName`, `lane`                     | that of the host, or for a kind that only extensions add, the first one given                           |
+| `shortName`                             | that of the host, or for a kind that only extensions add, the first one given                           |
+| `lane`                                  | all of them, each place once, next to the column of the host. The first one is where the kind belongs   |
 
 An entry for a kind that a map of the host has already therefore adds only its
-functions, `onlyConnected` aside: how that kind is shown stays with the host.
+functions, `onlyConnected` aside, and a second column: which objects of that kind
+are shown, and how, stays with the host.
+
+A second column is for a kind of the host that also stands before a kind of the
+extension. A HelmRelease takes its values from ConfigMaps and Secrets, which the maps
+of the host have after the pods, as what a workload uses:
+
+```ts
+const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+const helmRelease = { kind: "HelmRelease", apiVersion: "helm.toolkit.fluxcd.io/v2" };
+
+const kinds: Renderer.Component.ResourceMapKind[] = [
+  { ...helmRelease, lane: { before: deployment }, relate },
+  { kind: "ConfigMap", apiVersion: "v1", lane: { before: helmRelease } },
+  { kind: "Secret", apiVersion: "v1", lane: { before: helmRelease } },
+];
+```
+
+A ConfigMap that `relate` connects with the `direction` `from` then stands before its
+HelmRelease, also when a workload uses it too. One that only a workload uses does not
+move. Without a HelmRelease on the map, nothing changes.
 
 Freelens 2.3 adds the field and the component. An earlier release does not read the
 field, and has no `Renderer.Component.ResourceMap`: an extension that declares an older

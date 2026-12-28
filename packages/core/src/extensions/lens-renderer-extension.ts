@@ -107,7 +107,7 @@ export class LensRendererExtension extends LensExtension {
    * What this extension adds to the resource maps of the Workloads, Network,
    * Storage and Access Control sections: the kinds of its custom resources,
    * what their objects are connected with, and how they do. It can also say
-   * more about the kinds that a map has already.
+   * more about the kinds that a map has already, and place them next to its own.
    */
   resourceMaps: ResourceMapRegistration[] = [];
 

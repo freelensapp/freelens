@@ -76,8 +76,8 @@ export interface ResourceMapProps {
   defaultStyle?: ResourceMapStyle;
   /**
    * The columns of the cards, from left to right, and the kinds in each. By default the columns of the built-in kinds,
-   * from Ingress to the pods and what they use. A kind in none of the lanes gets the column that its `lane` names, or
-   * else one of its own by its relations.
+   * from Ingress to the pods and what they use. The `lane` of a kind adds a column to those that it has here. A kind
+   * without any gets one of its own by its relations.
    */
   lanes?: readonly ResourceMapLane[];
   /**

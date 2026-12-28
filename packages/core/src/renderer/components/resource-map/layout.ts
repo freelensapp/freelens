@@ -7,7 +7,7 @@ import { beadSize, beadSpace, blockKeyOf, layoutAroundPinned, layoutBeads } from
 import { defaultLanes, placeLanes } from "./lanes";
 
 import type { ResourceMapGroupBy } from "./grouping";
-import type { PlacedLanes, ResourceMapLane } from "./lanes";
+import type { ExtendedLane, PlacedLanes } from "./lanes";
 import type { GraphView, ViewNode } from "./select-view";
 
 /** `cards` places the objects in columns, and `beads` puts what is connected around each other. */
@@ -224,7 +224,7 @@ const packColumns = (
 export interface LayoutOptions {
   readonly style?: ResourceMapStyle;
   /** The columns of the cards, and the order of the frames of the kinds. */
-  readonly lanes?: readonly ResourceMapLane[];
+  readonly lanes?: readonly ExtendedLane[];
   /** What a frame holds together. A frame for each namespace by default. */
   readonly groupBy?: ResourceMapGroupBy;
   /** The width the frames and what is in them are wrapped at, so that the map scrolls down rather than sideways. */
@@ -341,7 +341,7 @@ export const layoutView = (
   };
   const isCluster = (title: string) => groupBy === "namespace" && title === clusterTitle;
   /** The frames of the kinds are in the order of the lanes. */
-  const laneOfKind = new Map(view.nodes.map((node) => [node.kind, placedLanes.laneOf(node)]));
+  const { laneOfKind } = placedLanes;
   const orderOf = (title: string) =>
     isByKind ? (laneOfKind.get(title) as number) : isCluster(title) ? 0 : title ? 1 : 2;
   const { objects = [], collapsed = [] } = Object.groupBy(view.nodes, (node) =>
