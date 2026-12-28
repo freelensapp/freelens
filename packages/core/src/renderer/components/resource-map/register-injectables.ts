@@ -12,6 +12,7 @@ import extensionResourceMapRegistratorInjectable from "./extension-resource-map-
 import { registerInjectables as registerNetworkInjectables } from "./network/register-injectables";
 import registeredResourceMapKindsInjectable from "./registered-kinds.injectable";
 import { registerInjectables as registerStorageInjectables } from "./storage/register-injectables";
+import storedKindChoiceInjectable from "./stored-kind-choice.injectable";
 import { registerInjectables as registerWorkloadsInjectables } from "./workloads/register-injectables";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -24,6 +25,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(registeredResourceMapKindsInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(storedKindChoiceInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
