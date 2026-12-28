@@ -20,7 +20,8 @@ export interface ResourceMapRegistration {
   readonly maps: readonly ResourceMapSection[];
   /**
    * The kinds to add. For a kind that a map has already, the functions of the entry are added to those of the others,
-   * and `onlyConnected`, `shortName` and `lane` have no effect: the application decides how the kind is shown.
+   * and its `lane` is one more column besides the one of the application. `onlyConnected` and `shortName` have no
+   * effect: the application decides which objects of the kind are shown, and how.
    */
   readonly kinds: readonly ResourceMapKind[];
 }
@@ -86,7 +87,8 @@ export function checkResourceMapRegistration(registration: unknown): asserts reg
 
 /**
  * The kinds of a map of the application with those of the extensions. The application decides how its own kinds are
- * shown, so only the functions that say something about their objects are added to those.
+ * shown, so only the functions that say something about their objects are added to those, and the columns that some of
+ * the objects go to.
  */
 export const withRegisteredKinds = (
   own: readonly ResourceMapKind[],
@@ -101,7 +103,7 @@ export const withRegisteredKinds = (
 
       if (!ownKind) return entry;
 
-      const { shortName, lane, ...rest } = entry;
+      const { shortName, ...rest } = entry;
 
       return { ...rest, onlyConnected: ownKind.onlyConnected };
     }),

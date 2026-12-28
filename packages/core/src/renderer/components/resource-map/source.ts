@@ -32,7 +32,11 @@ export interface ResourceMapKind extends ResourceMapKindRef {
    * than four do not fit and are cut off. By default they are made from the capitals of the kind.
    */
   readonly shortName?: string;
-  /** The column of the cards. Without it, the relations decide. A kind that is in a column already stays there. */
+  /**
+   * A column of the cards. Without any, the relations decide. A kind that is in a column already keeps it and gets this
+   * one besides it, for the objects that have an arrow which would point back in the first: a ConfigMap that a release
+   * takes its values from goes before the release, and one that only a workload uses stays after the workload.
+   */
   readonly lane?: ResourceMapLanePlace;
   /**
    * What an object is connected with, besides its owner. An object that it names is drawn only when its kind is on the

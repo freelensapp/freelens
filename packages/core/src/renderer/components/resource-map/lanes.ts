@@ -20,6 +20,12 @@ export interface ResourceMapLane {
   readonly kinds: readonly ResourceMapKindRef[];
 }
 
+/** A column with the kinds that have it besides their own one. */
+export interface ExtendedLane extends ResourceMapLane {
+  /** The kinds that are in another lane by default, and here when an arrow would point back there. */
+  readonly extraKinds?: readonly ResourceMapKindRef[];
+}
+
 /** The columns of the built-in kinds, along the way of a request to the pods and on to what the pods use and may do. */
 export const defaultLanes: readonly ResourceMapLane[] = [
   { kinds: [{ kind: "Ingress", apiVersion: "networking.k8s.io/v1" }] },
@@ -70,7 +76,7 @@ export const defaultLanes: readonly ResourceMapLane[] = [
   },
 ];
 
-/** Where the column of a kind is: that of another kind, or one of its own next to it. */
+/** Where a column of a kind is: that of another kind, or one of its own next to it. */
 export type ResourceMapLanePlace =
   | { readonly with: ResourceMapKindRef }
   | { readonly before: ResourceMapKindRef }
@@ -84,15 +90,19 @@ const sideAndKindOf = (place: ResourceMapLanePlace) => {
 
 /**
  * Adds kinds to lanes. The kinds with the same place share a lane, and a place can name another added kind. A kind that
- * is in a lane already stays there, and one whose place names a kind in no lane is left to its relations.
+ * is in a lane already keeps it, and gets the new one besides it. A place next to a kind in several lanes is next to
+ * the first one it had, so it does not depend on what else is added. One that names a kind in no lane adds nothing.
  */
 export const addToLanes = (
   lanes: readonly ResourceMapLane[],
   added: readonly (ResourceMapKindRef & { readonly lane?: ResourceMapLanePlace })[],
-): readonly ResourceMapLane[] => {
-  const result = lanes.map((lane) => ({ ...lane, kinds: [...lane.kinds] }));
-  const laneOf = (ref: ResourceMapKindRef) =>
-    result.findIndex((lane) => lane.kinds.some((other) => kindKeyOf(other) === kindKeyOf(ref)));
+): readonly ExtendedLane[] => {
+  const result: { title?: string; kinds: ResourceMapKindRef[]; extraKinds?: ResourceMapKindRef[] }[] = lanes.map(
+    ({ title, kinds }) => ({ title, kinds: [...kinds] }),
+  );
+  const has = (kinds: readonly ResourceMapKindRef[] | undefined, ref: ResourceMapKindRef) =>
+    kinds?.some((other) => kindKeyOf(other) === kindKeyOf(ref)) ?? false;
+  const laneOf = (ref: ResourceMapKindRef) => result.findIndex((lane) => has(lane.kinds, ref));
   const made = new Map<string, (typeof result)[number]>();
   let waiting = added.filter(({ lane }) => lane);
 
@@ -100,7 +110,7 @@ export const addToLanes = (
   for (let left = -1; left !== waiting.length; ) {
     left = waiting.length;
     waiting = waiting.filter(({ kind, apiVersion, lane }) => {
-      if (!lane || laneOf({ kind, apiVersion }) >= 0) return false;
+      if (!lane) return false;
 
       const [side, next] = sideAndKindOf(lane);
       const index = laneOf(next);
@@ -108,16 +118,18 @@ export const addToLanes = (
       if (index < 0) return true;
 
       const key = `${side} ${kindKeyOf(next)}`;
-      const existing = side === "with" ? result[index] : made.get(key);
+      const ref = { kind, apiVersion };
+      const isFirst = laneOf(ref) < 0;
+      let place = side === "with" ? result[index] : made.get(key);
 
-      if (existing) {
-        existing.kinds.push({ kind, apiVersion });
-      } else {
-        const created = { kinds: [{ kind, apiVersion }] };
-
-        made.set(key, created);
-        result.splice(side === "before" ? index : index + 1, 0, created);
+      if (!place) {
+        place = { kinds: [] };
+        made.set(key, place);
+        result.splice(side === "before" ? index : index + 1, 0, place);
       }
+
+      if (isFirst) place.kinds.push(ref);
+      else if (!has(place.kinds, ref) && !has(place.extraKinds, ref)) (place.extraKinds ??= []).push(ref);
 
       return false;
     });
@@ -129,42 +141,69 @@ export const addToLanes = (
 export interface PlacedLanes {
   readonly titles: readonly string[];
   readonly laneOf: (node: ViewNode) => number;
+  /** The one column of a kind on the view, for its frame: the first one of the kind when an object is in it. */
+  readonly laneOfKind: ReadonlyMap<string, number>;
 }
 
-/** The lane of each node whose kind is in one or more. */
-const chooseLanes = (view: GraphView, lanes: readonly ResourceMapLane[]): ReadonlyMap<string, number> => {
-  const listed = Map.groupBy(
-    lanes.flatMap((lane, index) => lane.kinds.map((ref) => ({ kindKey: kindKeyOf(ref), index }))),
-    ({ kindKey }) => kindKey,
-  );
+interface Choice {
+  /** The lanes that the kind is in by default, from left to right. */
+  readonly own: readonly number[];
+  /** Those and the ones it got besides them, from left to right. */
+  readonly all: readonly number[];
+  /** The leftmost lane of what the node points to, and the rightmost one of what points to it. */
+  before: number;
+  after: number;
+}
+
+/**
+ * The lane of each node whose kind is in one or more. It is one of the default lanes of the kind, unless an arrow to or
+ * from the node would point back there. Without a connection, it is the first one.
+ */
+const chooseLanes = (view: GraphView, lanes: readonly ExtendedLane[]): ReadonlyMap<string, number> => {
+  const indexesByKind = (kindsOf: (lane: ExtendedLane) => readonly ResourceMapKindRef[]) => {
+    const indexes = new Map<string, number[]>();
+
+    lanes.forEach((lane, index) => {
+      for (const key of new Set(kindsOf(lane).map(kindKeyOf))) indexes.set(key, [...(indexes.get(key) ?? []), index]);
+    });
+
+    return indexes;
+  };
+  const own = indexesByKind(({ kinds }) => kinds);
+  const all = indexesByKind(({ kinds, extraKinds = [] }) => [...kinds, ...extraKinds]);
   const chosen = new Map<string, number>();
-  const undecided = new Map<string, { choices: number[]; before: number; after: number }>();
+  const undecided = new Map<string, Choice>();
 
   for (const node of view.nodes) {
-    const choices = listed.get(kindKeyOf(node))?.map(({ index }) => index) ?? [];
+    const key = kindKeyOf(node);
+    const choices = { own: own.get(key) ?? [], all: all.get(key) ?? [] };
 
-    if (choices.length === 1) chosen.set(node.id, choices[0]);
-    if (choices.length > 1) undecided.set(node.id, { choices, before: Number.POSITIVE_INFINITY, after: -1 });
+    if (choices.all.length === 1) chosen.set(node.id, choices.all[0]);
+    if (choices.all.length > 1) undecided.set(node.id, { ...choices, before: Number.POSITIVE_INFINITY, after: -1 });
   }
 
   if (undecided.size === 0) return chosen;
 
+  /** Another undecided node counts as in its first lane, so that the order of the nodes does not matter. */
+  const laneOf = (id: string) => chosen.get(id) ?? undecided.get(id)?.own[0];
+
   for (const { source, target } of view.edges) {
     const [from, to] = [undecided.get(source), undecided.get(target)];
 
-    if (from) from.before = Math.min(from.before, chosen.get(target) ?? from.before);
-    if (to) to.after = Math.max(to.after, chosen.get(source) ?? to.after);
+    if (from) from.before = Math.min(from.before, laneOf(target) ?? from.before);
+    if (to) to.after = Math.max(to.after, laneOf(source) ?? to.after);
   }
 
-  for (const [id, { choices, before, after }] of undecided) {
-    const lane = Number.isFinite(before)
-      ? choices.findLast((index) => index < before)
-      : choices.find((index) => index > after);
+  const decided = [...undecided].map(([id, { own, all, before, after }]) => {
+    /** Right before what the node points to, or else right after what points to it. */
+    const nearest = (indexes: readonly number[]) =>
+      (Number.isFinite(before) ? indexes.findLast((index) => index < before) : undefined) ??
+      (after >= 0 ? indexes.find((index) => index > after) : undefined);
 
-    chosen.set(id, lane ?? choices[0]);
-  }
+    return [id, nearest(own.filter((index) => index > after && index < before)) ?? nearest(all) ?? own[0]] as const;
+  });
 
-  return chosen;
+  return new Map([...chosen, ...decided]);
 };
 
 /**
@@ -172,7 +211,7 @@ const chooseLanes = (view: GraphView, lanes: readonly ResourceMapLane[]): Readon
  * every part of the map. A kind that is in no lane, such as a custom resource, gets a column of its own, left of the
  * lanes it points to and right of those that point to it, rather than one among kinds it was not allowed with.
  */
-export const placeLanes = (view: GraphView, lanes: readonly ResourceMapLane[]): PlacedLanes => {
+export const placeLanes = (view: GraphView, lanes: readonly ExtendedLane[]): PlacedLanes => {
   const chosen = chooseLanes(view, lanes);
   const keyOf = new Map<string, string | number>();
   const kinds = new Map<string | number, Set<string>>();
@@ -227,6 +266,16 @@ export const placeLanes = (view: GraphView, lanes: readonly ResourceMapLane[]): 
       (typeof a === "string" ? 0 : 1) - (typeof b === "string" ? 0 : 1),
   );
   const columnOf = new Map(columns.flatMap((keys, column) => keys.map((key) => [key, column] as const)));
+  const laneOf = (node: ViewNode) => columnOf.get(keyOf.get(node.id) ?? kindKeyOf(node)) ?? 0;
+  const isInOwnLane = (node: ViewNode) => {
+    const lane = chosen.get(node.id);
+
+    return lane === undefined || lanes[lane].kinds.some((ref) => kindKeyOf(ref) === kindKeyOf(node));
+  };
+  // The last node of a kind decides: the leftmost one in a lane that the kind is in by default, if there is any.
+  const byPrecedence = [...view.nodes].sort(
+    (a, b) => Number(isInOwnLane(a)) - Number(isInOwnLane(b)) || laneOf(b) - laneOf(a),
+  );
 
   return {
     titles: columns.map(
@@ -237,6 +286,7 @@ export const placeLanes = (view: GraphView, lanes: readonly ResourceMapLane[]): 
           .sort()
           .join(", "),
     ),
-    laneOf: (node) => columnOf.get(keyOf.get(node.id) ?? kindKeyOf(node)) ?? 0,
+    laneOf,
+    laneOfKind: new Map(byPrecedence.map((node) => [node.kind, laneOf(node)])),
   };
 };

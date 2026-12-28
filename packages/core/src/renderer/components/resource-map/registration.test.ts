@@ -55,13 +55,14 @@ describe("a registration for the resource maps", () => {
     expect(checkEntry({ [field]: value })).toThrow(reason);
   });
 
-  it("adds only its functions to a kind of the application, which decides how that one is shown", () => {
+  it("adds its functions and a lane to a kind of the application, which decides how that one is shown", () => {
     const relate = () => [];
-    const added = { ...service, onlyConnected: false, shortName: "X", lane: { before: gateway }, relate };
+    const lane = { before: gateway };
+    const added = { ...service, onlyConnected: false, shortName: "X", lane, relate };
 
     expect(withRegisteredKinds([{ ...service, onlyConnected: true }], [added, gateway])).toEqual([
       { ...service, onlyConnected: true },
-      { ...service, onlyConnected: true, relate },
+      { ...service, onlyConnected: true, lane, relate },
       gateway,
     ]);
   });

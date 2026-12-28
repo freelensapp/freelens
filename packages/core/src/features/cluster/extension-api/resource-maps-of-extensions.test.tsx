@@ -10,6 +10,7 @@ import { noop } from "es-toolkit";
 import { observable } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import navigateToNetworkMapInjectable from "../../../common/front-end-routing/routes/cluster/network/resource-map/navigate-to-network-map.injectable";
+import navigateToWorkloadsMapInjectable from "../../../common/front-end-routing/routes/cluster/workloads/resource-map/navigate-to-workloads-map.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import registeredResourceMapKindsInjectable from "../../../renderer/components/resource-map/registered-kinds.injectable";
 import {
@@ -183,6 +184,53 @@ describe("resource maps of extensions", () => {
 
     await act(async () => rendered.getByTestId("network-map-toolbar-style").click());
     expect(rendered.getByTestId(webService)).toHaveTextContent(/^SVCweb$/);
+  });
+
+  it("can place a kind of the map a second time, next to their own", async () => {
+    const release = { kind: "Release", apiVersion: "example.com/v1" };
+    const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+    const configMap = { kind: "ConfigMap", apiVersion: "v1" };
+    const named = { name: "web", namespace: "shop" };
+    const releases = (name: string) =>
+      extensionWith(name, [
+        {
+          maps: ["workloads"],
+          kinds: [
+            {
+              ...release,
+              lane: { before: deployment },
+              relate: () => [
+                { ref: { ...deployment, ...named }, label: "installs" },
+                { ref: { ...configMap, ...named, name: "values" }, label: "configures", direction: "from" },
+              ],
+            },
+            { ...configMap, lane: { before: release } },
+          ] satisfies ResourceMapKind[],
+        },
+      ]);
+    const template = { spec: { containers: [{ envFrom: [{ configMapRef: { name: "env" } }] }] } };
+
+    objects.Service = [];
+    objects.Deployment = [object(deployment, "web", { replicas: 0, template })];
+    objects.Release = [object(release, "web")];
+    objects.CronJob = [];
+    await act(async () => {
+      builder.allowKubeResource({ apiName: "pods", group: "" });
+      builder.navigateWith(navigateToWorkloadsMapInjectable);
+    });
+    await rendered.findByTestId("resource-map-node-apps/Deployment/shop/web");
+
+    const columns = () =>
+      [...rendered.getByTestId("resource-map-frame-shop").querySelectorAll(".lane")].map((lane) => lane.textContent);
+
+    expect(columns()).toEqual(["Deployment", "ConfigMap"]);
+
+    await enable(releases("one"), releases("two"));
+    await rendered.findByTestId("resource-map-node-/ConfigMap/shop/values");
+    expect(columns()).toEqual(["ConfigMap", "Release", "Deployment", "ConfigMap"]);
+
+    await disable(releases("one"), releases("two"));
+    await waitFor(() => expect(columns()).toEqual(["Deployment", "ConfigMap"]));
   });
 
   it("add up when two extensions have the same kind", async () => {
