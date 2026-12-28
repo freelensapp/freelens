@@ -34,6 +34,7 @@ import { selectView } from "./select-view";
 import { shownKindsOf } from "./shown-kinds";
 import { type ResourceMapKind, resolveKinds } from "./source";
 import { useBeadDrag } from "./use-bead-drag";
+import { useBeadLines } from "./use-bead-lines";
 import { useKindReaders } from "./use-kind-readers";
 import { useLitNode } from "./use-lit-node";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
@@ -260,6 +261,7 @@ const NonInjectedResourceMap = ({
     },
     onMove: movedBeads.move,
   });
+  const ledLines = useBeadLines({ view: placedView, layout, placed, draggedId: drag.draggedId, createBeadWorker });
   const goTo = useMapTarget({ canvas, layout, isPlacing, placed, nodeSize: nodeSizes[style], zoom, contentKey });
 
   useEffect(() => {
@@ -338,6 +340,7 @@ const NonInjectedResourceMap = ({
     view: placedView,
     layout,
     placed,
+    ledLines,
     style,
     shortNames,
     openedNamespaces,

@@ -4,6 +4,15 @@
  */
 
 import { type BeadGroup, beadGroupOf, beadSize, beadSpace, placeBeadGroups } from "./bead-layout";
+import {
+  type BeadLine,
+  type LedLines,
+  type LinesToLead,
+  leadLines,
+  linesBetween,
+  linesToLead,
+  noLedLines,
+} from "./bead-lines";
 import { defaultLanes, placeLanes } from "./lanes";
 
 import type { ResourceMapGroupBy } from "./grouping";
@@ -74,6 +83,13 @@ export interface Layout {
   readonly groups: readonly GroupBox[];
   /** What each node can move in: the inside of its frame, or as much without a frame. The same box for all in it. */
   readonly areas: ReadonlyMap<string, Box>;
+  /**
+   * The frame that each bead stands in. What is in no frame shares an empty one, and a collapsed namespace stands for its
+   * own. Empty for cards, and for a map without frames.
+   */
+  readonly frames: ReadonlyMap<string, string>;
+  /** The lines that go around beads on their way from one frame to another. */
+  readonly lines: LedLines;
   /** There are no frames, so nothing ends the only area. */
   readonly isOpen: boolean;
   /** The blocks of the beads by what they are made of, for the next layout to take over. */
@@ -247,12 +263,18 @@ interface Section {
   readonly headings: readonly string[];
 }
 
-/** A layout as far as it takes a few milliseconds, whatever the size of the map. */
+/**
+ * A layout as far as it takes a few milliseconds, whatever the size of the map. Only finding the places of the groups and
+ * the ways of the lines can take long.
+ */
 export interface PreparedLayout {
-  /** The beads that have no places yet, by their keys. Only finding these can take long. */
+  /** The beads that have no places yet, by their keys. */
   readonly groups: ReadonlyMap<string, BeadGroup>;
-  /** Makes the layout with the places of all the groups, by their keys. */
+  /** The lines from one frame to another. */
+  readonly lines: readonly BeadLine[];
+  /** Makes the layout with the places of all the groups, by their keys. Its lines are still to be led. */
   readonly finish: (placed: ReadonlyMap<string, Block>) => Layout;
+  readonly toLead: (layout: Layout) => LinesToLead;
 }
 
 const byName = (a: ViewNode, b: ViewNode) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
@@ -401,8 +423,14 @@ export const prepareLayout = (
     });
   }
 
+  const frames = new Map(
+    style === "beads" && sections.some(({ title }) => title) ? view.nodes.map((node) => [node.id, groupOf(node)]) : [],
+  );
+
   return {
     groups: unplaced,
+    lines: linesBetween(view.edges, frames),
+    toLead: (layout) => linesToLead(view, layout),
     finish: (placed) => {
       const headerOf = ({ title, headings }: Section) =>
         title ? groupHeader + (headings.length > 0 ? laneHeader : 0) : 0;
@@ -471,6 +499,8 @@ export const prepareLayout = (
         positions,
         groups,
         areas,
+        frames,
+        lines: noLedLines,
         isOpen: sections.length === 1 && groups.length === 0,
         blocks: beadBlocks,
         width,
@@ -482,7 +512,8 @@ export const prepareLayout = (
 
 /** Places the nodes of a view at once, however long that takes. */
 export const layoutView = (view: GraphView, options?: LayoutOptions): Layout => {
-  const { groups, finish } = prepareLayout(view, options);
+  const { groups, finish, toLead } = prepareLayout(view, options);
+  const layout = finish(placeBeadGroups(groups));
 
-  return finish(placeBeadGroups(groups));
+  return { ...layout, lines: leadLines(toLead(layout)) };
 };

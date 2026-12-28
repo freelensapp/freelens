@@ -3,6 +3,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { type LedLines, noLedLines } from "./bead-lines";
+
 import type { CreateBeadWorker } from "./bead-worker";
 import type { Block, Layout, PreparedLayout } from "./layout";
 
@@ -20,7 +22,7 @@ export interface BeadPlacer {
 }
 
 /**
- * Places the beads of the latest plan of a map. The one before it is dropped with what runs for it, unless the new one
+ * Places the beads of the latest plan of a map, and then leads its lines around them. The one before it is dropped with what runs for it, unless the new one
  * needs that too.
  *
  * With changes that come faster than a layout takes, no plan would ever be ready that way. So after one was dropped, the
@@ -33,19 +35,27 @@ export const createBeadPlacer = (
   let current: LayoutPlan | undefined;
   let next: LayoutPlan | undefined;
   let hasDropped = false;
-  /** The groups of the current plan that are ready, and the keys of those that the worker has. */
+  /** The groups of the current plan that are ready, and the keys of what the worker has to do. */
   const placed = new Map<string, Block>();
   const running = new Set<string>();
+  /** The layout of the current plan, once only its lines are missing. */
+  let withoutLines: Layout | undefined;
 
-  const worker = createBeadWorker(({ key, block }) => {
-    running.delete(key);
-    placed.set(key, block);
-    finish();
+  const worker = createBeadWorker((done) => {
+    running.delete(done.key);
+
+    if ("lines" in done) {
+      deliver(done.lines);
+    } else {
+      placed.set(done.key, done.block);
+      finish();
+    }
   });
 
   const giveUp = () => {
     if (running.size > 0) worker.stop();
     running.clear();
+    withoutLines = undefined;
   };
 
   const reset = () => {
@@ -57,10 +67,23 @@ export const createBeadPlacer = (
   const finish = () => {
     if (!current || running.size > 0) return;
 
-    const [ready, waiting] = [current, next];
+    withoutLines = current.finish(placed);
 
-    [current, next, hasDropped] = [undefined, undefined, false];
-    onPlaced(ready, ready.finish(placed));
+    const job = current.toLead(withoutLines);
+
+    if (job.lines.length === 0) return deliver(noLedLines);
+
+    running.add(job.key);
+    worker.place([job]);
+  };
+
+  const deliver = (lines: LedLines) => {
+    if (!current || !withoutLines) return;
+
+    const [ready, waiting, layout] = [current, next, { ...withoutLines, lines }];
+
+    [current, next, hasDropped, withoutLines] = [undefined, undefined, false, undefined];
+    onPlaced(ready, layout);
     if (waiting) start(waiting);
     else placed.clear();
   };

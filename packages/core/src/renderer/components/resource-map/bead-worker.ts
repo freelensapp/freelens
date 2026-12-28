@@ -4,6 +4,7 @@
  */
 
 import { type BeadGroup, placeBeadGroup } from "./bead-layout";
+import { type LedLines, type LinesToLead, leadLines } from "./bead-lines";
 
 import type { Block } from "./layout";
 
@@ -12,29 +13,37 @@ export interface PlacedGroup {
   readonly block: Block;
 }
 
-/** Places groups of beads later, one after the other. */
+/** What takes too long for the window: placing a group of beads, or leading the lines between the frames of a map. */
+export type BeadJob = BeadGroup | LinesToLead;
+
+export type DoneBeadJob = PlacedGroup | { readonly key: string; readonly lines: LedLines };
+
+export const doBeadJob = (job: BeadJob): DoneBeadJob =>
+  "beads" in job ? { key: job.key, lines: leadLines(job) } : { key: job.key, block: placeBeadGroup(job) };
+
+/** Does jobs later, one after the other. */
 export interface BeadWorker {
-  readonly place: (groups: readonly BeadGroup[]) => void;
-  /** Gives up what is not placed yet, at once. It can place others afterwards. */
+  readonly place: (jobs: readonly BeadJob[]) => void;
+  /** Gives up what is not done yet, at once. It can do others afterwards. */
   readonly stop: () => void;
 }
 
-export type CreateBeadWorker = (onPlaced: (placed: PlacedGroup) => void) => BeadWorker;
+export type CreateBeadWorker = (onDone: (done: DoneBeadJob) => void) => BeadWorker;
 
-/** Places the groups in the window, which stops for each of them. For where there is no worker. */
-export const createBeadWorkerInWindow: CreateBeadWorker = (onPlaced) => {
-  let waiting: BeadGroup[] = [];
+/** Does the jobs in the window, which stops for each of them. For where there is no worker. */
+export const createBeadWorkerInWindow: CreateBeadWorker = (onDone) => {
+  let waiting: BeadJob[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   const next = () => {
-    const group = waiting.shift();
+    const job = waiting.shift();
 
     timer = waiting.length > 0 ? setTimeout(next) : undefined;
-    if (group) onPlaced({ key: group.key, block: placeBeadGroup(group) });
+    if (job) onDone(doBeadJob(job));
   };
 
   return {
-    place: (groups) => {
-      waiting.push(...groups);
+    place: (jobs) => {
+      waiting.push(...jobs);
       timer ??= setTimeout(next);
     },
     stop: () => {

@@ -9,7 +9,7 @@ import { memo } from "react";
 import type { Edge, EdgeProps } from "@xyflow/react";
 
 export interface MapLineData extends Record<string, unknown> {
-  /** The way that the map has found around the cards, which React Flow does not know. */
+  /** The way that the map has found around the cards or the beads, which React Flow does not know. */
   readonly path: string;
 }
 

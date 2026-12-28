@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { beadSize } from "./bead-layout";
 import { type MovedBeads, moveBead, type PlacedBeads, scrollSpeedOf } from "./moved-beads";
 import { canvasMargin } from "./use-map-canvas";
@@ -41,6 +41,7 @@ const pointerOf = (event: MouseEvent | TouchEvent): Point => {
 export const useBeadDrag = (params: BeadDragParams) => {
   const latest = useRef(params);
   const current = useRef<Drag>(undefined);
+  const [draggedId, setDraggedId] = useState<string>();
 
   latest.current = params;
 
@@ -84,6 +85,7 @@ export const useBeadDrag = (params: BeadDragParams) => {
   const stop = useCallback(() => {
     if (current.current) cancelAnimationFrame(current.current.frame);
     current.current = undefined;
+    setDraggedId(undefined);
   }, []);
 
   useEffect(() => stop, [stop]);
@@ -106,6 +108,7 @@ export const useBeadDrag = (params: BeadDragParams) => {
 
     stop();
     onStart();
+    setDraggedId(id);
     current.current = {
       id,
       scroll: { x: canvas?.scrollLeft ?? 0, y: canvas?.scrollTop ?? 0 },
@@ -128,5 +131,13 @@ export const useBeadDrag = (params: BeadDragParams) => {
     }
   }, []);
 
-  return { onNodesChange, onNodeDragStart, onNodeDrag, onNodeDragStop: stop, onScroll: place };
+  return {
+    /** The id of the bead that the user holds. */
+    draggedId,
+    onNodesChange,
+    onNodeDragStart,
+    onNodeDrag,
+    onNodeDragStop: stop,
+    onScroll: place,
+  };
 };

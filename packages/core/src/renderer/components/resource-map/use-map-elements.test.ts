@@ -6,6 +6,7 @@
 import { renderHook } from "@testing-library/react";
 import { noop } from "es-toolkit";
 import { describe, expect, it } from "vitest";
+import { noLedLines } from "./bead-lines";
 import { layoutView } from "./layout";
 import { selectView } from "./select-view";
 import { useMapElements } from "./use-map-elements";
@@ -33,6 +34,7 @@ const litLines = (litId?: string) =>
       view,
       layout,
       placed: { positions: new Map(), width: 0, height: 0 },
+      ledLines: noLedLines,
       style: "beads",
       shortNames: new Map(),
       openedNamespaces: new Set(),
