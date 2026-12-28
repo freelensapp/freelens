@@ -270,10 +270,14 @@ describe("hidden kinds of the resource maps", () => {
         ]);
       }),
     );
-    await waitFor(() => expect(rendered.queryByTestId(webPod)).not.toBeInTheDocument());
+    await waitFor(() => expect(rendered.getByLabelText("Pod (1)")).not.toBeChecked());
 
+    // The object itself stays, as one that is found while its kind is hidden does.
+    expect(rendered.getByTestId(webPod)).toBeInTheDocument();
     expect(rendered.getByLabelText("Pod (1)")).toBeEnabled();
     await click("Pod (1)");
+    expect(rendered.getByLabelText("Pod (1)")).toBeChecked();
+    expect(rendered.getByLabelText("Pod (1)")).toBeDisabled();
     expect(rendered.getByTestId(webPod)).toBeInTheDocument();
   });
 });

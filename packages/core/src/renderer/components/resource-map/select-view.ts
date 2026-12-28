@@ -27,6 +27,11 @@ export interface ViewOptions {
    * connected nodes left out.
    */
   readonly maxNodes: number;
+  /**
+   * The id of the object that the map is narrowed down to. It has a node of its own on the map, whatever is hidden,
+   * collapsed or left out around it.
+   */
+  readonly focusedId?: string;
 }
 
 export interface ViewNode {
@@ -91,7 +96,7 @@ const problemsOf = (members: readonly Draft[]) => {
 
 /** Chooses what the map shows of a graph: hides, collapses and limits. The graph is not changed. */
 export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphView => {
-  const { hiddenKinds, excluded, expanded, maxNodes } = options;
+  const { hiddenKinds, excluded, expanded, maxNodes, focusedId } = options;
   const servedNamespaces = servedNamespacesOf(graph);
   const ownerOf = new Map<string, string>();
 
@@ -99,7 +104,8 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     if (edge.label === "owns" && !edge.isDescribed) ownerOf.set(edge.target, edge.source);
   }
 
-  const isHidden = (node: GraphNode) => hiddenKinds.has(kindKeyOf(node)) || excluded?.has(node.id);
+  const isHidden = (node: GraphNode) =>
+    node.id !== focusedId && (hiddenKinds.has(kindKeyOf(node)) || excluded?.has(node.id));
 
   /** The nearest owner that is shown. The set ends a chain that owns itself, which the API does not rule out. */
   const visibleOwnerOf = (id: string): string | undefined => {
@@ -131,7 +137,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
 
     if (owner !== undefined && owner !== ownerOf.get(node.id)) bridges.push({ source: owner, target: node.id });
 
-    if (kindKeyOf(node) === "/Pod" && owner !== undefined) {
+    if (kindKeyOf(node) === "/Pod" && owner !== undefined && node.id !== focusedId) {
       const pods = podsByOwner.get(owner);
 
       if (pods) pods.push(node);
@@ -189,11 +195,12 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
   if (collapsed) {
     /** The collapsed namespace of each view node, so that the graph nodes are walked once and not per namespace. */
     const collapsedInto = new Map<string, string>();
+    const focused = focusedId === undefined ? undefined : drafts.get(focusedId);
 
     for (const [namespace, members] of Map.groupBy(drafts.values(), (draft) => draft.home)) {
       const id = `namespace:${namespace}`;
 
-      if (namespace === undefined || members.length < 2) continue;
+      if (namespace === undefined || members.length < 2 || namespace === focused?.home) continue;
 
       if (expanded.has(id)) {
         opened.add(id);
@@ -254,10 +261,11 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
     namespaces
       .map(({ id }) => id)
       .sort((a, b) => a.localeCompare(b))
-      .slice(0, maxNodes),
+      // The object that the map is narrowed down to has its place besides them.
+      .slice(0, focusedId !== undefined && drafts.has(focusedId) ? Math.max(0, maxNodes - 1) : maxNodes),
   );
 
-  for (const id of limitNodes(others, edges.values(), maxNodes - shown.size)) shown.add(id);
+  for (const id of limitNodes(others, edges.values(), maxNodes - shown.size, focusedId)) shown.add(id);
 
   return {
     nodes: nodes.filter(({ id }) => shown.has(id)),

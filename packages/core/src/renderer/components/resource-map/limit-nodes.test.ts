@@ -23,7 +23,11 @@ const appsOf = (count: number, ...shared: string[]) => {
 const limit = (
   pairs: readonly [string, string][],
   maxNodes: number,
-  { health = {}, single = [] }: { health?: Record<string, Health>; single?: string[] } = {},
+  {
+    health = {},
+    single = [],
+    focusedId,
+  }: { health?: Record<string, Health>; single?: string[]; focusedId?: string } = {},
 ) => {
   const ids = [...new Set([...single, ...pairs.flat()])];
 
@@ -31,6 +35,7 @@ const limit = (
     ids.map((id) => ({ id, health: health[id] ?? "ok" })),
     pairs.map(([source, target]) => ({ source, target })),
     maxNodes,
+    focusedId,
   );
 };
 
@@ -88,6 +93,26 @@ describe("the limit of the nodes of a resource map", () => {
     const chain = Array.from({ length: 50 }, (_, index): [string, string] => [`n${index}`, `n${index + 1}`]);
 
     expect(limit(chain, 10).size).toBe(10);
+  });
+
+  it("shows the focused node in any case, with what is around it", () => {
+    const chain = Array.from({ length: 50 }, (_, index): [string, string] => [`n${index}`, `n${index + 1}`]);
+    const broken = { "config/app-098": "error" } as const;
+
+    // It is one of the healthy ones, which are left out otherwise.
+    expect([...limit(appsOf(99, "secret/shared"), 9, { health: broken, focusedId: "service/app-050" })]).toEqual(
+      expect.arrayContaining(["service/app-050", "deployment/app-050", "deployment/app-098", "secret/shared"]),
+    );
+    // What all of them share is shown with whole applications, the worst first.
+    const shared = limit(appsOf(99, "secret/shared"), 9, { health: broken, focusedId: "secret/shared" });
+
+    expect(shared.size).toBe(9);
+    expect(partsOf(shared)).toEqual([]);
+    expect([...shared]).toEqual(expect.arrayContaining(["secret/shared", "deployment/app-098"]));
+
+    expect([...limit(chain, 5, { focusedId: "n20" })].sort()).toEqual(["n18", "n19", "n20", "n21", "n22"]);
+    expect([...limit(chain, 1, { focusedId: "n20" })]).toEqual(["n20"]);
+    expect(limit(chain, 5, { focusedId: "gone" }).size).toBe(5);
   });
 
   it("chooses the same nodes whatever the order of the objects is", () => {

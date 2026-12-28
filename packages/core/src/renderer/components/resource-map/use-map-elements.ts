@@ -149,8 +149,13 @@ export const useMapElements = ({
   }, [view, layout, style]);
 
   const unchangedEdges = useUnchanged(edges);
-  // The lines of the object that the map is narrowed down to stand out for as long as nothing else has the attention.
-  const litEdges = useMemo(() => withLitLines(unchangedEdges, litId ?? focusedId), [unchangedEdges, litId, focusedId]);
+  // The lines of the object that the map is narrowed down to stand out for as long as nothing else has the attention. A
+  // node that had the focus can be gone from the map, which takes it away without a word.
+  const litEdges = useMemo(() => {
+    const isOnMap = view.nodes.some(({ id }) => id === litId);
+
+    return withLitLines(unchangedEdges, isOnMap ? litId : focusedId);
+  }, [unchangedEdges, view, litId, focusedId]);
 
   return { nodes: useUnchanged(nodes), edges: litEdges };
 };

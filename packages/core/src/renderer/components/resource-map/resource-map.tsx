@@ -27,6 +27,7 @@ import { mapObjectsOf, toRef } from "./map-objects";
 import { MapSummary } from "./map-summary";
 import { MapToolbar } from "./map-toolbar";
 import { placeMovedBeads } from "./moved-beads";
+import { narrowsMap, type ResourceMapObjectClick } from "./object-click";
 import { nodeId } from "./object-ref";
 import { selectView } from "./select-view";
 import { shownKindsOf } from "./shown-kinds";
@@ -50,7 +51,6 @@ import type { MouseEvent } from "react";
 
 import type { ShowDetails } from "../kube-detail-params/show-details.injectable";
 import type { Point } from "./layout";
-import type { ResourceMapObjectClick } from "./object-click";
 import type { ResourceMapExpand } from "./reach";
 import type { ResourceMapObjectRef } from "./types";
 
@@ -194,8 +194,9 @@ const NonInjectedResourceMap = ({
         collapsePods: style === "cards",
         expanded,
         maxNodes,
+        focusedId: focused?.id,
       }),
-    [graph, hiddenKinds, filteredKinds, excluded, style, expanded, maxNodes],
+    [graph, hiddenKinds, filteredKinds, excluded, style, expanded, maxNodes, focused?.id],
   );
   const shownKinds = useMemo(
     () => shownKindsOf({ graph: data.graph, part: graph, hiddenKinds, excluded }),
@@ -213,7 +214,10 @@ const NonInjectedResourceMap = ({
   /** All that is to check is what the map is narrowed down to. */
   const isOnToCheck =
     focusedGroup?.reason === "to-check" && new Set(toCheckIds).isSubsetOf(new Set(focusedGroup.objectIds));
-  const hiddenCount = shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0);
+  /** The object that the map is narrowed down to is shown although its kind is hidden. */
+  const shownOfHidden = focused && filteredKinds.has(kindKeyOf(focused)) ? 1 : 0;
+  const hiddenCount =
+    shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0) - shownOfHidden;
   const mapKey = JSON.stringify([sourceKey, groupBy, isNarrowed && focus]);
   const { moved, resets, ...movedBeads } = useMovedBeads(mapKey);
   const layout = useMapLayout({
@@ -291,13 +295,13 @@ const NonInjectedResourceMap = ({
         : nothing,
     [view.opened, groupBy],
   );
-  const { onSelect, onClickCapture } = useMapClicks({
+  const { onSelect, onFind, onClickCapture } = useMapClicks({
     onObjectClick,
     focusedId: focused?.id,
-    onNarrow: (event, { id }) => {
+    onNarrow: (objectId, event) => {
       leaveWholeMap();
-      setFocus({ objectId: id });
-      goTo({ objectId: id, pointer: pointerOf(event, canvas) });
+      setFocus({ objectId });
+      goTo({ objectId, pointer: event && pointerOf(event, canvas) });
     },
     onExpand: ({ id, type, label }) => {
       setExpanded((current) => new Set(current).add(id));
@@ -355,6 +359,11 @@ const NonInjectedResourceMap = ({
           <MapToolbar
             narrowedTo={narrowedTo}
             onShowWholeMap={showWholeMap}
+            finder={
+              narrowsMap(onObjectClick)
+                ? { graph: data.graph, hiddenKinds, filteredKinds, excluded, shortNames, onFind }
+                : undefined
+            }
             kindFilter={{
               kinds: shownKinds,
               choice: kindChoice,
