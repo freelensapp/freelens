@@ -580,6 +580,28 @@ describe("theme files", () => {
       );
     });
 
+    it("freelens keeps its status colors at the WCAG AA contrast on its backgrounds in the light variant", () => {
+      const { colors } = resolveThemeVariant(defaultTheme, "light", defaultTheme);
+      const statusColors = [
+        colors.colorSuccess,
+        colors.colorOk,
+        colors.colorInfo,
+        colors.colorError,
+        colors.colorSoftError,
+        colors.colorWarning,
+        colors.colorTerminated,
+      ];
+      const surfaces = [colors.contentColor, colors.mainBackground, colors.layoutBackground];
+
+      const belowAA = statusColors.flatMap((text) =>
+        surfaces
+          .map((background) => ({ text, background, ratio: getContrastRatio(text, background) ?? 0 }))
+          .filter(({ ratio }) => ratio < 4.5),
+      );
+
+      expect(belowAA).toEqual([]);
+    });
+
     it.each(["ayu", "ayu-mirage"])("%s credits Ayu and keeps its MIT notice", (name) => {
       const source = sourceOf(name);
 

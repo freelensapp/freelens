@@ -158,6 +158,11 @@ Freelens comes with these themes, each with a dark and a light variant:
 imported, takes the tokens it leaves out from. The other built-in themes set
 every token. The Ayu themes share the same Ayu Light variant.
 
+In the light variant of `freelens`, every status color drawn as text reaches
+the WCAG AA contrast, 4.5:1, on `contentColor`, `mainBackground` and
+`layoutBackground`. A color that would not is darkened, in the same hue, to
+the closest one that does.
+
 The preferences list the built-in themes first, in this order, then the
 imported ones. A built-in theme cannot be removed, but can be exported as
 the starting point of a theme of one's own, under another `metadata.name`.

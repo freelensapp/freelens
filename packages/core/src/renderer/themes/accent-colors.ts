@@ -18,11 +18,11 @@
 // The accent must never read as a status. The status colors of the built-in
 // theme are saturated:
 //
-//     colorError                #ce3933
-//     colorSoftError            #e85555  (also buttonAccentBackground)
-//     colorWarning              #ff9800
+//     colorError                #ce3933  (dark)   #c1342e  (light)
+//     colorSoftError            #e85555  (dark)   #ce1c1c  (light)   (buttonAccentBackground is #e85555 in both)
+//     colorWarning              #ff9800  (dark)   #985a00  (light)
 //     colorSuccess              #43a047  (dark)   #206923  (light)
-//     colorOk                   #4caf50  (dark)   #399c3d  (light)
+//     colorOk                   #4caf50  (dark)   #2c772f  (light)
 //     golden                    #ffc63d  (also, close to it, badgeBackgroundColor)
 //
 // None of them is below 35% saturation in HSL. An option whose hue is within
