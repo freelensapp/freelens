@@ -13,8 +13,11 @@ import type { PlacedBeads } from "./moved-beads";
 export type MapTarget =
   | { readonly namespace?: string }
   | { readonly place: Point }
-  /** An object goes under the pointer, which is at a point of the canvas, as near as the map can scroll. */
-  | { readonly objectId: string; readonly pointer: Point };
+  /**
+   * An object goes under the pointer, which is at a point of the canvas, as near as the map can scroll. Without one, it
+   * goes to the middle of the canvas.
+   */
+  | { readonly objectId: string; readonly pointer?: Point };
 
 interface MapTargetParams {
   readonly canvas: HTMLDivElement | null;
@@ -48,14 +51,15 @@ export const useMapTarget = ({ canvas, layout, placed, nodeSize, zoom, contentKe
       if ("place" in target) return isNew ? target.place : { x: 0, y: 0 };
 
       if ("objectId" in target) {
-        const { objectId } = target;
+        // The canvas can be as low as the map, so it has its height only now.
+        const { objectId, pointer = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 } } = target;
         const position = isNew ? (placed.positions.get(objectId) ?? layout.positions.get(objectId)) : undefined;
 
         if (!position) return { x: 0, y: 0 };
 
         return {
-          x: canvasMargin + (position.x + nodeSize.width / 2) * zoom - target.pointer.x,
-          y: canvasMargin + (position.y + nodeSize.height / 2) * zoom - target.pointer.y,
+          x: canvasMargin + (position.x + nodeSize.width / 2) * zoom - pointer.x,
+          y: canvasMargin + (position.y + nodeSize.height / 2) * zoom - pointer.y,
         };
       }
 

@@ -50,8 +50,10 @@
     min-width: 100%;
   }
 
+  // The toolbar goes below the summary, and into several rows, on a narrow map, such as one in the details of an object.
   .header {
     display: flex;
+    flex-wrap: wrap;
     flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
@@ -84,10 +86,16 @@
 
   .toolbar {
     display: flex;
-    flex-shrink: 0;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
+    margin-left: auto;
     gap: $padding;
     padding: $padding * 0.5;
+  }
+
+  .find {
+    min-width: 160px;
   }
 
   .group-by {
@@ -462,6 +470,42 @@
       opacity: 0.5;
       cursor: default;
     }
+  }
+}
+
+.ResourceMapMatches {
+  .Select__menu-list {
+    width: auto;
+    // Next to the edge of a window, a long name goes to a second line.
+    max-width: 560px;
+  }
+
+  .Select__group-heading {
+    padding: 0 8px;
+    color: var(--textColorPrimary);
+    font-size: 11px;
+    text-transform: none;
+  }
+
+  .Select__option {
+    white-space: normal;
+  }
+
+  .match {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 $padding;
+    font-size: 12px;
+  }
+
+  .name {
+    color: var(--textColorAccent);
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    color: var(--colorWarning);
   }
 }
 

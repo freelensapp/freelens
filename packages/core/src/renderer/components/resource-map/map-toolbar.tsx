@@ -5,6 +5,7 @@
 
 import { Icon } from "@freelensapp/icon";
 import { Select, type SelectOption } from "../select";
+import { MapFinder, type MapFinderProps } from "./map-finder";
 import { MapKindFilter, type MapKindFilterProps } from "./map-kind-filter";
 
 import type { ResourceMapGroupBy } from "./grouping";
@@ -14,6 +15,8 @@ export interface MapToolbarProps {
   /** What the map is narrowed down to. */
   readonly narrowedTo?: string;
   readonly onShowWholeMap: () => void;
+  /** Set when the map can be narrowed down to an object. */
+  readonly finder?: Omit<MapFinderProps, "data-testid">;
   readonly kindFilter: Omit<MapKindFilterProps, "data-testid">;
   readonly style: ResourceMapStyle;
   readonly onStyle: (style: ResourceMapStyle) => void;
@@ -35,6 +38,7 @@ const zoomStep = 1.2;
 export const MapToolbar = ({
   narrowedTo,
   onShowWholeMap,
+  finder,
   kindFilter,
   style,
   onStyle,
@@ -68,6 +72,7 @@ export const MapToolbar = ({
           <Icon material="close" smallest />
         </button>
       )}
+      {finder && <MapFinder {...finder} data-testid={`${testId}-find`} />}
       <MapKindFilter {...kindFilter} data-testid={`${testId}-kinds`} />
       <Select<ResourceMapGroupBy, SelectOption<ResourceMapGroupBy>, false>
         id={`${testId}-group-by`}

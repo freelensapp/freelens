@@ -26,11 +26,14 @@ const mostOwn = 8;
  *
  * A shared Secret or a Gateway can connect a whole namespace, so a group that does not fit is divided at the objects
  * with the most connections. Such an object is then shown with each part of the group.
+ *
+ * The focused node is shown in any case, and what is around it comes first.
  */
 export const limitNodes = <T extends LimitedNode>(
   nodes: readonly T[],
   links: Iterable<Link>,
   maxNodes: number,
+  focusedId?: string,
 ): ReadonlySet<string> => {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const neighbours = new Map<string, string[]>(nodes.map(({ id }) => [id, []]));
@@ -43,9 +46,10 @@ export const limitNodes = <T extends LimitedNode>(
   }
 
   const neighboursOf = (id: string) => neighbours.get(id) as string[];
-  const rankOf = (id: string) => healthRank((byId.get(id) as T).health);
+  const rankOf = (id: string) => (id === focusedId ? Number.MAX_SAFE_INTEGER : healthRank((byId.get(id) as T).health));
   const byRank = (a: string, b: string) => rankOf(b) - rankOf(a) || a.localeCompare(b);
-  const shown = new Set<string>();
+  const focused = focusedId !== undefined && byId.has(focusedId) ? [focusedId] : [];
+  const shown = new Set(focused);
   /** The objects at which a group was divided. */
   const shared = new Set<string>();
   const sharedBy = (group: readonly string[]) =>
@@ -78,7 +82,7 @@ export const limitNodes = <T extends LimitedNode>(
   const show = (group: readonly string[]) => {
     if (shown.size >= maxNodes) return;
 
-    const needed = [...group, ...sharedBy(group)];
+    const needed = [...group, ...sharedBy(group)].filter((id) => !shown.has(id));
 
     if (shown.size + needed.length <= maxNodes) {
       for (const id of needed) shown.add(id);
@@ -101,8 +105,8 @@ export const limitNodes = <T extends LimitedNode>(
 
   for (const group of groups) show(group);
 
-  // A part of a group that cannot be divided is better than an empty map.
-  if (shown.size === 0) for (const id of groups[0]?.slice(0, maxNodes) ?? []) shown.add(id);
+  // A part of a group that cannot be divided is better than an empty map. The group of the focused node begins there.
+  if (shown.size === focused.length) for (const id of groups[0]?.slice(0, maxNodes) ?? []) shown.add(id);
 
   return shown;
 };

@@ -11,10 +11,10 @@ import { kindKeyOf } from "./kind-key";
 import { cardSize, layoutView } from "./layout";
 import { nodeId } from "./object-ref";
 import { reachAround, reachFrom } from "./reach";
-import { selectView } from "./select-view";
+import { selectView, type ViewOptions } from "./select-view";
 
 import type { ResourceMapGroupBy } from "./grouping";
-import type { GraphInput } from "./types";
+import type { GraphInput, GraphNode, ResourceGraph } from "./types";
 
 const object = (
   kind: string,
@@ -86,6 +86,8 @@ const options = {
 };
 const id = (kind: string, apiVersion: string, name: string, namespace = "shop") =>
   nodeId({ kind, apiVersion, name, namespace });
+const nodeOf = (graph: ResourceGraph, name: string) =>
+  [...graph.nodes.values()].find((node) => node.name === name) as GraphNode;
 const edgesOf = (edges: readonly { source: string; target: string; label: string }[]) =>
   edges.map(({ source, target, label }) => `${source} ${label} ${target}`).sort();
 
@@ -274,6 +276,66 @@ describe("resource map graph", () => {
 
     expect(opened.nodes.filter((node) => node.namespace === "ns-7")).toHaveLength(75);
     expect(opened.nodes).toHaveLength(274);
+  });
+
+  describe("narrowed down to an object", () => {
+    const secret = id("Secret", "v1", "web-secret");
+    const secretKinds = { referenceKinds: new Set(["/Secret"]) };
+    const idsOf = (graph: ResourceGraph, focusedId: string, changes: Partial<ViewOptions> = {}) =>
+      selectView(graph, { ...options, focusedId, ...changes }).nodes.map((node) => node.id);
+
+    it("shows it with its namespace opened when all around it is more than the map has room for", () => {
+      const users = Array.from({ length: 40 }, (_, index) => app(`web-${index}`, { pods: 1 })).flat();
+
+      // All of them use the same Secret.
+      for (const { spec } of users as any[]) {
+        if (spec?.template) spec.template.spec.containers[0].envFrom[0].secretRef.name = "web-secret";
+      }
+
+      const graph = reachAround(build([...users, ...app("other", { namespace: "other" })], secretKinds), [secret]);
+      const view = selectView(graph, { ...options, maxNodes: 30, focusedId: secret });
+
+      expect(selectView(graph, { ...options, maxNodes: 30 }).nodes.map((node) => node.id)).toEqual(["namespace:shop"]);
+      expect(view.nodes.length).toBeGreaterThan(20);
+      expect(view.nodes.length).toBeLessThanOrEqual(30);
+      expect(view.nodes.map((node) => node.id)).toContain(secret);
+      expect(view.edges.filter(({ target }) => target === secret).length).toBeGreaterThan(5);
+      expect(view.omitted).toBe(view.total - view.nodes.length);
+      // It would not be collapsed otherwise, so the map does not offer to do it.
+      expect(
+        selectView(graph, { ...options, maxNodes: 30, focusedId: secret, expanded: new Set(["namespace:shop"]) })
+          .opened,
+      ).toEqual(new Set());
+    });
+
+    it("shows it besides as many collapsed namespaces as the map has room for", () => {
+      const accounts = Array.from({ length: 10 }, (_, index) => app(`web-${index}`, { namespace: `ns-${index}` }));
+      const role = object("ClusterRole", "rbac.authorization.k8s.io/v1", "view", { namespace: null });
+      const graph = build([role, ...accounts.flat()]);
+      const roleId = nodeOf(graph, "view").id;
+
+      expect(idsOf(graph, roleId, { maxNodes: 5 })).toHaveLength(5);
+      expect(idsOf(graph, roleId, { maxNodes: 5 })).toContain(roleId);
+      expect(idsOf(graph, roleId, { maxNodes: 1 })).toEqual([roleId]);
+    });
+
+    it("shows a pod on its own next to the collapsed ones of the same workload", () => {
+      const graph = build(app("web"));
+      const pod = [...graph.nodes.values()].find(({ kind }) => kind === "Pod") as GraphNode;
+
+      expect(idsOf(graph, pod.id)).toEqual(expect.arrayContaining([pod.id, "pods:apps/Deployment/shop/web"]));
+      expect(selectView(graph, { ...options, focusedId: pod.id }).total).toBe(5);
+    });
+
+    it("shows it although its kind is hidden, and the others of the kind stay hidden", () => {
+      const graph = build([...app("web"), ...app("api")]);
+      const web = id("Deployment", "apps/v1", "web");
+      const ids = idsOf(graph, web, { hiddenKinds: new Set(["apps/ReplicaSet", "apps/Deployment"]) });
+
+      expect(ids).toContain(web);
+      expect(ids).toContain(`pods:${web}`);
+      expect(ids).not.toContain(id("Deployment", "apps/v1", "api"));
+    });
   });
 
   it("names the objects with problems that it leaves out", () => {

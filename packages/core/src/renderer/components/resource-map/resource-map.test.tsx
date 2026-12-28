@@ -21,12 +21,20 @@ import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { type DiRender, renderFor } from "../test-utils/renderFor";
+import { layoutView } from "./layout";
 import { ResourceMap } from "./resource-map";
 import { expectsOfReplicas } from "./workloads/workloads-expectations";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { ResourceMapProps } from "./resource-map";
 import type { ResourceMapKind } from "./source";
+
+// Counts how often the map is laid out.
+vi.mock("./layout", async (importOriginal) => {
+  const layout = await importOriginal<typeof import("./layout")>();
+
+  return { ...layout, layoutView: vi.fn(layout.layoutView) };
+});
 
 const kinds: ResourceMapKind[] = [
   { kind: "Deployment", apiVersion: "apps/v1" },
@@ -591,6 +599,243 @@ describe("<ResourceMap />", () => {
       expect(rendered.getByTestId("resource-map-node-/PersistentVolumeClaim/shop/data")).toBeInTheDocument();
       expect(rendered.queryByTestId("resource-map-node-apps/Deployment/shop/new")).not.toBeInTheDocument();
       expect(scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("finding an object", () => {
+    const wholeMap = "resource-map-toolbar-whole-map";
+    const summary = "resource-map-summary";
+    const web = "resource-map-node-apps/Deployment/shop/web";
+    const input = () => document.getElementById("resource-map-toolbar-find") as HTMLInputElement;
+    const type = (value: string) => fireEvent.change(input(), { target: { value } });
+    const press = (key: string) => fireEvent.keyDown(input(), { key, code: key });
+    const matches = () => [...document.querySelectorAll(".ResourceMapMatches .match")];
+    /** What the list says about each match, such as `Deployment web shop`. */
+    const listed = () => matches().map((match) => [...match.children].map(({ textContent }) => textContent).join(" "));
+    const focusedMatch = () => document.querySelector(".Select__option--is-focused")?.textContent;
+
+    it("narrows the map down to an object in a collapsed namespace, from the keyboard alone, and back", () => {
+      const rendered = renderMap({ maxNodes: 6 });
+
+      load(app("web"), app("web", { namespace: "other" }), app("api", { namespace: "other" }));
+      settle();
+      expect(rendered.getByTestId("resource-map-node-namespace:shop")).toBeInTheDocument();
+      scrollTo.mockClear();
+
+      type("deploy web");
+      // The namespace tells them apart.
+      expect(listed()).toEqual(["Deployment web other", "Deployment web shop"]);
+      press("ArrowDown");
+      press("Enter");
+
+      expect(rendered.getByTestId(web)).toHaveAttribute("aria-current", "true");
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment web");
+      expect(rendered.queryByTestId(/namespace:/)).not.toBeInTheDocument();
+      expect(showDetails).not.toHaveBeenCalled();
+      expect(input()).toHaveValue("");
+      expect(matches()).toEqual([]);
+      settle();
+      expect(scrollTo).toHaveBeenCalledOnce();
+      expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
+
+      fireEvent.click(rendered.getByTestId(wholeMap));
+      expect(rendered.getByTestId("resource-map-node-namespace:shop")).toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-namespace:other")).toBeInTheDocument();
+    });
+
+    it("finds an object that is left out", () => {
+      const rendered = renderMap({ maxNodes: 1 });
+
+      load(app("web"), app("api", { namespace: "other" }));
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/4 not shown/);
+      type("deploy web");
+      press("Enter");
+
+      expect(rendered.getByTestId(web)).toBeInTheDocument();
+    });
+
+    it("finds a pod that is folded into its workload, and what is not found", () => {
+      const rendered = renderMap();
+
+      load(app("web", { claim: "gone" }), app("api"));
+      type("web-abc-2");
+      expect(listed()).toEqual(["Pod web-abc-2 shop"]);
+      press("Enter");
+      expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-2")).toHaveAttribute("aria-current", "true");
+      expect(rendered.getByTestId(web)).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-node-apps/Deployment/shop/api")).not.toBeInTheDocument();
+
+      // It finds all that there is, and not only what the map is narrowed down to.
+      type("api");
+      expect(listed()).toContain("Deployment api shop");
+      type("gone");
+      expect(listed()).toEqual(["PersistentVolumeClaim gone shop Not found"]);
+      press("Enter");
+      expect(rendered.getByTestId("resource-map-node-/PersistentVolumeClaim/shop/gone")).toHaveClass(
+        "missing",
+        "current",
+      );
+    });
+
+    it("shows an object whose group is larger than the map has room for", () => {
+      const rendered = renderMap({ maxNodes: 8 });
+      const names = Array.from({ length: 12 }, (_, index) => `web-${index}`);
+      const spec = { template: { spec: { containers: [{ envFrom: [{ secretRef: { name: "shared" } }] }] } } };
+
+      load({ Deployment: names.map((name) => object("Deployment", "apps/v1", name, { spec })) });
+      expect(rendered.getByTestId("resource-map-node-namespace:shop")).toBeInTheDocument();
+      type("shared");
+      press("Enter");
+
+      expect(rendered.getByTestId("resource-map-node-/Secret/shop/shared")).toHaveAttribute("aria-current", "true");
+      expect(rendered.getAllByTestId(/^resource-map-node-/)).toHaveLength(8);
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^13 objects, 5 not shown/);
+    });
+
+    it("shows an object of a hidden kind alone, and does not change what is hidden", () => {
+      const rendered = renderMap();
+      const pod = "resource-map-node-/Pod/shop/web-abc-1";
+
+      load(app("web"), app("api"));
+      fireEvent.click(rendered.getByLabelText("Pod (4)"));
+      type("pod web-abc-1");
+      expect(listed()).toEqual(["Pod web-abc-1 shop Hidden kind"]);
+      press("Enter");
+
+      expect(rendered.getByTestId(pod)).toHaveAttribute("aria-current", "true");
+      expect(rendered.getByTestId("resource-map-toolbar-kinds")).toHaveTextContent("Kinds: 1 hidden");
+      // The only pod on the narrowed map is the one that is shown.
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^3 objects$/);
+
+      fireEvent.click(rendered.getByTestId(wholeMap));
+      expect(rendered.queryByTestId(pod)).not.toBeInTheDocument();
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^4 objects, 4 hidden$/);
+
+      // Also when nothing else is on the map.
+      for (const label of ["Deployment (2)", "Secret (2)"]) fireEvent.click(rendered.getByLabelText(label));
+      expect(rendered.getByText("All kinds are hidden")).toBeInTheDocument();
+      type("pod web-abc-1");
+      press("Enter");
+      expect(rendered.getByTestId(pod)).toBeInTheDocument();
+    });
+
+    it("follows the cluster with an open list, and keeps the choice on the same object", () => {
+      const rendered = renderMap();
+
+      load(app("api"), app("web"), app("zoo"));
+      type("deploy");
+      press("ArrowDown");
+      expect(focusedMatch()).toContain("web");
+
+      load(app("api"), app("new"), app("web"), app("zoo"));
+      expect(listed()).toHaveLength(4);
+      expect(focusedMatch()).toContain("web");
+
+      load(app("api"), app("new"), app("zoo"));
+      expect(listed()).toEqual(["Deployment api shop", "Deployment new shop", "Deployment zoo shop"]);
+      press("Enter");
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment api");
+    });
+
+    it("goes back to the whole map when the object is deleted", () => {
+      const rendered = renderMap();
+
+      load(app("api"), app("web"));
+      type("deploy web");
+      press("Enter");
+      expect(rendered.getByTestId(wholeMap)).toBeInTheDocument();
+      load(app("api"));
+      expect(rendered.queryByTestId(wholeMap)).not.toBeInTheDocument();
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/api")).toBeInTheDocument();
+    });
+
+    it("says when nothing matches, and how many matches there are when it lists only the first", () => {
+      renderMap();
+
+      load(...Array.from({ length: 30 }, (_, index) => app(`web-${index}`)));
+      type("nothing");
+      expect(listed()).toEqual([]);
+      expect(document.querySelector(".ResourceMapMatches")).toHaveTextContent("No object found");
+      press("Enter");
+      expect(document.querySelector("[data-testid='resource-map-toolbar-whole-map']")).not.toBeInTheDocument();
+
+      type("web");
+      expect(listed()).toHaveLength(50);
+      expect(document.querySelector(".ResourceMapMatches")).toHaveTextContent(/^First 50 of 120, type more/);
+      type("web-7 deploy");
+      expect(listed()).toEqual(["Deployment web-7 shop"]);
+      expect(document.querySelector(".ResourceMapMatches")).not.toHaveTextContent("First");
+    });
+
+    it("puts the choice on the best match of each text", () => {
+      renderMap();
+
+      load({ Deployment: ["podinfo", "zoo"].map((name) => object("Deployment", "apps/v1", name)) }, app("zeta"));
+      type("po");
+      expect(focusedMatch()).toContain("podinfo");
+      type("pod");
+      expect(focusedMatch()).toContain("zeta-abc-1");
+    });
+
+    it("does not lay the map out while the user types", () => {
+      renderMap();
+
+      load(app("api"), app("web"));
+      vi.mocked(layoutView).mockClear();
+      for (const text of ["d", "de", "deploy", "deploy web"]) type(text);
+      press("ArrowDown");
+      expect(layoutView).not.toHaveBeenCalled();
+
+      press("Enter");
+      expect(layoutView).toHaveBeenCalled();
+    });
+
+    it("keeps Escape to itself, and chooses nothing when the user leaves it", () => {
+      const rendered = renderMap();
+      const onKeyDown = vi.fn();
+
+      load(app("api"), app("web"));
+      // An open details drawer listens there.
+      window.addEventListener("keydown", onKeyDown);
+      type("web");
+      press("Escape");
+      expect(matches()).toEqual([]);
+      press("Escape");
+      expect(onKeyDown).not.toHaveBeenCalled();
+      window.removeEventListener("keydown", onKeyDown);
+
+      type("web");
+      press("Tab");
+      fireEvent.blur(input());
+      expect(matches()).toEqual([]);
+      expect(rendered.queryByTestId(wholeMap)).not.toBeInTheDocument();
+    });
+
+    it("opens the details with a double click on a match, wherever the second click lands on the map", () => {
+      const rendered = renderMap();
+
+      load(app("api"), app("web"));
+      type("deploy web");
+      fireEvent.click(document.querySelector(".Select__option") as Element, { detail: 1 });
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment web");
+      expect(showDetails).not.toHaveBeenCalled();
+
+      fireEvent.click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"), { detail: 2 });
+      expect(showDetails).toHaveBeenCalledExactlyOnceWith("/Deployment/shop/web", false);
+      expect(rendered.getByTestId(wholeMap)).toHaveTextContent("Deployment web");
+    });
+
+    it("is only on a map that a click narrows down", () => {
+      const rendered = renderMap({ onObjectClick: "narrow" });
+
+      load(app("web"));
+      expect(input()).toBeInTheDocument();
+
+      for (const onObjectClick of ["details", "none"] as const) {
+        rendered.rerender(<ResourceMap kinds={kinds} onObjectClick={onObjectClick} />);
+        expect(rendered.getByTestId("resource-map-toolbar")).toBeInTheDocument();
+        expect(input()).not.toBeInTheDocument();
+      }
     });
   });
 
