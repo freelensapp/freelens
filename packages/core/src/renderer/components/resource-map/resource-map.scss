@@ -34,6 +34,9 @@
     flex: 0 1 auto;
     min-height: 0;
     overflow: auto;
+    // The zoom follows the width. A scrollbar that takes a part of it can make the map low enough to do without the
+    // scrollbar, and the map would then change between the two with every frame.
+    scrollbar-gutter: stable;
     // A swipe at the edge would otherwise go to what is around the map.
     overscroll-behavior-x: contain;
     cursor: grab;
