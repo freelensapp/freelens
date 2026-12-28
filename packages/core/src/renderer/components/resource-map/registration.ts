@@ -9,10 +9,10 @@ import { readerNames } from "./kind-readers";
 import type { ResourceMapKind } from "./source";
 import type { ResourceMapKindRef } from "./types";
 
-const sections = ["workloads", "network", "storage", "access-control"] as const;
-
 /** A section of the sidebar with a resource map. */
-export type ResourceMapSection = (typeof sections)[number];
+export type ResourceMapSection = "workloads" | "network" | "storage" | "access-control";
+
+const sections: readonly ResourceMapSection[] = ["workloads", "network", "storage", "access-control"];
 
 /** A `resourceMaps` registration: the kinds that an extension adds to the resource maps of the application. */
 export interface ResourceMapRegistration {
