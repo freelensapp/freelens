@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 import { expectsOfBinding, expectsOfRole } from "./access-control/access-control-expectations";
 import { buildGraph } from "./build-graph";
 import { isToCheck } from "./gaps";
+import { readersOf } from "./kind-readers";
 import { expectsOfIngress, expectsOfService } from "./network/network-expectations";
-import { resolveKinds } from "./source";
 import { expectsOfClaim } from "./storage/storage-expectations";
 import { expectsOfDaemonSet, expectsOfReplicas } from "./workloads/workloads-expectations";
 
@@ -29,16 +29,28 @@ const owned = (child: KubeObject, { kind, metadata: { name, uid } }: { kind: str
 };
 
 const rbac = "rbac.authorization.k8s.io/v1";
-const { expectsOf } = resolveKinds([
-  { kind: "Ingress", apiVersion: "networking.k8s.io/v1", expects: expectsOfIngress },
-  { kind: "Service", apiVersion: "v1", expects: expectsOfService },
-  { kind: "Deployment", apiVersion: "apps/v1", expects: expectsOfReplicas },
-  { kind: "StatefulSet", apiVersion: "apps/v1", expects: expectsOfReplicas },
-  { kind: "DaemonSet", apiVersion: "apps/v1", expects: expectsOfDaemonSet },
-  { kind: "PersistentVolumeClaim", apiVersion: "v1", expects: expectsOfClaim },
-  { kind: "RoleBinding", apiVersion: rbac, expects: expectsOfBinding },
-  { kind: "Role", apiVersion: rbac, expects: expectsOfRole },
-]);
+const gateway = { kind: "Gateway", apiVersion: "example.com/v1" };
+const route = { kind: "Route", apiVersion: "example.com/v1" };
+const readers = readersOf(
+  [
+    { ...gateway, expects: () => ({ after: { what: "route", kinds: [route], isInAnyNamespace: true } }) },
+    {
+      ...route,
+      relate: ({ spec }) => [{ ref: { ...gateway, ...spec.gateway }, direction: "from" }],
+    },
+    { kind: "Ingress", apiVersion: "networking.k8s.io/v1", expects: expectsOfIngress },
+    { kind: "Service", apiVersion: "v1", expects: expectsOfService },
+    { kind: "Deployment", apiVersion: "apps/v1", expects: expectsOfReplicas },
+    { kind: "StatefulSet", apiVersion: "apps/v1", expects: expectsOfReplicas },
+    { kind: "DaemonSet", apiVersion: "apps/v1", expects: expectsOfDaemonSet },
+    { kind: "PersistentVolumeClaim", apiVersion: "v1", expects: expectsOfClaim },
+    { kind: "RoleBinding", apiVersion: rbac, expects: expectsOfBinding },
+    { kind: "Role", apiVersion: rbac, expects: expectsOfRole },
+  ],
+  ({ error }) => {
+    throw error;
+  },
+);
 
 const build = (objects: KubeObject[], input: Partial<GraphInput> = {}) =>
   buildGraph({
@@ -46,7 +58,7 @@ const build = (objects: KubeObject[], input: Partial<GraphInput> = {}) =>
     referenceKinds: new Set(),
     isListed: () => true,
     hiddenKinds: new Set(["apps/ReplicaSet", "batch/Job"]),
-    expectsOf,
+    readers,
     ...input,
   });
 /** What is said about each object, with an exclamation mark for what is to check. */
@@ -179,6 +191,19 @@ describe("the missing connections of a resource map", () => {
 
     expect(gapsOf(objects, { isComplete: (kind) => kind !== "apps/DaemonSet" })).toEqual({ empty: "no Service!" });
     expect(gapsOf(objects, { isListed: (kind) => kind !== "/Service" })).toEqual({ lonely: "no pods!" });
+  });
+
+  it("does not take what can be in a namespace that is not selected for missing", () => {
+    const open = object(gateway.kind, gateway.apiVersion, "open");
+    const routeTo = (name: string, namespace: string) =>
+      object(route.kind, route.apiVersion, `to-${name}`, { spec: { gateway: { name, namespace } } });
+
+    expect(gapsOf([open])).toEqual({ open: "no route!" });
+    expect(gapsOf([open], { namespaces: new Set(["shop"]) })).toEqual({ open: "no route here" });
+    expect(gapsOf([open, routeTo("open", "shop")])).toEqual({});
+    expect(gapsOf([routeTo("far", "infra")], { namespaces: new Set(["shop"]) })).toEqual({
+      "to-far": "Gateway in infra",
+    });
   });
 
   it("names what is in a namespace that is not selected, without a warning", () => {

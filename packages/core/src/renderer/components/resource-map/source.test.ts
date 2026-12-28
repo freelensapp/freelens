@@ -4,9 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { keyOfKinds, resolveKinds } from "./source";
-
-import type { KubeObject } from "@freelensapp/kube-object";
+import { resolveKinds } from "./source";
 
 import type { ResourceMapKindRef } from "./types";
 
@@ -20,11 +18,10 @@ describe("the kinds of a resource map", () => {
   const secret = { kind: "Secret", apiVersion: "v1", onlyConnected: true };
 
   it("loads what stands between a workload and its pods, without showing it", () => {
-    const { loadedKinds, hiddenKinds, mainKinds } = resolveKinds([deployment, cronJob, pod]);
+    const { loadedKinds, hiddenKinds } = resolveKinds([deployment, cronJob, pod]);
 
     expect(namesOf(loadedKinds)).toEqual(["Deployment", "CronJob", "Pod", "ReplicaSet", "Job"]);
     expect([...hiddenKinds]).toEqual(["apps/ReplicaSet", "batch/Job"]);
-    expect(namesOf(mainKinds)).toEqual(["Deployment", "CronJob", "Pod"]);
   });
 
   it("shows a ReplicaSet that is on the map, and loads none without the pods", () => {
@@ -33,36 +30,19 @@ describe("the kinds of a resource map", () => {
   });
 
   it("draws the Secrets from the references to them, and only when they are on the map", () => {
-    const { loadedKinds, referenceKinds, mainKinds } = resolveKinds([pod, secret]);
+    const { loadedKinds, referenceKinds } = resolveKinds([pod, secret]);
 
     expect(namesOf(loadedKinds)).toEqual(["Pod"]);
     expect([...referenceKinds]).toEqual(["/Secret"]);
-    expect(namesOf(mainKinds)).toEqual(["Pod"]);
     expect(resolveKinds([pod]).referenceKinds.size).toBe(0);
   });
 
-  it("asks the function of a kind which of its objects are shown without a connection", () => {
-    const onlyConnected = ({ kind }: KubeObject, { isWholeCluster }: { isWholeCluster: boolean }) =>
-      kind === "Secret" && !isWholeCluster;
-    const { mainKinds, isShownAlone } = resolveKinds([
-      deployment,
-      { ...pod, onlyConnected: true },
-      { ...secret, onlyConnected },
+  it("loads a kind with several entries once, in the version of the first one", () => {
+    const { loadedKinds } = resolveKinds([
+      { ...deployment, relate: () => [] } as ResourceMapKindRef,
+      { kind: "Deployment", apiVersion: "apps/v1beta1" },
     ]);
-    const isShown = (ref: ResourceMapKindRef, isWholeCluster: boolean) =>
-      isShownAlone(ref as KubeObject, { isWholeCluster });
 
-    expect(namesOf(mainKinds)).toEqual(["Deployment"]);
-    expect([isShown(secret, true), isShown(secret, false)]).toEqual([true, false]);
-    expect(isShown(pod, true)).toBe(false);
-  });
-
-  it("tells the lists of kinds apart by what is on the map, and not by their functions", () => {
-    const keyOf = (onlyConnected?: any) => keyOfKinds([deployment, { ...pod, onlyConnected }]);
-
-    expect(keyOf(() => true)).toBe(keyOf(() => false));
-    expect(new Set([keyOf(() => true), keyOf(true), keyOf(false)]).size).toBe(3);
-    expect(keyOf()).toBe(keyOf(false));
-    expect(keyOfKinds([{ ...pod, expects: () => ({}) }])).not.toBe(keyOfKinds([pod]));
+    expect(loadedKinds).toEqual([deployment]);
   });
 });

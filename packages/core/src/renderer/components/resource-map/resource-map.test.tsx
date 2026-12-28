@@ -4,7 +4,9 @@
  */
 
 import { KubeObject } from "@freelensapp/kube-object";
+import { loggerInjectionToken } from "@freelensapp/logger";
 import { act, createEvent, fireEvent } from "@testing-library/react";
+import { noop } from "es-toolkit";
 import { observable, runInAction } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
@@ -99,6 +101,7 @@ describe("<ResourceMap />", () => {
   let clusterContext: { hasSelectedAll: boolean; contextNamespaces: string[] };
   let render: DiRender;
   const showDetails = vi.fn();
+  const logError = vi.fn();
   const unsubscribe = vi.fn();
   /** The stores that a map made for itself, by their kinds. */
   const ownStores: typeof stores = {};
@@ -145,6 +148,7 @@ describe("<ResourceMap />", () => {
     di.override(clusterFrameContextForNamespacedResourcesInjectable, () => clusterContext as any);
     di.override(subscribeStoresInjectable, () => subscribeStores);
     di.override(showDetailsInjectable, () => showDetails);
+    di.override(loggerInjectionToken, () => ({ error: logError, warn: noop, info: noop, debug: noop, silly: noop }));
     di.override(
       createCustomResourceStoreInjectable,
       () =>
@@ -498,6 +502,106 @@ describe("<ResourceMap />", () => {
 
     fireEvent.click(rendered.getByTestId("resource-map-toolbar-whole-map"));
     expect(rendered.getByTestId("resource-map-node-namespace:other")).toBeInTheDocument();
+  });
+
+  describe("with kinds that say something about their objects", () => {
+    const release = { kind: "Release", apiVersion: "example.com/v1" };
+    const web = "resource-map-node-apps/Deployment/shop/web";
+    const node = "resource-map-node-example.com/Release/shop/web";
+    const withRelease = (entry: Partial<ResourceMapKind> = {}) => [...kinds, { ...release, ...entry }];
+    const releases = { Release: [object(release.kind, release.apiVersion, "web")] };
+    const relate = () => [
+      { ref: { kind: "Deployment", apiVersion: "apps/v1", name: "web", namespace: "shop" }, label: "manages" },
+      { ref: { kind: "Deployment", apiVersion: "apps/v1", name: "gone", namespace: "shop" } },
+      { ref: { kind: "Ingress", apiVersion: "networking.k8s.io/v1", name: "not-on-the-map", namespace: "shop" } },
+    ];
+
+    beforeEach(() => {
+      stores.Release = createStore(release.kind, release.apiVersion);
+    });
+
+    it("draws what they are connected with, as far as it is on the map, and their status and version", () => {
+      const rendered = renderMap({
+        kinds: withRelease({
+          relate,
+          statusOf: () => ({ health: "warning", status: "Upgrading" }),
+          detailOf: () => "v7",
+          expects: () => ({ before: { what: "Source", kinds: [{ kind: "Source", apiVersion: "example.com/v1" }] } }),
+        }),
+      });
+
+      load(app("web"), releases);
+
+      expect(rendered.getByTestId(node)).toHaveAccessibleName("Release, web, Upgrading, v7");
+      expect(rendered.getByTestId(node)).toHaveClass("warning");
+      expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/gone")).toHaveClass("missing");
+      expect(rendered.queryByTestId(/not-on-the-map/)).not.toBeInTheDocument();
+    });
+
+    it("has their columns and their short names", () => {
+      const rendered = renderMap({
+        kinds: withRelease({ shortName: "REL", lane: { with: { kind: "Pod", apiVersion: "v1" } } }),
+      });
+
+      load(app("web"), releases);
+      expect(rendered.getByText("Pod, Release")).toBeInTheDocument();
+
+      fireEvent.click(rendered.getByTestId("resource-map-toolbar-style"));
+      expect(rendered.getByTestId(node)).toHaveTextContent(/^RELweb$/);
+    });
+
+    it("stays when functions fail, and logs each of them once with its name and the kind", () => {
+      const fail = () => {
+        throw new Error("no spec");
+      };
+      const failing = {
+        relate: fail,
+        statusOf: fail,
+        shortStatusOf: fail,
+        detailOf: fail,
+        expects: fail,
+        onlyConnected: fail,
+      };
+      const rendered = renderMap({ kinds: withRelease(failing) });
+
+      load(app("web"), releases);
+      load(app("web"), releases, { Release: [object(release.kind, release.apiVersion, "api")] });
+      rendered.rerender(<ResourceMap kinds={withRelease({ ...failing, relate: () => fail() })} />);
+      settle();
+
+      // Nothing connects the release, and the map does not know that it should be shown alone.
+      expect(rendered.getByTestId(web)).toBeInTheDocument();
+      expect(rendered.queryByTestId(node)).not.toBeInTheDocument();
+      expect(logError.mock.calls.map(([message]) => message).sort()).toEqual(
+        ["detailOf", "expects", "onlyConnected", "relate", "shortStatusOf", "statusOf"].map(
+          (name) => `[RESOURCE-MAP]: "${name}" of Release failed for shop/web: Error: no spec`,
+        ),
+      );
+    });
+
+    it("uses the latest functions, without loading the lists again", () => {
+      const withVersion = (version: string) => withRelease({ detailOf: () => version, relate: () => relate() });
+      const rendered = renderMap({ kinds: withVersion("v1") });
+
+      load(app("web"), releases);
+      rendered.rerender(<ResourceMap kinds={withVersion("v2")} />);
+      settle();
+
+      expect(rendered.getByTestId(node)).toHaveAccessibleName("Release, web, v2");
+      expect(subscribeStores).toHaveBeenCalledOnce();
+    });
+
+    it("does not build the map again for the same functions in new lists", () => {
+      const detailOf = vi.fn(() => "v1");
+      const rendered = renderMap({ kinds: withRelease({ detailOf }) });
+
+      load(app("web"), releases);
+      detailOf.mockClear();
+      rendered.rerender(<ResourceMap kinds={withRelease({ detailOf })} />);
+      settle();
+
+      expect(detailOf).not.toHaveBeenCalled();
+    });
   });
 
   describe("with something to check", () => {

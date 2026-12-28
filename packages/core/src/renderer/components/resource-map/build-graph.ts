@@ -13,7 +13,14 @@ import { type PodSpec, podSpecOf, referencesOf } from "./pod-spec";
 
 import type { KubeObject } from "@freelensapp/kube-object";
 
-import type { GraphEdge, GraphInput, GraphNode, ResourceGraph, ResourceMapObjectRef } from "./types";
+import type {
+  GraphEdge,
+  GraphInput,
+  GraphNode,
+  ResourceGraph,
+  ResourceMapObjectRef,
+  ResourceMapRelated,
+} from "./types";
 
 const rbacGroup = "rbac.authorization.k8s.io";
 
@@ -64,6 +71,21 @@ class GraphDraft {
     }
   }
 
+  /** Connects an object with one that its kind says it is connected with. What the map knows by itself comes first. */
+  addDescribed(id: string, { ref, label = "is connected with", direction }: ResourceMapRelated) {
+    const other = nodeId(ref);
+    const side = direction === "from" ? "before" : "after";
+    const key = side === "before" ? `${other} ${id}` : `${id} ${other}`;
+
+    if (this.edges.has(key)) return;
+
+    this.addNamed(id, ref, label, side);
+
+    const edge = this.edges.get(key);
+
+    if (edge) this.edges.set(key, { ...edge, isDescribed: true });
+  }
+
   /**
    * Connects an object with one that it names. That one is drawn by its name when its kind is only drawn from
    * references, and as not found when its kind was listed without it. `before` turns the arrow around.
@@ -100,7 +122,7 @@ class GraphDraft {
 
   /** Whether the map may draw an object that is not loaded: it says nothing about one that it could not see. */
   private addPlaceholder(id: string, ref: ResourceMapObjectRef): boolean {
-    const { referenceKinds, isListed, linkOf } = this.input;
+    const { referenceKinds, hiddenKinds, isListed, linkOf } = this.input;
     const kindKey = kindKeyOf(ref);
 
     if (referenceKinds.has(kindKey)) {
@@ -109,7 +131,7 @@ class GraphDraft {
       return true;
     }
 
-    if (!isListed(kindKey) || this.isOutOfSight(ref)) return false;
+    if (!isListed(kindKey) || hiddenKinds?.has(kindKey) || this.isOutOfSight(ref)) return false;
 
     this.nodes.set(id, { ...ref, id, health: "error", placeholder: "missing" });
 
@@ -221,7 +243,7 @@ const addUnusedClaims = (draft: GraphDraft, objects: readonly KubeObject[]) => {
  * objects and their relations, not with the number of pairs: a cluster can have tens of thousands of pods.
  */
 export const buildGraph = (input: GraphInput): ResourceGraph => {
-  const { objects, hiddenKinds, referenceKinds } = input;
+  const { objects, hiddenKinds, referenceKinds, readers } = input;
   const draft = new GraphDraft(input);
   const byUid = new Map<string, { id: string; object: KubeObject }>();
   const pods = new LabelIndex();
@@ -231,15 +253,15 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     const ref = refOf(object);
     const id = nodeId(ref);
     const kindKey = kindKeyOf(ref);
-    const health = healthOf(object);
+    const health = readers?.statusOf?.(object) ?? healthOf(object);
 
     draft.nodes.set(id, {
       ...ref,
       id,
       labels: object.metadata.labels,
       ...health,
-      shortStatus: shortStatusOf(health),
-      detail: detailOf(object),
+      shortStatus: readers?.shortStatusOf?.(object) ?? shortStatusOf(health),
+      detail: readers?.detailOf?.(object) ?? detailOf(object),
       selfLink: object.selfLink,
     });
     byUid.set(object.getId(), { id, object });
@@ -334,6 +356,10 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
   }
 
   addUnusedClaims(draft, objects);
+
+  for (const object of readers?.relationsOf ? objects : []) {
+    for (const related of readers?.relationsOf?.(object) ?? []) draft.addDescribed(nodeId(refOf(object)), related);
+  }
 
   const { nodes, edges, outOfSight } = draft;
 

@@ -6,9 +6,7 @@
 import { kindKeyOf } from "./kind-key";
 import { nodeId, refOf } from "./object-ref";
 
-import type { KubeObject } from "@freelensapp/kube-object";
-
-import type { Gap, GraphEdge, GraphInput, GraphNode, ResourceMapObjectRef } from "./types";
+import type { Gap, GraphEdge, GraphInput, GraphNode, ResourceMapExpected, ResourceMapObjectRef } from "./types";
 
 export type Side = "before" | "after";
 
@@ -27,7 +25,7 @@ interface GapsParams {
  * it can see: it has to know all the objects that could be there.
  */
 export const gapsOf = ({ input, nodes, edges, outOfSight }: GapsParams): ReadonlyMap<string, GraphNode["gaps"]> => {
-  const { objects, expectsOf, isListed, isComplete = isListed, hiddenKinds } = input;
+  const { objects, readers, isListed, isComplete = isListed, hiddenKinds, namespaces } = input;
   const next = { before: new Map<string, string[]>(), after: new Map<string, string[]>() };
   const connect = (side: Side, id: string, other: string) => {
     const others = next[side].get(id);
@@ -57,8 +55,7 @@ export const gapsOf = ({ input, nodes, edges, outOfSight }: GapsParams): Readonl
     return kinds;
   };
 
-  const gapOn = (side: Side, object: KubeObject, id: string): Gap | undefined => {
-    const wanted = expectsOf?.(object)?.[side];
+  const gapOn = (side: Side, wanted: ResourceMapExpected | undefined, id: string): Gap | undefined => {
     const named = outOfSight.get(id)?.[side];
 
     if (!wanted && !named) return undefined;
@@ -81,6 +78,14 @@ export const gapsOf = ({ input, nodes, edges, outOfSight }: GapsParams): Readonl
 
     const text = `no ${wanted.what}`;
 
+    if (wanted.isInAnyNamespace && namespaces) {
+      return {
+        text: `${text} here`,
+        detail: `There is ${text} in the namespaces that the map shows, but it can be in another one`,
+        isSuspicious: false,
+      };
+    }
+
     return {
       text,
       detail: side === "after" ? `It leads to ${text}` : `There is ${text} that leads to it`,
@@ -91,7 +96,8 @@ export const gapsOf = ({ input, nodes, edges, outOfSight }: GapsParams): Readonl
   return new Map(
     objects.flatMap((object): [string, GraphNode["gaps"]][] => {
       const id = nodeId(refOf(object));
-      const [before, after] = [gapOn("before", object, id), gapOn("after", object, id)];
+      const expected = readers?.expectsOf?.(object);
+      const [before, after] = [gapOn("before", expected?.before, id), gapOn("after", expected?.after, id)];
 
       return before || after ? [[id, { before, after }]] : [];
     }),

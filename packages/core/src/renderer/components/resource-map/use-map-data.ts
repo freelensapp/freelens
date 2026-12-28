@@ -4,7 +4,7 @@
  */
 
 import { noop } from "@freelensapp/utilities";
-import { compareShallow, reaction } from "mobx";
+import { compareShallow, observable, reaction, runInAction } from "mobx";
 import { useEffect, useState } from "react";
 import { buildGraph } from "./build-graph";
 import { kindKeyOf } from "./kind-key";
@@ -20,6 +20,7 @@ import type { CreateCustomResourceStore } from "../../../common/k8s-api/api-mana
 import type { KubeObjectStore } from "../../../common/k8s-api/kube-object.store";
 import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
 import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
+import type { KindReaders } from "./kind-readers";
 import type { MapObjects } from "./map-objects";
 import type { ResourceGraph } from "./types";
 
@@ -56,7 +57,8 @@ const keyOfStore = ({ api }: MapStore) => kindKeyOf({ kind: api.kind, apiVersion
 const readStores = (
   stores: readonly MapStore[],
   asked: MapObjects | undefined,
-  { mainKinds, isShownAlone, expectsOf, loadedKinds, referenceKinds, hiddenKinds }: ResolvedKinds,
+  { loadedKinds, referenceKinds, hiddenKinds }: ResolvedKinds,
+  readers: KindReaders,
   { apiManager, clusterContext }: Pick<MapDataDependencies, "apiManager" | "clusterContext">,
 ): MapData => {
   if (stores.some((store) => !store.isLoaded && !store.failedLoading)) return emptyData;
@@ -76,7 +78,7 @@ const readStores = (
     namespaces: asked ? new Set(asked.namespaces) : selected,
     isListed: (kindKey) => listedKinds.has(kindKey),
     isComplete: (kindKey) => completeKinds.has(kindKey),
-    expectsOf,
+    readers,
     linkOf: (ref) => apiManager.lookupApiLink(ref),
   });
 
@@ -84,12 +86,14 @@ const readStores = (
   const aloneIds = () => {
     const scope = { isWholeCluster: clusterContext.hasSelectedAll };
 
-    return objects.filter((object) => isShownAlone(object, scope)).map((object) => nodeId(refOf(object)));
+    return objects.filter((object) => readers.isShownAlone(object, scope)).map((object) => nodeId(refOf(object)));
   };
 
   return {
     // The graph is reached through the hidden kinds, which the view leaves out afterwards.
-    graph: asked ? reachAround(graph, asked.refs.map(nodeId), asked.expand) : reachFrom(graph, mainKinds, aloneIds()),
+    graph: asked
+      ? reachAround(graph, asked.refs.map(nodeId), asked.expand)
+      : reachFrom(graph, readers.mainKinds, aloneIds()),
     isLoading: false,
     failedKinds: failedStores.map((store) => store.api.kind),
     selection: selected ? [...selected].sort().join(" ") : "",
@@ -101,14 +105,19 @@ const readStores = (
  * namespaces. A map of given objects gets stores of its own, because its objects can be in namespaces that are not
  * selected, and loading those into the stores of the application would show them on every other view.
  *
- * The kinds and the objects have to be the same ones for as long as they do not change.
+ * The kinds and the objects have to be the same ones for as long as they do not change. New readers only build the graph
+ * again.
  */
 export const useMapData = (
   kinds: ResolvedKinds,
+  readers: KindReaders,
   objects: MapObjects | undefined,
   { apiManager, clusterContext, createStore, subscribeStores }: MapDataDependencies,
 ): MapData => {
   const [data, setData] = useState(emptyData);
+  const [latestReaders] = useState(() => observable.box(readers, { deep: false }));
+
+  useEffect(() => runInAction(() => latestReaders.set(readers)), [latestReaders, readers]);
 
   useEffect(() => {
     let stop = noop;
@@ -119,7 +128,7 @@ export const useMapData = (
         onLoadFailure: noop,
       });
       const stopReaction = reaction(
-        () => readStores(stores, objects, kinds, { apiManager, clusterContext }),
+        () => readStores(stores, objects, kinds, latestReaders.get(), { apiManager, clusterContext }),
         setData,
         // Every event of a watch changes the items: a busy cluster would otherwise rebuild the map many times a second.
         { delay: updateInterval, fireImmediately: true },
@@ -149,7 +158,7 @@ export const useMapData = (
       stopApis();
       stop();
     };
-  }, [kinds, objects, apiManager, clusterContext, createStore, subscribeStores]);
+  }, [kinds, objects, latestReaders, apiManager, clusterContext, createStore, subscribeStores]);
 
   return data;
 };

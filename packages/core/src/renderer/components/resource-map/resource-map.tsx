@@ -5,6 +5,7 @@
 
 import "./resource-map.scss";
 
+import { loggerInjectionToken } from "@freelensapp/logger";
 import { Spinner } from "@freelensapp/spinner";
 import { cssNames } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
@@ -18,6 +19,7 @@ import showDetailsInjectable from "../kube-detail-params/show-details.injectable
 import { isToCheck } from "./gaps";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
 import { kindKeyOf } from "./kind-key";
+import { addToLanes, defaultLanes, type ResourceMapLane } from "./lanes";
 import { nodeSizes, type ResourceMapStyle } from "./layout";
 import { mapObjectsOf, toRef } from "./map-objects";
 import { MapSummary } from "./map-summary";
@@ -26,8 +28,9 @@ import { placeMovedBeads } from "./moved-beads";
 import { nodeId } from "./object-ref";
 import { selectView } from "./select-view";
 import { shownKindsOf } from "./shown-kinds";
-import { keyOfKinds, type ResourceMapKind, resolveKinds } from "./source";
+import { type ResourceMapKind, resolveKinds } from "./source";
 import { useBeadDrag } from "./use-bead-drag";
+import { useKindReaders } from "./use-kind-readers";
 import { canvasMargin, dragToScroll, useMapCanvas, useZoom, zoomLimits } from "./use-map-canvas";
 import { useMapClicks } from "./use-map-clicks";
 import { type MapDataDependencies, useMapData } from "./use-map-data";
@@ -38,11 +41,11 @@ import { useMovedBeads } from "./use-moved-beads";
 import { type MapFocus, useNarrowedGraph } from "./use-narrowed-graph";
 
 import type { KubeObject } from "@freelensapp/kube-object";
+import type { Logger } from "@freelensapp/logger";
 
 import type { MouseEvent } from "react";
 
 import type { ShowDetails } from "../kube-detail-params/show-details.injectable";
-import type { ResourceMapLane } from "./lanes";
 import type { Point } from "./layout";
 import type { ResourceMapObjectClick } from "./object-click";
 import type { ResourceMapExpand } from "./reach";
@@ -72,7 +75,8 @@ export interface ResourceMapProps {
   defaultStyle?: ResourceMapStyle;
   /**
    * The columns of the cards, from left to right, and the kinds in each. By default the columns of the built-in kinds,
-   * from Ingress to the pods and what they use. A kind in none of the lanes gets a column of its own by its relations.
+   * from Ingress to the pods and what they use. A kind in none of the lanes gets the column that its `lane` names, or
+   * else one of its own by its relations.
    */
   lanes?: readonly ResourceMapLane[];
   /**
@@ -98,6 +102,7 @@ export interface ResourceMapProps {
 
 interface Dependencies extends MapDataDependencies {
   showDetails: ShowDetails;
+  logger: Logger;
 }
 
 const namespaceNodePrefix = "namespace:";
@@ -120,7 +125,7 @@ const NonInjectedResourceMap = ({
   current,
   exclude,
   defaultStyle = objects ? "beads" : "cards",
-  lanes,
+  lanes = defaultLanes,
   defaultGroupBy = objects ? "none" : "namespace",
   onObjectClick = objects ? "none" : "narrow-then-details",
   maxNodes = 300,
@@ -128,16 +133,29 @@ const NonInjectedResourceMap = ({
   className,
   "data-testid": testId = "resource-map",
   showDetails,
+  logger,
   ...dependencies
 }: Dependencies & ResourceMapProps) => {
   // The lists can come as new arrays with every render of the parent, so their content decides whether to load again.
   const latestObjects = objects && mapObjectsOf(objects, expand);
   const objectsKey = JSON.stringify(latestObjects);
   const mapObjects = useMemo(() => latestObjects, [objectsKey]);
-  const sourceKey = [keyOfKinds(kinds), objectsKey].join("\n");
-  const resolvedKinds = useMemo(() => resolveKinds(kinds, mapObjects), [sourceKey]);
+  const latestKinds = resolveKinds(kinds, mapObjects);
+  const sourceKey = JSON.stringify([
+    latestKinds.loadedKinds,
+    [...latestKinds.referenceKinds],
+    [...latestKinds.hiddenKinds],
+    objectsKey,
+  ]);
+  const resolvedKinds = useMemo(() => latestKinds, [sourceKey]);
   const { hiddenKinds } = resolvedKinds;
-  const data = useMapData(resolvedKinds, mapObjects, dependencies);
+  const readers = useKindReaders(kinds, logger);
+  const data = useMapData(resolvedKinds, readers, mapObjects, dependencies);
+  // The first entry of a kind wins, as the last one of a key does in a Map.
+  const shortNamesKey = JSON.stringify(
+    kinds.flatMap((entry) => (entry.shortName ? [[kindKeyOf(entry), entry.shortName]] : [])).reverse(),
+  );
+  const shortNames = useMemo((): ReadonlyMap<string, string> => new Map(JSON.parse(shortNamesKey)), [shortNamesKey]);
   const currentId = current && nodeId(toRef(current));
   const excludedKey = JSON.stringify(exclude?.map((object) => nodeId(toRef(object))) ?? []);
   const excluded = useMemo((): ReadonlySet<string> => new Set(JSON.parse(excludedKey)), [excludedKey]);
@@ -193,7 +211,7 @@ const NonInjectedResourceMap = ({
   const layout = useMapLayout({
     view,
     style,
-    lanes,
+    lanes: addToLanes(lanes, kinds),
     groupBy,
     maxWidth: maxMapWidth,
     isNarrowed,
@@ -288,6 +306,7 @@ const NonInjectedResourceMap = ({
     layout,
     placed,
     style,
+    shortNames,
     openedNamespaces,
     onCollapse,
     onSelect,
@@ -422,6 +441,7 @@ const InjectedResourceMap = withInjectables<Dependencies, ResourceMapProps>(NonI
     clusterContext: di.inject(clusterFrameContextForNamespacedResourcesInjectable),
     subscribeStores: di.inject(subscribeStoresInjectable),
     showDetails: di.inject(showDetailsInjectable),
+    logger: di.inject(loggerInjectionToken),
   }),
 });
 

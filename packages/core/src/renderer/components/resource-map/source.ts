@@ -5,37 +5,59 @@
 
 import { groupOf, kindKeyOf } from "./kind-key";
 
-import type { KubeObject } from "@freelensapp/kube-object";
-
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
+import type { ResourceMapLanePlace } from "./lanes";
 import type { MapObjects } from "./map-objects";
-import type { ResourceMapExpectations, ResourceMapKindRef, ResourceMapScope } from "./types";
+import type {
+  ResourceMapExpectations,
+  ResourceMapKindRef,
+  ResourceMapRelated,
+  ResourceMapScope,
+  ResourceMapStatus,
+} from "./types";
 
-/** A kind on a map. */
+/**
+ * A kind on a map, and what the map cannot know about its objects by itself. The functions can be new with every render.
+ * One that throws, or that returns something else than it should, costs what it says about that object.
+ */
 export interface ResourceMapKind extends ResourceMapKindRef {
   /**
    * Shows only the objects that are connected with those of another kind on the map, as a Secret of a workload is. A
    * function decides for each object, as for one in no namespace, which nothing may lead to and which concerns the whole
-   * cluster more than the namespaces that are selected. It is the one that the map got first with the same kinds.
+   * cluster more than the namespaces that are selected.
    */
-  readonly onlyConnected?: boolean | ((object: KubeObject, scope: ResourceMapScope) => boolean);
+  readonly onlyConnected?: boolean | ((object: any, scope: ResourceMapScope) => boolean);
+  /**
+   * The letters of the beads, such as `KS` of a Kustomization, for a kind whose own ones are those of another kind. More
+   * than four do not fit and are cut off. By default they are made from the capitals of the kind.
+   */
+  readonly shortName?: string;
+  /** The column of the cards. Without it, the relations decide. A kind that is in a column already stays there. */
+  readonly lane?: ResourceMapLanePlace;
+  /**
+   * What an object is connected with, besides its owner. An object that it names is drawn only when its kind is on the
+   * map, and as not found when it does not exist. A ConfigMap or a Secret is drawn by its name alone: the map never
+   * loads them.
+   */
+  readonly relate?: (object: any) => readonly ResourceMapRelated[];
+  /** The health and the status of an object. By default those of its `Ready` condition. */
+  readonly statusOf?: (object: any) => ResourceMapStatus;
+  /**
+   * The status of an object in at most five characters, such as `1/3`, which stands next to its bead. The bead has the
+   * color of the health already, so it is for what that does not tell. The mark of a missing connection takes its place.
+   */
+  readonly shortStatusOf?: (object: any) => string | undefined;
+  /**
+   * What an object is, in a word or two, such as its version or its size, and not how it does. A card shows it when there
+   * is room for it next to the whole name. What is missing, such as `no Service`, takes its place.
+   */
+  readonly detailOf?: (object: any) => string | undefined;
   /**
    * What an object should be connected with. The map marks it when nothing is there. It depends on the object, as a
-   * workload that is scaled to zero needs no pods. It is the one that the map got first with the same kinds.
+   * workload that is scaled to zero needs no pods.
    */
-  readonly expects?: (object: KubeObject) => ResourceMapExpectations;
+  readonly expects?: (object: any) => ResourceMapExpectations;
 }
-
-/** Changes with what is on a map, and not with the functions, which can be new with every render. */
-export const keyOfKinds = (kinds: readonly ResourceMapKind[]) =>
-  JSON.stringify(
-    kinds.map(({ onlyConnected, expects, ...ref }) => [
-      kindKeyOf(ref),
-      ref.apiVersion,
-      typeof onlyConnected === "function" ? "function" : Boolean(onlyConnected),
-      Boolean(expects),
-    ]),
-  );
 
 /**
  * The keys of the kinds that are drawn from the references to them, and never loaded for a map: their lists carry their
@@ -64,12 +86,6 @@ const podOwners: ReadonlySet<string> = new Set([
 ]);
 
 export interface ResolvedKinds {
-  /** The kinds whose objects are all shown. */
-  readonly mainKinds: readonly ResourceMapKindRef[];
-  /** Whether an object of one of the other kinds is shown without a connection too. */
-  readonly isShownAlone: (object: KubeObject, scope: ResourceMapScope) => boolean;
-  /** What an object should be connected with. */
-  readonly expectsOf: (object: KubeObject) => ResourceMapExpectations | undefined;
   /** The kinds that the map loads. */
   readonly loadedKinds: readonly ResourceMapKindRef[];
   /** The keys of the kinds that the map draws from the references to them. */
@@ -78,23 +94,22 @@ export interface ResolvedKinds {
   readonly hiddenKinds: ReadonlySet<string>;
 }
 
-/** What a map does with the kinds on it. A map of given objects also has the kinds of those. */
-export const resolveKinds = (kinds: readonly ResourceMapKind[], objects?: MapObjects): ResolvedKinds => {
-  const wanted = new Map(
-    [...(objects?.refs ?? []), ...kinds].map((ref) => [kindKeyOf(ref), ref as ResourceMapKindRef]),
-  );
+/** What a map loads for the kinds on it. A map of given objects also has the kinds of those. */
+export const resolveKinds = (kinds: readonly ResourceMapKindRef[], objects?: MapObjects): ResolvedKinds => {
+  const wanted = new Map<string, ResourceMapKindRef>();
+
+  // The first entry of a kind decides on the version, as that of the application comes before those of the extensions.
+  for (const ref of [...kinds, ...(objects?.refs ?? [])]) {
+    const { kind, apiVersion } = ref;
+
+    if (!wanted.has(kindKeyOf(ref))) wanted.set(kindKeyOf(ref), { kind, apiVersion });
+  }
 
   if (objects && objects.expand !== "none" && !podOwners.isDisjointFrom(new Set(wanted.keys()))) {
     wanted.set(kindKeyOf(pod), pod);
   }
 
   const hiddenKinds = new Set<string>();
-  const deciders = new Map(
-    kinds.flatMap(({ onlyConnected, ...ref }) =>
-      typeof onlyConnected === "function" ? [[kindKeyOf(ref), onlyConnected] as const] : [],
-    ),
-  );
-  const expectations = new Map(kinds.map((kind) => [kindKeyOf(kind), kind.expects]));
 
   // What stands between a workload and its pods is loaded to connect them, and not shown.
   for (const [owner, between] of [
@@ -110,9 +125,6 @@ export const resolveKinds = (kinds: readonly ResourceMapKind[], objects?: MapObj
   }
 
   return {
-    mainKinds: kinds.filter(({ onlyConnected }) => !onlyConnected),
-    isShownAlone: (object, scope) => deciders.get(kindKeyOf(object))?.(object, scope) === false,
-    expectsOf: (object) => expectations.get(kindKeyOf(object))?.(object),
     loadedKinds: [...wanted].filter(([key]) => !referencedKinds.has(key)).map(([, ref]) => ref),
     referenceKinds: referencedKinds.intersection(wanted),
     hiddenKinds,

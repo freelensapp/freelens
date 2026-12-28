@@ -8,7 +8,7 @@ import { kindKeyOf } from "./kind-key";
 import { limitNodes } from "./limit-nodes";
 import { servedNamespacesOf } from "./served-namespaces";
 
-import type { GraphNode, Health, ResourceGraph } from "./types";
+import type { GraphEdge, GraphNode, Health, ResourceGraph } from "./types";
 
 export interface ViewOptions {
   /**
@@ -54,6 +54,7 @@ export interface ViewEdge {
   readonly source: string;
   readonly target: string;
   readonly label: string;
+  readonly isDescribed?: boolean;
 }
 
 export interface GraphView {
@@ -95,7 +96,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
   const ownerOf = new Map<string, string>();
 
   for (const edge of graph.edges) {
-    if (edge.label === "owns") ownerOf.set(edge.target, edge.source);
+    if (edge.label === "owns" && !edge.isDescribed) ownerOf.set(edge.target, edge.source);
   }
 
   const isHidden = (node: GraphNode) => hiddenKinds.has(kindKeyOf(node)) || excluded?.has(node.id);
@@ -227,9 +228,9 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
 
   const edges = new Map<string, ViewEdge>();
 
-  for (const edge of [...graph.edges, ...bridges.map((bridge) => ({ ...bridge, label: "owns" }))]) {
+  for (const edge of [...graph.edges, ...bridges.map((bridge): GraphEdge => ({ ...bridge, label: "owns" }))]) {
     const source = shownAs.get(edge.source);
-    const isPod = edge.label === "selects" && graph.nodes.get(edge.target)?.kind === "Pod";
+    const isPod = edge.label === "selects" && !edge.isDescribed && graph.nodes.get(edge.target)?.kind === "Pod";
     // A Service selects pods, and points to their owner here: the way of a request then reads from left to right.
     const target = shownAs.get((isPod && visibleOwnerOf(edge.target)) || edge.target);
 
@@ -237,7 +238,7 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
 
     const id = `${source} ${target}`;
 
-    if (!edges.has(id)) edges.set(id, { id, source, target, label: edge.label });
+    if (!edges.has(id)) edges.set(id, { id, source, target, label: edge.label, isDescribed: edge.isDescribed });
   }
 
   const nodes = [...drafts.values()];
