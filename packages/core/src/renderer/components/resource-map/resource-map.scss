@@ -66,11 +66,10 @@
     bottom: 14px;
     color: var(--textColorPrimary);
     font-size: 10px;
-    opacity: 0.6;
   }
 
   .react-flow__edge-path {
-    stroke-opacity: 0.45;
+    stroke-opacity: 0.7;
   }
 
   .react-flow__edge.uses .react-flow__edge-path {
