@@ -10,6 +10,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 
 import type { Logger } from "@freelensapp/logger";
 
+import type { EndedPortForward } from "../../../../common/port-forward/port-forward-ended-channel";
 import type { WithFreelensProxyCredentialEnv } from "../../../freelens-proxy/with-freelens-proxy-credential-env.injectable";
 import type { ProxyKubeconfigPaths } from "../../../kubeconfig-manager/kubeconfig-manager";
 import type { GetPortFromStream } from "../../../utils/get-port-from-stream.injectable";
@@ -32,6 +33,8 @@ export interface PortForwardDependencies {
   getKubectlBinPath: () => Promise<string>;
   getPortFromStream: GetPortFromStream;
   withFreelensProxyCredentialEnv: WithFreelensProxyCredentialEnv;
+  /** Tells the frames that a port-forward has ended, and that nobody stopped it. */
+  emitPortForwardEnded: (portForward: EndedPortForward) => void;
 }
 
 export class PortForward {
@@ -56,6 +59,9 @@ export class PortForward {
   public port: number;
   public forwardPort: number;
   public address: string;
+
+  private isStarted = false;
+  private isStopping = false;
 
   constructor(
     private dependencies: PortForwardDependencies,
@@ -98,6 +104,14 @@ export class PortForward {
       if (index > -1) {
         PortForward.portForwards.splice(index, 1);
       }
+
+      // kubectl exits by itself when it loses the connection, which it notices at the first request after the Pod
+      // is gone. A port-forward that fails to start is in the answer to the request that started it.
+      if (this.isStarted && !this.isStopping) {
+        const { clusterId, kind, namespace, name, port } = this;
+
+        this.dependencies.emitPortForwardEnded({ clusterId, kind, namespace, name, port });
+      }
     });
 
     this.process.stderr.on("data", (data) => {
@@ -118,6 +132,7 @@ export class PortForward {
 
       // make sure this.forwardPort is set to the actual port used (if it was 0 then an available port is found by 'kubectl port-forward')
       this.forwardPort = internalPort;
+      this.isStarted = true;
 
       return true;
     } catch (error) {
@@ -152,11 +167,13 @@ export class PortForward {
       timer = setTimeout(() => reject(new Error(`kubectl port-forward did not exit within ${timeoutMs}ms`)), timeoutMs);
     });
 
+    this.isStopping = true;
     child.kill();
 
     try {
       await Promise.race([exited, timedOut]);
     } finally {
+      this.isStopping = false;
       clearTimeout(timer);
       child.off("exit", onExit);
     }

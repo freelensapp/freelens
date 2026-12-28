@@ -21,9 +21,11 @@ interface Dependencies {
   readonly storage: StorageLayer<ForwardedPort[] | undefined>;
   readonly apiBase: JsonApi; // TODO: replace with individual dependencies
   readonly logger: Logger;
-  notifyErrorPortForwarding: (message: string) => void;
+  notifyErrorPortForwarding: (message: string, id?: string) => void;
   requestActivePortForward: RequestActivePortForward;
 }
+
+type PortForwardId = Pick<ForwardedPort, "kind" | "namespace" | "name" | "port">;
 
 export class PortForwardStore extends ItemStore<PortForwardItem> {
   @observable accessor portForwards: PortForwardItem[] = [];
@@ -41,12 +43,15 @@ export class PortForwardStore extends ItemStore<PortForwardItem> {
     if (Array.isArray(savedPortForwards) && savedPortForwards.length > 0) {
       this.dependencies.logger.info("[PORT-FORWARD-STORE] starting saved port-forwards");
 
-      // add the disabled ones
-      await Promise.all(savedPortForwards.filter((pf) => pf.status === "Disabled").map(this.add));
+      const isStopped = (pf: ForwardedPort) => pf.status === "Disabled" && !pf.hasEnded;
 
-      // add the active ones (assume active if the status is undefined, for backward compatibility) and check if they started successfully
+      // add the ones that the user stopped
+      await Promise.all(savedPortForwards.filter(isStopped).map(this.add));
+
+      // start the active ones (assume active if the status is undefined, for backward compatibility) and the ones that ended by themselves,
+      // and check if they started successfully
       const results = await Promise.allSettled(
-        savedPortForwards.filter((pf) => !pf.status || pf.status === "Active").map(this.add),
+        savedPortForwards.filter((pf) => !isStopped(pf)).map((pf) => this.add({ ...pf, status: "Active" })),
       );
 
       for (const result of results) {
@@ -228,11 +233,39 @@ export class PortForwardStore extends ItemStore<PortForwardItem> {
     }
 
     pf.status = "Disabled";
+    pf.hasEnded = false;
 
     this.setPortForward(pf);
   });
 
-  private findPortForward = (portForward: ForwardedPort) => {
+  /**
+   * shows a port-forward that ended by itself as "Disabled", and tells the user
+   * @param portForward the port-forward that main reports as ended.
+   */
+  setEnded = action((portForward: PortForwardId) => {
+    const pf = this.findPortForward(portForward);
+
+    if (pf?.status !== "Active") {
+      return;
+    }
+
+    pf.status = "Disabled";
+    pf.hasEnded = true;
+    this.setPortForward(pf);
+
+    const ended = this.portForwards.filter(({ hasEnded }) => hasEnded);
+
+    // A lost connection to the cluster ends all of them at once: with the same id, one notification takes the place
+    // of the one before
+    this.dependencies.notifyErrorPortForwarding(
+      ended.length > 1
+        ? `The port-forwards from the local ports ${ended.map(({ forwardPort }) => forwardPort).join(", ")} have ended`
+        : `The port-forward from the local port ${pf.forwardPort} to the ${pf.kind} ${pf.name} has ended`,
+      "port-forward-ended",
+    );
+  });
+
+  private findPortForward = (portForward: PortForwardId) => {
     return this.portForwards.find(portForwardsEqual(portForward));
   };
 
@@ -265,6 +298,8 @@ export class PortForwardStore extends ItemStore<PortForwardItem> {
 
     const { port, forwardPort, address } = pf;
     let response: { port: number };
+
+    pf.hasEnded = false;
 
     try {
       response = await this.dependencies.apiBase.post(`/pods/port-forward/${pf.namespace}/${pf.kind}/${pf.name}`, {
@@ -320,7 +355,7 @@ export class PortForwardStore extends ItemStore<PortForwardItem> {
   };
 }
 
-function portForwardsEqual(portForward: ForwardedPort) {
+function portForwardsEqual(portForward: PortForwardId) {
   return (pf: ForwardedPort) =>
     pf.kind == portForward.kind &&
     pf.name == portForward.name &&
