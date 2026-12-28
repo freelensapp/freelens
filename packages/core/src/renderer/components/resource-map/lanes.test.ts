@@ -257,7 +257,7 @@ describe("the lanes of the objects of a kind that has several", () => {
     const lanes = addToLanes(defaultLanes, [releases, ...values]);
     const framesOf = (view: GraphView) =>
       layoutView(view, { style: "beads", groupBy: "kind", lanes })
-        .groups.sort((a, b) => a.x - b.x)
+        .groups.toSorted((a, b) => a.x - b.x)
         .map(({ title }) => title);
     const nodes = [node(configMap, "env"), node(configMap, "values"), node(release, "shop"), ...web];
     const links = ["values shop", "shop web", "web web-1", "web env"];
