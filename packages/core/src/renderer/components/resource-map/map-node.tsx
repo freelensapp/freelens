@@ -10,6 +10,8 @@ import type { Gap } from "./types";
 
 export interface MapNodeData extends Record<string, unknown> {
   readonly node: ViewNode;
+  /** The letters of the bead, when the kind gives them. */
+  readonly shortName?: string;
   /** It is what the map is about, and stands out. */
   readonly isCurrent: boolean;
   /** What a click does, for the tooltip. */

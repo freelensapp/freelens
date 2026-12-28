@@ -6,6 +6,7 @@
 import { MarkerType } from "@xyflow/react";
 import { useMemo } from "react";
 import { linePathsOf } from "./card-lines";
+import { kindKeyOf } from "./kind-key";
 import { nodeSizes, type ResourceMapStyle } from "./layout";
 import { MapBead } from "./map-bead";
 import { MapCard } from "./map-card";
@@ -31,6 +32,8 @@ export interface MapElementsParams {
   /** Where the user dragged beads to. */
   readonly placed: PlacedBeads;
   readonly style: ResourceMapStyle;
+  /** The letters of the beads that the kinds give, by the keys of the kinds. */
+  readonly shortNames: ReadonlyMap<string, string>;
   /** The namespaces that the user opened, which can be collapsed again. */
   readonly openedNamespaces: ReadonlySet<string>;
   readonly onCollapse: (namespace: string) => void;
@@ -60,6 +63,7 @@ export const useMapElements = ({
   layout,
   placed,
   style,
+  shortNames,
   openedNamespaces,
   onCollapse,
   onSelect,
@@ -93,6 +97,7 @@ export const useMapElements = ({
           style: { pointerEvents: "none" },
           data: {
             node,
+            shortName: shortNames.get(kindKeyOf(node)),
             isCurrent: node.id === focusedId || node.id === currentId,
             action,
             onSelect: action ? onSelect : undefined,
@@ -100,7 +105,7 @@ export const useMapElements = ({
         };
       }),
     ],
-    [view, layout, style, openedNamespaces, onCollapse, onSelect, onObjectClick, focusedId, currentId],
+    [view, layout, style, shortNames, openedNamespaces, onCollapse, onSelect, onObjectClick, focusedId, currentId],
   );
   const nodes = useMemo(
     () =>
@@ -116,9 +121,17 @@ export const useMapElements = ({
     // The columns of the cards say where a line leads to, and the lines go around the cards. Beads are placed so that a
     // straight line is in nobody's way.
     const paths = style === "cards" ? linePathsOf(layout, view.edges) : undefined;
+    const names = new Map(view.nodes.map(({ id, kind, label }) => [id, `${kind} ${label}`]));
 
-    return view.edges.map(({ id, source, target, label }): Edge => {
-      const edge = { id, source, target, className: label.replaceAll(" ", "-") };
+    return view.edges.map(({ id, source, target, label, isDescribed }): Edge => {
+      const edge = {
+        id,
+        source,
+        target,
+        // The label of a relation that a kind describes can be any text, also the name of a class of React Flow.
+        className: isDescribed ? "described" : label.replaceAll(" ", "-"),
+        ariaLabel: `${names.get(source)} ${label} ${names.get(target)}`,
+      };
 
       if (!paths) return { ...edge, type: "straight" };
 

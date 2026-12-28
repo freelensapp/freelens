@@ -8,13 +8,25 @@
 
 import { registerInjectables as registerAccessControlInjectables } from "./access-control/register-injectables";
 import { registerInjectables as registerDetailsInjectables } from "./details/register-injectables";
+import extensionResourceMapRegistratorInjectable from "./extension-resource-map-registrator.injectable";
 import { registerInjectables as registerNetworkInjectables } from "./network/register-injectables";
+import registeredResourceMapKindsInjectable from "./registered-kinds.injectable";
 import { registerInjectables as registerStorageInjectables } from "./storage/register-injectables";
 import { registerInjectables as registerWorkloadsInjectables } from "./workloads/register-injectables";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(extensionResourceMapRegistratorInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(registeredResourceMapKindsInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     registerAccessControlInjectables(di);
   } catch (e) {

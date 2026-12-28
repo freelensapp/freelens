@@ -70,6 +70,62 @@ export const defaultLanes: readonly ResourceMapLane[] = [
   },
 ];
 
+/** Where the column of a kind is: that of another kind, or one of its own next to it. */
+export type ResourceMapLanePlace =
+  | { readonly with: ResourceMapKindRef }
+  | { readonly before: ResourceMapKindRef }
+  | { readonly after: ResourceMapKindRef };
+
+const sideAndKindOf = (place: ResourceMapLanePlace) => {
+  if ("with" in place) return ["with", place.with] as const;
+
+  return "before" in place ? (["before", place.before] as const) : (["after", place.after] as const);
+};
+
+/**
+ * Adds kinds to lanes. The kinds with the same place share a lane, and a place can name another added kind. A kind that
+ * is in a lane already stays there, and one whose place names a kind in no lane is left to its relations.
+ */
+export const addToLanes = (
+  lanes: readonly ResourceMapLane[],
+  added: readonly (ResourceMapKindRef & { readonly lane?: ResourceMapLanePlace })[],
+): readonly ResourceMapLane[] => {
+  const result = lanes.map((lane) => ({ ...lane, kinds: [...lane.kinds] }));
+  const laneOf = (ref: ResourceMapKindRef) =>
+    result.findIndex((lane) => lane.kinds.some((other) => kindKeyOf(other) === kindKeyOf(ref)));
+  const made = new Map<string, (typeof result)[number]>();
+  let waiting = added.filter(({ lane }) => lane);
+
+  // A place can name a kind that is added after it, so the rest is tried again for as long as one finds its place.
+  for (let left = -1; left !== waiting.length; ) {
+    left = waiting.length;
+    waiting = waiting.filter(({ kind, apiVersion, lane }) => {
+      if (!lane || laneOf({ kind, apiVersion }) >= 0) return false;
+
+      const [side, next] = sideAndKindOf(lane);
+      const index = laneOf(next);
+
+      if (index < 0) return true;
+
+      const key = `${side} ${kindKeyOf(next)}`;
+      const existing = side === "with" ? result[index] : made.get(key);
+
+      if (existing) {
+        existing.kinds.push({ kind, apiVersion });
+      } else {
+        const created = { kinds: [{ kind, apiVersion }] };
+
+        made.set(key, created);
+        result.splice(side === "before" ? index : index + 1, 0, created);
+      }
+
+      return false;
+    });
+  }
+
+  return result;
+};
+
 export interface PlacedLanes {
   readonly titles: readonly string[];
   readonly laneOf: (node: ViewNode) => number;

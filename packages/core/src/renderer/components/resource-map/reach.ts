@@ -25,11 +25,11 @@ const waysOf = ({ edges }: ResourceGraph) => {
     else ways.set(from, [to]);
   };
 
-  for (const { source, target, label } of edges) {
+  for (const { source, target, label, isDescribed } of edges) {
     connect(ways.forward, source, target);
     connect(ways.backward, target, source);
 
-    if (label === "owns") {
+    if (label === "owns" && !isDescribed) {
       connect(ways.owned, source, target);
       connect(ways.owners, target, source);
     } else {

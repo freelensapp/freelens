@@ -5,6 +5,8 @@
 
 import type { KubeObject } from "@freelensapp/kube-object";
 
+import type { KindReaders } from "./kind-readers";
+
 /** Names one object. The namespace is left out for a cluster-scoped object. */
 export interface ResourceMapObjectRef {
   readonly apiVersion: string;
@@ -19,6 +21,25 @@ export interface ResourceMapKindRef {
   readonly apiVersion: string;
 }
 
+/** A relation of an object to another one, which the map draws as an arrow from the first to the second. */
+export interface ResourceMapRelated {
+  readonly ref: ResourceMapObjectRef;
+  /** The relation in a word or two, as it reads along the arrow, such as `manages`. */
+  readonly label?: string;
+  /**
+   * `to` by default. `from` turns the arrow around, for an object that names what is before it, such as a route that
+   * names its gateway.
+   */
+  readonly direction?: "to" | "from";
+}
+
+export interface ResourceMapStatus {
+  /** The color of the object. */
+  readonly health: "ok" | "warning" | "error" | "unknown";
+  /** The status in a word or two. */
+  readonly status?: string;
+}
+
 /** What a map shows a part of. */
 export interface ResourceMapScope {
   /** Every namespace is selected. */
@@ -31,6 +52,8 @@ export interface ResourceMapExpected {
   readonly what: string;
   /** The kinds it can be of. The map says nothing unless it knows all the objects of each of them. */
   readonly kinds: readonly ResourceMapKindRef[];
+  /** It can be in another namespace than the object, so it may only be out of sight. */
+  readonly isInAnyNamespace?: boolean;
 }
 
 export interface ResourceMapExpectations {
@@ -45,11 +68,11 @@ export interface Gap {
   /** In a few words, such as `no Service`. */
   readonly text: string;
   readonly detail: string;
-  /** Unset when the other object is in a namespace that the map does not show. */
+  /** Unset when the other object is, or can be, in a namespace that the map does not show. */
   readonly isSuspicious: boolean;
 }
 
-export type Health = "ok" | "warning" | "error" | "unknown";
+export type Health = ResourceMapStatus["health"];
 
 export interface GraphNode {
   readonly id: string;
@@ -79,6 +102,8 @@ export interface GraphEdge {
   readonly target: string;
   /** The relation in a word or two, such as `owns`. */
   readonly label: string;
+  /** Set for a relation that a kind describes itself, whose label is a text and does not tell what the map does. */
+  readonly isDescribed?: boolean;
 }
 
 export interface ResourceGraph {
@@ -100,8 +125,8 @@ export interface GraphInput {
   readonly isListed: (kindKey: string) => boolean;
   /** Whether there is no other object of the kind than the given ones. By default when it could be listed. */
   readonly isComplete?: (kindKey: string) => boolean;
-  /** What an object should be connected with. */
-  readonly expectsOf?: (object: KubeObject) => ResourceMapExpectations | undefined;
+  /** What the kinds say about an object, besides what the map knows by itself. */
+  readonly readers?: Partial<KindReaders>;
   /** The keys of the kinds that only connect others, and that the map does not show. */
   readonly hiddenKinds?: ReadonlySet<string>;
   /** The namespaces that the map shows, or all of them. */

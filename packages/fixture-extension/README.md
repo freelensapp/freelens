@@ -137,6 +137,12 @@ without a compile error:
    has to leave the fields the host assigns in place
 6. one `customResources` registration of the same model class, which reaches
    the host only if its registrator can read the class's `crd` off the bundle
+7. one `customResourceColumns` registration of the same model class made with
+   `Renderer.K8sApi.columnsFor`, whose component the host renders
+8. one `dockTabs` registration, whose tab `openDockTab` opens with params
+9. one `resourceMaps` registration of the same model class, and
+   `Renderer.Component.ResourceMap` rendered with the same kinds, whose
+   functions the host calls with objects that are not instances of the class
 
 The main entry point, [`src/main/index.ts`](./src/main/index.ts), built to
 `dist/main.js`, is a skeleton for the main-side contract: a `Main.LensExtension`

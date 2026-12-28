@@ -890,6 +890,145 @@ swatch shows.
 `packages/core/src/extensions/__tests__/extension-api-generic-components.test.tsx`
 covers the components as an extension reaches them.
 
+### The resource map shows objects and what they are connected with
+
+**`Renderer.Component.ResourceMap`** is the map of the Workloads, Network,
+Storage and Access Control sections and of the details of the built-in kinds. An
+extension renders the same map with the kinds or the objects that it chooses,
+its custom resources next to the built-in kinds:
+
+```tsx
+const release = { kind: "Release", apiVersion: "example.com/v1" };
+const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+
+const kinds: Renderer.Component.ResourceMapKind[] = [
+  {
+    ...release,
+    relate: (object: Release) => [
+      { ref: { ...deployment, name: object.spec.workload, namespace: object.getNs() }, label: "manages" },
+    ],
+    detailOf: (object: Release) => object.spec.version,
+  },
+  { ...deployment, onlyConnected: true },
+  { kind: "Pod", apiVersion: "v1", onlyConnected: true },
+];
+
+const ReleaseMapPage = () => <Renderer.Component.ResourceMap kinds={kinds} height="fill" />;
+const ReleaseMap = ({ object }: { object: Release }) => (
+  <Renderer.Component.ResourceMap kinds={kinds} objects={[object]} current={object} expand="related" />
+);
+```
+
+**Guarantee.** The map loads the objects of its kinds, follows the cluster, and
+draws what it knows by itself: the owners of an object, the Services and the
+Ingresses before a workload, what a workload uses, volumes, and the bindings of
+roles, with the status and the details of the built-in kinds. For everything else,
+it asks the functions of the kind. It also promises that:
+
+- **ConfigMaps and Secrets are never loaded.** They are drawn by their names, from
+  what refers to them, and only when their kind is on the map. The map does not say
+  whether one exists.
+- **What is not known is not claimed.** An object that another one names is
+  drawn as "Not found" only when its kind is on the map and was listed without
+  it. When its kind is not on the map, could not be listed, or is not in the
+  cluster, it is not drawn, and one in a namespace that the map does not show is
+  only mentioned. A map of `objects` still shows each object it is given, as one
+  that could not be read when nothing is known about it.
+- **The arrays and the functions can be new with every render.** Only a change of
+  the kinds or the objects themselves loads the lists again. New functions draw
+  the map again from what it has loaded.
+
+**Surface.** All props of `ResourceMapProps` are optional:
+
+- `kinds`: the kinds on the map, each a `ResourceMapKind`. The map shows every
+  object of them in the selected namespaces.
+- `objects`: the objects to show in place of every object of the kinds, as
+  objects or as `ResourceMapObjectRef`: a `kind`, an `apiVersion`, a `name`, and
+  the `namespace` of an object that is in one. The namespaces that the user
+  selects do not matter, and the map does not touch the shared stores
+  ([C6](#two-extensions-can-present-the-same-resource)).
+- `expand` (`ResourceMapExpand`): how far a map of `objects` goes from them.
+  `none`, the default, shows them alone, `owned` adds what they own by their
+  `ownerReferences`, and `related` what leads to or from them, as far as
+  `kinds` go and within the namespaces of the objects.
+- `current`: the object whose details the map is in. It stands out, and a click on
+  it does nothing.
+- `exclude`: objects to leave out.
+- `lanes`: the columns of the cards from left to right, each a `ResourceMapLane`
+  with its `kinds` (`ResourceMapKindRef`) and an optional `title`. The default ones
+  follow a request from the Ingress to the pods and on to what they use. A kind in
+  several lanes is placed by the connections of each object. A kind in none has
+  the column that its `lane` names, or else one of its own.
+- `defaultStyle` (`ResourceMapStyle`): `cards`, or `beads`, which is the default
+  of a map of `objects`. `defaultGroupBy` (`ResourceMapGroupBy`): `none`, which
+  is the default of a map of `objects`, `namespace`, `kind` or `label:<name>`. The
+  user can change both.
+- `onObjectClick` (`ResourceMapObjectClick`): `narrow-then-details` narrows the
+  map to the object and opens its details with the next click, `narrow` and
+  `details` do one of them, and `none`, the default of a map of `objects`,
+  does nothing.
+- `maxNodes`: the most nodes to show at once, 300 by default.
+- `height`: the most height in pixels, 480 by default, or `fill` for all that is
+  left in the parent, a flex column.
+- `className` and `data-testid`.
+
+A `ResourceMapKind` has the `kind` and the `apiVersion`. Kinds are told apart by their
+group, and the version is only the one that the map prefers. The rest is what the map
+cannot know by itself, all of it optional:
+
+- `onlyConnected`: shows only the objects that are connected with those of
+  another kind. A function decides for each object. It gets the object and a
+  `ResourceMapScope`, whose `isWholeCluster` tells whether every namespace is
+  selected.
+- `shortName`: the letters of its beads, at most four.
+- `lane` (`ResourceMapLanePlace`): the column of its cards, `{ with }` that of
+  another kind, or `{ before }` or `{ after }` it. The kinds with the same place
+  share a column. A kind that is in one of the lanes already stays there.
+- `relate`: what an object is connected with, besides its owner, as a list of
+  `ResourceMapRelated`. The arrow goes from the object to the `ref`, or the other
+  way with the `direction` `from`, for an object that names what is before it. The
+  `label` says what the relation is, as in "Release web _manages_ Deployment web".
+  The line is named with it for a screen reader, and it has no other effect.
+- `statusOf`: the `health` of an object, `ok`, `warning`, `error` or `unknown`,
+  which gives it its color, and a `status` in a word or two
+  (`ResourceMapStatus`). It returns nothing for an object that it has nothing to say
+  about, which then keeps what the map knows by itself, such as the status of its
+  `Ready` condition.
+- `shortStatusOf`: a status of at most five characters, for a bead whose color
+  does not say enough.
+- `detailOf`: what an object is, in a word or two, such as its version.
+- `expects`: what should be connected with an object, `before` it, `after` it or
+  both (`ResourceMapExpectations`). A `ResourceMapExpected` has the `kinds`, any of
+  which will do, and `what` is missing without them, such as `Service`. The map
+  marks an object that lacks it, but only when it knows all the objects of these
+  kinds. With `isInAnyNamespace`, the other object can be in another namespace, and
+  the map gives no warning unless it shows all of them.
+
+The object that a function gets is typed as `any`, so that a function written for a
+model class fits. **It need not be an instance of that class**: the map reads the
+shared store of the kind, whose objects can be of the class of the host or of another
+extension ([C6](#two-extensions-can-present-the-same-resource)). It is always a
+`K8sApi.KubeObject`, so a function reads its fields and calls static methods of the
+model, and not the instance methods of the extension's class.
+
+The map has the global class `.ResourceMap`, for its size and its place
+([C10](#c10-styling-and-css)). The classes inside it are not part of the contract.
+The libraries that draw the map and place the beads are not either, and no type of
+them is in the props.
+
+**Failure mode.** A function that throws, or that returns something else than its
+type says, costs what it says about that object: the map shows the object with what
+it knows by itself. `onlyConnected` then counts as `true`. The host logs the
+error once for each function of a kind while the map is open:
+`[RESOURCE-MAP]: "relate" of Release failed for shop/web`. A kind that could not
+be listed is named above the map, and the others are shown. A kind that the cluster
+does not have is left out without a word. A `ref` without the `namespace` of an
+object that is in one names no object, so it is drawn as "Not found". The map
+throws outside of a cluster frame, and outside of the host's React tree.
+
+`packages/core/src/extensions/__tests__/extension-api-resource-map.test.tsx`
+covers the component as an extension reaches it.
+
 ### The resource stack and the file picker take a path of the extension's
 
 Two members of the API read or write files at a path the extension names:
@@ -1007,7 +1146,7 @@ injectables, scoped to the extension and torn down with it.
 `kubeObjectMenuItems`, `kubeWorkloadsOverviewItems`, `commands`, `welcomeMenus`,
 `catalogEntityDetailItems`, `topBarItems`, `additionalCategoryColumns`,
 `customCategoryViews`, `kubeObjectHandlers`, `customResources`,
-`customResourceColumns`, `dockTabs`.
+`customResourceColumns`, `resourceMaps`, `dockTabs`.
 
 Every component in a renderer registration is typed with the props the host
 renders it with and nothing more, so a component that requires another prop
@@ -1135,8 +1274,8 @@ Freelens 2.2 adds these boundaries. On an earlier release the same error
 replaces the nearest boundary of the host, often the whole window or the whole
 cluster view, so an extension whose `engines.freelens` range admits an earlier
 release keeps boundaries of its own. The fields without components,
-`appPreferenceTabs`, `commands`, `welcomeMenus`, `kubeObjectHandlers` and
-`customResources`, have no boundary.
+`appPreferenceTabs`, `commands`, `welcomeMenus`, `kubeObjectHandlers`,
+`customResources` and `resourceMaps`, have no boundary.
 
 `customResources` takes the model classes of the custom resources the extension
 presents with pages of its own, typed `Common.Types.CustomResourceRegistration`:
@@ -1224,6 +1363,54 @@ the field, so the columns show as the host shows them, and has no
 `Renderer.K8sApi.columnsFor`: an extension that declares an older
 `engines.freelens` reads the helper as possibly `undefined` and skips the
 registration without it.
+
+`resourceMaps` adds kinds to the resource maps of the host, typed
+`Common.Types.ResourceMapRegistration`:
+
+```ts
+resourceMaps: Common.Types.ResourceMapRegistration[] = [
+  {
+    maps: ["network"],
+    kinds: [
+      {
+        kind: "HTTPRoute",
+        apiVersion: "gateway.networking.k8s.io/v1",
+        shortName: "HTTP",
+        lane: { before: { kind: "Service", apiVersion: "v1" } },
+        relate: (route: HTTPRoute) => HTTPRoute.getBackends(route).map((ref) => ({ ref, label: "routes to" })),
+      },
+    ],
+  },
+];
+```
+
+- `maps` names the sections of the sidebar whose maps get the kinds
+  (`Common.Types.ResourceMapSection`): `workloads`, `network`, `storage` and
+  `access-control`. The maps in the details of the built-in kinds do not get them.
+- `kinds` are the entries of `Renderer.Component.ResourceMap`, with the same guarantees
+  and the same functions
+  ([C5](#the-resource-map-shows-objects-and-what-they-are-connected-with)).
+
+The kinds are on the maps while the extension is enabled for the cluster, and come and
+go on an open map. A kind that the cluster does not have changes nothing.
+
+Several entries can be for one kind: that of the host, and those of any number of
+extensions. They add up, in the order of registration, with the host first:
+
+| Of the entries                          | The map uses                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `relate`                                | the relations of all of them. One that the map knows by itself stays as it is                           |
+| `statusOf`, `shortStatusOf`, `detailOf` | the last one that says something, and otherwise what the host shows                                     |
+| `expects`                               | for each side of an object, the first one that expects something there                                  |
+| `onlyConnected`                         | that of the host, or for a kind that only extensions add, all the objects when one of them asks for all |
+| `shortName`, `lane`                     | that of the host, or for a kind that only extensions add, the first one given                           |
+
+An entry for a kind that a map of the host has already therefore adds only its
+functions, `onlyConnected` aside: how that kind is shown stays with the host.
+
+Freelens 2.3 adds the field and the component. An earlier release does not read the
+field, and has no `Renderer.Component.ResourceMap`: an extension that declares an older
+`engines.freelens` reads the component as possibly `undefined`.
 
 `dockTabs` takes the kinds of tabs the extension adds to the dock of the cluster
 view, next to the terminals, the resource editors and the logs, typed
@@ -1410,6 +1597,14 @@ empty or not an array of strings, or with a `columns` entry `columnsFor` would
 reject. The host logs the error with the extension's name, the entry's index and
 its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
 is not an array is rejected whole, as `customResources` is.
+A `resourceMaps` entry is rejected when it is not a registration: when `maps` or
+`kinds` is not an array, when `maps` names a section that has no map, when an entry of
+`kinds` has no `kind` or no `apiVersion`, or when one of its other fields is not of its
+type. The host logs the error with the extension's name, the entry's index and what is
+wrong, skips the entry and keeps the others; a `resourceMaps` that is not an array is
+rejected whole, as `customResources` is. What a function of an accepted entry throws
+costs what it says about that object
+([C5](#the-resource-map-shows-objects-and-what-they-are-connected-with)).
 An error that `canClose` throws, or a promise it rejects, closes the tab, so that a
 failed question cannot keep a tab open for good, and an error of `onClose`, or a promise
 it rejects, changes nothing. The host logs both with the extension's name.

@@ -7,10 +7,10 @@ import { KubeObject } from "@freelensapp/kube-object";
 import { describe, expect, it } from "vitest";
 import { isOnlyConnectedBinding } from "./access-control/is-only-connected-binding";
 import { buildGraph } from "./build-graph";
+import { readersOf } from "./kind-readers";
 import { nodeId, refOf } from "./object-ref";
 import { reachFrom } from "./reach";
 import { selectView } from "./select-view";
-import { resolveKinds } from "./source";
 
 import type { GraphInput } from "./types";
 
@@ -210,11 +210,16 @@ describe("the relations of the built-in kinds on a resource map", () => {
       }),
       clusterBinding("operator", [{ kind: "ServiceAccount", name: "app", namespace: "shop" }]),
     ];
-    const { mainKinds, isShownAlone } = resolveKinds([
-      { kind: "ServiceAccount", apiVersion: "v1" },
-      { kind: "ClusterRoleBinding", apiVersion: rbac, onlyConnected: isOnlyConnectedBinding },
-      { kind: "ClusterRole", apiVersion: rbac, onlyConnected: true },
-    ]);
+    const { mainKinds, isShownAlone } = readersOf(
+      [
+        { kind: "ServiceAccount", apiVersion: "v1" },
+        { kind: "ClusterRoleBinding", apiVersion: rbac, onlyConnected: isOnlyConnectedBinding },
+        { kind: "ClusterRole", apiVersion: rbac, onlyConnected: true },
+      ],
+      ({ error }) => {
+        throw error;
+      },
+    );
     const graph = build(objects, { referenceKinds: new Set(["rbac.authorization.k8s.io/Group"]) });
     const shownOn = (isWholeCluster: boolean) => {
       const alone = objects.filter((each) => isShownAlone(each, { isWholeCluster })).map((each) => nodeId(refOf(each)));
