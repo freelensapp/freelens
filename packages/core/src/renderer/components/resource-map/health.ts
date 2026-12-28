@@ -42,6 +42,13 @@ const replicas = (ready: number, desired: number): { health: Health; status: str
   status: `${ready}/${desired} ready`,
 });
 
+/** The status of a workload that needs a look, as short as a bead has room for. */
+export const shortStatusOf = (object: KubeObject): string | undefined => {
+  const { health, status } = healthOf(object);
+
+  return isProblem(health) ? /^\d+\/\d+(?= ready$)/.exec(status ?? "")?.[0] : undefined;
+};
+
 const podHealth = (status: ObjectStatus): { health: Health; status?: string } => {
   const containers = status.containerStatuses ?? [];
   const failed = containers

@@ -237,10 +237,24 @@
     justify-content: space-between;
     gap: $padding;
     min-width: 0;
+
+    // What does not fit next to the whole name goes to a second line, which is cut off.
+    &.fits {
+      flex-wrap: wrap;
+      height: 1.4em;
+      line-height: 1.4;
+      overflow: hidden;
+    }
   }
 
   .name {
+    max-width: 100%;
     color: var(--textColorAccent);
+  }
+
+  .detail {
+    font-size: 11px;
+    white-space: nowrap;
   }
 
   .gap {
@@ -343,6 +357,21 @@
       line-height: 14px;
       text-align: center;
     }
+
+    // It grows away from the letters of the bead.
+    .short-status {
+      position: absolute;
+      top: -7px;
+      left: 20px;
+      padding: 0 4px;
+      border: 1px solid var(--colorVague);
+      border-radius: 7px;
+      background: var(--layoutBackground);
+      color: var(--textColorAccent);
+      font-size: 9px;
+      line-height: 12px;
+      white-space: nowrap;
+    }
   }
 
   // The lines go from middle to middle, under the beads.
@@ -380,15 +409,15 @@
     outline: 2px solid var(--primary);
   }
 
-  &.ok .bead {
+  &.ok :is(.bead, .short-status) {
     border-color: var(--colorOk);
   }
 
-  &.warning .bead {
+  &.warning :is(.bead, .short-status) {
     border-color: var(--colorWarning);
   }
 
-  &.error .bead {
+  &.error :is(.bead, .short-status) {
     border-color: var(--colorError);
   }
 

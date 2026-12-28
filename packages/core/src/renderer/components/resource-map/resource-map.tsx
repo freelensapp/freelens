@@ -175,7 +175,14 @@ const textsOf = ({ placeholder, status, gaps }: ViewNode) => ({
 const titleOf = (node: ViewNode, action?: string) => {
   const { status, gaps } = textsOf(node);
 
-  return [`${node.kind} ${node.label}`, node.namespace, status, ...gaps.map(({ detail }) => detail), action]
+  return [
+    `${node.kind} ${node.label}`,
+    node.namespace,
+    node.detail,
+    status,
+    ...gaps.map(({ detail }) => detail),
+    action,
+  ]
     .filter(Boolean)
     .join("\n");
 };
@@ -183,7 +190,7 @@ const titleOf = (node: ViewNode, action?: string) => {
 const ariaLabelOf = (node: ViewNode) => {
   const { status, gaps } = textsOf(node);
 
-  return [node.kind, node.label, status, ...gaps.map(({ text }) => text)].filter(Boolean).join(", ");
+  return [node.kind, node.label, status, node.detail, ...gaps.map(({ text }) => text)].filter(Boolean).join(", ");
 };
 
 const ResourceMapNode = memo(({ data: { node, isCurrent, action, onSelect } }: NodeProps<Node<MapNodeData>>) => {
@@ -205,8 +212,9 @@ const ResourceMapNode = memo(({ data: { node, isCurrent, action, onSelect } }: N
       >
         <span className="kind">{node.kind}</span>
         <span className="status">{status}</span>
-        <span className="line">
+        <span className={cssNames("line", { fits: gaps.length === 0 })}>
           <NodeName node={node} />
+          {gaps.length === 0 && node.detail && <span className="detail">{node.detail}</span>}
           {gaps.map(({ text, isSuspicious }) => (
             <span key={text} className={cssNames("gap", { suspicious: isSuspicious })}>
               {text}
@@ -242,7 +250,11 @@ const ResourceMapBead = memo(
       >
         <span className={cssNames("bead", { long: shortKind.length > 3 })}>
           {shortKind}
-          {textsOf(node).gaps.some(({ isSuspicious }) => isSuspicious) && <span className="mark">!</span>}
+          {textsOf(node).gaps.some(({ isSuspicious }) => isSuspicious) ? (
+            <span className="mark">!</span>
+          ) : (
+            node.shortStatus && <span className="short-status">{node.shortStatus.slice(0, 5)}</span>
+          )}
           <Handle type="target" position={Position.Top} isConnectable={false} />
           <Handle type="source" position={Position.Top} isConnectable={false} />
         </span>
@@ -390,6 +402,8 @@ const NonInjectedResourceMap = ({
             linkOf: (ref) => apiManager.lookupApiLink(ref),
             relations: contentRef.current.relations,
             statuses: contentRef.current.statuses,
+            shortStatuses: contentRef.current.shortStatuses,
+            details: contentRef.current.details,
             expectations: contentRef.current.expectations,
             isListed: (key) => loadedKinds.has(key) && !failedKinds.has(key),
             // There is nothing of a kind that the cluster does not have.

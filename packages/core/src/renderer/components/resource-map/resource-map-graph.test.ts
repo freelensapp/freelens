@@ -637,6 +637,75 @@ describe("resource map graph", () => {
     });
   });
 
+  it("shows what a built-in object is, and the short status only of one with a problem", () => {
+    const workload = (name: string, image: string, readyReplicas: number) =>
+      object("Deployment", "apps/v1", name, {
+        spec: { replicas: 3, template: { spec: { containers: [{ image }] } } },
+        status: { readyReplicas },
+      });
+    const { nodes } = build([
+      workload("tag", "registry:5000/shop/web:v1.2.3", 3),
+      workload("both", "web:v2@sha256:0123456789", 1),
+      workload("digest", "registry:5000/web@sha256:0123456789", 0),
+      workload("none", "registry:5000/web", 3),
+      object("Service", "v1", "web", { spec: { ports: [{ port: 80 }, { port: 443 }] } }),
+      object("Service", "v1", "headless", { spec: {} }),
+      object("CronJob", "batch/v1", "nightly", { spec: { schedule: "0 3 * * *" } }),
+      object("PersistentVolumeClaim", "v1", "data", {
+        spec: { resources: { requests: { storage: "1Gi" } } },
+        status: { phase: "Bound", capacity: { storage: "2Gi" } },
+      }),
+    ]);
+
+    expect(Object.fromEntries([...nodes.values()].map((node) => [node.name, [node.detail, node.shortStatus]]))).toEqual(
+      {
+        tag: ["v1.2.3", undefined],
+        both: ["v2", "1/3"],
+        digest: ["0123456", "0/3"],
+        none: [undefined, undefined],
+        web: [":80 +1", undefined],
+        headless: [undefined, undefined],
+        nightly: ["0 3 * * *", undefined],
+        data: ["2Gi", undefined],
+      },
+    );
+  });
+
+  it("takes the short status and the detail from an extension, also for a kind of the host", () => {
+    const errors: string[] = [];
+    const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+    const added = [
+      {
+        ...deployment,
+        shortStatusOf: (object: KubeObject) => (object.getName() === "canary" ? "20%" : undefined),
+        detailOf: (object: any) => object.spec.release.name,
+      },
+      { kind: "Example", apiVersion: "example.com/v1", shortStatusOf: () => 7 as any, detailOf: () => "blue" },
+    ];
+    const { shortStatuses, details } = contentOf(withRegisteredKinds([deployment], added), {
+      onError: (reader) => errors.push(reader),
+    });
+    const release = (name: string, spec: object = {}) =>
+      object("Deployment", "apps/v1", name, {
+        spec: { replicas: 2, template: { spec: { containers: [{ image: "web:v1" }] } }, ...spec },
+      });
+    const { nodes } = build(
+      [
+        release("canary", { release: { name: "summer" } }),
+        release("plain"),
+        object("Example", "example.com/v1", "example"),
+      ],
+      { shortStatuses, details },
+    );
+
+    expect([...nodes.values()].map(({ shortStatus, detail }) => [shortStatus, detail])).toEqual([
+      ["20%", "summer"],
+      ["0/2", "v1"],
+      [undefined, "blue"],
+    ]);
+    expect(errors).toEqual(['"detailOf" of Deployment']);
+  });
+
   it("keeps the map when an object cannot be read, and says so", () => {
     const example = { kind: "Example", apiVersion: "example.io/v1" };
     const failed: string[] = [];

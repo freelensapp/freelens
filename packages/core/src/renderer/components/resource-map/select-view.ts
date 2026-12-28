@@ -34,6 +34,8 @@ export interface ViewNode {
   readonly label: string;
   readonly health: Health;
   readonly status?: string;
+  readonly shortStatus?: string;
+  readonly detail?: string;
   /** The namespace of the node, which the layout groups it by. */
   readonly namespace?: string;
   readonly labels?: GraphNode["labels"];
@@ -132,6 +134,8 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
 
     if (pods.length < 2 || expanded.has(id)) continue;
 
+    const ready = `${countHealthy(pods)}/${pods.length}`;
+
     for (const pod of pods) {
       drafts.delete(pod.id);
       shownAs.set(pod.id, id);
@@ -144,7 +148,8 @@ export const selectView = (graph: ResourceGraph, options: ViewOptions): GraphVie
       apiVersion: "v1",
       label: `${pods.length} pods`,
       health: worstHealth(pods.map((pod) => pod.health)),
-      status: `${countHealthy(pods)}/${pods.length} ready`,
+      status: `${ready} ready`,
+      shortStatus: countHealthy(pods) < pods.length ? ready : undefined,
       namespace: pods[0].namespace,
       labels: pods[0].labels,
       size: pods.length,

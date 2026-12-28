@@ -15,7 +15,7 @@ export type ResourceMapSection = (typeof resourceMapSections)[number];
 /** A `resourceMaps` registration: what an extension adds to the maps of the host. */
 export interface ResourceMapRegistration {
   readonly maps: readonly ResourceMapSection[];
-  /** The kinds to add. For a kind that a map has already, its `relate`, `statusOf` and `expects` are added. */
+  /** The kinds to add. For a kind that a map has already, the functions of the entry are added. */
   readonly kinds: readonly ResourceMapKind[];
 }
 

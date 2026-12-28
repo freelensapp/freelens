@@ -64,6 +64,11 @@ export interface ResourceMapStatusReader extends ResourceMapKindRef {
   readonly statusOf: (object: any) => ResourceMapStatus;
 }
 
+/** How to read a short text about the objects of a kind. */
+export interface ResourceMapTextReader extends ResourceMapKindRef {
+  readonly textOf: (object: any) => string | undefined;
+}
+
 /** What an object should be connected with on one side of it. */
 export interface ResourceMapExpected {
   /** What is missing without it, in a word or two, such as `Service`. */
@@ -104,6 +109,10 @@ export interface GraphNode {
   readonly labels?: Readonly<Partial<Record<string, string>>>;
   readonly health: Health;
   readonly status?: string;
+  /** The status in a few characters, for a bead. */
+  readonly shortStatus?: string;
+  /** What the object is, such as its version, and not how it does. */
+  readonly detail?: string;
   readonly selfLink?: string;
   /**
    * Set for a node without an object: `reference` when its kind is drawn from the references to it alone,
@@ -136,6 +145,8 @@ export interface GraphInput {
   readonly linkOf?: (ref: ResourceMapObjectRef) => string;
   readonly relations: readonly ResourceMapRelation[];
   readonly statuses?: readonly ResourceMapStatusReader[];
+  readonly shortStatuses?: readonly ResourceMapTextReader[];
+  readonly details?: readonly ResourceMapTextReader[];
   readonly expectations?: readonly ResourceMapExpectationReader[];
   /** Whether the kind could be listed. */
   readonly isListed: (kindKey: string) => boolean;

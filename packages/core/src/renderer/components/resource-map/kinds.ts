@@ -17,6 +17,7 @@ import type {
   ResourceMapScopeReader,
   ResourceMapStatus,
   ResourceMapStatusReader,
+  ResourceMapTextReader,
 } from "./types";
 
 /** A kind on a map, and what the map cannot know about a custom resource by itself. */
@@ -42,6 +43,17 @@ export interface ResourceMapKind extends ResourceMapKindRef {
   /** The status of an object. By default its `Ready` condition. */
   readonly statusOf?: (object: any) => ResourceMapStatus;
   /**
+   * The status of an object in at most five characters, such as `1/3`, which a bead shows next to it. A bead shows
+   * only the color of the health otherwise, so return nothing when that says enough. A mark that something is missing
+   * takes its place.
+   */
+  readonly shortStatusOf?: (object: any) => string | undefined;
+  /**
+   * What an object is, in a word or two, such as its version or its size. A card shows it as far as there is room next
+   * to the name, and only when it has nothing more important to say there, such as `no Service`.
+   */
+  readonly detailOf?: (object: any) => string | undefined;
+  /**
    * What an object should be connected with. The map marks it when nothing is there. It depends on the object, as a
    * route that only redirects needs no Service.
    */
@@ -56,6 +68,8 @@ export interface MapContent {
   readonly lanes: readonly ResourceMapLane[];
   readonly relations: readonly ResourceMapRelation[];
   readonly statuses: readonly ResourceMapStatusReader[];
+  readonly shortStatuses: readonly ResourceMapTextReader[];
+  readonly details: readonly ResourceMapTextReader[];
   readonly expectations: readonly ResourceMapExpectationReader[];
   /** The short names that the entries give, by the key of the kind. */
   readonly shortNames: ReadonlyMap<string, string>;
@@ -87,6 +101,11 @@ export const contentOf = (
       }
     };
 
+  const textsOf = (name: "shortStatusOf" | "detailOf"): ResourceMapTextReader[] =>
+    entries.flatMap(({ kind, apiVersion, [name]: read }) =>
+      read ? [{ kind, apiVersion, textOf: guard(`"${name}" of ${kind}`, read, undefined) }] : [],
+    );
+
   return {
     mainKinds: entries.filter(({ onlyConnected }) => !onlyConnected),
     connectedKinds: entries.filter(({ onlyConnected }) => onlyConnected),
@@ -108,6 +127,8 @@ export const contentOf = (
     statuses: entries.flatMap(({ kind, apiVersion, statusOf }) =>
       statusOf ? [{ kind, apiVersion, statusOf: guard(`"statusOf" of ${kind}`, statusOf, { health: "unknown" }) }] : [],
     ),
+    shortStatuses: textsOf("shortStatusOf"),
+    details: textsOf("detailOf"),
     expectations: entries.flatMap(({ kind, apiVersion, expects }) =>
       expects ? [{ kind, apiVersion, expects: guard(`"expects" of ${kind}`, expects, {}) }] : [],
     ),
@@ -120,6 +141,8 @@ export const contentOf = (
           onlyConnected: Boolean(entry.onlyConnected),
           relate: !entry.relate,
           statusOf: !entry.statusOf,
+          shortStatusOf: !entry.shortStatusOf,
+          detailOf: !entry.detailOf,
           expects: !entry.expects,
         },
       ]),

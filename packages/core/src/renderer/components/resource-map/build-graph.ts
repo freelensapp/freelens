@@ -3,12 +3,21 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { healthOf } from "./health";
+import { detailOf } from "./detail";
+import { healthOf, shortStatusOf } from "./health";
 import { groupOf, kindKeyOf } from "./kind-key";
 
 import type { KubeObject } from "@freelensapp/kube-object";
 
-import type { Gap, GraphEdge, GraphInput, GraphNode, ResourceGraph, ResourceMapObjectRef } from "./types";
+import type {
+  Gap,
+  GraphEdge,
+  GraphInput,
+  GraphNode,
+  ResourceGraph,
+  ResourceMapObjectRef,
+  ResourceMapTextReader,
+} from "./types";
 
 /** The id of a node: the version is not part of it, as one object is served in every version of its kind. */
 export const nodeId = ({ apiVersion, kind, name, namespace }: ResourceMapObjectRef) =>
@@ -119,6 +128,27 @@ const isBuiltIn = (object: KubeObject) => object.metadata.labels?.["kubernetes.i
 /** A pod that has ended needs nothing that it names anymore, and a claim can be deleted before it. */
 const hasEnded = (object: KubeObject) =>
   object.kind === "Pod" && ["Succeeded", "Failed"].includes((object.status as { phase?: string })?.phase ?? "");
+
+/**
+ * Reads a text with the functions of the entries, and with that of the host when none of them says anything. The last
+ * entry wins, as extensions add theirs after those of the host.
+ */
+const textReader = (
+  readers: readonly ResourceMapTextReader[] = [],
+  textOfHost: (object: KubeObject) => string | undefined,
+) => {
+  const byKind = Map.groupBy([...readers].reverse(), kindKeyOf);
+
+  return (object: KubeObject) => {
+    for (const { textOf } of byKind.get(kindKeyOf(object)) ?? []) {
+      const text: unknown = textOf(object);
+
+      if (typeof text === "string" && text) return text;
+    }
+
+    return textOfHost(object);
+  };
+};
 
 const serviceWorkloads = new Set(["apps/Deployment", "apps/StatefulSet", "apps/DaemonSet"]);
 
@@ -366,6 +396,8 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
       return (podSpecOf(owner) && !input.hiddenKinds?.has(kindKeyOf(owner))) || isDrawnByOwner(owner, seen);
     });
 
+  const readShortStatus = textReader(input.shortStatuses, shortStatusOf);
+  const readDetail = textReader(input.details, detailOf);
   const statusReaders = new Map(input.statuses?.map((reader) => [kindKeyOf(reader), reader.statusOf]));
 
   for (const object of input.objects) {
@@ -373,7 +405,15 @@ export const buildGraph = (input: GraphInput): ResourceGraph => {
     const statusOf = statusReaders.get(kindKeyOf(ref)) ?? healthOf;
     const id = nodeId(ref);
 
-    nodes.set(id, { ...ref, id, labels: object.metadata.labels, ...statusOf(object), selfLink: object.selfLink });
+    nodes.set(id, {
+      ...ref,
+      id,
+      labels: object.metadata.labels,
+      ...statusOf(object),
+      shortStatus: readShortStatus(object),
+      detail: readDetail(object),
+      selfLink: object.selfLink,
+    });
     byUid.set(object.getId(), { id, object });
 
     if (kindKeyOf(ref) === "/Pod") pods.add(object, object.metadata.labels);
