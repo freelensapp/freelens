@@ -1,0 +1,130 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type BeadGroup, placeBeadGroup } from "./bead-layout";
+import { type BeadPlacer, createBeadPlacer, type LayoutPlan } from "./bead-placer";
+
+import type { PlacedGroup } from "./bead-worker";
+import type { Layout } from "./layout";
+
+const groupOf = (key: string): BeadGroup => ({ key, ids: [key], links: [] });
+/** A plan whose layout tells the groups that it was finished with. */
+const planOf = (scope: string, ...keys: string[]): LayoutPlan => ({
+  scope,
+  groups: new Map(keys.map((key) => [key, groupOf(key)])),
+  finish: (placed) => ({ blocks: new Map(placed) }) as unknown as Layout,
+});
+
+describe("the placer of the beads of a resource map", () => {
+  /** What the worker has to do, in its order. */
+  let waiting: string[];
+  let answer: (placed: PlacedGroup) => void;
+  let placer: BeadPlacer;
+  const stop = vi.fn(() => {
+    waiting = [];
+  });
+  const onPlaced = vi.fn();
+  const workerDoes = (count = waiting.length) => {
+    for (const key of waiting.splice(0, count)) answer({ key, block: placeBeadGroup(groupOf(key)) });
+  };
+  const placedPlans = () => onPlaced.mock.calls.map(([plan]) => plan);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    waiting = [];
+    placer = createBeadPlacer((onGroup) => {
+      answer = onGroup;
+
+      return { place: (groups) => waiting.push(...groups.map(({ key }) => key)), stop };
+    }, onPlaced);
+  });
+
+  it("finishes a plan when all of its groups are placed", () => {
+    const plan = planOf("map", "a", "b");
+
+    placer.follow(plan);
+    placer.follow(plan);
+    expect(waiting).toEqual(["a", "b"]);
+    workerDoes(1);
+    expect(onPlaced).not.toHaveBeenCalled();
+    workerDoes();
+
+    expect(placedPlans()).toEqual([plan]);
+    expect([...onPlaced.mock.calls[0][1].blocks.keys()]).toEqual(["a", "b"]);
+  });
+
+  it("goes on with what runs when the next plan needs it too", () => {
+    const next = planOf("map", "a", "b");
+
+    placer.follow(planOf("map", "a"));
+    placer.follow(next);
+    expect(stop).not.toHaveBeenCalled();
+    expect(waiting).toEqual(["a", "b"]);
+    workerDoes();
+    expect(placedPlans()).toEqual([next]);
+  });
+
+  it("drops a plan for the next one, and keeps the groups of it that are placed and still needed", () => {
+    const next = planOf("map", "a", "c");
+
+    placer.follow(planOf("map", "a", "b"));
+    workerDoes(1);
+    placer.follow(next);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(waiting).toEqual(["c"]);
+    workerDoes();
+    expect(placedPlans()).toEqual([next]);
+  });
+
+  it("finishes a plan at once when only what it does not need was still running", () => {
+    const next = planOf("map", "a");
+
+    placer.follow(planOf("map", "a", "b"));
+    workerDoes(1);
+    placer.follow(next);
+    expect(waiting).toEqual([]);
+    expect(placedPlans()).toEqual([next]);
+  });
+
+  it("gets to an end when the plans come faster than it places them, and never has more than one waiting", () => {
+    const plans = ["a", "b", "c", "d", "e"].map((key) => planOf("map", key));
+
+    for (const plan of plans) placer.follow(plan);
+    // The first one was dropped, so the second one runs to its end.
+    expect(stop).toHaveBeenCalledOnce();
+    expect(waiting).toEqual(["b"]);
+    workerDoes();
+    expect(placedPlans()).toEqual([plans[1]]);
+    expect(waiting).toEqual(["e"]);
+    workerDoes();
+    expect(placedPlans()).toEqual([plans[1], plans[4]]);
+    expect(waiting).toEqual([]);
+  });
+
+  it("drops everything for a plan of another scope, also what was to run to its end and the same groups", () => {
+    const other = planOf("other map", "b");
+
+    for (const key of ["a", "b", "c"]) placer.follow(planOf("map", key));
+    placer.follow(other);
+    expect(stop).toHaveBeenCalledTimes(2);
+    expect(waiting).toEqual(["b"]);
+    workerDoes();
+    expect(placedPlans()).toEqual([other]);
+    expect(waiting).toEqual([]);
+  });
+
+  it("stops when the map needs no plan anymore, and when it closes", () => {
+    placer.follow(planOf("map", "a"));
+    placer.follow(undefined);
+    expect(waiting).toEqual([]);
+
+    placer.follow(planOf("map", "a"));
+    expect(waiting).toEqual(["a"]);
+    placer.stop();
+    expect(waiting).toEqual([]);
+    expect(onPlaced).not.toHaveBeenCalled();
+  });
+});

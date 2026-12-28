@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { beadSize, beadSpace, blockKeyOf, layoutAroundPinned, layoutBeads } from "./bead-layout";
+import { type BeadGroup, beadGroupOf, beadSize, beadSpace, placeBeadGroups } from "./bead-layout";
 import { defaultLanes, placeLanes } from "./lanes";
 
 import type { ResourceMapGroupBy } from "./grouping";
@@ -231,7 +231,7 @@ export interface LayoutOptions {
   readonly maxWidth?: number;
   /**
    * The layout before a change. Beads whose block stayed the same take their places from it instead of computing them
-   * again, which takes a few hundred milliseconds for a large map. It has no influence on the shape of a block.
+   * again, which takes up to a second for a large map. It has no influence on the shape of a block.
    */
   readonly previous?: Layout;
   /** Where beads stay, in their areas. The others of the same area stand around them. */
@@ -241,9 +241,18 @@ export interface LayoutOptions {
 interface Section {
   /** Empty for the nodes that belong to no group, which get no frame. */
   readonly title: string;
-  readonly blocks: readonly Block[];
-  readonly packed: ReturnType<typeof pack>;
+  /** Beads get their places once the forces between them ran. */
+  readonly blocks: readonly (Block | BeadGroup)[];
+  readonly pack: (blocks: readonly Block[]) => ReturnType<typeof pack>;
   readonly headings: readonly string[];
+}
+
+/** A layout as far as it takes a few milliseconds, whatever the size of the map. */
+export interface PreparedLayout {
+  /** The beads that have no places yet, by their keys. Only finding these can take long. */
+  readonly groups: ReadonlyMap<string, BeadGroup>;
+  /** Makes the layout with the places of all the groups, by their keys. */
+  readonly finish: (placed: ReadonlyMap<string, Block>) => Layout;
 }
 
 const byName = (a: ViewNode, b: ViewNode) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id);
@@ -281,7 +290,7 @@ const connectedBlocks = (nodes: readonly ViewNode[], neighbours: Neighbours) => 
  * stand in the lanes of their kinds, so its blocks are below each other. Of beads, the frames of the kinds stand in the
  * lanes instead.
  */
-export const layoutView = (
+export const prepareLayout = (
   view: GraphView,
   {
     style = "cards",
@@ -291,7 +300,7 @@ export const layoutView = (
     previous,
     pinned = new Map(),
   }: LayoutOptions = {},
-): Layout => {
+): PreparedLayout => {
   const placedLanes = placeLanes(view, lanes);
   const neighbours = new Map<string, string[]>(view.nodes.map((node) => [node.id, []]));
 
@@ -303,14 +312,17 @@ export const layoutView = (
   // The order of the edges changes with that of the objects, and the shape of a block would change with it.
   for (const others of neighbours.values()) others.sort();
 
-  const beadBlocks = new Map<string, Block>();
-  const placeBeads = (nodes: readonly ViewNode[]) => {
-    const key = blockKeyOf(nodes, neighbours);
-    const block = previous?.blocks.get(key) ?? layoutBeads(nodes, neighbours);
+  const unplaced = new Map<string, BeadGroup>();
+  /** The keys of the blocks that the next layout can take over. */
+  const freeKeys = new Set<string>();
+  const placeBeads = (nodes: readonly ViewNode[], pinned?: ReadonlyMap<string, Point>): Block | BeadGroup => {
+    const group = beadGroupOf(nodes, neighbours, pinned);
+    const block = pinned ? undefined : previous?.blocks.get(group.key);
 
-    beadBlocks.set(key, block);
+    if (!pinned) freeKeys.add(group.key);
+    if (!block) unplaced.set(group.key, group);
 
-    return block;
+    return block ?? group;
   };
   const hasPinned = (nodes: readonly ViewNode[]) => nodes.some(({ id }) => pinned.has(id));
   /** With the places that beads got next to the pinned ones earlier, so that they do not move with every change. */
@@ -356,100 +368,121 @@ export const layoutView = (
 
       if (style === "beads") {
         const blocks = hasPinned(members)
-          ? [layoutAroundPinned(members, neighbours, pinnedOf(members))]
-          : [...connected, ...single.map((node) => [node])].map(placeBeads);
-        const packed = pack(
-          blocks,
-          beadSpace,
-          isByKind ? columnAspect : aspect,
-          maxWidth && maxWidth - 2 * groupPadding,
-        );
+          ? [placeBeads(members, pinnedOf(members))]
+          : [...connected, ...single.map((node) => [node])].map((nodes) => placeBeads(nodes));
 
-        return { title, blocks, packed, headings: [] };
+        return {
+          title,
+          blocks,
+          pack: (blocks) =>
+            pack(blocks, beadSpace, isByKind ? columnAspect : aspect, maxWidth && maxWidth - 2 * groupPadding),
+          headings: [],
+        };
       }
 
       const blocks = [...connected, single]
         .filter((block) => block.length > 0)
         .map((block) => layoutLanes(block, neighbours, placedLanes));
 
-      return { title, blocks, packed: pack(blocks, { x: 0, y: rowGap }, 0), headings: placedLanes.titles };
+      return { title, blocks, pack: (blocks) => pack(blocks, { x: 0, y: rowGap }, 0), headings: placedLanes.titles };
     });
 
   if (collapsed.length > 0) {
     const nodes = collapsed.sort(byName);
     const blocks = hasPinned(nodes)
-      ? [layoutAroundPinned(nodes, neighbours, pinnedOf(nodes))]
+      ? [placeBeads(nodes, pinnedOf(nodes))]
       : nodes.map((node): Block => ({ ...nodeSizes[style], positions: new Map([[node.id, { x: 0, y: 0 }]]) }));
 
     sections.push({
       title: "",
       blocks,
-      packed: pack(blocks, spaces[style].collapsed, aspect, maxWidth && maxWidth - 2 * groupPadding),
+      pack: (blocks) => pack(blocks, spaces[style].collapsed, aspect, maxWidth && maxWidth - 2 * groupPadding),
       headings: [],
     });
   }
 
-  const headerOf = ({ title, headings }: Section) => (title ? groupHeader + (headings.length > 0 ? laneHeader : 0) : 0);
-  /** The frames of the cards are wide enough, and have to keep the cards in the same columns. */
-  const titleWidthOf = ({ title }: Section) =>
-    style === "beads" ? Math.min(title.length * titleWidth.letter, titleWidth.most) + groupPadding : 0;
-  const boxes = sections.map((section) => ({
-    width: Math.max(section.packed.width + 2 * groupPadding, titleWidthOf(section)),
-    height: section.packed.height + 2 * groupPadding + headerOf(section),
-    isAloneInRow: isCluster(section.title),
-  }));
-  // Lines between groups read from left to right only when the lanes of the groups are below each other.
-  const isLinked = view.edges.some(({ source, target }) => groupOf(byId.get(source)) !== groupOf(byId.get(target)));
-  const { offsets, width, height } = isByKind
-    ? packColumns(
-        boxes,
-        // The collapsed namespaces, which are of no kind on the map, come last.
-        sections.map(({ title }) => laneOfKind.get(title) ?? placedLanes.titles.length),
-        spaces[style].group,
-      )
-    : pack(boxes, spaces[style].group, isLinked && style === "cards" ? 0 : aspect, maxWidth);
-  const positions = new Map<string, Point>();
-  const groups: GroupBox[] = [];
-  const areas = new Map<string, Box>();
-
-  sections.forEach((section, index) => {
-    const { title, blocks, packed, headings } = section;
-    const offset = offsets[index];
-    const area = {
-      x: offset.x + groupPadding,
-      y: offset.y + groupPadding + headerOf(section),
-      width: boxes[index].width - 2 * groupPadding,
-      height: packed.height,
-    };
-
-    if (title) {
-      groups.push({
-        title,
-        ...offset,
-        width: boxes[index].width,
-        height: boxes[index].height,
-        lanes: headings.map((heading, lane) => ({ title: heading, x: groupPadding + lane * laneWidth })),
-      });
-    }
-
-    blocks.forEach((block, blockIndex) => {
-      for (const [id, { x, y }] of block.positions) {
-        areas.set(id, area);
-        positions.set(id, {
-          x: area.x + packed.offsets[blockIndex].x + x,
-          y: area.y + packed.offsets[blockIndex].y + y,
-        });
-      }
-    });
-  });
-
   return {
-    positions,
-    groups,
-    areas,
-    isOpen: sections.length === 1 && groups.length === 0,
-    blocks: beadBlocks,
-    width,
-    height,
+    groups: unplaced,
+    finish: (placed) => {
+      const headerOf = ({ title, headings }: Section) =>
+        title ? groupHeader + (headings.length > 0 ? laneHeader : 0) : 0;
+      /** The frames of the cards are wide enough, and have to keep the cards in the same columns. */
+      const titleWidthOf = ({ title }: Section) =>
+        style === "beads" ? Math.min(title.length * titleWidth.letter, titleWidth.most) + groupPadding : 0;
+      const placedSections = sections.map((section) => {
+        const blocks = section.blocks.map((block) => ("key" in block ? (placed.get(block.key) as Block) : block));
+
+        return { ...section, blocks, packed: section.pack(blocks) };
+      });
+      const boxes = placedSections.map((section) => ({
+        width: Math.max(section.packed.width + 2 * groupPadding, titleWidthOf(section)),
+        height: section.packed.height + 2 * groupPadding + headerOf(section),
+        isAloneInRow: isCluster(section.title),
+      }));
+      // Lines between groups read from left to right only when the lanes of the groups are below each other.
+      const isLinked = view.edges.some(({ source, target }) => groupOf(byId.get(source)) !== groupOf(byId.get(target)));
+      const { offsets, width, height } = isByKind
+        ? packColumns(
+            boxes,
+            // The collapsed namespaces, which are of no kind on the map, come last.
+            sections.map(({ title }) => laneOfKind.get(title) ?? placedLanes.titles.length),
+            spaces[style].group,
+          )
+        : pack(boxes, spaces[style].group, isLinked && style === "cards" ? 0 : aspect, maxWidth);
+      const beadBlocks = new Map(
+        [...freeKeys].map((key) => [key, (placed.get(key) ?? previous?.blocks.get(key)) as Block]),
+      );
+      const positions = new Map<string, Point>();
+      const groups: GroupBox[] = [];
+      const areas = new Map<string, Box>();
+
+      placedSections.forEach((section, index) => {
+        const { title, blocks, packed, headings } = section;
+        const offset = offsets[index];
+        const area = {
+          x: offset.x + groupPadding,
+          y: offset.y + groupPadding + headerOf(section),
+          width: boxes[index].width - 2 * groupPadding,
+          height: packed.height,
+        };
+
+        if (title) {
+          groups.push({
+            title,
+            ...offset,
+            width: boxes[index].width,
+            height: boxes[index].height,
+            lanes: headings.map((heading, lane) => ({ title: heading, x: groupPadding + lane * laneWidth })),
+          });
+        }
+
+        blocks.forEach((block, blockIndex) => {
+          for (const [id, { x, y }] of block.positions) {
+            areas.set(id, area);
+            positions.set(id, {
+              x: area.x + packed.offsets[blockIndex].x + x,
+              y: area.y + packed.offsets[blockIndex].y + y,
+            });
+          }
+        });
+      });
+
+      return {
+        positions,
+        groups,
+        areas,
+        isOpen: sections.length === 1 && groups.length === 0,
+        blocks: beadBlocks,
+        width,
+        height,
+      };
+    },
   };
+};
+
+/** Places the nodes of a view at once, however long that takes. */
+export const layoutView = (view: GraphView, options?: LayoutOptions): Layout => {
+  const { groups, finish } = prepareLayout(view, options);
+
+  return finish(placeBeadGroups(groups));
 };

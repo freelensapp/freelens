@@ -10,13 +10,14 @@ import { Spinner } from "@freelensapp/spinner";
 import { cssNames } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { ReactFlow, ReactFlowProvider } from "@xyflow/react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import createCustomResourceStoreInjectable from "../../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import createObjectNamesInjectable from "../../../features/object-names/renderer/create-object-names.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
+import createBeadWorkerInjectable from "./create-bead-worker.injectable";
 import { isToCheck } from "./gaps";
 import { type ResourceMapGroupBy, sharedLabels } from "./grouping";
 import { type KindChoice, useKindChoice } from "./kind-choice";
@@ -26,7 +27,7 @@ import { nodeSizes, type ResourceMapStyle } from "./layout";
 import { mapObjectsOf, toRef } from "./map-objects";
 import { MapSummary } from "./map-summary";
 import { MapToolbar } from "./map-toolbar";
-import { placeMovedBeads } from "./moved-beads";
+import { noMovedBeads, placeMovedBeads } from "./moved-beads";
 import { narrowsMap, type ResourceMapObjectClick } from "./object-click";
 import { nodeId } from "./object-ref";
 import { selectView } from "./select-view";
@@ -50,6 +51,7 @@ import type { Logger } from "@freelensapp/logger";
 import type { MouseEvent } from "react";
 
 import type { ShowDetails } from "../kube-detail-params/show-details.injectable";
+import type { CreateBeadWorker } from "./bead-worker";
 import type { Point } from "./layout";
 import type { ResourceMapExpand } from "./reach";
 import type { ResourceMapObjectRef } from "./types";
@@ -109,6 +111,7 @@ export interface ResourceMapWithChoiceProps extends ResourceMapProps {
 
 interface Dependencies extends MapDataDependencies {
   showDetails: ShowDetails;
+  createBeadWorker: CreateBeadWorker;
   logger: Logger;
 }
 
@@ -141,6 +144,7 @@ const NonInjectedResourceMap = ({
   "data-testid": testId = "resource-map",
   kindChoice,
   showDetails,
+  createBeadWorker,
   logger,
   ...dependencies
 }: Dependencies & ResourceMapWithChoiceProps) => {
@@ -185,7 +189,7 @@ const NonInjectedResourceMap = ({
       : !chosenGroupBy.startsWith("label:") || labels.some((label) => chosenGroupBy === `label:${label}`);
   const groupBy = isOffered ? chosenGroupBy : objects ? "none" : "namespace";
 
-  const { canvas, setCanvas, chosenZoom, setChosenZoom, maxMapWidth, zoomFor } = useMapCanvas();
+  const { canvas, setCanvas, chosenZoom, setChosenZoom, isMeasured, maxMapWidth, zoomFor } = useMapCanvas();
   const view = useMemo(
     () =>
       selectView(graph, {
@@ -219,8 +223,8 @@ const NonInjectedResourceMap = ({
   const hiddenCount =
     shownKinds.reduce((sum, { key, count }) => sum + (filteredKinds.has(key) ? count : 0), 0) - shownOfHidden;
   const mapKey = JSON.stringify([sourceKey, groupBy, isNarrowed && focus]);
-  const { moved, resets, ...movedBeads } = useMovedBeads(mapKey);
-  const layout = useMapLayout({
+  const { moved, pinned, resets, isResetting, ...movedBeads } = useMovedBeads(mapKey);
+  const { layout, placedView, isPlacing } = useMapLayout({
     view,
     style,
     lanes: addToLanes(lanes, kinds),
@@ -228,23 +232,39 @@ const NonInjectedResourceMap = ({
     maxWidth: maxMapWidth,
     isNarrowed,
     mapKey,
-    moved,
+    pinned,
     resets,
+    createBeadWorker,
   });
-  const placed = useMemo(() => placeMovedBeads(layout, moved), [layout, moved]);
+  const isReset = isResetting && !isPlacing;
+  const placed = useMemo(() => placeMovedBeads(layout, isReset ? noMovedBeads : moved), [layout, moved, isReset]);
   const zoom = zoomFor(layout.width);
-  const { zoomTo, fit } = useZoom({ canvas, zoom, setChosenZoom });
+  const { zoomTo, fit, fitArrived, holdZoom } = useZoom({
+    canvas,
+    zoom,
+    mapKey: JSON.stringify([style, mapKey]),
+    isPlacing,
+    setChosenZoom,
+  });
   const contentKey = [data.selection, sourceKey, style, groupBy].join("\n");
   const drag = useBeadDrag({
     canvas,
     zoom,
     layout,
     placed,
-    // The map grows with a bead that is dragged out of it, and would get smaller under the pointer.
-    onStart: () => setChosenZoom(zoom),
+    onStart: () => {
+      // The map grows with a bead that is dragged out of it, and would get smaller under the pointer.
+      holdZoom();
+      // It would take the bead away from where the user puts it.
+      movedBeads.cancelReset();
+    },
     onMove: movedBeads.move,
   });
-  const goTo = useMapTarget({ canvas, layout, placed, nodeSize: nodeSizes[style], zoom, contentKey });
+  const goTo = useMapTarget({ canvas, layout, isPlacing, placed, nodeSize: nodeSizes[style], zoom, contentKey });
+
+  useEffect(() => {
+    if (isReset) movedBeads.finishReset();
+  }, [isReset]);
 
   /** How the whole map was scrolled and zoomed when the user narrowed it down, for the way back. */
   const wholeMap = useRef<{ place: Point; zoom?: number }>(undefined);
@@ -313,9 +333,9 @@ const NonInjectedResourceMap = ({
     setExpanded((current) => new Set([...current].filter((id) => id !== `${namespaceNodePrefix}${namespace}`)));
     goTo({});
   }, []);
-  const { litId, handlers: litHandlers } = useLitNode();
+  const { litId, handlers: litHandlers } = useLitNode(canvas);
   const { nodes, edges } = useMapElements({
-    view,
+    view: placedView,
     layout,
     placed,
     style,
@@ -337,6 +357,10 @@ const NonInjectedResourceMap = ({
   // A map that is lower than it could be has a canvas that is as low.
   const fitHeight = height === "fill" ? undefined : height - (headerRef.current?.clientHeight ?? 0);
 
+  useLayoutEffect(() => {
+    if (isMeasured) fitArrived(placed, fitHeight);
+  }, [isMeasured, isPlacing]);
+
   return (
     <div
       className={cssNames("ResourceMap", { fill: height === "fill" }, className)}
@@ -350,6 +374,7 @@ const NonInjectedResourceMap = ({
           view={view}
           followsSelection={!objects}
           hiddenCount={hiddenCount}
+          placingCount={placedView.nodes.length > 0 ? view.nodes.length - placedView.nodes.length : 0}
           toCheckCount={isOnToCheck ? 0 : toCheckIds.length}
           onShowToCheck={() => showObjects(toCheckIds, "to-check")}
           onShowProblems={() => showObjects(view.omittedProblems, "problems")}
@@ -399,6 +424,11 @@ const NonInjectedResourceMap = ({
         <Spinner center data-testid={`${testId}-spinner`} />
       ) : view.nodes.length === 0 ? (
         <p className="empty">{hiddenCount > 0 ? "All kinds are hidden" : "No resources to show"}</p>
+      ) : placedView.nodes.length === 0 ? (
+        <div className="placing" role="status" data-testid={`${testId}-placing`}>
+          <Spinner />
+          {`Placing ${view.nodes.length} beads`}
+        </div>
       ) : (
         <div className="canvas" ref={setCanvas} onScroll={drag.onScroll} {...dragToScroll} {...litHandlers}>
           <div
@@ -460,6 +490,7 @@ const InjectedResourceMap = withInjectables<Dependencies, ResourceMapWithChoiceP
     subscribeStores: di.inject(subscribeStoresInjectable),
     createObjectNames: di.inject(createObjectNamesInjectable),
     showDetails: di.inject(showDetailsInjectable),
+    createBeadWorker: di.inject(createBeadWorkerInjectable),
     logger: di.inject(loggerInjectionToken),
   }),
 });

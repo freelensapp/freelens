@@ -47,6 +47,8 @@ export const useMapCanvas = () => {
     setCanvas,
     chosenZoom,
     setChosenZoom,
+    /** The width is known, which a layout before that did not have. */
+    isMeasured: innerWidth > 0,
     /** The width that a map takes without scrolling sideways, as long as it can be read. */
     maxMapWidth: Math.max(1, outerWidth - 4 * canvasMargin) / readableZoom,
     /** The zoom of a map until the user chooses one. */
@@ -63,12 +65,19 @@ export interface MapSize {
 interface ZoomParams {
   readonly canvas: HTMLDivElement | null;
   readonly zoom: number;
+  /** Tells the map from others that it can change to. */
+  readonly mapKey: string;
+  /** The size of the map is about to change, as a layout is on its way. */
+  readonly isPlacing: boolean;
   readonly setChosenZoom: (zoom: number) => void;
 }
 
 /** Zooms the canvas around a point of it, its middle by default, also with a pinch and with Ctrl and the wheel. */
-export const useZoom = ({ canvas, zoom, setChosenZoom }: ZoomParams) => {
+export const useZoom = ({ canvas, zoom, mapKey, isPlacing, setChosenZoom }: ZoomParams) => {
+  /** The map that the user asked to see all of while a layout was on its way, and that they did not zoom since then. */
+  const fittedMap = useRef<string>(undefined);
   const zoomTo = (next: number, point?: Point) => {
+    fittedMap.current = undefined;
     if (!canvas) return;
 
     const { x, y } = point ?? { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2 };
@@ -105,14 +114,29 @@ export const useZoom = ({ canvas, zoom, setChosenZoom }: ZoomParams) => {
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [canvas]);
 
-  /** Shows all of a map in the given height, which the canvas does not take when the map is lower. */
-  const fit = ({ width, height }: MapSize, canvasHeight = canvas?.clientHeight ?? 0) => {
-    if (!canvas) return;
+  const zoomToFit = ({ width, height }: MapSize, canvasHeight: number, canvasWidth: number) =>
+    Math.min(1, (canvasWidth - 2 * canvasMargin) / width, (canvasHeight - 2 * canvasMargin) / height);
 
-    zoomTo(Math.min(1, (canvas.clientWidth - 2 * canvasMargin) / width, (canvasHeight - 2 * canvasMargin) / height));
+  /** Shows all of a map in the given height, which the canvas does not take when the map is lower. */
+  const fit = (size: MapSize, canvasHeight = canvas?.clientHeight ?? 0) => {
+    if (canvas) zoomTo(zoomToFit(size, canvasHeight, canvas.clientWidth));
+
+    fittedMap.current = isPlacing ? mapKey : undefined;
+  };
+  /** Fits the layout that arrived, if the user asked for that while it was on its way. */
+  const fitArrived = (size: MapSize, canvasHeight = canvas?.clientHeight ?? 0) => {
+    if (!canvas || isPlacing) return;
+    if (fittedMap.current === mapKey) setChosenZoom(limitZoom(zoomToFit(size, canvasHeight, canvas.clientWidth)));
+
+    fittedMap.current = undefined;
+  };
+  /** Keeps the zoom as it is, also when a layout arrives. */
+  const holdZoom = () => {
+    fittedMap.current = undefined;
+    setChosenZoom(zoom);
   };
 
-  return { zoomTo, fit };
+  return { zoomTo, fit, fitArrived, holdZoom };
 };
 
 /** Lets the user scroll by dragging the background. */

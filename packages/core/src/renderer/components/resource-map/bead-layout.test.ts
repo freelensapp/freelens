@@ -4,7 +4,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { type Layout, type LayoutOptions, layoutView } from "./layout";
+import { isQuickToPlace, placeBeadGroup } from "./bead-layout";
+import { type Layout, type LayoutOptions, layoutView, prepareLayout } from "./layout";
 
 import type { GraphView, ViewNode } from "./select-view";
 
@@ -178,5 +179,52 @@ describe("the layout of the beads of a resource map after a change", () => {
     expect(new Map([...layoutOf(reversed).positions].sort())).toEqual(
       new Map([...layoutOf(starsOf(nodes)).positions].sort()),
     );
+  });
+});
+
+describe("the beads of a resource map that are placed later", () => {
+  const hub = node("blue", "hub");
+  const large = [hub, ...nodesOf("blue", ...Array.from({ length: 40 }, (_, index) => `part-${index}`))];
+  const more = [...large, node("blue", "new"), ...nodesOf("green", "a", "b")];
+  const prepare = (view: GraphView, options: LayoutOptions = {}) =>
+    prepareLayout(view, { style: "beads", groupBy: "namespace", ...options });
+  /** As a worker does it: it gets copies of the groups, and answers with copies, in any order. */
+  const layoutLater = (view: GraphView, options?: LayoutOptions) => {
+    const { groups, finish } = prepare(view, options);
+    const copies = structuredClone([...groups.values()]).reverse();
+
+    return finish(new Map(copies.map((group) => [group.key, structuredClone(placeBeadGroup(group))])));
+  };
+
+  it("have the same places as those that are placed at once", () => {
+    const before = layoutOf(starsOf(large), { groupBy: "namespace" });
+
+    expect(layoutLater(starsOf(large))).toEqual(before);
+    expect(layoutLater(starsOf(more), { previous: before })).toEqual(
+      layoutOf(starsOf(more), { groupBy: "namespace", previous: before }),
+    );
+  });
+
+  it("have the same places around beads that the user moved", () => {
+    const previous = layoutOf(starsOf(large), { groupBy: "namespace" });
+    const options = { groupBy: "namespace", previous, pinned: new Map([[hub.id, { x: 300, y: 200 }]]) } as const;
+
+    expect(layoutLater(starsOf(more), options)).toEqual(layoutOf(starsOf(more), options));
+  });
+
+  it("are only those of large groups, or of many, whose connections changed", () => {
+    const previous = layoutOf(starsOf(large), { groupBy: "namespace" });
+    const isQuick = (nodes: ViewNode[], options?: LayoutOptions) =>
+      isQuickToPlace(prepare(starsOf(nodes), options).groups);
+    const pinned = new Map(large.map(({ id }) => [id, { x: 0, y: 0 }]));
+
+    expect(isQuick(large)).toBe(false);
+    expect(isQuick(large.slice(0, 20))).toBe(true);
+    expect(isQuick(["a", "b", "c", "d", "e"].flatMap((name) => nodesOf(name, ..."0123456789012345")))).toBe(false);
+    expect(prepare(starsOf(large), { previous }).groups.size).toBe(0);
+    expect([...prepare(starsOf(more), { previous }).groups.values()].map(({ ids }) => ids.length)).toEqual([42, 2]);
+    // Nothing has to find a place when all the beads of a frame stay where they are.
+    expect(isQuick(large, { previous, pinned })).toBe(true);
+    expect(prepareLayout(starsOf(large), { style: "cards" }).groups.size).toBe(0);
   });
 });

@@ -21,7 +21,10 @@ import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { type DiRender, renderFor } from "../test-utils/renderFor";
-import { layoutView } from "./layout";
+import { type BeadGroup, placeBeadGroup } from "./bead-layout";
+import { type CreateBeadWorker, createBeadWorkerInWindow } from "./bead-worker";
+import createBeadWorkerInjectable from "./create-bead-worker.injectable";
+import { prepareLayout } from "./layout";
 import { ResourceMap } from "./resource-map";
 import { expectsOfReplicas } from "./workloads/workloads-expectations";
 
@@ -33,7 +36,7 @@ import type { ResourceMapKind } from "./source";
 vi.mock("./layout", async (importOriginal) => {
   const layout = await importOriginal<typeof import("./layout")>();
 
-  return { ...layout, layoutView: vi.fn(layout.layoutView) };
+  return { ...layout, prepareLayout: vi.fn(layout.prepareLayout) };
 });
 
 const kinds: ResourceMapKind[] = [
@@ -114,6 +117,7 @@ describe("<ResourceMap />", () => {
   let clusterContext: { hasSelectedAll: boolean; contextNamespaces: string[] };
   let render: DiRender;
   let preferences: UserPreferencesState;
+  let createWorker: CreateBeadWorker;
   const showDetails = vi.fn();
   const logError = vi.fn();
   const unsubscribe = vi.fn();
@@ -140,12 +144,47 @@ describe("<ResourceMap />", () => {
   const settle = () => act(() => void vi.advanceTimersByTime(500));
   const renderMap = (props: Partial<ResourceMapProps> = {}) => render(<ResourceMap kinds={kinds} {...props} />);
 
+  const placeOf = (element: HTMLElement) =>
+    (
+      /translate\((.+)px, ?(.+)px\)/.exec(element.closest<HTMLElement>(".react-flow__node")?.style.transform ?? "") ??
+      []
+    )
+      .slice(1)
+      .map(Number);
+  /** Holds a bead and drags it by some pixels. */
+  const startDrag = (element: HTMLElement, x: number, y: number) => {
+    const send = (type: "mouseDown" | "mouseMove" | "mouseUp", part: number) => {
+      const event = createEvent[type](element, { button: 0, clientX: 500 + x * part, clientY: 500 + y * part });
+
+      // jsdom takes no `view` that is a proxy of its window, as the one of Vitest is.
+      Object.defineProperty(event, "view", { value: window });
+      fireEvent(element, event);
+    };
+
+    send("mouseDown", 0);
+    for (const part of [0.5, 1]) send("mouseMove", part);
+
+    return {
+      moveOn: () => send("mouseMove", 2),
+      /** Lets it go, which is a click for the browser. */
+      end: () => {
+        send("mouseUp", 1);
+        fireEvent.click(element, { detail: 1 });
+        // The next click is one of its own.
+        settle();
+      },
+    };
+  };
+  const drag = (element: HTMLElement, x: number, y: number) => startDrag(element, x, y).end();
+
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     names.clear();
+    createWorker = createBeadWorkerInWindow;
     followedLists.length = 0;
     Element.prototype.scrollTo = scrollTo;
+    Element.prototype.scrollBy = noop;
 
     stores = {
       Deployment: createStore("Deployment", "apps/v1"),
@@ -192,6 +231,7 @@ describe("<ResourceMap />", () => {
           return ownStores[api.kind];
         }) as any,
     );
+    di.override(createBeadWorkerInjectable, () => (onPlaced) => createWorker(onPlaced));
     preferences = di.inject(userPreferencesStateInjectable);
     render = renderFor(di);
   });
@@ -199,6 +239,7 @@ describe("<ResourceMap />", () => {
   afterEach(() => {
     vi.useRealTimers();
     Reflect.deleteProperty(Element.prototype, "scrollTo");
+    Reflect.deleteProperty(Element.prototype, "scrollBy");
   });
 
   it("shows a spinner until every kind is loaded, and never loads the Secrets", () => {
@@ -781,13 +822,13 @@ describe("<ResourceMap />", () => {
       renderMap();
 
       load(app("api"), app("web"));
-      vi.mocked(layoutView).mockClear();
+      vi.mocked(prepareLayout).mockClear();
       for (const text of ["d", "de", "deploy", "deploy web"]) type(text);
       press("ArrowDown");
-      expect(layoutView).not.toHaveBeenCalled();
+      expect(prepareLayout).not.toHaveBeenCalled();
 
       press("Enter");
-      expect(layoutView).toHaveBeenCalled();
+      expect(prepareLayout).toHaveBeenCalled();
     });
 
     it("keeps Escape to itself, and chooses nothing when the user leaves it", () => {
@@ -1187,31 +1228,6 @@ describe("<ResourceMap />", () => {
 
     describe("that the user moves", () => {
       const reset = "resource-map-toolbar-reset-layout";
-      const wrapperOf = (element: HTMLElement) => element.closest(".react-flow__node") as HTMLElement;
-      const placeOf = (element: HTMLElement) =>
-        (/translate\((.+)px, ?(.+)px\)/.exec(wrapperOf(element).style.transform) ?? []).slice(1).map(Number);
-      /** Drags a bead by some pixels, and lets it go, which is a click for the browser. */
-      const drag = (element: HTMLElement, x: number, y: number) => {
-        const send = (type: "mouseDown" | "mouseMove" | "mouseUp", part: number) => {
-          const event = createEvent[type](element, {
-            button: 0,
-            clientX: 500 + x * part,
-            clientY: 500 + y * part,
-          });
-
-          // jsdom takes no `view` that is a proxy of its window, as the one of Vitest is.
-          Object.defineProperty(event, "view", { value: window });
-          fireEvent(element, event);
-        };
-
-        send("mouseDown", 0);
-        for (const part of [0.5, 1]) send("mouseMove", part);
-        send("mouseUp", 1);
-        fireEvent.click(element, { detail: 1 });
-        // The next click is one of its own.
-        settle();
-      };
-
       it("puts a bead where it is dragged to, without a click, and back with a reset", () => {
         const rendered = renderMap({ defaultStyle: "beads", defaultGroupBy: "none" });
 
@@ -1304,6 +1320,452 @@ describe("<ResourceMap />", () => {
       click(rendered.getByTestId(style));
       expect(rendered.getByTestId("resource-map-frame-shop")).toBeInTheDocument();
       expect(rendered.queryByTestId("resource-map-frame-Deployment")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("with a group of beads that takes a while to place", () => {
+    const placing = "resource-map-placing";
+    const summary = "resource-map-summary";
+    const reset = "resource-map-toolbar-reset-layout";
+    const wholeMap = "resource-map-toolbar-whole-map";
+    const secret = "resource-map-node-/Secret/shop/shared";
+    const bead = (name: string) => `resource-map-node-apps/Deployment/shop/${name}`;
+    const spec = { template: { spec: { containers: [{ envFrom: [{ secretRef: { name: "shared" } }] }] } } };
+    const user = (name: string, fields = {}) => object("Deployment", "apps/v1", name, { spec, ...fields });
+    const users = Array.from({ length: 40 }, (_, index) => user(`web-${index}`));
+    const loadUsers = (...deployments: KubeObject[]) => load({ Deployment: deployments });
+    /** What the worker of the open map has to do. */
+    let waiting: BeadGroup[];
+    let answer: Parameters<CreateBeadWorker>[0];
+    const stop = vi.fn(() => {
+      waiting = [];
+    });
+    /** Lets the worker place all that it has. */
+    const arrive = () =>
+      act(() => {
+        for (const group of waiting.splice(0)) answer({ key: group.key, block: placeBeadGroup(group) });
+      });
+    const renderBeads = (props: Partial<ResourceMapProps> = {}) =>
+      renderMap({ defaultStyle: "beads", defaultGroupBy: "none", ...props });
+    type Rendered = ReturnType<typeof renderMap>;
+    const placesOf = (rendered: Rendered) =>
+      Object.fromEntries(
+        rendered.queryAllByTestId(/^resource-map-node-/).map((each) => [each.dataset.testid, placeOf(each)]),
+      );
+    /** The places that a map has which shows the objects at once, without anything before. */
+    const finalPlacesOf = (...deployments: KubeObject[]) => {
+      const rendered = renderBeads();
+
+      loadUsers(...deployments);
+      arrive();
+
+      const places = placesOf(rendered);
+
+      rendered.unmount();
+      stop.mockClear();
+
+      return places;
+    };
+
+    beforeEach(() => {
+      waiting = [];
+      createWorker = (onPlaced) => {
+        answer = onPlaced;
+
+        return { place: (groups) => waiting.push(...groups), stop };
+      };
+    });
+
+    it("says that they are on their way when the map has none yet, and then shows them", () => {
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      expect(rendered.getByTestId(placing)).toHaveTextContent("Placing 41 beads");
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^41 objects$/);
+      expect(rendered.queryAllByTestId(/^resource-map-node-/)).toEqual([]);
+
+      arrive();
+      expect(rendered.queryByTestId(placing)).not.toBeInTheDocument();
+      expect(rendered.getAllByTestId(/^resource-map-node-/)).toHaveLength(41);
+    });
+
+    it("places a small group at once, and the cards of a large one", () => {
+      const rendered = renderBeads();
+
+      loadUsers(...users.slice(0, 15));
+      expect(rendered.getByTestId(secret)).toBeInTheDocument();
+      expect(rendered.queryByTestId(placing)).not.toBeInTheDocument();
+      rendered.unmount();
+
+      const cards = renderMap();
+
+      loadUsers(...users);
+      expect(cards.getByTestId(secret)).toHaveClass("ResourceMapCard");
+      expect(waiting).toEqual([]);
+    });
+
+    it("leaves the beads where they were, with their latest state, without those that are gone and the new ones", () => {
+      const [gone, changed, ...others] = users;
+      const ready = user("web-1", { status: { readyReplicas: 1 } });
+      const final = finalPlacesOf(ready, ...others, user("new"));
+      const rendered = renderBeads();
+
+      loadUsers(gone, changed, ...others);
+      arrive();
+
+      const before = placesOf(rendered);
+
+      loadUsers(ready, ...others, user("new"));
+
+      const { [bead("web-0")]: _, ...rest } = before;
+
+      expect(placesOf(rendered)).toEqual(rest);
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^41 objects, placing 1$/);
+      expect(rendered.getByTestId(bead("web-1"))).toHaveClass("ok");
+      expect(rendered.getByTestId(bead("web-2"))).not.toHaveClass("ok");
+
+      arrive();
+      expect(placesOf(rendered)).toEqual(final);
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^41 objects$/);
+    });
+
+    it("goes on with a layout when only the state of an object changes", () => {
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      loadUsers(user("web-0", { status: { readyReplicas: 1 } }), ...users.slice(1));
+      expect(stop).not.toHaveBeenCalled();
+      expect(waiting).toHaveLength(1);
+      arrive();
+      expect(rendered.getByTestId(secret)).toBeInTheDocument();
+    });
+
+    it("drops a layout after another change, and shows only that of the last one", () => {
+      const final = finalPlacesOf(...users, user("new-1"), user("new-2"));
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      arrive();
+
+      const before = placesOf(rendered);
+
+      stop.mockClear();
+      loadUsers(...users, user("new-1"));
+      loadUsers(...users, user("new-1"), user("new-2"));
+      expect(stop).toHaveBeenCalledOnce();
+      expect(waiting).toHaveLength(1);
+      expect(placesOf(rendered)).toEqual(before);
+      arrive();
+      expect(placesOf(rendered)).toEqual(final);
+      expect(waiting).toEqual([]);
+    });
+
+    it("moves on while the cluster changes faster than a layout takes", () => {
+      const news = Array.from({ length: 5 }, (_, index) => user(`new-${index}`));
+      const final = finalPlacesOf(...users, ...news);
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      arrive();
+      for (const index of news.keys()) loadUsers(...users, ...news.slice(0, index + 1));
+      expect(waiting).toHaveLength(1);
+      arrive();
+      // The second change was placed, and the last one is on its way.
+      expect(rendered.getByTestId(bead("new-1"))).toBeInTheDocument();
+      expect(rendered.queryByTestId(bead("new-2"))).not.toBeInTheDocument();
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/^46 objects, placing 3$/);
+      expect(waiting).toHaveLength(1);
+      arrive();
+      expect(placesOf(rendered)).toEqual(final);
+    });
+
+    describe("while the user drags a bead", () => {
+      // Next to beads that stay, a single one finds its place in a smaller group at once.
+      const many = Array.from({ length: 100 }, (_, index) => user(`web-${index}`));
+      const expectOnlyNew = (rendered: Rendered, before: ReturnType<typeof placesOf>) => {
+        const { [bead("new")]: place, ...others } = placesOf(rendered);
+
+        expect(place).toHaveLength(2);
+        expect(others).toEqual(before);
+      };
+
+      it("leaves the beads where they are when the layout from before the drag would have moved them", () => {
+        const rendered = renderBeads();
+
+        loadUsers(...many);
+        arrive();
+        loadUsers(...many, user("new"));
+
+        const [old] = waiting;
+        const dragging = startDrag(rendered.getByTestId(bead("web-3")), 40, 60);
+        const during = placesOf(rendered);
+
+        // The one from before is dropped, for one around the beads.
+        expect(waiting).toHaveLength(1);
+        expect(waiting[0]).not.toBe(old);
+        expect(waiting[0].pinned?.size).toBe(101);
+        arrive();
+        expectOnlyNew(rendered, during);
+
+        dragging.moveOn();
+        expect(placesOf(rendered)[bead("web-3")]).not.toEqual(during[bead("web-3")]);
+        dragging.end();
+        expect(rendered.getByTestId(reset)).toBeInTheDocument();
+      });
+
+      it("does the same when the drag is over before the layout arrives", () => {
+        const rendered = renderBeads();
+
+        loadUsers(...many);
+        arrive();
+        loadUsers(...many, user("new"));
+        drag(rendered.getByTestId(bead("web-3")), 40, 60);
+
+        const after = placesOf(rendered);
+
+        arrive();
+        expectOnlyNew(rendered, after);
+      });
+
+      it("keeps the bead under the pointer when a change that came during the drag is placed", () => {
+        const rendered = renderBeads();
+
+        loadUsers(...many);
+        arrive();
+
+        const dragging = startDrag(rendered.getByTestId(bead("web-3")), 40, 60);
+
+        loadUsers(...many, user("new"));
+        dragging.moveOn();
+
+        const during = placesOf(rendered);
+
+        arrive();
+        expectOnlyNew(rendered, during);
+        dragging.end();
+      });
+    });
+
+    it("puts the beads back once it is known where to, unless the user drags one in the meantime", () => {
+      const final = finalPlacesOf(...users, user("new"));
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      arrive();
+      drag(rendered.getByTestId(bead("web-3")), 40, 60);
+      loadUsers(...users, user("new"));
+      arrive();
+      // The layout on the map does not know of this one.
+      drag(rendered.getByTestId(bead("web-5")), 40, 60);
+
+      const moved = placesOf(rendered);
+
+      fireEvent.click(rendered.getByTestId(reset));
+      expect(waiting).toHaveLength(1);
+      expect(placesOf(rendered)).toEqual(moved);
+
+      drag(rendered.getByTestId(bead("web-4")), 40, 60);
+      arrive();
+      expect({ ...placesOf(rendered), [bead("web-4")]: undefined }).toEqual({ ...moved, [bead("web-4")]: undefined });
+      expect(placesOf(rendered)[bead("web-4")]).not.toEqual(moved[bead("web-4")]);
+
+      fireEvent.click(rendered.getByTestId(reset));
+      arrive();
+      expect(placesOf(rendered)).toEqual(final);
+      expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
+    });
+
+    describe("on the way to an object", () => {
+      const find = (text: string) => {
+        const input = document.getElementById("resource-map-toolbar-find") as HTMLInputElement;
+
+        fireEvent.change(input, { target: { value: text } });
+        fireEvent.keyDown(input, { key: "Enter", code: "Enter" });
+      };
+
+      it("goes to it when it has a place, and only then", () => {
+        const rendered = renderBeads();
+
+        loadUsers(...users);
+        arrive();
+        settle();
+        scrollTo.mockClear();
+
+        find("secret shared");
+        settle();
+        expect(rendered.getByTestId(placing)).toBeInTheDocument();
+        expect(scrollTo).not.toHaveBeenCalled();
+
+        arrive();
+        settle();
+        expect(scrollTo).toHaveBeenCalledOnce();
+        expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
+        expect(rendered.getByTestId(secret)).toHaveAttribute("aria-current", "true");
+      });
+
+      it("goes back to the whole map when it is deleted meanwhile, to where that was", () => {
+        const rendered = renderBeads();
+
+        loadUsers(...users);
+        arrive();
+        settle();
+        Object.assign(rendered.container.querySelector(".canvas") as HTMLElement, { scrollLeft: 30, scrollTop: 70 });
+
+        const before = placesOf(rendered);
+
+        find("secret shared");
+        expect(rendered.getByTestId(placing)).toBeInTheDocument();
+        scrollTo.mockClear();
+        // Without the Secret, nothing connects them.
+        loadUsers(...users.map((each) => object("Deployment", "apps/v1", each.getName())));
+        settle();
+
+        expect(rendered.queryByTestId(wholeMap)).not.toBeInTheDocument();
+        expect(rendered.queryByTestId(secret)).not.toBeInTheDocument();
+        expect(Object.keys(placesOf(rendered))).toHaveLength(Object.keys(before).length - 1);
+        expect(scrollTo).toHaveBeenLastCalledWith(30, 70);
+      });
+    });
+
+    it("shows the whole map as it was on the way back, also when it changed meanwhile", () => {
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      arrive();
+
+      const before = placesOf(rendered);
+
+      fireEvent.click(rendered.getByTestId(bead("web-3")), { detail: 1 });
+      loadUsers(...users, user("new"));
+      arrive();
+      fireEvent.click(rendered.getByTestId(wholeMap));
+      expect(placesOf(rendered)).toEqual(before);
+      expect(rendered.getByTestId(summary)).toHaveTextContent(/placing 1$/);
+      arrive();
+      expect(rendered.getByTestId(bead("new"))).toBeInTheDocument();
+    });
+
+    it("keeps the focus on the bead that the map is narrowed down to, for the next click from the keyboard", () => {
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      arrive();
+      act(() => rendered.getByTestId(secret).focus());
+      fireEvent.click(rendered.getByTestId(secret), { detail: 1 });
+      expect(document.body).toHaveFocus();
+      arrive();
+      settle();
+      expect(rendered.getByTestId(secret)).toHaveFocus();
+    });
+
+    it("goes to the frame of a namespace once that is on the map", () => {
+      const rendered = renderMap({ defaultStyle: "beads", maxNodes: 45 });
+
+      load({ Deployment: users }, app("api", { namespace: "other" }), app("more", { namespace: "other" }));
+      expect(rendered.getByTestId("resource-map-node-namespace:shop")).toBeInTheDocument();
+      settle();
+      scrollTo.mockClear();
+
+      fireEvent.click(rendered.getByTestId("resource-map-node-namespace:shop"));
+      settle();
+      expect(rendered.getByTestId("resource-map-node-namespace:other")).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-frame-shop")).not.toBeInTheDocument();
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      arrive();
+      settle();
+      expect(rendered.getByTestId("resource-map-frame-shop")).toBeInTheDocument();
+      expect(scrollTo).toHaveBeenCalledOnce();
+    });
+
+    it("stays where the user scrolls to in the meantime", () => {
+      const rendered = renderMap({ defaultStyle: "beads", maxNodes: 45 });
+
+      load({ Deployment: users }, app("api", { namespace: "other" }), app("more", { namespace: "other" }));
+      settle();
+      scrollTo.mockClear();
+      fireEvent.click(rendered.getByTestId("resource-map-node-namespace:shop"));
+      fireEvent.wheel(rendered.container.querySelector(".canvas") as HTMLElement);
+      arrive();
+      settle();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("fits the map that arrives when the user asked for that before, and not after another zoom", () => {
+      const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+      const rendered = renderBeads();
+      const contentOf = () => (rendered.container.querySelector(".content") as HTMLElement).style.width;
+      const fit = () => fireEvent.click(rendered.getByText("fit_screen"));
+
+      loadUsers(...users);
+      fit();
+      arrive();
+
+      const fitted = contentOf();
+
+      fit();
+      expect(contentOf()).toBe(fitted);
+
+      loadUsers(...users, ...["a", "b", "c", "d", "e", "f", "g", "h"].map((name) => user(name)));
+      fit();
+      arrive();
+
+      const fittedAgain = contentOf();
+
+      fit();
+      expect(contentOf()).toBe(fittedAgain);
+
+      loadUsers(...users);
+      fit();
+      fireEvent.click(rendered.getByText("add"));
+
+      const { transform } = rendered.container.querySelector<HTMLElement>(".react-flow__viewport")!.style;
+
+      arrive();
+      expect(rendered.container.querySelector<HTMLElement>(".react-flow__viewport")!.style.transform).toBe(transform);
+      clientWidth.mockRestore();
+    });
+
+    it("is not in the way of the cards, nor of another grouping and back", () => {
+      const style = "resource-map-toolbar-style";
+      const rendered = renderMap({ defaultGroupBy: "none" });
+      const groupBy = (label: string) => {
+        fireEvent.keyDown(rendered.getByLabelText("Group by"), { key: "ArrowDown", code: "ArrowDown" });
+        fireEvent.click(rendered.getByText(label, { selector: ".Select__option, .Select__option *" }));
+      };
+
+      loadUsers(...users);
+      fireEvent.click(rendered.getByTestId(style));
+      expect(rendered.getByTestId(placing)).toBeInTheDocument();
+      fireEvent.click(rendered.getByTestId(style));
+      expect(rendered.getByTestId(secret)).toHaveClass("ResourceMapCard");
+      expect(waiting).toEqual([]);
+
+      fireEvent.click(rendered.getByTestId(style));
+      arrive();
+
+      const before = placesOf(rendered);
+
+      groupBy("Namespace");
+      // The same group is placed already, but the frame around it is new.
+      groupBy("No groups");
+      loadUsers(...users, user("new"));
+      groupBy("Namespace");
+      expect(rendered.getByTestId(placing)).toBeInTheDocument();
+      groupBy("No groups");
+      expect(placesOf(rendered)).toEqual(before);
+      arrive();
+      expect(rendered.getByTestId(bead("new"))).toBeInTheDocument();
+      expect(rendered.queryByTestId("resource-map-frame-shop")).not.toBeInTheDocument();
+    });
+
+    it("stops when the map is closed", () => {
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      expect(waiting).toHaveLength(1);
+      rendered.unmount();
+      expect(waiting).toEqual([]);
     });
   });
 
