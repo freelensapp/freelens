@@ -191,6 +191,12 @@ const scenarios = [
   },
 
   {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-workloads",
+    sidebarItemTestId: "link-for-sidebar-item-workloads-map",
+  },
+
+  {
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-workloads",
     sidebarItemTestId: "link-for-sidebar-item-pods",

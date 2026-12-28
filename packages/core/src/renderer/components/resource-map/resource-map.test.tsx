@@ -1,0 +1,378 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import { KubeObject } from "@freelensapp/kube-object";
+import { act, fireEvent } from "@testing-library/react";
+import { observable, runInAction } from "mobx";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
+import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
+import { getDiForUnitTesting } from "../../getDiForUnitTesting";
+import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
+import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
+import { type DiRender, renderFor } from "../test-utils/renderFor";
+import { ResourceMap } from "./resource-map";
+
+import type { ApiManager } from "../../../common/k8s-api/api-manager";
+import type { ResourceMapProps } from "./resource-map";
+import type { ResourceMapKind } from "./source";
+
+const kinds: ResourceMapKind[] = [
+  { kind: "Deployment", apiVersion: "apps/v1" },
+  { kind: "Pod", apiVersion: "v1" },
+  { kind: "Secret", apiVersion: "v1", onlyConnected: true },
+  { kind: "PersistentVolumeClaim", apiVersion: "v1", onlyConnected: true },
+];
+
+const object = (
+  kind: string,
+  apiVersion: string,
+  name: string,
+  { owner, labels, namespace = "shop", ...fields }: any = {},
+) =>
+  new KubeObject({
+    kind,
+    apiVersion,
+    metadata: {
+      name,
+      namespace,
+      labels,
+      uid: `${kind}-${namespace}-${name}`,
+      resourceVersion: "1",
+      selfLink: `/${kind}/${namespace}/${name}`,
+      ownerReferences: owner && [
+        { apiVersion: owner.apiVersion, kind: owner.kind, name: owner.getName(), uid: owner.getId() },
+      ],
+    },
+    ...fields,
+  } as any);
+
+const app = (name: string, { claim = "", namespace = "shop" } = {}) => {
+  const labels = { app: name };
+  const deployment = object("Deployment", "apps/v1", name, {
+    labels,
+    namespace,
+    spec: {
+      replicas: 2,
+      template: {
+        spec: {
+          containers: [{ image: `${name}:v1.2.3`, envFrom: [{ secretRef: { name: `${name}-secret` } }] }],
+          volumes: claim ? [{ persistentVolumeClaim: { claimName: claim } }] : [],
+        },
+      },
+    },
+    status: { readyReplicas: 2 },
+  });
+  const replicaSet = object("ReplicaSet", "apps/v1", `${name}-abc`, { labels, namespace, owner: deployment });
+  const pods = ["1", "2"].map((index) =>
+    object("Pod", "v1", `${name}-abc-${index}`, {
+      labels,
+      namespace,
+      owner: replicaSet,
+      status: { phase: "Running", containerStatuses: [{ ready: true }] },
+    }),
+  );
+
+  return { Deployment: [deployment], ReplicaSet: [replicaSet], Pod: pods };
+};
+
+const createStore = (kind: string, apiVersion: string) =>
+  observable(
+    {
+      api: { kind, apiVersionWithGroup: apiVersion },
+      contextItems: [] as KubeObject[],
+      isLoaded: false,
+      failedLoading: false,
+      loadErrors: [] as Error[],
+    },
+    { api: false },
+    { deep: false },
+  );
+
+describe("<ResourceMap />", () => {
+  let stores: Record<string, ReturnType<typeof createStore>>;
+  let clusterContext: { hasSelectedAll: boolean; contextNamespaces: string[] };
+  let render: DiRender;
+  const showDetails = vi.fn();
+  const unsubscribe = vi.fn();
+  const subscribeStores = vi.fn(() => unsubscribe);
+  // jsdom has no layout, and does not define it.
+  const scrollTo = vi.fn();
+
+  /** Loads the stores with the objects of the applications. */
+  const load = (...apps: Partial<Record<string, KubeObject[]>>[]) =>
+    act(() => {
+      runInAction(() => {
+        for (const [kind, store] of Object.entries(stores)) {
+          store.contextItems = apps.flatMap((objects) => objects[kind] ?? []);
+          store.isLoaded = true;
+        }
+      });
+      vi.advanceTimersByTime(500);
+    });
+  const renderMap = (props: Partial<ResourceMapProps> = {}) => render(<ResourceMap kinds={kinds} {...props} />);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    Element.prototype.scrollTo = scrollTo;
+
+    stores = {
+      Deployment: createStore("Deployment", "apps/v1"),
+      ReplicaSet: createStore("ReplicaSet", "apps/v1"),
+      Pod: createStore("Pod", "v1"),
+      PersistentVolumeClaim: createStore("PersistentVolumeClaim", "v1"),
+    };
+    clusterContext = observable({ hasSelectedAll: true, contextNamespaces: ["shop"] });
+
+    const apiManager = {
+      getApiByKind: (kind: string) => stores[kind]?.api,
+      getApi: () => undefined,
+      getStore: ({ kind }: { kind: string }) => stores[kind],
+      lookupApiLink: ({ kind, namespace, name }: any) => `/${kind}/${namespace}/${name}`,
+    };
+    const di = getDiForUnitTesting();
+
+    di.override(apiManagerInjectable, () => apiManager as unknown as ApiManager);
+    di.override(clusterFrameContextForNamespacedResourcesInjectable, () => clusterContext as any);
+    di.override(subscribeStoresInjectable, () => subscribeStores);
+    di.override(showDetailsInjectable, () => showDetails);
+    render = renderFor(di);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(Element.prototype, "scrollTo");
+  });
+
+  it("shows a spinner until every kind is loaded, and never loads the Secrets", () => {
+    const rendered = renderMap();
+
+    expect(rendered.getByTestId("resource-map-spinner")).toBeInTheDocument();
+    expect(rendered.getByTestId("resource-map-summary")).toBeEmptyDOMElement();
+    expect(subscribeStores).toHaveBeenCalledExactlyOnceWith(
+      [stores.Deployment, stores.Pod, stores.PersistentVolumeClaim, stores.ReplicaSet],
+      expect.anything(),
+    );
+
+    act(() => {
+      runInAction(() => {
+        stores.Pod.isLoaded = true;
+      });
+      vi.advanceTimersByTime(500);
+    });
+    expect(rendered.getByTestId("resource-map-spinner")).toBeInTheDocument();
+
+    load(app("web"));
+    expect(rendered.queryByTestId("resource-map-spinner")).not.toBeInTheDocument();
+    expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^4 objects$/);
+  });
+
+  it("says that there is nothing to show, without a toolbar", () => {
+    const rendered = renderMap();
+
+    load();
+
+    expect(rendered.getByText("No resources to show")).toBeInTheDocument();
+    expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(/^0 objects$/);
+    expect(rendered.queryByTestId("resource-map-toolbar")).not.toBeInTheDocument();
+  });
+
+  it("stops following the cluster when it is closed", () => {
+    renderMap().unmount();
+
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
+  it("does not load again for new lists of the same kinds", () => {
+    const rendered = renderMap();
+
+    rendered.rerender(<ResourceMap kinds={kinds.map((kind) => ({ ...kind }))} />);
+
+    expect(subscribeStores).toHaveBeenCalledOnce();
+  });
+
+  it("shows a workload with its version, the Secret that it uses and its pods as one card", () => {
+    const rendered = renderMap();
+
+    load(app("web"));
+
+    expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web")).toHaveAccessibleName(
+      "Deployment, web, 2/2 ready, v1.2.3",
+    );
+    expect(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret")).toHaveClass("reference");
+    expect(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web")).toHaveAccessibleName(
+      "Pod, 2 pods, 2/2 ready",
+    );
+    expect(rendered.queryByTestId("resource-map-node-apps/ReplicaSet/shop/web-abc")).not.toBeInTheDocument();
+    expect(rendered.getByTestId("resource-map-frame-shop")).toBeInTheDocument();
+  });
+
+  it("says which kind could not be listed, shows the others, and takes nothing of that kind for missing", () => {
+    const rendered = renderMap();
+
+    runInAction(() => {
+      stores.PersistentVolumeClaim.loadErrors = [new Error("forbidden")];
+    });
+    load(app("web", { claim: "data" }));
+
+    expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(
+      "4 objectsCould not list: PersistentVolumeClaim",
+    );
+    expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web")).toBeInTheDocument();
+    expect(rendered.queryByTestId("resource-map-node-/PersistentVolumeClaim/shop/data")).not.toBeInTheDocument();
+  });
+
+  it("shows a kind that failed to load as one that could not be listed, and does not wait for it", () => {
+    const rendered = renderMap();
+
+    load(app("web"));
+    act(() => {
+      runInAction(() => {
+        stores.Deployment.isLoaded = false;
+        stores.Deployment.failedLoading = true;
+        stores.Deployment.contextItems = [];
+        stores.Deployment.loadErrors = [new Error("timeout")];
+      });
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent("Could not list: Deployment");
+    expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-1")).toBeInTheDocument();
+  });
+
+  it("shows a claim that does not exist, on which a click does nothing", () => {
+    const rendered = renderMap();
+
+    load(app("web", { claim: "data" }));
+
+    const claim = rendered.getByTestId("resource-map-node-/PersistentVolumeClaim/shop/data");
+
+    expect(claim).toHaveAccessibleName("PersistentVolumeClaim, data, Not found");
+    expect(claim).toHaveClass("missing", "error");
+    expect(claim).toBeDisabled();
+    fireEvent.click(claim);
+    expect(showDetails).not.toHaveBeenCalled();
+  });
+
+  it("opens the pods of a workload on a click, and collapses them again", () => {
+    const rendered = renderMap();
+
+    load(app("web"));
+    fireEvent.click(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web"));
+
+    expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-1")).toBeInTheDocument();
+    expect(rendered.getByTestId("resource-map-node-/Pod/shop/web-abc-2")).toBeInTheDocument();
+    expect(rendered.queryByTestId("resource-map-node-pods:apps/Deployment/shop/web")).not.toBeInTheDocument();
+    expect(showDetails).not.toHaveBeenCalled();
+
+    fireEvent.click(rendered.getByTestId("resource-map-toolbar-collapse-all"));
+
+    expect(rendered.getByTestId("resource-map-node-pods:apps/Deployment/shop/web")).toBeInTheDocument();
+    expect(rendered.queryByTestId("resource-map-toolbar-collapse-all")).not.toBeInTheDocument();
+  });
+
+  it("opens the details of an object on a click, and keeps the drawer open that closes on a click outside it", () => {
+    const rendered = renderMap();
+
+    load(app("web"));
+
+    const isNotPrevented = fireEvent.click(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web"));
+
+    expect(showDetails).toHaveBeenCalledExactlyOnceWith("/Deployment/shop/web", false);
+    expect(isNotPrevented).toBe(false);
+
+    fireEvent.click(rendered.getByTestId("resource-map-node-/Secret/shop/web-secret"));
+    expect(showDetails).toHaveBeenLastCalledWith("/Secret/shop/web-secret", false);
+  });
+
+  it("follows the cluster, at most twice a second", () => {
+    const rendered = renderMap();
+
+    load(app("web"));
+    act(() => {
+      runInAction(() => {
+        stores.Pod.contextItems = stores.Pod.contextItems.slice(1);
+      });
+      vi.advanceTimersByTime(400);
+    });
+    expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent("4 objects");
+
+    act(() => void vi.advanceTimersByTime(100));
+    expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent("3 objects");
+  });
+
+  it("collapses the namespaces of a map that is too large, and opens and collapses one", () => {
+    const rendered = renderMap({ maxNodes: 5 });
+
+    load(app("web"), app("api", { namespace: "other" }));
+
+    expect(rendered.getByTestId("resource-map-node-namespace:shop")).toHaveAccessibleName("Namespace, shop, 4 objects");
+    expect(rendered.queryByTestId("resource-map-frame-shop")).not.toBeInTheDocument();
+
+    fireEvent.click(rendered.getByTestId("resource-map-node-namespace:shop"));
+
+    expect(rendered.getByTestId("resource-map-node-apps/Deployment/shop/web")).toBeInTheDocument();
+    expect(rendered.getByTestId("resource-map-node-namespace:other")).toBeInTheDocument();
+
+    fireEvent.click(rendered.getByTestId("resource-map-frame-shop").querySelector(".Icon") as Element);
+
+    expect(rendered.getByTestId("resource-map-node-namespace:shop")).toBeInTheDocument();
+  });
+
+  it("moves to a namespace that the user opens or to its beginning, and not with a change in the cluster", () => {
+    const rendered = renderMap({ maxNodes: 5 });
+    const settle = () => act(() => void vi.advanceTimersByTime(500));
+
+    load(app("web"), app("api", { namespace: "other" }));
+    settle();
+    expect(scrollTo).toHaveBeenCalled();
+    scrollTo.mockClear();
+
+    load(app("web"), app("api", { namespace: "other" }), app("new", { namespace: "third" }));
+    settle();
+    expect(rendered.getByTestId("resource-map-node-namespace:third")).toBeInTheDocument();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    fireEvent.click(rendered.getByTestId("resource-map-node-namespace:third"));
+    settle();
+    expect(scrollTo).toHaveBeenCalledOnce();
+    scrollTo.mockClear();
+
+    fireEvent.click(rendered.getByTestId("resource-map-node-pods:apps/Deployment/third/new"));
+    settle();
+    expect(rendered.getByTestId("resource-map-node-/Pod/third/new-abc-1")).toBeInTheDocument();
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    act(() => {
+      runInAction(() => {
+        clusterContext.hasSelectedAll = false;
+      });
+    });
+    settle();
+    settle();
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+  });
+
+  it("says how many objects it leaves out, with how many problems, and how to see them", () => {
+    const rendered = renderMap({ maxNodes: 1 });
+
+    load(app("web", { claim: "gone" }), app("api", { namespace: "other" }));
+    expect(rendered.getByTestId("resource-map-summary")).toHaveTextContent(
+      "9 objects, 5 not shown: select fewer namespaces to see them1 with problems not shown",
+    );
+  });
+
+  it("groups the objects by a label that they share, and by namespace again when the label is gone", () => {
+    const rendered = renderMap({ defaultGroupBy: "label:app" });
+
+    load(app("web"), app("api"));
+    expect(rendered.getByTestId("resource-map-frame-web")).toBeInTheDocument();
+    expect(rendered.getByTestId("resource-map-frame-api")).toBeInTheDocument();
+
+    load({ Pod: [object("Pod", "v1", "alone")] });
+    expect(rendered.getByTestId("resource-map-frame-shop")).toBeInTheDocument();
+  });
+});
