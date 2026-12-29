@@ -9,6 +9,7 @@ import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import getPrometheusProviderByKindInjectable from "../../prometheus/get-by-kind.injectable";
 import prometheusProvidersInjectable from "../../prometheus/providers.injectable";
+import requestPrometheusInjectable from "../../request-prometheus.injectable";
 import loadProxyKubeconfigInjectable from "../load-proxy-kubeconfig.injectable";
 import { createClusterPrometheusHandler } from "./prometheus-handler";
 
@@ -26,6 +27,7 @@ const prometheusHandlerInjectable = getInjectable({
         prometheusProviders: di.inject(prometheusProvidersInjectable),
         logger: di.inject(loggerInjectionToken),
         loadProxyKubeconfig: di.inject(loadProxyKubeconfigInjectable, cluster),
+        requestPrometheus: di.inject(requestPrometheusInjectable),
         isAutoDetectionEnabled: () => userPreferences.autoDetectPrometheus,
       },
       cluster,
