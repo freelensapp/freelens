@@ -430,12 +430,13 @@ export const placeBeadGroups = (groups: ReadonlyMap<string, BeadGroup>): Map<str
 /** About how long the beads that are placed at once can take, in milliseconds. Below 50, nobody sees the window stop. */
 const quickTime = 30;
 
-/** About how long a group takes, in milliseconds. It is counted rather than measured, so that it is always the same. */
-const timeOf = ({ ids: { length }, pinned, before }: BeadGroup) => {
-  if (before) return ((length - before.parts[0].size) * length) / 250;
-
-  return pinned?.size === length ? 0 : (length * Math.log2(length) * (pinned ? pinnedTicks : freeTicks)) / 2000;
-};
+/**
+ * About how long a group takes, in milliseconds. It is counted rather than measured, so that it is always the same. After
+ * a change it takes much less, and still counts as much: the worker then leads the lines too, which would stop the window
+ * for longer.
+ */
+const timeOf = ({ ids: { length }, pinned }: BeadGroup) =>
+  pinned?.size === length ? 0 : (length * Math.log2(length) * (pinned ? pinnedTicks : freeTicks)) / 2000;
 
 /** Whether the groups can be placed at once: up to about 30 beads that are all connected, or more in smaller groups. */
 export const isQuickToPlace = (groups: ReadonlyMap<string, BeadGroup>) =>

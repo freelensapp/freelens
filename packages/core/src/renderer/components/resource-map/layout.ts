@@ -110,8 +110,11 @@ interface Arrangement {
   readonly blocks: ReadonlyMap<string, ReadonlyMap<string, Point>>;
 }
 
+/** What a block was like when it was placed from nothing, for the next layout to tell how much changes wore it. */
 export interface FirstShape {
+  /** The number of its beads, or the most that it had since then. */
   readonly size: number;
+  /** The share of its lines that had one of its beads in their way. */
   readonly crossed: number;
 }
 
@@ -124,7 +127,6 @@ export interface Block {
   readonly at?: Point;
   /** The share of its lines that have one of its beads in their way. */
   readonly crossed?: number;
-  /** How it was when it was placed from nothing, with the beads that joined it since then. */
   readonly first?: FirstShape;
 }
 
@@ -271,8 +273,8 @@ export interface LayoutOptions {
   /** The width the frames and what is in them are wrapped at, so that the map scrolls down rather than sideways. */
   readonly maxWidth?: number;
   /**
-   * The layout before a change. Beads whose block stayed the same take their places from it instead of computing them
-   * again, which takes up to a second for a large map. It has no influence on the shape of a block.
+   * The layout before a change. What is on both maps stays where it was, and what is new finds room next to what it is
+   * connected with. Without it, the same objects always get the same places, whatever their order.
    */
   readonly previous?: Layout;
   /** Where beads stay, in their areas. The others of the same area stand around them. */
@@ -359,8 +361,8 @@ const connectedBlocks = (nodes: readonly ViewNode[], neighbours: Neighbours) => 
 
 /**
  * Places the nodes of a view: objects that are connected make a block, the blocks of a namespace, or of what `groupBy`
- * says, a group, and the groups the map. Blocks and groups are in the order of their names, so that a change moves as
- * little as it can. What belongs to no single namespace has a frame above those of the namespaces. The cards of a group
+ * says, a group, and the groups the map. Blocks and groups are in the order of their names, unless they stay where they
+ * were in the previous layout. What belongs to no single namespace has a frame above those of the namespaces. The cards of a group
  * stand in the lanes of their kinds, so its blocks are below each other. Of beads, the frames of the kinds stand in the
  * lanes instead.
  */
