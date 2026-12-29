@@ -595,12 +595,21 @@ export const prepareLayout = (
           packed: packStable(items, space, packed, (arranged.sections.get(key)?.width ?? 0) - 2 * groupPadding),
         };
       });
-      const boxes = placedSections.map((section) => ({
+      const sizes = placedSections.map((section) => ({
         width: Math.max(section.packed.width + 2 * groupPadding, titleWidthOf(section)),
         height: section.packed.height + 2 * groupPadding + headerOf(section),
         isAloneInRow: isCluster(section.title),
-        at: arranged?.sections.get(section.key),
       }));
+      // All the others stand below what the namespaces share, and go up and down with its height.
+      const roomOf = (box: { height: number } | undefined) => (box ? box.height + spaces[style].group.y : 0);
+      const lowered = isCluster(clusterTitle)
+        ? roomOf(sizes.find(({ isAloneInRow }) => isAloneInRow)) - roomOf(arranged?.sections.get(clusterTitle))
+        : 0;
+      const boxes = sizes.map((size, index) => {
+        const before = arranged?.sections.get(sections[index].key);
+
+        return { ...size, at: before && { x: before.x, y: before.y + (size.isAloneInRow ? 0 : lowered) } };
+      });
       // Lines between groups read from left to right only when the lanes of the groups are below each other.
       const isLinked = view.edges.some(({ source, target }) => groupOf(byId.get(source)) !== groupOf(byId.get(target)));
       const packSections = () => {
