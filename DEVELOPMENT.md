@@ -177,6 +177,51 @@ package. If it fails, `pnpm dev` stops before starting the app:
   (`~/.cache/electron`, `~/Library/Caches/electron` or
   `%LOCALAPPDATA%\electron\Cache`) and retry.
 
+### Electron sandbox on Ubuntu
+
+Ubuntu 24.04 and newer give a program the user namespaces that the sandbox of
+Electron needs only when an AppArmor profile allows it. The deb package
+installs such a profile for `/opt/Freelens/freelens`, but nothing covers the
+binaries in a checkout, so `pnpm dev` and `pnpm start` stop with:
+
+```text
+FATAL:sandbox/linux/suid/client/setuid_sandbox_host.cc: The SUID sandbox helper
+binary was found, but is not configured correctly.
+```
+
+Start the app without the sandbox:
+
+```sh
+pnpm dev --noSandbox
+```
+
+This changes little, because the windows of Freelens have Node integration, and
+Electron does not sandbox the renderer of such a window anyway.
+
+To run plain `pnpm dev` and `pnpm start`, add an AppArmor profile for your
+checkout. Run this from the root of the repository, as the profile holds its
+path:
+
+```sh
+sudo tee /etc/apparmor.d/freelens-dev >/dev/null <<EOF
+abi <abi/4.0>,
+include <tunables/global>
+
+profile freelens-dev "$PWD/{node_modules/.pnpm/electron@*/node_modules/electron/dist/electron,freelens/dist/linux*-unpacked/freelens}" flags=(unconfined) {
+  userns,
+}
+EOF
+sudo apparmor_parser --replace /etc/apparmor.d/freelens-dev
+```
+
+The profile also covers later versions of Electron. Another checkout or a git
+worktree needs a profile of its own, with another name.
+
+A terminal inside VS Code may not show the error, because the programs started
+there inherit the AppArmor profile of VS Code. Do not follow the advice of the
+message to make `chrome-sandbox` owned by root with mode 4755: the file is in
+`node_modules`, and the next install of Electron replaces it.
+
 ### Kubeconfig syncs of the dev profile
 
 `pnpm dev` runs the app in development mode, with its own `FreelensDev`
