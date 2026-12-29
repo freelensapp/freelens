@@ -62,6 +62,8 @@ describe("ClusterPrometheusSetting", () => {
     expect(hint.textContent).toContain("the image prometheus-engine/frontend, from any registry");
     expect(hint.textContent).toContain("looks in the namespaces to search");
     expect(hint.textContent).not.toContain("in any namespace");
+    expect(hint.textContent).toContain("detects the GKE cluster from the metrics of the node the frontend runs on");
+    expect(hint.textContent).toContain("set the annotation freelens.app/gke-cluster-name of that service");
 
     const link = dom.getByText("the Google Cloud documentation");
 
