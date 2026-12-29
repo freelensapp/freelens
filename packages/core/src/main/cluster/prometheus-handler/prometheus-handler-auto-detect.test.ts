@@ -72,7 +72,7 @@ describe("the order of the providers for Auto Detect", () => {
     };
     const vmselectChartService: V1Service = {
       metadata: {
-        namespace: "long-term",
+        namespace: "observability",
         name: "vm-cluster-vmselect",
         labels: { "app.kubernetes.io/name": "victoria-metrics-cluster", "app.kubernetes.io/component": "vmselect" },
       },
@@ -81,13 +81,7 @@ describe("the order of the providers for Auto Detect", () => {
 
     const fakeClient = (services: V1Service[], pods: V1Pod[] = []) => {
       const matches = (labels: Record<string, string> | undefined, labelSelector: string) =>
-        labelSelector.split(/,(?![^(]*\))/).every((term) => {
-          const [, setKey, values] = /^(\S+) in \((.+)\)$/.exec(term) ?? [];
-
-          if (setKey) {
-            return values.split(",").includes(labels?.[setKey] ?? "");
-          }
-
+        labelSelector.split(",").every((term) => {
           const [key, value] = term.split("=");
 
           return value === undefined ? labels?.[key] !== undefined : labels?.[key] === value;
@@ -175,7 +169,7 @@ describe("the order of the providers for Auto Detect", () => {
       const details = await detect(fakeClient([vmselectChartService]));
 
       expect(details.provider.kind).toBe("victoria-metrics-helm");
-      expect(details.prometheusPath).toBe("long-term/services/vm-cluster-vmselect:8481");
+      expect(details.prometheusPath).toBe("observability/services/vm-cluster-vmselect:8481");
       expect(details.prefix).toBe("/select/0/prometheus");
     });
   });

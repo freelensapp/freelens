@@ -3,9 +3,10 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import type { CoreV1Api, V1Service } from "@kubernetes/client-node";
+import { listServicesInOrder } from "./service-lookup";
 
 import type { PrometheusServiceInfo } from "./provider";
+import type { PrometheusServiceLookup } from "./service-lookup";
 
 /*
  * What the two VictoriaMetrics providers share. They differ in what scrapes the cluster, which decides the labels of the
@@ -21,40 +22,41 @@ export const victoriaMetricsHelmProviderKind = "victoria-metrics-helm";
  */
 export const vmselectPathPrefix = "/select/0/prometheus";
 
-type Labels = Partial<Record<string, string>>;
+export type Labels = Partial<Record<string, string>>;
 
 export interface VictoriaMetricsServices {
-  labelSelector: string;
   isSingleNode: (labels: Labels) => boolean;
   isVmselect: (labels: Labels) => boolean;
 }
 
 /**
- * Finds the service that answers queries, of a single-node VictoriaMetrics or else of a cluster, with one request.
+ * Finds the service that answers queries: the one of a single-node VictoriaMetrics in any namespace of the lookup, or
+ * else the one of a cluster.
  */
 export const findVictoriaMetricsService = async (
-  client: CoreV1Api,
-  { labelSelector, isSingleNode, isVmselect }: VictoriaMetricsServices,
+  lookup: PrometheusServiceLookup,
+  { isSingleNode, isVmselect }: VictoriaMetricsServices,
 ): Promise<PrometheusServiceInfo> => {
-  const { items } = await client.listServiceForAllNamespaces({ labelSelector });
-
-  const find = (matches: (labels: Labels) => boolean, prefix?: string) => {
-    const toServiceInfo = ({ metadata, spec }: V1Service): PrometheusServiceInfo[] => {
+  const find = async (
+    matches: (labels: Labels) => boolean,
+    prefix?: string,
+  ): Promise<PrometheusServiceInfo | undefined> => {
+    for await (const { metadata, spec } of listServicesInOrder(lookup)) {
       // The other ports, if any, take data in: Graphite, OpenTSDB, InfluxDB
       const port = spec?.ports?.find(({ name }) => name === "http") ?? spec?.ports?.[0];
 
-      return metadata?.namespace && metadata.name && port && matches(metadata.labels ?? {})
-        ? [{ namespace: metadata.namespace, service: metadata.name, port: port.port, prefix }]
-        : [];
-    };
+      if (metadata?.namespace && metadata.name && port && matches(metadata.labels ?? {})) {
+        return { namespace: metadata.namespace, service: metadata.name, port: port.port, prefix };
+      }
+    }
 
-    return items.flatMap(toServiceInfo)[0];
+    return undefined;
   };
 
-  const service = find(isSingleNode) ?? find(isVmselect, vmselectPathPrefix);
+  const service = (await find(isSingleNode)) ?? (await find(isVmselect, vmselectPathPrefix));
 
   if (!service) {
-    throw new Error("No VictoriaMetrics service found from any namespace");
+    throw new Error(`No VictoriaMetrics service found in the namespaces ${lookup.namespaces.join(", ")}`);
   }
 
   return service;

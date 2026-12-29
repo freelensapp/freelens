@@ -58,12 +58,13 @@ const victoriaMetricsHelmProviderInjectable = getInjectable({
       isConfigurable: true,
       // These charts install a storage, often one that other scrapers write to, so everything else goes first.
       isFallback: true,
-      getService: (client) =>
-        findVictoriaMetricsService(client, {
-          labelSelector: "app.kubernetes.io/name in (victoria-metrics-single,victoria-metrics-cluster)",
+      getService: (lookup) =>
+        findVictoriaMetricsService(lookup, {
           isSingleNode: (labels) => labels["app.kubernetes.io/name"] === "victoria-metrics-single",
           // The services of a cluster share the name label. Older versions of the chart have the component in `app`.
-          isVmselect: (labels) => (labels["app.kubernetes.io/component"] ?? labels.app) === "vmselect",
+          isVmselect: (labels) =>
+            labels["app.kubernetes.io/name"] === "victoria-metrics-cluster" &&
+            (labels["app.kubernetes.io/component"] ?? labels.app) === "vmselect",
         }),
       getQuery: (opts, queryName) => {
         const query = getHelmLikeQuery(opts, queryName);

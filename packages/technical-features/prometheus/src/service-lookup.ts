@@ -25,6 +25,8 @@ export const defaultPrometheusNamespaces: readonly string[] = [
   "prometheus-stack", // a common name in public manifests
   "kube-prometheus", // a common name in public manifests
   "monitoring-system", // a common name in public manifests
+  "vm", // the documentation and the manifests of the VictoriaMetrics Operator
+  "victoria-metrics", // the 1-Click App of DigitalOcean for VictoriaMetrics
 ];
 
 /**
