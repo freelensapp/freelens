@@ -17,7 +17,6 @@ const groupOf = (key: string): BeadGroup => ({ key, ids: [key], links: [] });
 const planOf = (scope: string, ...keys: string[]): LayoutPlan => ({
   scope,
   groups: new Map(keys.map((key) => [key, groupOf(key)])),
-  lines: [],
   finish: (placed) => ({ blocks: new Map(placed) }) as unknown as Layout,
   toLead: () => ({ key: "lines", beads: [], lines: [] }),
 });

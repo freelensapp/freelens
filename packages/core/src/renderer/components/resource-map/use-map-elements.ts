@@ -126,8 +126,8 @@ export const useMapElements = ({
     [laidOutNodes, placed],
   );
   const edges = useMemo(() => {
-    // The columns of the cards say where a line leads to, and the lines go around the cards. Beads are placed so that a
-    // straight line in a frame is in nobody's way.
+    // The columns of the cards say where a line leads to, and the lines go around the cards. A line between beads is
+    // straight unless it has another one in its way.
     const paths = style === "cards" ? linePathsOf(layout, view.edges) : undefined;
     const markerEnd = { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" };
     const names = new Map(view.nodes.map(({ id, kind, label }) => [id, `${kind} ${label}`]));

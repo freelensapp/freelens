@@ -13,7 +13,7 @@ export interface PlacedGroup {
   readonly block: Block;
 }
 
-/** What takes too long for the window: placing a group of beads, or leading the lines between the frames of a map. */
+/** What takes too long for the window: placing a group of beads, or leading many lines around beads. */
 export type BeadJob = BeadGroup | LinesToLead;
 
 export type DoneBeadJob = PlacedGroup | { readonly key: string; readonly lines: LedLines };

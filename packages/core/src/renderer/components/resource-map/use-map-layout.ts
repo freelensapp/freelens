@@ -35,7 +35,7 @@ export interface MapLayout {
   readonly layout: Layout;
   /** The part of the view that has places in the layout: all of it, unless a layout is on its way. */
   readonly placedView: GraphView;
-  /** The layout is an earlier one, as the places of a large group take a while, and so do many lines between frames. */
+  /** The layout is an earlier one, as the places of a large group take a while, and so do many lines around beads. */
   readonly isPlacing: boolean;
 }
 
@@ -76,8 +76,8 @@ const placedPartOf = (view: GraphView, layout: Layout): Pick<MapLayout, "layout"
 /**
  * Places the nodes of a map. After a change in the cluster, beads that are not concerned by it keep their places.
  *
- * A large group of beads is placed by a worker, which also leads the lines when there are many between the frames. Until
- * it is ready, the map has its earlier layout.
+ * A large group of beads is placed by a worker, which also leads the lines when many have a bead in their way. Until it is
+ * ready, the map has its earlier layout.
  */
 export const useMapLayout = ({
   view,
@@ -113,11 +113,15 @@ export const useMapLayout = ({
         pinned,
       });
 
-      if (!isQuickToPlace(prepared.groups) || !isQuickToLead(prepared.lines)) return { ...prepared, scope };
+      if (!isQuickToPlace(prepared.groups)) return { ...prepared, scope };
 
       const layout = prepared.finish(placeBeadGroups(prepared.groups));
+      const toLead = prepared.toLead(layout);
 
-      return { ...prepared, scope, layout: { ...layout, lines: leadLines(prepared.toLead(layout)) } };
+      // Only the lines are left for the worker.
+      if (!isQuickToLead(toLead)) return { groups: new Map(), finish: () => layout, toLead: () => toLead, scope };
+
+      return { ...prepared, scope, layout: { ...layout, lines: leadLines(toLead) } };
     },
     // The lanes can come as a new array with every render of the parent. Moving a bead changes nothing else on the map.
     [view, style, JSON.stringify(lanes), groupBy, maxWidth, mapKey, resets, replans],

@@ -41,7 +41,7 @@ export const useBeadLines = ({ view, layout, placed, draggedId, createBeadWorker
     return isMoved ? linesToLead(view, layout, positions) : undefined;
   }, [view, layout, positions]);
   const dropped = draggedId === undefined ? toLead : undefined;
-  const atOnce = useMemo(() => (dropped && isQuickToLead(dropped.lines) ? leadLines(dropped) : undefined), [dropped]);
+  const atOnce = useMemo(() => (dropped && isQuickToLead(dropped) ? leadLines(dropped) : undefined), [dropped]);
   const [arrived, setArrived] = useState<{ job: LinesToLead; lines: LedLines }>();
   const running = useRef<LinesToLead>(undefined);
   const [worker] = useState(() =>
@@ -78,8 +78,9 @@ export const useBeadLines = ({ view, layout, placed, draggedId, createBeadWorker
     if (!toLead || draggedId === undefined) return undefined;
 
     const lines = toLead.lines.filter(({ source, target }) => source === draggedId || target === draggedId);
+    const ofBead = { ...toLead, lines };
 
-    return isQuickToLead(lines) ? leadLines({ ...toLead, lines }) : undefined;
+    return isQuickToLead(ofBead) ? leadLines(ofBead) : undefined;
   }, [toLead, draggedId]);
   const followed = useRef<LedLines>(undefined);
 

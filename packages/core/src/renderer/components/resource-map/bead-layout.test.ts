@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { isQuickToPlace, placeBeadGroup } from "./bead-layout";
+import { leadLines } from "./bead-lines";
 import { type Layout, type LayoutOptions, layoutView, prepareLayout } from "./layout";
 
 import type { GraphView, ViewNode } from "./select-view";
@@ -190,10 +191,11 @@ describe("the beads of a resource map that are placed later", () => {
     prepareLayout(view, { style: "beads", groupBy: "namespace", ...options });
   /** As a worker does it: it gets copies of the groups, and answers with copies, in any order. */
   const layoutLater = (view: GraphView, options?: LayoutOptions) => {
-    const { groups, finish } = prepare(view, options);
+    const { groups, finish, toLead } = prepare(view, options);
     const copies = structuredClone([...groups.values()]).reverse();
+    const layout = finish(new Map(copies.map((group) => [group.key, structuredClone(placeBeadGroup(group))])));
 
-    return finish(new Map(copies.map((group) => [group.key, structuredClone(placeBeadGroup(group))])));
+    return { ...layout, lines: structuredClone(leadLines(structuredClone(toLead(layout)))) };
   };
 
   it("have the same places as those that are placed at once", () => {

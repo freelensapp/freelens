@@ -1342,7 +1342,7 @@ describe("<ResourceMap />", () => {
     /** Lets the worker place all that it has. */
     const arrive = () =>
       act(() => {
-        // The lines between frames come after the beads.
+        // The lines that go around beads come after the beads.
         while (waiting.length > 0) for (const job of waiting.splice(0)) answers.get(job)?.(doBeadJob(job));
       });
     const renderBeads = (props: Partial<ResourceMapProps> = {}) =>
@@ -1389,6 +1389,43 @@ describe("<ResourceMap />", () => {
       arrive();
       expect(rendered.queryByTestId(placing)).not.toBeInTheDocument();
       expect(rendered.getAllByTestId(/^resource-map-node-/)).toHaveLength(41);
+    });
+
+    it("leaves the lines to the worker only when beads are in their way", () => {
+      const jobs: BeadJob[] = [];
+      const create = createWorker;
+
+      createWorker = (onDone) => {
+        const worker = create(onDone);
+
+        return {
+          ...worker,
+          place: (more) => {
+            jobs.push(...more);
+            worker.place(more);
+          },
+        };
+      };
+
+      const linesOfJobs = () => jobs.splice(0).flatMap((job) => ("lines" in job ? [job.lines.length] : []));
+      const clear = renderBeads();
+
+      loadUsers(...users);
+      arrive();
+      expect(linesOfJobs()).toEqual([]);
+      clear.unmount();
+
+      const crowded = renderBeads();
+
+      loadUsers(...Array.from({ length: 80 }, (_, index) => user(`web-${index}`)));
+      arrive();
+
+      const [count, ...others] = linesOfJobs();
+
+      expect(others).toEqual([]);
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBeLessThan(80);
+      expect(crowded.queryByTestId(placing)).not.toBeInTheDocument();
     });
 
     it("places a small group at once, and the cards of a large one", () => {

@@ -4,15 +4,7 @@
  */
 
 import { type BeadGroup, beadGroupOf, beadSize, beadSpace, placeBeadGroups } from "./bead-layout";
-import {
-  type BeadLine,
-  type LedLines,
-  type LinesToLead,
-  leadLines,
-  linesBetween,
-  linesToLead,
-  noLedLines,
-} from "./bead-lines";
+import { type LedLines, type LinesToLead, leadLines, linesToLead, noLedLines } from "./bead-lines";
 import { defaultLanes, placeLanes } from "./lanes";
 
 import type { ResourceMapGroupBy } from "./grouping";
@@ -88,7 +80,7 @@ export interface Layout {
    * own. Empty for cards, and for a map without frames.
    */
   readonly frames: ReadonlyMap<string, string>;
-  /** The lines that go around beads on their way from one frame to another. */
+  /** The lines that go around beads. Those of cards have ways of their own. */
   readonly lines: LedLines;
   /** There are no frames, so nothing ends the only area. */
   readonly isOpen: boolean;
@@ -270,10 +262,9 @@ interface Section {
 export interface PreparedLayout {
   /** The beads that have no places yet, by their keys. */
   readonly groups: ReadonlyMap<string, BeadGroup>;
-  /** The lines from one frame to another. */
-  readonly lines: readonly BeadLine[];
   /** Makes the layout with the places of all the groups, by their keys. Its lines are still to be led. */
   readonly finish: (placed: ReadonlyMap<string, Block>) => Layout;
+  /** The lines of the layout that have a bead in their way. */
   readonly toLead: (layout: Layout) => LinesToLead;
 }
 
@@ -429,8 +420,7 @@ export const prepareLayout = (
 
   return {
     groups: unplaced,
-    lines: linesBetween(view.edges, frames),
-    toLead: (layout) => linesToLead(view, layout),
+    toLead: (layout) => linesToLead(style === "beads" ? view : { nodes: [], edges: [] }, layout),
     finish: (placed) => {
       const headerOf = ({ title, headings }: Section) =>
         title ? groupHeader + (headings.length > 0 ? laneHeader : 0) : 0;
