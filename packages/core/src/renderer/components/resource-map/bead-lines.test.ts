@@ -30,9 +30,7 @@ const pointsOf = (path: string): Point[] => {
     for (let step = 1; step < count; step++) {
       const part = step / count;
       const along = (part - 0.5) * length;
-      const aside = bulge
-        ? Math.sign(bulge) * (Math.sqrt(radius ** 2 - along ** 2) - radius + Math.abs(bulge))
-        : 0;
+      const aside = bulge ? Math.sign(bulge) * (Math.sqrt(radius ** 2 - along ** 2) - radius + Math.abs(bulge)) : 0;
 
       points.push({ x: at.x + dx * part + (dy / length) * aside, y: at.y + dy * part - (dx / length) * aside });
     }

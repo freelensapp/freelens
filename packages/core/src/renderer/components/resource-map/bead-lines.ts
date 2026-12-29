@@ -202,7 +202,7 @@ class BeadField {
   /** What the line that is being led keeps from each bead. */
   private readonly clearances: Float64Array;
   /** The beads in each square of the map, by columns, so that a line only looks at those next to it. */
-  private readonly squares: number[][] = [];
+  private readonly squares: readonly number[][];
   private readonly left: number;
   private readonly top: number;
   private readonly columns: number;
@@ -220,12 +220,13 @@ class BeadField {
     this.top = Math.min(...this.ys);
     this.columns = Math.floor((Math.max(...this.xs) - this.left) / squareSize) + 1;
     this.rows = Math.floor((Math.max(...this.ys) - this.top) / squareSize) + 1;
+    this.squares = Array.from({ length: this.columns * this.rows }, () => []);
 
     for (let bead = 0; bead < this.count; bead++) {
       const column = Math.floor((this.xs[bead] - this.left) / squareSize);
       const row = Math.floor((this.ys[bead] - this.top) / squareSize);
 
-      (this.squares[column * this.rows + row] ??= []).push(bead);
+      this.squares[column * this.rows + row].push(bead);
     }
   }
 
@@ -233,8 +234,12 @@ class BeadField {
     return { x: this.xs[bead], y: this.ys[bead] };
   }
 
+  /** `Math.hypot` is slower, and this is asked for very often. */
   distanceOf(a: number, b: number) {
-    return Math.hypot(this.xs[a] - this.xs[b], this.ys[a] - this.ys[b]);
+    const dx = this.xs[a] - this.xs[b];
+    const dy = this.ys[a] - this.ys[b];
+
+    return Math.sqrt(dx * dx + dy * dy);
   }
 
   /** The beads near a straight part, and some that are further from it than the reach. The next call overwrites them. */
@@ -259,9 +264,7 @@ class BeadField {
       const lastRow = Math.min(rows - 1, Math.floor((Math.max(a, b) + reach - top) / squareSize));
 
       for (let row = Math.max(0, Math.floor((Math.min(a, b) - reach - top) / squareSize)); row <= lastRow; row++) {
-        const square = squares[column * rows + row];
-
-        if (square) for (const bead of square) found.push(bead);
+        for (const bead of squares[column * rows + row]) found.push(bead);
       }
     }
 
@@ -350,13 +353,13 @@ class BeadField {
     return count;
   }
 
-  /** Whether a bend runs through another bead. Where it starts and ends, the straight parts tell. */
-  private isBendBlocked({ bead, side, radius }: Bend, before: Part, after: Part, from: number, to: number) {
+  /** A bead that a bend runs through, or undefined. Where it starts and ends, the straight parts tell. */
+  private blockerOfBend({ bead, side, radius }: Bend, before: Part, after: Part, from: number, to: number) {
     const { xs, ys, clearances } = this;
     const turn = turnOf(side, before, after);
     const start = Math.atan2(before.y2 - ys[bead], before.x2 - xs[bead]);
 
-    return this.neighboursOf(bead).some((other) => {
+    return this.neighboursOf(bead).find((other) => {
       if (other === from || other === to) return false;
       if (Math.abs(this.distanceOf(bead, other) - radius) >= clearances[other]) return false;
 
@@ -425,8 +428,21 @@ class BeadField {
     });
   }
 
-  /** The best way around the beads, if there is any. */
+  /**
+   * The best way around the beads, if there is any. The search goes on only from the best way to each bend, which can be
+   * a dead end between beads that the user put close to each other. From the other end it is not.
+   */
   findWay(from: number, to: number): Way | undefined {
+    const found = this.search(from, to);
+
+    if (found) return found;
+
+    const bends = this.search(to, from)?.bends.map((bend): Bend => ({ ...bend, side: bend.side > 0 ? -1 : 1 }));
+
+    return bends && this.wayAlong(from, bends.reverse(), to);
+  }
+
+  private search(from: number, to: number): Way | undefined {
     return this.withClearances(from, to, () => {
       const { x, y } = this.middleOf(to);
       const end = endAt(to);
@@ -443,7 +459,13 @@ class BeadField {
 
           if (!part) continue;
 
-          const blocker = this.blockerOf(part, from, end.bead);
+          const turn = before ? turnOf(bend.side, before.part, part) : 0;
+          let blocker = this.blockerOf(part, from, end.bead);
+
+          if (blocker < 0) {
+            if (turn > Math.PI) continue;
+            if (before) blocker = this.blockerOfBend(bend, before.part, part, from, end.bead) ?? -1;
+          }
 
           if (blocker >= 0) {
             if (seen.has(blocker)) continue;
@@ -456,11 +478,6 @@ class BeadField {
             }
             continue;
           }
-
-          const turn = before ? turnOf(bend.side, before.part, part) : 0;
-
-          if (turn > Math.PI) continue;
-          if (before && this.isBendBlocked(bend, before.part, part, from, end.bead)) continue;
 
           const key = to === end ? 0 : to.side * (to.bead + 1);
           const cost =
@@ -636,8 +653,8 @@ class BeadField {
       const index = blockers.findIndex((bead) => bead >= 0);
 
       if (index < 0) {
-        const isBlocked = bends.some((bend, index) =>
-          this.isBendBlocked(bend, parts[index], parts[index + 1], from, to),
+        const isBlocked = bends.some(
+          (bend, index) => this.blockerOfBend(bend, parts[index], parts[index + 1], from, to) !== undefined,
         );
 
         return isBlocked ? undefined : way;
@@ -798,7 +815,7 @@ export const linesToLead = (
   };
 };
 
-/** The most lines that can be led at once. They take about 10 milliseconds. */
-const quickLines = 100;
+/** The most lines that can be led at once, in up to 10 milliseconds, or a few times as many when it runs first. */
+const quickLines = 60;
 
 export const isQuickToLead = (lines: readonly BeadLine[]) => lines.length <= quickLines;
