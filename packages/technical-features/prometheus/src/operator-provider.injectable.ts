@@ -184,7 +184,7 @@ const operatorPrometheusProviderInjectable = getInjectable({
       kind: "operator",
       name: "Prometheus Operator",
       isConfigurable: true,
-      getService: (client) => findFirstNamespacedService(client, "operated-prometheus=true"),
+      getService: (lookup) => findFirstNamespacedService(lookup, { "operated-prometheus": "true" }),
       getQuery: getOperatorLikeQueryFor({ rateAccuracy: "1m" }),
     }),
   injectionToken: prometheusProviderInjectionToken,

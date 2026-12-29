@@ -94,17 +94,8 @@ describe("the order of the providers for Auto Detect", () => {
         });
 
       return {
-        readNamespacedService: async ({ name, namespace }: { name: string; namespace: string }) => {
-          const found = services.find(({ metadata }) => metadata?.name === name && metadata.namespace === namespace);
-
-          if (!found) {
-            throw new Error("not found");
-          }
-
-          return found;
-        },
-        listServiceForAllNamespaces: async ({ labelSelector }: { labelSelector: string }) => ({
-          items: services.filter(({ metadata }) => matches(metadata?.labels, labelSelector)),
+        listNamespacedService: async ({ namespace }: { namespace: string }) => ({
+          items: services.filter(({ metadata }) => metadata?.namespace === namespace),
         }),
         listNamespacedPod: async ({ namespace, labelSelector }: { namespace: string; labelSelector: string }) => ({
           items: pods.filter(
@@ -123,6 +114,7 @@ describe("the order of the providers for Auto Detect", () => {
           logger: { info: () => {} } as unknown as Logger,
           getPrometheusProviderByKind: (kind) => providers.find((provider) => provider.kind === kind)!,
           loadProxyKubeconfig,
+          isAutoDetectionEnabled: () => true,
         },
         cluster,
       );

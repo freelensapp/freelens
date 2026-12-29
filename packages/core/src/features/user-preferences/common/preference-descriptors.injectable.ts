@@ -66,7 +66,9 @@ export type PreferenceDescriptors = {
   readonly kubectlBinariesPath: PreferenceDescription<string | undefined>;
   readonly helmBinariesPath: PreferenceDescription<string | undefined>;
   readonly helmServerSide: PreferenceDescription<boolean>;
+  readonly autoDetectPrometheus: PreferenceDescription<boolean>;
   readonly openAtLogin: PreferenceDescription<boolean>;
+  readonly showSplashScreen: PreferenceDescription<boolean>;
   readonly showTrayIcon: PreferenceDescription<boolean>;
   readonly hotbarAutoHide: PreferenceDescription<boolean>;
   readonly persistentSearch: PreferenceDescription<boolean>;
@@ -197,9 +199,17 @@ const userPreferenceDescriptorsInjectable = getInjectable({
         fromStore: (val) => val ?? true,
         toStore: (val) => (val ? undefined : val),
       }),
+      autoDetectPrometheus: getPreferenceDescriptor<boolean>({
+        fromStore: (val) => val ?? true,
+        toStore: (val) => (val ? undefined : val),
+      }),
       openAtLogin: getPreferenceDescriptor<boolean>({
         fromStore: (val) => val ?? false,
         toStore: (val) => (!val ? undefined : val),
+      }),
+      showSplashScreen: getPreferenceDescriptor<boolean>({
+        fromStore: (val) => val ?? true,
+        toStore: (val) => (val ? undefined : val),
       }),
       showTrayIcon: getPreferenceDescriptor<boolean>({
         fromStore: (val) => val ?? true,

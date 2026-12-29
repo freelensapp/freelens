@@ -147,6 +147,11 @@ export interface ClusterPrometheusPreferences {
   prometheusProvider?: {
     type: string;
   };
+  /**
+   * The namespaces where Freelens looks for the Prometheus service, in this order, when the user did not set its
+   * address. Stored only when the user changed the list; otherwise the default list is searched.
+   */
+  prometheusNamespaces?: string[];
   filesystemMountpoints?: string;
 }
 

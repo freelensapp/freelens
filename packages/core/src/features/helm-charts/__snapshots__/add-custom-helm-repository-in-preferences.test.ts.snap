@@ -753,6 +753,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -1725,6 +1762,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -2694,6 +2768,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>
@@ -3780,6 +3891,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -4757,6 +4905,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>
@@ -5840,6 +6025,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>
@@ -7108,6 +7330,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -8188,6 +8447,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>
@@ -9456,6 +9752,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -10540,6 +10873,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -11510,6 +11880,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -12477,6 +12884,43 @@ exports[`add custom helm repository in preferences > when navigating to preferen
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>

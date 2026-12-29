@@ -4,7 +4,9 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { createPrometheusServiceLookup, getPrometheusNamespaces } from "@freelensapp/prometheus";
 import { CoreV1Api } from "@kubernetes/client-node";
+import { getPrometheusServiceSource } from "../../../common/cluster/prometheus-service-source";
 
 import type { Logger } from "@freelensapp/logger";
 import type { PrometheusProvider, PrometheusService } from "@freelensapp/prometheus";
@@ -42,6 +44,10 @@ interface Dependencies {
   readonly logger: Logger;
   getPrometheusProviderByKind: GetPrometheusProviderByKind;
   loadProxyKubeconfig: LoadProxyKubeconfig;
+  /**
+   * Whether the preferences of the application allow to guess the provider of a cluster without a chosen one.
+   */
+  isAutoDetectionEnabled: () => boolean;
 }
 
 export interface ClusterPrometheusHandler {
@@ -63,7 +69,8 @@ export const sortForAutoDetection = (providers: PrometheusProvider[]): Prometheu
 
 export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster]): ClusterPrometheusHandler => {
   const [deps, cluster] = args;
-  const { getPrometheusProviderByKind, loadProxyKubeconfig, logger, prometheusProviders } = deps;
+  const { getPrometheusProviderByKind, isAutoDetectionEnabled, loadProxyKubeconfig, logger, prometheusProviders } =
+    deps;
 
   let prometheusProvider: string | undefined = undefined;
   let prometheus: PrometheusServicePreferences | undefined = undefined;
@@ -106,11 +113,16 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
       };
     }
 
+    if (getPrometheusServiceSource(cluster.preferences, isAutoDetectionEnabled()) === "none") {
+      throw new Error("Auto-detection of Prometheus is turned off in the preferences");
+    }
+
     const providers = listPotentialProviders();
+    const namespaces = getPrometheusNamespaces(cluster.preferences.prometheusNamespaces);
     const proxyConfig = await loadProxyKubeconfig();
-    const apiClient = proxyConfig.makeApiClient(CoreV1Api);
+    const lookup = createPrometheusServiceLookup(proxyConfig.makeApiClient(CoreV1Api), namespaces);
     const potentialServices = await Promise.allSettled(
-      providers.map((provider) => provider.getPrometheusService(apiClient)),
+      providers.map((provider) => provider.getPrometheusService(lookup)),
     );
     const errors = [];
 

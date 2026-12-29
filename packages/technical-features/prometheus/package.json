@@ -25,7 +25,6 @@
   "dependencies": {
     "@freelensapp/application": "workspace:^",
     "@freelensapp/feature-core": "workspace:^",
-    "@freelensapp/utilities": "workspace:^",
     "@ogre-tools/injectable": "catalog:"
   },
   "devDependencies": {
