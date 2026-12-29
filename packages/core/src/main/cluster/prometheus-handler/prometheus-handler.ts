@@ -150,7 +150,7 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     return {
       prometheusPath,
       provider,
-      prefix: prometheus?.prefix || service.prefix || prometheus?.prefix,
+      prefix: prometheus?.prefix ? prometheus.prefix : (service.prefix ?? prometheus?.prefix),
       queryOpts: Object.keys(queryOpts).length ? queryOpts : undefined,
     };
   };

@@ -91,6 +91,8 @@ const requestMethodOptions: SelectOption<PrometheusRequestMethod>[] = [
 @observer
 class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometheusSettingProps & Dependencies> {
   private readonly disposers: (() => void)[] = [];
+  private nextHeaderId = 1;
+  private updatingMimirFilter = false;
 
   @observable accessor mountpoints = "";
   @observable accessor path = ""; // <namespace>/<service>:<port>
@@ -99,7 +101,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   @observable accessor directUrl = ""; // direct URL to Prometheus (bypasses K8s service proxy)
   @observable accessor bearerToken = ""; // bearer token for Prometheus authentication
   @observable accessor anonymousTenant = false; // Mimir: send X-Scope-OrgID: anonymous
-  @observable accessor customHeaders = observable.array<{ key: string; value: string }>();
+  @observable accessor customHeaders = observable.array<{ id: number; key: string; value: string }>();
   @observable accessor mimirFilterLabel = "";
   @observable accessor mimirFilterValue = "";
   @observable accessor connectionMode: "direct" | "service" = "service"; // Mimir: K8s service (default) or direct URL
@@ -181,7 +183,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
           const nonOrgIdHeaders = Object.entries(headers)
             .filter(([key, value]) => key.toLowerCase() !== "x-scope-orgid" || value !== "anonymous")
-            .map(([key, value]) => ({ key, value }));
+            .map(([key, value]) => ({ id: this.nextHeaderId++, key, value }));
 
           this.customHeaders.replace(nonOrgIdHeaders);
           this.connectionMode = prometheus.directUrl ? "direct" : "service";
@@ -215,6 +217,10 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
       reaction(
         () => cluster.preferences.mimirClusterFilter,
         (filter) => {
+          if (this.updatingMimirFilter) {
+            return;
+          }
+
           this.mimirFilterLabel = filter?.label ?? "";
           this.mimirFilterValue = filter?.value ?? "";
         },
@@ -265,15 +271,22 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
     const prefix = this.sanitizePrefix(this.customPrefix);
     const allHeaders = this.buildCustomHeaders();
+    const trimmedDirectUrl = this.directUrl.trim();
 
     // For directUrl-only providers (OpenShift, Mimir) allow saving without a service path
-    if (this.directUrl) {
+    if (trimmedDirectUrl) {
       const parsed = this.path ? this.path.split(/\/|:/, 3) : [];
 
-      return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken, allHeaders);
+      return buildPrometheusConfig(parsed, prefix, this.useHttps, trimmedDirectUrl, this.bearerToken, allHeaders);
     }
 
-    if (!this.path) return buildPrometheusConfig([], prefix, this.useHttps, undefined, this.bearerToken, allHeaders);
+    if (!this.path) {
+      if (!prefix && !this.useHttps && !this.bearerToken && Object.keys(allHeaders).length === 0) {
+        return undefined;
+      }
+
+      return buildPrometheusConfig([], prefix, this.useHttps, undefined, this.bearerToken, allHeaders);
+    }
 
     const parsed = this.path.split(/\/|:/, 3);
 
@@ -301,10 +314,16 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     const label = this.mimirFilterLabel.trim();
     const value = this.mimirFilterValue;
 
-    if (!label && !value) {
-      this.props.cluster.preferences.mimirClusterFilter = undefined;
-    } else if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(label) && label !== "__name__" && value) {
-      this.props.cluster.preferences.mimirClusterFilter = { label, value };
+    this.updatingMimirFilter = true;
+
+    try {
+      if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(label) && label !== "__name__" && value) {
+        this.props.cluster.preferences.mimirClusterFilter = { label, value };
+      } else {
+        this.props.cluster.preferences.mimirClusterFilter = undefined;
+      }
+    } finally {
+      this.updatingMimirFilter = false;
     }
   };
 
@@ -611,7 +630,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
             <section>
               <SubTitle title="Additional headers" />
               {this.customHeaders.map((header, index) => (
-                <div key={index} style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "center" }}>
+                <div key={header.id} style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "center" }}>
                   <Input
                     theme="round-black"
                     value={header.key}
@@ -644,7 +663,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               <button
                 type="button"
                 className="btn-link"
-                onClick={() => this.customHeaders.push({ key: "", value: "" })}
+                onClick={() => this.customHeaders.push({ id: this.nextHeaderId++, key: "", value: "" })}
                 style={{ cursor: "pointer", padding: "4px 0" }}
               >
                 + Add header

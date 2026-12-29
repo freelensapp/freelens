@@ -33,6 +33,52 @@ export type GetMetrics = (
   prefix?: string,
 ) => Promise<unknown>;
 
+const restrictedProxyHeaders = new Set(["authorization", "content-length", "content-type", "cookie", "host"]);
+
+function sanitizeProxyHeaders(customHeaders?: Record<string, string>): Record<string, string> {
+  if (!customHeaders) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(customHeaders).filter(([key]) => !restrictedProxyHeaders.has(key.toLowerCase())),
+  );
+}
+
+function buildDirectMetricsUrl(
+  directUrl: string,
+  prometheusPrefix: string,
+  useHttps: boolean | undefined,
+  requestMethod: "GET" | "POST",
+  params: URLSearchParams,
+): string {
+  const trimmed = directUrl.trim();
+  const normalizedUrl = useHttps ? trimmed.replace(/^http:\/\//i, "https://") : trimmed;
+  let parsed: URL;
+
+  try {
+    parsed = new URL(normalizedUrl);
+  } catch {
+    throw new Error(`Invalid Prometheus direct URL: "${directUrl}"`);
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(`Unsupported Prometheus direct URL protocol: "${parsed.protocol}"`);
+  }
+
+  const basePath = parsed.pathname.replace(/\/+$/, "");
+  const normalizedPrefix = prometheusPrefix
+    ? prometheusPrefix.startsWith("/")
+      ? prometheusPrefix
+      : `/${prometheusPrefix}`
+    : "";
+
+  parsed.pathname = `${basePath}${normalizedPrefix}/api/v1/query_range`;
+  parsed.search = requestMethod === "GET" ? params.toString() : "";
+
+  return parsed.toString();
+}
+
 /**
  * Fetch metrics directly from a Prometheus-compatible URL, bypassing the K8s
  * service proxy. Used when a directUrl is configured (e.g. OpenShift routes,
@@ -48,9 +94,7 @@ async function fetchDirectMetrics(
   signal: AbortSignal | undefined,
 ): Promise<unknown> {
   const useHttps = cluster.preferences.prometheus?.https;
-  const normalizedUrl = useHttps ? directUrl.replace(/^http:\/\//i, "https://") : directUrl;
-  const queryRangePath = `${normalizedUrl.replace(/\/+$/, "")}${prometheusPrefix}/api/v1/query_range`;
-  const url = requestMethod === "GET" ? `${queryRangePath}?${params.toString()}` : queryRangePath;
+  const url = buildDirectMetricsUrl(directUrl, prometheusPrefix, useHttps, requestMethod, params);
   const headers: Record<string, string> = {};
   const bearerToken = cluster.preferences.prometheus?.bearerToken;
   const customHeaders = cluster.preferences.prometheus?.customHeaders;
@@ -113,8 +157,9 @@ const getMetricsInjectable = getInjectable({
 
       const queryRangePath = `/api/v1/namespaces/${prometheusPath}/proxy${prometheusPrefix}/api/v1/query_range`;
       // The service proxy of the Kubernetes API passes these on to the service, e.g. the X-Scope-OrgID tenant that a
-      // multi-tenant Mimir needs inside the cluster as well.
-      const customHeaders = cluster.preferences.prometheus?.customHeaders ?? {};
+      // multi-tenant Mimir needs inside the cluster as well. Restricted headers (such as Authorization or Host) are
+      // omitted so they cannot interfere with the Kubernetes API client.
+      const customHeaders = sanitizeProxyHeaders(cluster.preferences.prometheus?.customHeaders);
 
       if (requestMethod === "GET") {
         return k8sRequest(cluster, `${queryRangePath}?${params.toString()}`, {

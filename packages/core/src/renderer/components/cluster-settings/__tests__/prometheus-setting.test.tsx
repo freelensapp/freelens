@@ -223,4 +223,53 @@ describe("ClusterPrometheusSetting with the Mimir provider", () => {
       customHeaders: { "X-Scope-OrgID": "anonymous" },
     });
   });
+
+  it("clears prometheus preferences when all fields are cleared", async () => {
+    cluster.preferences.prometheus = {
+      namespace: "mimir",
+      service: "mimir-query-frontend",
+      port: 8080,
+      prefix: "",
+    };
+
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+    const address = await dom.findByDisplayValue("mimir/mimir-query-frontend:8080");
+
+    fireEvent.change(address, { target: { value: "" } });
+    fireEvent.blur(address);
+
+    expect(cluster.preferences.prometheus).toBeUndefined();
+  });
+
+  it("clears a saved cluster label filter when made partial or invalid without wiping the other input", async () => {
+    cluster.preferences.mimirClusterFilter = { label: "cluster_name", value: "prod" };
+
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+    const name = await dom.findByDisplayValue("cluster_name");
+    const value = dom.getByDisplayValue("prod");
+
+    fireEvent.change(value, { target: { value: "" } });
+    fireEvent.blur(value);
+
+    expect(cluster.preferences.mimirClusterFilter).toBeUndefined();
+    expect(name).toHaveValue("cluster_name");
+  });
+
+  it("removes the targeted header row when multiple custom headers are configured", async () => {
+    cluster.preferences.prometheus = {
+      ...cluster.preferences.prometheus!,
+      customHeaders: { "X-First": "1", "X-Second": "2" },
+    };
+
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+    await dom.findByDisplayValue("X-First");
+    const removeButtons = dom.getAllByRole("button", { name: "Remove" });
+
+    await userEvent.setup().click(removeButtons[0]);
+
+    expect(dom.queryByDisplayValue("X-First")).toBeNull();
+    expect(dom.getByDisplayValue("X-Second")).toBeInTheDocument();
+    expect(cluster.preferences.prometheus?.customHeaders).toEqual({ "X-Second": "2" });
+  });
 });

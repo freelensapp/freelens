@@ -84,6 +84,31 @@ describe("getMetrics", () => {
         expect.objectContaining({ headers: formContentType }),
       );
     });
+
+    it("strips restricted auth and transport headers when forwarding through the service proxy", async () => {
+      await getMetrics(
+        clusterWith({
+          prometheusRequestMethod: "GET",
+          prometheus: {
+            ...service,
+            customHeaders: {
+              ...tenant,
+              Authorization: "Bearer evil",
+              Host: "other.example.com",
+              Cookie: "session=abc",
+            },
+          },
+        }),
+        servicePath,
+        { query: "up" },
+      );
+
+      expect(k8sRequest).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.any(String),
+        expect.objectContaining({ method: "GET", headers: tenant }),
+      );
+    });
   });
 
   describe("to a direct URL", () => {
@@ -126,6 +151,30 @@ describe("getMetrics", () => {
         "https://mimir.example.com/prometheus/api/v1/query_range?query=up",
         expect.objectContaining({ method: "GET" }),
       );
+    });
+
+    it("rejects malformed or non-HTTP direct URLs", async () => {
+      await expect(
+        getMetrics(
+          clusterWith({
+            prometheus: { ...service, directUrl: "mimir.example.com" },
+          }),
+          servicePath,
+          { query: "up" },
+        ),
+      ).rejects.toThrow("Invalid Prometheus direct URL");
+
+      await expect(
+        getMetrics(
+          clusterWith({
+            prometheus: { ...service, directUrl: "ftp://mimir.example.com" },
+          }),
+          servicePath,
+          { query: "up" },
+        ),
+      ).rejects.toThrow("Unsupported Prometheus direct URL protocol");
+
+      expect(proxyFetch).not.toHaveBeenCalled();
     });
   });
 });
