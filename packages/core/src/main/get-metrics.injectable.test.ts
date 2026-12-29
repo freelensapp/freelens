@@ -9,6 +9,7 @@ import lensFetchInjectable from "./fetch/lens-fetch.injectable";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import getMetricsInjectable, { metricsQueryTimeoutMs } from "./get-metrics.injectable";
 import { getDiForUnitTesting } from "./getDiForUnitTesting";
+import k8sRequestInjectable from "./k8s-request.injectable";
 
 import type { GetMetrics } from "./get-metrics.injectable";
 
@@ -169,5 +170,46 @@ describe("getMetrics, once a query is over", () => {
 
       expect(vi.getTimerCount()).toBe(0);
     });
+  });
+});
+
+describe("the path of a query through the proxy of the service", () => {
+  let paths: string[];
+  let getMetrics: GetMetrics;
+  let cluster: Cluster;
+
+  const send = async (foundPrefix?: string, typedPrefix?: string) => {
+    if (typedPrefix !== undefined) {
+      cluster.preferences.prometheus = { namespace: "vm", service: "vmselect", port: 8481, prefix: typedPrefix };
+    }
+
+    await getMetrics(cluster, "vm/services/vmselect:8481", { query: "up" }, undefined, foundPrefix);
+
+    return paths;
+  };
+
+  beforeEach(() => {
+    paths = [];
+
+    const di = getDiForUnitTesting();
+
+    di.override(
+      k8sRequestInjectable,
+      () => (async (_cluster: Cluster, path: string) => void paths.push(path)) as never,
+    );
+
+    getMetrics = di.inject(getMetricsInjectable);
+    cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
+  });
+
+  it.each([
+    ["is at the root without a prefix", undefined, undefined, ""],
+    ["has the prefix the provider found with the service", "/select/0/prometheus", undefined, "/select/0/prometheus"],
+    ["has the one the provider found when the settings have none", "/select/0/prometheus", "", "/select/0/prometheus"],
+    ["has the one of the settings over it", "/select/0/prometheus", "/select/7/prometheus", "/select/7/prometheus"],
+  ])("%s", async (_, foundPrefix, typedPrefix, expected) => {
+    await expect(send(foundPrefix, typedPrefix)).resolves.toEqual([
+      `/api/v1/namespaces/vm/services/vmselect:8481/proxy${expected}/api/v1/query_range`,
+    ]);
   });
 });

@@ -132,6 +132,29 @@ describe("the metrics route", () => {
     expect(sentParams).toEqual([{ query: "up", start: "100", end: "200", step: "60" }]);
   });
 
+  it.each([
+    ["one query", "up"],
+    ["several queries", ["up", "down"]],
+    ["the queries of a view", { cpuUsage: { category: "cluster" } }],
+  ])("sends %s under the path that the provider found with the service", async (_, payload) => {
+    const prefixes = new Set<unknown>();
+
+    getPrometheusDetails = async () => ({
+      prometheusPath: "monitoring/services/vmselect-stack:8481",
+      provider,
+      prefix: "/select/0/prometheus",
+    });
+    getMetrics = async (...args: unknown[]) => {
+      prefixes.add(args[4]);
+
+      return {};
+    };
+
+    await di.inject(addMetricsRouteInjectable).handler({ cluster, payload, query: new URLSearchParams() } as never);
+
+    expect([...prefixes]).toEqual(["/select/0/prometheus"]);
+  });
+
   describe("given a provider that has no query for some names", () => {
     let sentQueries: string[];
 

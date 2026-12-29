@@ -62,9 +62,32 @@ describe("the order of the providers for Auto Detect", () => {
       spec: { containers: [{ name: "frontend", image: `${gmpFrontendImage}:v0.15.3-gke.0` }] },
     };
 
-    const fakeClient = (services: V1Service[], pods: V1Pod[]) => {
+    const vmsingleService: V1Service = {
+      metadata: {
+        namespace: "monitoring",
+        name: "vmsingle-stack",
+        labels: { "app.kubernetes.io/name": "vmsingle", "managed-by": "vm-operator" },
+      },
+      spec: { ports: [{ name: "http", port: 8428 }] },
+    };
+    const vmselectChartService: V1Service = {
+      metadata: {
+        namespace: "long-term",
+        name: "vm-cluster-vmselect",
+        labels: { "app.kubernetes.io/name": "victoria-metrics-cluster", "app.kubernetes.io/component": "vmselect" },
+      },
+      spec: { ports: [{ name: "http", port: 8481 }] },
+    };
+
+    const fakeClient = (services: V1Service[], pods: V1Pod[] = []) => {
       const matches = (labels: Record<string, string> | undefined, labelSelector: string) =>
-        labelSelector.split(",").every((term) => {
+        labelSelector.split(/,(?![^(]*\))/).every((term) => {
+          const [, setKey, values] = /^(\S+) in \((.+)\)$/.exec(term) ?? [];
+
+          if (setKey) {
+            return values.split(",").includes(labels?.[setKey] ?? "");
+          }
+
           const [key, value] = term.split("=");
 
           return value === undefined ? labels?.[key] !== undefined : labels?.[key] === value;
@@ -133,6 +156,35 @@ describe("the order of the providers for Auto Detect", () => {
 
       expect(details.provider.kind).toBe("gke");
       expect(details.prometheusPath).toBe("gmp-public/services/frontend:9090");
+    });
+
+    it("keeps Prometheus when VictoriaMetrics is there too, as its long-term storage", async () => {
+      const details = await detect(fakeClient([vmsingleService, vmselectChartService, operatorService]));
+
+      expect(details.provider.kind).toBe("operator");
+      expect(details.prefix).toBeUndefined();
+    });
+
+    it("picks the VictoriaMetrics that its operator manages over the one of a chart", async () => {
+      const details = await detect(fakeClient([vmselectChartService, vmsingleService]));
+
+      expect(details.provider.kind).toBe("victoria-metrics-operator");
+      expect(details.prometheusPath).toBe("monitoring/services/vmsingle-stack:8428");
+      expect(details.prefix).toBeUndefined();
+    });
+
+    it("keeps the GKE provider over the VictoriaMetrics of a chart", async () => {
+      const details = await detect(fakeClient([vmselectChartService, frontendService], [frontendPod]));
+
+      expect(details.provider.kind).toBe("gke");
+    });
+
+    it("picks the VictoriaMetrics of a chart when there is nothing else, with the path of its vmselect", async () => {
+      const details = await detect(fakeClient([vmselectChartService]));
+
+      expect(details.provider.kind).toBe("victoria-metrics-helm");
+      expect(details.prometheusPath).toBe("long-term/services/vm-cluster-vmselect:8481");
+      expect(details.prefix).toBe("/select/0/prometheus");
     });
   });
 });

@@ -30,6 +30,7 @@ export type GetMetrics = (
   prometheusPath: string,
   queryParams: RequestMetricsParams & { query: string },
   signal?: AbortSignal,
+  prefix?: string,
 ) => Promise<unknown>;
 
 /**
@@ -88,8 +89,8 @@ const getMetricsInjectable = getInjectable({
     const k8sRequest = di.inject(k8sRequestInjectable);
     const proxyFetch = di.inject(proxyFetchInjectable);
 
-    return async (cluster, prometheusPath, queryParams, signal) => {
-      const prometheusPrefix = cluster.preferences.prometheus?.prefix || "";
+    return async (cluster, prometheusPath, queryParams, signal, prefix) => {
+      const prometheusPrefix = cluster.preferences.prometheus?.prefix || prefix || "";
       const requestMethod = cluster.preferences.prometheusRequestMethod === "GET" ? "GET" : "POST";
       const params = new URLSearchParams();
 

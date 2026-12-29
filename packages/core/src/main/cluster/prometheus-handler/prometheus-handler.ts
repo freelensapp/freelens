@@ -20,6 +20,10 @@ export interface PrometheusDetails {
   prometheusPath: string;
   provider: PrometheusProvider;
   /**
+   * The path prefix the provider found with the service, for when the settings of the cluster have none.
+   */
+  prefix?: string;
+  /**
    * The options the provider found with the service, to add to the options of every query.
    */
   queryOpts?: Record<string, string>;
@@ -131,7 +135,7 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     const prometheusPath = ensurePrometheusPath(service, prometheus?.https);
     const provider = ensurePrometheusProvider(service);
 
-    return { prometheusPath, provider, queryOpts: service.queryOpts };
+    return { prometheusPath, provider, prefix: service.prefix, queryOpts: service.queryOpts };
   };
 
   setupPrometheus(cluster.preferences);

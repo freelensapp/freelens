@@ -18,6 +18,10 @@ export interface PrometheusServiceInfo {
   service: string;
   port: number;
   /**
+   * The path under which the service has the Prometheus API, when it is not the root.
+   */
+  prefix?: string;
+  /**
    * Options that the provider found with the service and that are added to the options of every query sent to it,
    * such as the name of the cluster to filter on when a metrics backend holds the series of several clusters.
    */
