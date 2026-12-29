@@ -9,9 +9,9 @@ import type { Layout, Point } from "./layout";
 import type { GraphView } from "./select-view";
 
 /**
- * The ways of the lines that leave the frame of their bead. Each of them is a string between the middles of its two
- * beads, pulled tight: straight where nothing is in its way, and else in a wide bend around the beads that are. Lines
- * that go around the same bead lie next to each other, in the order in which they cross each other least.
+ * The ways of the lines between beads. Each of them is a string between the middles of its two beads, pulled tight:
+ * straight where nothing is in its way, and else in a wide bend around the beads that are. Lines that go around the same
+ * bead lie next to each other, in the order in which they cross each other least.
  */
 
 /** The middle of a bead, from the corner of the box of the bead and its name. */
@@ -56,9 +56,11 @@ export interface BeadLine {
   readonly id: string;
   readonly source: string;
   readonly target: string;
+  /** It leads from one frame to another. Such a line does not make room for one that stays in its frame. */
+  readonly isBetweenFrames?: boolean;
 }
 
-/** The lines that are to find their ways, and all the beads of the map. */
+/** The lines that have something in their way, and all the beads of the map. Without such lines, there are no beads. */
 export interface LinesToLead {
   readonly key: string;
   readonly beads: readonly LineBead[];
@@ -107,6 +109,7 @@ interface Line {
   readonly id: string;
   readonly from: number;
   readonly to: number;
+  readonly isBetweenFrames?: boolean;
   way: Way;
 }
 
@@ -192,8 +195,9 @@ class StepQueue {
   }
 }
 
-/** The beads of a map, among which lines find their ways. */
+/** The beads of a map, among which lines find their ways. The indexes of the beads are those of the list. */
 class BeadField {
+  private readonly indexes: ReadonlyMap<string, number>;
   private readonly count: number;
   private readonly xs: Float64Array;
   private readonly ys: Float64Array;
@@ -212,6 +216,7 @@ class BeadField {
 
   constructor(beads: readonly LineBead[]) {
     this.count = beads.length;
+    this.indexes = new Map(beads.map(({ id }, index) => [id, index]));
     this.xs = Float64Array.from(beads, ({ x }) => x);
     this.ys = Float64Array.from(beads, ({ y }) => y);
     this.names = Float64Array.from(beads, ({ letters }) => Math.min(beadSize.width, letters * letterWidth) / 2);
@@ -228,6 +233,13 @@ class BeadField {
 
       this.squares[column * this.rows + row].push(bead);
     }
+  }
+
+  /** The two beads of a line that has something in its way. */
+  blockedEndsOf({ source, target }: BeadLine): Pick<Line, "from" | "to"> | undefined {
+    const [from, to] = [this.indexes.get(source), this.indexes.get(target)];
+
+    return from === undefined || to === undefined || this.isStraight(from, to) ? undefined : { from, to };
   }
 
   middleOf(bead: number): Point {
@@ -405,11 +417,10 @@ class BeadField {
     return { bends, parts };
   }
 
-  /** The way of a line that has nothing in its way. */
-  straightWay(from: number, to: number): Way | undefined {
-    const way = this.wayAlong(from, [], to);
+  private isStraight(from: number, to: number) {
+    const part = this.partBetween(endAt(from), endAt(to));
 
-    return way && this.isFree(way.parts[0], from, to) ? way : undefined;
+    return part !== undefined && this.isFree(part, from, to);
   }
 
   /** What is in the way of a straight line is only what comes nearer to it than a line may. */
@@ -601,24 +612,29 @@ class BeadField {
     }
   }
 
-  /** Puts the lines that go around the same beads next to each other. */
-  spread(lines: readonly Line[]) {
-    const strands = this.strandsOf(lines);
+  /** Puts the lines that go around the same beads next to each other, and further out than those that stay. */
+  spread(lines: readonly Line[], staying: readonly Line[] = []) {
+    const all = [...staying, ...lines];
+    const strands = this.strandsOf(all);
     const radii = new Map(lines.map((line) => [line, line.way.bends.map(({ radius }) => radius)]));
 
-    this.shareRoom(lines, strands);
+    this.shareRoom(all, strands);
 
     for (const { visits, room } of strands.flat()) {
       if (visits.length < 2) continue;
 
-      visits
-        .map((visit) => ({ visit, rank: visits.reduce((sum, other) => sum + Math.sign(orderOf(visit, other)), 0) }))
+      const space = room / visits.length;
+      const { free = [], fixed = [] } = Object.groupBy(visits, ({ line }) => (radii.has(line) ? "free" : "fixed"));
+      const first = Math.max(firstRing, ...fixed.map(({ line, index }) => line.way.bends[index].radius + space));
+
+      free
+        .map((visit) => ({ visit, rank: free.reduce((sum, other) => sum + Math.sign(orderOf(visit, other)), 0) }))
         .sort((a, b) => a.rank - b.rank)
         .forEach(({ visit: { line, index } }, place) => {
           const own = radii.get(line) as number[];
 
           // One that is nearer has to be, as the line ends next to the bead.
-          if (own[index] >= firstRing) own[index] = firstRing + (place * room) / visits.length;
+          if (own[index] >= firstRing) own[index] = first + place * space;
         });
     }
 
@@ -760,22 +776,19 @@ export const leadLines = ({ beads, lines }: Pick<LinesToLead, "beads" | "lines">
   if (lines.length === 0) return noLedLines;
 
   // The order of the objects is that in which the cluster lists them.
-  const sorted = [...beads].sort((a, b) => (a.id < b.id ? -1 : 1));
-  const indexes = new Map(sorted.map(({ id }, index) => [id, index]));
-  const field = new BeadField(sorted);
+  const field = new BeadField([...beads].sort((a, b) => (a.id < b.id ? -1 : 1)));
   const led = [...lines]
     .sort((a, b) => (a.id < b.id ? -1 : 1))
-    .flatMap(({ id, source, target }): Line[] => {
-      const [from, to] = [indexes.get(source), indexes.get(target)];
+    .flatMap((line): Line[] => {
+      const ends = field.blockedEndsOf(line);
+      const way = ends && field.findWay(ends.from, ends.to);
 
-      if (from === undefined || to === undefined || field.straightWay(from, to)) return [];
-
-      const way = field.findWay(from, to);
-
-      return way ? [{ id, from, to, way }] : [];
+      return way ? [{ id: line.id, ...ends, isBetweenFrames: line.isBetweenFrames, way }] : [];
     });
+  const { between = [], others = [] } = Object.groupBy(led, (line) => (line.isBetweenFrames ? "between" : "others"));
 
-  for (let count = 0; count < orderings; count++) field.spread(led);
+  for (let count = 0; count < orderings; count++) field.spread(between);
+  for (let count = 0; count < orderings; count++) field.spread(others, between);
 
   return new Map(
     led.map(({ id, from, to, way }) => [id, { path: pathOf(way), from: field.middleOf(from), to: field.middleOf(to) }]),
@@ -785,37 +798,38 @@ export const leadLines = ({ beads, lines }: Pick<LinesToLead, "beads" | "lines">
 /** The middle of the bead whose box is at a position. */
 export const middleOf = ({ x, y }: Point): Point => ({ x: x + beadMiddle.x, y: y + beadMiddle.y });
 
-/** The lines from one frame to another. The others are clear by the places that the beads have in their frame. */
-export const linesBetween = (edges: GraphView["edges"], frames: Layout["frames"]): BeadLine[] =>
-  edges.flatMap(({ id, source, target }) => {
-    const [from, to] = [frames.get(source), frames.get(target)];
-
-    return from !== undefined && to !== undefined && from !== to ? [{ id, source, target }] : [];
-  });
-
-/** @param positions the places of beads that are not where the layout has them */
+/**
+ * What there is to lead on a map of beads. To find that out takes a millisecond also for a large map, so that one where
+ * every line is clear needs no more than that.
+ *
+ * @param positions the places of beads that are not where the layout has them
+ */
 export const linesToLead = (
   { nodes, edges }: Pick<GraphView, "nodes" | "edges">,
   { frames, positions: laidOut }: Pick<Layout, "frames" | "positions">,
   positions?: ReadonlyMap<string, Point>,
 ): LinesToLead => {
-  const lines = linesBetween(edges, frames);
+  const beads = nodes.flatMap(({ id, label }): LineBead[] => {
+    const position = positions?.get(id) ?? laidOut.get(id);
 
-  return {
-    key: "lines",
-    lines,
-    beads:
-      lines.length === 0
-        ? []
-        : nodes.flatMap(({ id, label }): LineBead[] => {
-            const position = positions?.get(id) ?? laidOut.get(id);
+    return position ? [{ id, ...middleOf(position), letters: label.length }] : [];
+  });
+  const field = beads.length > 0 ? new BeadField(beads) : undefined;
+  const lines = edges
+    .map(
+      ({ id, source, target }): BeadLine => ({
+        id,
+        source,
+        target,
+        isBetweenFrames: frames.get(source) !== frames.get(target),
+      }),
+    )
+    .filter((line) => field?.blockedEndsOf(line));
 
-            return position ? [{ id, ...middleOf(position), letters: label.length }] : [];
-          }),
-  };
+  return { key: "lines", lines, beads: lines.length > 0 ? beads : [] };
 };
 
 /** The most lines that can be led at once, in up to 10 milliseconds, or a few times as many when it runs first. */
 const quickLines = 60;
 
-export const isQuickToLead = (lines: readonly BeadLine[]) => lines.length <= quickLines;
+export const isQuickToLead = ({ lines }: Pick<LinesToLead, "lines">) => lines.length <= quickLines;

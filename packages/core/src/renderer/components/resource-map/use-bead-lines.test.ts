@@ -10,6 +10,7 @@ import { type BeadJob, type CreateBeadWorker, doBeadJob } from "./bead-worker";
 import { type Layout, layoutView, type Point } from "./layout";
 import { type BeadLinesParams, useBeadLines } from "./use-bead-lines";
 
+import type { ResourceMapGroupBy } from "./grouping";
 import type { PlacedBeads } from "./moved-beads";
 import type { GraphView, ViewNode } from "./select-view";
 
@@ -24,7 +25,7 @@ const node = (kind: string, name: string): ViewNode => ({
   health: "ok",
 });
 /** As many Deployments with a pod each, and a Secret that all of them use. Each kind has its frame. */
-const mapOf = (size: number) => {
+const mapOf = (size: number, groupBy: ResourceMapGroupBy = "kind") => {
   const secret = node("Secret", "shared");
   const deployments = Array.from({ length: size }, (_, index) => node("Deployment", `${index}`));
   const pods = deployments.map(({ label }) => node("Pod", label));
@@ -45,7 +46,7 @@ const mapOf = (size: number) => {
     opened: new Set(),
   };
 
-  return { view, layout: layoutView(view, { style: "beads", groupBy: "kind" }) };
+  return { view, layout: layoutView(view, { style: "beads", groupBy }) };
 };
 const placedAt = (layout: Layout, moved: Record<string, Point> = {}): PlacedBeads => ({
   positions: new Map(Object.entries(moved)),
@@ -159,6 +160,32 @@ describe("the lines around beads that the user moves", () => {
     });
   });
 
+  describe.each(["none", "namespace"] as const)("of a map that is grouped by %s", (groupBy) => {
+    const map = mapOf(3, groupBy);
+    const { layout } = map;
+    const [user, other, secret] = ["Deployment/0", "Deployment/1", "Secret/shared"];
+    const id = `${user} ${secret}`;
+    const inTheWay = {
+      x: (placeOf(layout, user).x + placeOf(layout, secret).x) / 2,
+      y: (placeOf(layout, user).y + placeOf(layout, secret).y) / 2,
+    };
+
+    it("go around a bead that is dropped onto them, and are straight again without it", () => {
+      const { result, move } = renderLines(map);
+
+      expect(result.current.size).toBe(0);
+
+      move({ [other]: inTheWay }, other);
+      move({ [other]: inTheWay });
+      expect(result.current.get(id)?.path).toContain("A");
+
+      move({ [other]: placeOf(layout, other) }, other);
+      move({ [other]: placeOf(layout, other) });
+      expect(result.current.size).toBe(0);
+      expect(waiting).toEqual([]);
+    });
+  });
+
   describe("of a map with many of them", () => {
     const map = mapOf(40);
     const { view, layout } = map;
@@ -174,7 +201,7 @@ describe("the lines around beads that the user moves", () => {
     const endsAt = (bead: string) => (id: string) => id.split(" ").includes(bead);
 
     it("arrive from the worker, and the ones before stay until then, except for those of the bead", () => {
-      expect(isQuickToLead(linesToLead(view, layout).lines)).toBe(false);
+      expect(isQuickToLead(linesToLead(view, layout))).toBe(false);
       expect([...layout.lines.keys()].some(endsAt(first))).toBe(true);
 
       const { result, move } = renderLines(map);

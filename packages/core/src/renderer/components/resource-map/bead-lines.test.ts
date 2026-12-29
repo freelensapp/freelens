@@ -256,25 +256,21 @@ describe("the lines between the frames of a map", () => {
     expect(linesThroughBeads(view, layout)).toEqual([]);
   });
 
-  it("leave the lines in a frame, and those on a map without frames, straight", () => {
-    const [a, b, c] = ["a", "b", "c"].map((name) => node("shop", name));
-    const other = node("ops", "other");
-    const view = viewOf(
-      [a, b, c, other],
-      [
-        [a, b],
-        [b, c],
-        [a, other],
-      ],
-    );
-    const layout = layoutOf(view);
-    // The user dragged a bead onto the line of two others of its frame.
-    const [from, to] = [layout.positions.get(a.id), layout.positions.get(b.id)] as [Point, Point];
-    const moved = new Map([[c.id, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }]]);
+  it("stay where they are when a line inside a frame goes around the same bead", () => {
+    const beads = [bead("a", 0, 0), bead("b", 200, 0), bead("c", 400, 0), bead("d", 0, 60), bead("e", 400, 60)];
+    // Both of them go around the same side of b.
+    const between = { ...line("a", "c"), isBetweenFrames: true };
+    const inFrame = { ...line("c", "a"), id: "in the frame" };
+    const alone = leadLines({ beads, lines: [between] });
+    const both = leadLines({ beads, lines: [inFrame, between] });
 
-    expect(linesToLead(view, layout, moved).lines.map(({ id }) => id)).toEqual([line(a.id, other.id).id]);
-    expect(linesToLead(view, layoutOf(view, { groupBy: "none" })).lines).toEqual([]);
-    expect(linesToLead(view, layoutView(view)).lines).toEqual([]);
+    expect(both.size).toBe(2);
+    expect(both.get(between.id)).toEqual(alone.get(between.id));
+
+    const [first, second] = [between, inFrame].map(({ id }) => distanceTo(pointsOf(both.get(id)!.path), beads[1]));
+
+    // The other one makes room for it.
+    expect(second).toBeGreaterThan(first + 2);
   });
 
   it("go around collapsed namespaces, also from one of them to another", () => {
@@ -322,5 +318,83 @@ describe("the lines between the frames of a map", () => {
     expect(Object.fromEntries(layoutOf(viewOf(members.toReversed(), links.toReversed())).lines)).toEqual(
       Object.fromEntries(layout.lines),
     );
+  });
+});
+
+describe("the lines inside a frame and on a map without frames", () => {
+  /** Deployments around a Secret that they and their pods use. */
+  const appsOf = (home: string, count: number) => {
+    const secret = node(home, "shared", { kind: "Secret" });
+    const apps = Array.from({ length: count }, (_, index) => node(home, `app-${index}`, { kind: "Deployment" }));
+    const pods = apps.map(({ label }) => node(home, `${label}-pod`, { kind: "Pod" }));
+    const links = apps.flatMap((app, index): [ViewNode, ViewNode][] => [
+      [app, secret],
+      [app, pods[index]],
+      [pods[index], secret],
+    ]);
+
+    return { nodes: [secret, ...apps, ...pods], links };
+  };
+  const shop = appsOf("shop", 50);
+  const ops = appsOf("ops", 4);
+  const large = viewOf([...shop.nodes, ...ops.nodes], [...shop.links, ...ops.links]);
+
+  it.each(["none", "namespace"] as const)("go around the beads of a large star, grouped by %s", (groupBy) => {
+    const layout = layoutOf(large, { groupBy });
+
+    expect(linesThroughBeads(large, straight(layout)).length).toBeGreaterThan(10);
+    expect(linesThroughBeads(large, layout)).toEqual([]);
+    // Only those that have a bead in their way.
+    expect([...layout.lines.keys()].sort()).toEqual(linesThroughBeads(large, straight(layout)).sort());
+  });
+
+  it.each(["none", "namespace"] as const)(
+    "are all straight where every one of them is clear, grouped by %s",
+    (groupBy) => {
+      const view = viewOf(ops.nodes, ops.links);
+      const layout = layoutOf(view, { groupBy });
+
+      expect(linesToLead(view, layout)).toEqual({ key: "lines", lines: [], beads: [] });
+      expect(layout.lines.size).toBe(0);
+      expect(linesThroughBeads(view, layout)).toEqual([]);
+    },
+  );
+
+  it.each(["none", "namespace"] as const)(
+    "go around a bead that the user drags onto them, grouped by %s",
+    (groupBy) => {
+      const [a, b, c] = ["a", "b", "c"].map((name) => node("shop", name));
+      const other = node("ops", "other");
+      const view = viewOf(
+        [a, b, c, other],
+        [
+          [a, b],
+          [b, c],
+        ],
+      );
+      const layout = layoutOf(view, { groupBy });
+      const [from, to] = [layout.positions.get(a.id), layout.positions.get(b.id)] as [Point, Point];
+      const moved = new Map([[c.id, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }]]);
+      const job = linesToLead(view, layout, moved);
+      const lines = leadLines(job);
+
+      expect(layout.lines.size).toBe(0);
+      expect(job.lines.map(({ id }) => id)).toEqual([line(a.id, b.id).id]);
+      expect([...lines.keys()]).toEqual([line(a.id, b.id).id]);
+      expect(linesThroughBeads(view, { positions: new Map([...layout.positions, ...moved]), lines })).toEqual([]);
+    },
+  );
+
+  it("are the same for objects that come in another order", () => {
+    const { nodes, edges } = large;
+    const reversed = { ...large, nodes: nodes.toReversed(), edges: edges.toReversed() };
+    const layout = layoutOf(large, { groupBy: "none" });
+
+    expect(layout.lines.size).toBeGreaterThan(0);
+    expect(Object.fromEntries(layoutOf(reversed, { groupBy: "none" }).lines)).toEqual(Object.fromEntries(layout.lines));
+  });
+
+  it("are left to the cards on a map of cards", () => {
+    expect(layoutView(large).lines.size).toBe(0);
   });
 });

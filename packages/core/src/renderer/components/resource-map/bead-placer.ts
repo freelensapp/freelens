@@ -22,8 +22,8 @@ export interface BeadPlacer {
 }
 
 /**
- * Places the beads of the latest plan of a map, and then leads its lines around them. The one before it is dropped with what runs for it, unless the new one
- * needs that too.
+ * Places the beads of the latest plan of a map, and then leads its lines around them. The one before it is dropped with
+ * what runs for it, unless the new one needs that too.
  *
  * With changes that come faster than a layout takes, no plan would ever be ready that way. So after one was dropped, the
  * next one of the same scope runs to its end. Of those that come meanwhile, only the latest is kept, and follows it.
