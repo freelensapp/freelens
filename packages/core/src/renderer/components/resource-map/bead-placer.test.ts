@@ -106,7 +106,7 @@ describe("the placer of the beads of a resource map", () => {
     expect(placedPlans()).toEqual([next]);
   });
 
-  it("gets to an end when the plans come faster than it places them, and never has more than one waiting", () => {
+  it("gets to an end when the plans come faster than it places them, and starts none from places of before that", () => {
     const plans = ["a", "b", "c", "d", "e"].map((key) => planOf("map", key));
 
     for (const plan of plans) placer.follow(plan);
@@ -115,10 +115,14 @@ describe("the placer of the beads of a resource map", () => {
     expect(waiting).toEqual(["b"]);
     workerDoes();
     expect(placedPlans()).toEqual([plans[1]]);
-    expect(waiting).toEqual(["e"]);
-    workerDoes();
-    expect(placedPlans()).toEqual([plans[1], plans[4]]);
+    // The others have the places from before the second one. The map comes with a plan from those that it has now.
     expect(waiting).toEqual([]);
+
+    const latest = planOf("map", "e from b");
+
+    placer.follow(latest);
+    workerDoes();
+    expect(placedPlans()).toEqual([plans[1], latest]);
   });
 
   it("drops everything for a plan of another scope, also what was to run to its end and the same groups", () => {
@@ -203,6 +207,8 @@ describe("the placer of the beads of a resource map", () => {
       workerDoes();
       expect(placedPlans()).toEqual([plans[1]]);
 
+      expect(waiting).toEqual([]);
+      placer.follow(plans[3]);
       expect(waiting).toEqual(["d"]);
       workerDoes(1);
       workerDoes();

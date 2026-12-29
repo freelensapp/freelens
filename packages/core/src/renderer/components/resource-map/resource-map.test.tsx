@@ -1249,8 +1249,10 @@ describe("<ResourceMap />", () => {
         load(app("web"), app("api"), app("new"));
         expect(placeOf(rendered.getByTestId(web))).toEqual(after);
 
-        click(rendered.getByTestId(reset));
         load(app("web"), app("api"));
+        expect(placeOf(rendered.getByTestId(web))).toEqual(after);
+
+        click(rendered.getByTestId(reset));
         expect(placeOf(rendered.getByTestId(web))).toEqual(before);
         expect(rendered.queryByTestId(reset)).not.toBeInTheDocument();
       });
@@ -1446,7 +1448,6 @@ describe("<ResourceMap />", () => {
     it("leaves the beads where they were, with their latest state, without those that are gone and the new ones", () => {
       const [gone, changed, ...others] = users;
       const ready = user("web-1", { status: { readyReplicas: 1 } });
-      const final = finalPlacesOf(ready, ...others, user("new"));
       const rendered = renderBeads();
 
       loadUsers(gone, changed, ...others);
@@ -1464,8 +1465,22 @@ describe("<ResourceMap />", () => {
       expect(rendered.getByTestId(bead("web-2"))).not.toHaveClass("ok");
 
       arrive();
-      expect(placesOf(rendered)).toEqual(final);
+      expect(placesOf(rendered)).toEqual({ ...rest, [bead("new")]: expect.any(Array) });
       expect(rendered.getByTestId(summary)).toHaveTextContent(/^41 objects$/);
+    });
+
+    it("takes a bead away at once, without moving the others", () => {
+      const rendered = renderBeads();
+
+      loadUsers(...users);
+      arrive();
+
+      const { [bead("web-0")]: _, ...rest } = placesOf(rendered);
+
+      loadUsers(...users.slice(1));
+      expect(placesOf(rendered)).toEqual(rest);
+      arrive();
+      expect(placesOf(rendered)).toEqual(rest);
     });
 
     it("goes on with a layout when only the state of an object changes", () => {
@@ -1480,7 +1495,6 @@ describe("<ResourceMap />", () => {
     });
 
     it("drops a layout after another change, and shows only that of the last one", () => {
-      const final = finalPlacesOf(...users, user("new-1"), user("new-2"));
       const rendered = renderBeads();
 
       loadUsers(...users);
@@ -1495,13 +1509,16 @@ describe("<ResourceMap />", () => {
       expect(waiting).toHaveLength(1);
       expect(placesOf(rendered)).toEqual(before);
       arrive();
-      expect(placesOf(rendered)).toEqual(final);
+      expect(placesOf(rendered)).toEqual({
+        ...before,
+        [bead("new-1")]: expect.any(Array),
+        [bead("new-2")]: expect.any(Array),
+      });
       expect(waiting).toEqual([]);
     });
 
     it("moves on while the cluster changes faster than a layout takes", () => {
       const news = Array.from({ length: 5 }, (_, index) => user(`new-${index}`));
-      const final = finalPlacesOf(...users, ...news);
       const rendered = renderBeads();
 
       loadUsers(...users);
@@ -1513,9 +1530,19 @@ describe("<ResourceMap />", () => {
       expect(rendered.getByTestId(bead("new-1"))).toBeInTheDocument();
       expect(rendered.queryByTestId(bead("new-2"))).not.toBeInTheDocument();
       expect(rendered.getByTestId(summary)).toHaveTextContent(/^46 objects, placing 3$/);
+      // It starts from the places that are on the map now, and not from those of before the second one.
       expect(waiting).toHaveLength(1);
+      expect(waiting[0]).toHaveProperty("before.parts.0.size", 43);
+
+      const between = placesOf(rendered);
+
       arrive();
-      expect(placesOf(rendered)).toEqual(final);
+      expect(placesOf(rendered)).toEqual({
+        ...between,
+        [bead("new-2")]: expect.any(Array),
+        [bead("new-3")]: expect.any(Array),
+        [bead("new-4")]: expect.any(Array),
+      });
     });
 
     describe("while the user drags a bead", () => {
@@ -1681,7 +1708,7 @@ describe("<ResourceMap />", () => {
       expect(placesOf(rendered)).toEqual(before);
       expect(rendered.getByTestId(summary)).toHaveTextContent(/placing 1$/);
       arrive();
-      expect(rendered.getByTestId(bead("new"))).toBeInTheDocument();
+      expect(placesOf(rendered)).toEqual({ ...before, [bead("new")]: expect.any(Array) });
     });
 
     it("keeps the focus on the bead that the map is narrowed down to, for the next click from the keyboard", () => {
