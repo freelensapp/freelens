@@ -14,6 +14,7 @@ import { kebabCase } from "es-toolkit";
 import { untracked } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import { Badge } from "../badge";
 import { DrawerTitle } from "../drawer";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { LinkToNamespace, LinkToNode, LinkToPod } from "../kube-object-link";
@@ -143,21 +144,25 @@ class NonInjectedPodDetailsList extends React.Component<PodDetailsListProps & De
     return (
       <TableRow key={pod.getId()} sortItem={pod} nowrap onClick={prevDefault(() => showDetails(pod.selfLink, false))}>
         <TableCell className="name">
-          <WithTooltip>
-            {linkToPod ? <LinkToPod name={pod.getName()} namespace={pod.getNs()} /> : pod.getName()}
-          </WithTooltip>
+          {linkToPod ? (
+            <Badge flat>
+              <LinkToPod name={pod.getName()} namespace={pod.getNs()} />
+            </Badge>
+          ) : (
+            <WithTooltip>{pod.getName()}</WithTooltip>
+          )}
         </TableCell>
         {hideNode || (
           <TableCell className="node">
-            <WithTooltip>
+            <Badge flat>
               <LinkToNode name={pod.getNodeName()} />
-            </WithTooltip>
+            </Badge>
           </TableCell>
         )}
         <TableCell className="namespace">
-          <WithTooltip>
+          <Badge flat>
             <LinkToNamespace namespace={pod.getNs()} />
-          </WithTooltip>
+          </Badge>
         </TableCell>
         <TableCell className="ready">
           {`${pod.getRunningContainers().length} / ${pod.getContainers().length}`}
