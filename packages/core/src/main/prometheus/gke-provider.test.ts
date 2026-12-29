@@ -349,6 +349,19 @@ describe("the GKE prometheus provider", () => {
       });
     });
 
+    it.each(["gmp-frontend", "frontend"])("finds a frontend named %s in the namespace gmp-frontend", async (name) => {
+      const { lookup } = fakeLookup({
+        services: [service("gmp-frontend", name)],
+        pods: [pod("gmp-frontend", { app: name }, frontendImage)],
+      });
+
+      await expect(findGmpFrontendService(lookup)).resolves.toEqual({
+        namespace: "gmp-frontend",
+        service: name,
+        port: 9090,
+      });
+    });
+
     it("rejects a service named frontend whose pods run another image", async () => {
       const { lookup } = fakeLookup({
         services: [service("monitoring", "frontend")],

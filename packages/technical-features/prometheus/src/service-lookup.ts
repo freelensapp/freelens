@@ -15,6 +15,7 @@ export const defaultPrometheusNamespaces: readonly string[] = [
   "kubesphere-monitoring-system", // KubeSphere
   "lens-metrics", // the metrics stack of Lens
   "stacklight", // Mirantis StackLight
+  "gmp-frontend", // the frontend of Google Managed Prometheus
   "gmp-public", // Google Managed Prometheus
   "gmp-system", // Google Managed Prometheus
   "monitoring", // kube-prometheus and most guides and charts
@@ -22,6 +23,7 @@ export const defaultPrometheusNamespaces: readonly string[] = [
   "observability", // the observability addon of MicroK8s
   "kube-prometheus-stack", // the 1-Click App of DigitalOcean
   "prometheus-stack", // a common name in public manifests
+  "kube-prometheus", // a common name in public manifests
   "monitoring-system", // a common name in public manifests
 ];
 

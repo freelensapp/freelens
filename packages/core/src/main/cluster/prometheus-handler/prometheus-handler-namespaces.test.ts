@@ -151,6 +151,7 @@ describe("the namespaces where the Prometheus service is looked up", () => {
       "kubesphere-monitoring-system",
       "lens-metrics",
       "stacklight",
+      "gmp-frontend",
       "gmp-public",
       "gmp-system",
       "monitoring",
@@ -158,6 +159,7 @@ describe("the namespaces where the Prometheus service is looked up", () => {
       "observability",
       "kube-prometheus-stack",
       "prometheus-stack",
+      "kube-prometheus",
       "monitoring-system",
     ]);
   });
