@@ -45,6 +45,7 @@
     "start:default": "exit 1",
     "start:electron": "electron --remote-debugging-port=9223 --inspect .",
     "start:linux": "pnpm start:linux:${npm_config_arch:-$(uname -m)}",
+    "start:linux:aarch64": "./dist/linux-arm64-unpacked/freelens",
     "start:linux:arm64": "./dist/linux-arm64-unpacked/freelens",
     "start:linux:x64": "./dist/linux-unpacked/freelens",
     "start:linux:x86_64": "./dist/linux-unpacked/freelens",
