@@ -9,6 +9,7 @@
 import { registerInjectables as registerApplicationWindowInjectables } from "./application-window/register-injectables";
 import { registerInjectables as registerCurrentClusterFrameInjectables } from "./current-cluster-frame/register-injectables";
 import getVisibleWindowsInjectable from "./get-visible-windows.injectable";
+import initialWindowIsDecidedInjectable from "./initial-window-is-decided.injectable";
 import navigateInjectable from "./navigate.injectable";
 import navigateForExtensionInjectable from "./navigate-for-extension.injectable";
 import reloadCurrentApplicationWindowInjectable from "./reload-current-application-window.injectable";
@@ -20,6 +21,11 @@ import type { DiContainerForInjection } from "@ogre-tools/injectable";
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
     di.register(getVisibleWindowsInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(initialWindowIsDecidedInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
