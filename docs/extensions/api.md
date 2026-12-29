@@ -890,6 +890,177 @@ swatch shows.
 `packages/core/src/extensions/__tests__/extension-api-generic-components.test.tsx`
 covers the components as an extension reaches them.
 
+### The resource map shows objects and what they are connected with
+
+**`Renderer.Component.ResourceMap`** is the map of the Workloads, Network,
+Storage and Access Control sections and of the details of the built-in kinds. An
+extension renders the same map with the kinds or the objects that it chooses,
+its custom resources next to the built-in kinds:
+
+```tsx
+const release = { kind: "Release", apiVersion: "example.com/v1" };
+const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+
+const kinds: Renderer.Component.ResourceMapKind[] = [
+  {
+    ...release,
+    relate: (object: Release) => [
+      { ref: { ...deployment, name: object.spec.workload, namespace: object.getNs() }, label: "manages" },
+    ],
+    detailOf: (object: Release) => object.spec.version,
+  },
+  { ...deployment, onlyConnected: true },
+  { kind: "Pod", apiVersion: "v1", onlyConnected: true },
+];
+
+const ReleaseMapPage = () => <Renderer.Component.ResourceMap kinds={kinds} height="fill" />;
+const ReleaseMap = ({ object }: { object: Release }) => (
+  <Renderer.Component.ResourceMap kinds={kinds} objects={[object]} current={object} expand="related" />
+);
+```
+
+**Guarantee.** The map loads the objects of its kinds, follows the cluster, and
+draws what it knows by itself: the owners of an object, the Services and the
+Ingresses before a workload, what a workload uses, volumes, and the bindings of
+roles, with the status and the details of the built-in kinds. For everything else,
+it asks the functions of the kind. It also promises that:
+
+- **The contents of ConfigMaps and Secrets are never loaded.** They are drawn by
+  their names, from what refers to them, and only when their kind is on the map. To
+  tell which ones do not exist, main lists and watches the names alone, as the
+  `Table` that `kubectl get` prints, and passes nothing else on to the window. It
+  does so while a map is open, and only in the namespaces of the ConfigMaps and
+  Secrets that something on the map needs.
+- **What is not known is not claimed.** An object that another one names is
+  drawn as "Not found" only when its kind is on the map and was listed without
+  it. When its kind is not on the map, could not be listed, or is not in the
+  cluster, it is not drawn, and one in a namespace that the map does not show is
+  only mentioned. A map of `objects` still shows each object it is given, as one
+  that could not be read when nothing is known about it. A ConfigMap or a Secret is
+  "Not found" only once the names of its namespace have arrived without it. Until
+  then, and without the right to `list` them, it is drawn with no word on whether it
+  exists.
+- **What is optional is not missing.** A reference with `optional: true`, in a pod
+  or in what `relate` returns, does not mark an object as "Not found". One other
+  reference on the map that needs the object does. What a pod that has ended or a
+  job that has completed refers to is optional too.
+- **The arrays and the functions can be new with every render.** Only a change of
+  the kinds or the objects themselves loads the lists again. New functions draw
+  the map again from what it has loaded.
+
+**Surface.** All props of `ResourceMapProps` are optional:
+
+- `kinds`: the kinds on the map, each a `ResourceMapKind`. The map shows every
+  object of them in the selected namespaces.
+- `objects`: the objects to show in place of every object of the kinds, as
+  objects or as `ResourceMapObjectRef`: a `kind`, an `apiVersion`, a `name`, and
+  the `namespace` of an object that is in one. The namespaces that the user
+  selects do not matter, and the map does not touch the shared stores
+  ([C6](#two-extensions-can-present-the-same-resource)).
+- `expand` (`ResourceMapExpand`): how far a map of `objects` goes from them.
+  `none`, the default, shows them alone, `owned` adds what they own by their
+  `ownerReferences`, and `related` what leads to or from them, as far as
+  `kinds` go and within the namespaces of the objects.
+- `current`: the object whose details the map is in. It stands out, and a click on
+  it does nothing.
+- `exclude`: objects to leave out.
+- `lanes`: the columns of the cards from left to right, each a `ResourceMapLane`
+  with its `kinds` (`ResourceMapKindRef`) and an optional `title`. The default ones
+  follow a request from the Ingress to the pods and on to what they use. A kind in
+  several lanes is placed by the connections of each object: right before what it
+  points to, or else right after what points to it. The `lane` of a kind adds a
+  column to these, also for a kind that is in one of them. A kind in none, and
+  without a `lane`, has a column of its own.
+- `defaultStyle` (`ResourceMapStyle`): `cards`, or `beads`, which is the default
+  of a map of `objects`. `defaultGroupBy` (`ResourceMapGroupBy`): `none`, which
+  is the default of a map of `objects`, `namespace`, `kind` or `label:<name>`. The
+  user can change both.
+- `onObjectClick` (`ResourceMapObjectClick`): `narrow-then-details` narrows the
+  map to the object and opens its details with the next click, `narrow` and
+  `details` do one of them, and `none`, the default of a map of `objects`,
+  does nothing.
+
+  **A map that a click narrows has a field that does the same.** It finds an object
+  by its kind, its name or both, and narrows the map to it, also when the object is
+  in a collapsed namespace, is left out for want of room, or is of a kind that the
+  user hid. The object is then shown, and the others of its kind stay hidden. A map
+  with `details` or `none` does not have the field.
+- `maxNodes`: the most nodes to show at once, 300 by default.
+- `height`: the most height in pixels, 480 by default, or `fill` for all that is
+  left in the parent, a flex column.
+- `className` and `data-testid`.
+
+A `ResourceMapKind` has the `kind` and the `apiVersion`. Kinds are told apart by their
+group, and the version is only the one that the map prefers. The rest is what the map
+cannot know by itself, all of it optional:
+
+- `onlyConnected`: shows only the objects that are connected with those of
+  another kind. A function decides for each object. It gets the object and a
+  `ResourceMapScope`, whose `isWholeCluster` tells whether every namespace is
+  selected.
+- `shortName`: the letters of its beads, at most four.
+- `lane` (`ResourceMapLanePlace`): a column of its cards, `{ with }` that of
+  another kind, or `{ before }` or `{ after }` it. The kinds with the same place
+  share a column. A place next to a kind with several columns is next to its first
+  one, and a place next to a kind that has no column adds none.
+
+  **`lane` adds a column, and never takes one away.** That is the same for every
+  kind that has a column already, from the `lanes` of the map or from another entry:
+  it keeps that one, its first, and gets a second. An object stands in the first
+  column for as long as its arrows go from left to right there. Only one with an
+  arrow that would point back goes to another column, right before what it points
+  to, or else right after what points to it. When no column is on that side, it
+  stays in the first. Connections with a kind that has no column do not count.
+- `relate`: what an object is connected with, besides its owner, as a list of
+  `ResourceMapRelated`. The arrow goes from the object to the `ref`, or the other
+  way with the `direction` `from`, for an object that names what is before it. The
+  `label` says what the relation is, as in "Release web _manages_ Deployment web".
+  The line is named with it for a screen reader, and it has no other effect. An
+  object that does not exist is drawn as "Not found", a ConfigMap or a Secret
+  included. With `optional`, the map does not mark it: the object does without the
+  `ref`, as a HelmRelease does without the values that it names with
+  `optional: true`.
+- `statusOf`: the `health` of an object, `ok`, `warning`, `error` or `unknown`,
+  which gives it its color, and a `status` in a word or two
+  (`ResourceMapStatus`). It returns nothing for an object that it has nothing to say
+  about, which then keeps what the map knows by itself, such as the status of its
+  `Ready` condition.
+- `shortStatusOf`: a status of at most five characters, for a bead whose color
+  does not say enough.
+- `detailOf`: what an object is, in a word or two, such as its version.
+- `expects`: what should be connected with an object, `before` it, `after` it or
+  both (`ResourceMapExpectations`). A `ResourceMapExpected` has the `kinds`, any of
+  which will do, and `what` is missing without them, such as `Service`. The map
+  marks an object that lacks it, but only when it knows all the objects of these
+  kinds. With `isInAnyNamespace`, the other object can be in another namespace, and
+  the map gives no warning unless it shows all of them.
+
+The object that a function gets is typed as `any`, so that a function written for a
+model class fits. **It need not be an instance of that class**: the map reads the
+shared store of the kind, whose objects can be of the class of the host or of another
+extension ([C6](#two-extensions-can-present-the-same-resource)). It is always a
+`K8sApi.KubeObject`, so a function reads its fields and calls static methods of the
+model, and not the instance methods of the extension's class.
+
+The map has the global class `.ResourceMap`, for its size and its place
+([C10](#c10-styling-and-css)). The classes inside it are not part of the contract.
+The libraries that draw the map and place the beads are not either, and no type of
+them is in the props.
+
+**Failure mode.** A function that throws, or that returns something else than its
+type says, costs what it says about that object: the map shows the object with what
+it knows by itself. `onlyConnected` then counts as `true`. The host logs the
+error once for each function of a kind while the map is open:
+`[RESOURCE-MAP]: "relate" of Release failed for shop/web`. A kind that could not
+be listed is named above the map, and the others are shown. A kind that the cluster
+does not have is left out without a word. A `ref` without the `namespace` of an
+object that is in one names no object, so it is drawn as "Not found", or for a
+ConfigMap or a Secret, with no word on whether it exists. The map throws outside of
+a cluster frame, and outside of the host's React tree.
+
+`packages/core/src/extensions/__tests__/extension-api-resource-map.test.tsx`
+covers the component as an extension reaches it.
+
 ### The resource stack and the file picker take a path of the extension's
 
 Two members of the API read or write files at a path the extension names:
@@ -1007,7 +1178,7 @@ injectables, scoped to the extension and torn down with it.
 `kubeObjectMenuItems`, `kubeWorkloadsOverviewItems`, `commands`, `welcomeMenus`,
 `catalogEntityDetailItems`, `topBarItems`, `additionalCategoryColumns`,
 `customCategoryViews`, `kubeObjectHandlers`, `customResources`,
-`customResourceColumns`.
+`customResourceColumns`, `resourceMaps`, `dockTabs`.
 
 Every component in a renderer registration is typed with the props the host
 renders it with and nothing more, so a component that requires another prop
@@ -1096,13 +1267,15 @@ In place of the component it renders:
 
 - the host's error view, the one of `Renderer.Component.ErrorBoundary`, for a
   page or a panel: the `Page` of `globalPages` and `clusterPages`, the `View`
-  of `entitySettings` and `customCategoryViews`, and the `Details` of
+  of `entitySettings` and `customCategoryViews`, the `Content` of `dockTabs`, and
+  the `Details` of
   `catalogEntityDetailItems`, `kubeWorkloadsOverviewItems` and
   `kubeObjectDetailItems`;
 - nothing, in a slot too small for the view: the `MenuItem` of
   `kubeObjectMenuItems`, the `Item` (and the deprecated `item`) of
   `statusBarItems`, the `Item` of `topBarItems`, the `Icon` of
-  `clusterPageMenus`, the `Input` and the `Hint` of `appPreferences`, each on
+  `clusterPageMenus` and of `dockTabs`, the `Input` and the `Hint` of
+  `appPreferences`, each on
   its own, the `Component` of `clusterFrameComponents`, and the element the
   `renderCell` of `additionalCategoryColumns` returns.
 
@@ -1133,8 +1306,8 @@ Freelens 2.2 adds these boundaries. On an earlier release the same error
 replaces the nearest boundary of the host, often the whole window or the whole
 cluster view, so an extension whose `engines.freelens` range admits an earlier
 release keeps boundaries of its own. The fields without components,
-`appPreferenceTabs`, `commands`, `welcomeMenus`, `kubeObjectHandlers` and
-`customResources`, have no boundary.
+`appPreferenceTabs`, `commands`, `welcomeMenus`, `kubeObjectHandlers`,
+`customResources` and `resourceMaps`, have no boundary.
 
 `customResources` takes the model classes of the custom resources the extension
 presents with pages of its own, typed `Common.Types.CustomResourceRegistration`:
@@ -1223,6 +1396,212 @@ the field, so the columns show as the host shows them, and has no
 `engines.freelens` reads the helper as possibly `undefined` and skips the
 registration without it.
 
+`resourceMaps` adds kinds to the resource maps of the host, typed
+`Common.Types.ResourceMapRegistration`:
+
+```ts
+resourceMaps: Common.Types.ResourceMapRegistration[] = [
+  {
+    maps: ["network"],
+    kinds: [
+      {
+        kind: "HTTPRoute",
+        apiVersion: "gateway.networking.k8s.io/v1",
+        shortName: "HTTP",
+        lane: { before: { kind: "Service", apiVersion: "v1" } },
+        relate: (route: HTTPRoute) => HTTPRoute.getBackends(route).map((ref) => ({ ref, label: "routes to" })),
+      },
+    ],
+  },
+];
+```
+
+- `maps` names the sections of the sidebar whose maps get the kinds
+  (`Common.Types.ResourceMapSection`): `workloads`, `network`, `storage` and
+  `access-control`. The maps in the details of the built-in kinds do not get them.
+- `kinds` are the entries of `Renderer.Component.ResourceMap`, with the same guarantees
+  and the same functions
+  ([C5](#the-resource-map-shows-objects-and-what-they-are-connected-with)).
+
+The kinds are on the maps while the extension is enabled for the cluster, and come and
+go on an open map. A kind that the cluster does not have changes nothing.
+
+The user can hide each of the kinds on a map. The maps of the sections remember that for
+every cluster, also while the extension is disabled, so its kind can be hidden from the
+start when the extension is enabled again.
+
+Several entries can be for one kind: that of the host, and those of any number of
+extensions. They add up, in the order of registration, with the host first:
+
+| Of the entries                          | The map uses                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `relate`                                | the relations of all of them. One that the map knows by itself stays as it is                           |
+| `statusOf`, `shortStatusOf`, `detailOf` | the last one that says something, and otherwise what the host shows                                     |
+| `expects`                               | for each side of an object, the first one that expects something there                                  |
+| `onlyConnected`                         | that of the host, or for a kind that only extensions add, all the objects when one of them asks for all |
+| `shortName`                             | that of the host, or for a kind that only extensions add, the first one given                           |
+| `lane`                                  | all of them, each place once, next to the column of the host. The first one is where the kind belongs   |
+
+An entry for a kind that a map of the host has already therefore adds only its
+functions, `onlyConnected` aside, and a second column: which objects of that kind
+are shown, and how, stays with the host.
+
+A second column is for a kind of the host that also stands before a kind of the
+extension. A HelmRelease takes its values from ConfigMaps and Secrets, which the maps
+of the host have after the pods, as what a workload uses:
+
+```ts
+const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+const helmRelease = { kind: "HelmRelease", apiVersion: "helm.toolkit.fluxcd.io/v2" };
+
+const kinds: Renderer.Component.ResourceMapKind[] = [
+  { ...helmRelease, lane: { before: deployment }, relate },
+  { kind: "ConfigMap", apiVersion: "v1", lane: { before: helmRelease } },
+  { kind: "Secret", apiVersion: "v1", lane: { before: helmRelease } },
+];
+```
+
+A ConfigMap that `relate` connects with the `direction` `from` then stands before its
+HelmRelease, also when a workload uses it too. One that only a workload uses does not
+move. Without a HelmRelease on the map, nothing changes.
+
+Freelens 2.3 adds the field and the component. An earlier release does not read the
+field, and has no `Renderer.Component.ResourceMap`: an extension that declares an older
+`engines.freelens` reads the component as possibly `undefined`.
+
+`dockTabs` takes the kinds of tabs the extension adds to the dock of the cluster
+view, next to the terminals, the resource editors and the logs, typed
+`Common.Types.DockTabRegistration`:
+
+```tsx
+dockTabs: Common.Types.DockTabRegistration[] = [
+  {
+    id: "notes",
+    title: "Notes",
+    components: {
+      Content: ({ tabId, params }) => <Notes extension={this} tabId={tabId} namespace={params.namespace} />,
+      Icon: ({ tabId }) => <NotesIcon tabId={tabId} />,
+    },
+    menuItem: { title: "Notes" },
+    canClose: (tabId) =>
+      isEmpty(tabId) || Renderer.Component.ConfirmDialog.confirm({ message: "Close the tab and delete its notes?" }),
+    onClose: (tabId) => deleteNotes(tabId),
+  },
+];
+```
+
+- `id` names the kind, uniquely within the extension. The open tabs are saved
+  with it, so a kind that is renamed leaves its open tabs without content.
+- `title` is the title of a tab opened without one. The second and further ones
+  get a number.
+- `components.Content` is what the tab shows. Only the selected tab of an open
+  dock is mounted, so whatever has to outlive a switch to another tab is kept
+  outside the component, under the `tabId`. It gets the `params` the tab was opened
+  with, or an empty object, and the same object for as long as it is mounted.
+- `components.Icon` is optional. It is mounted for every tab, selected or not, so
+  it can show the state of its tab, and for the item of the menu, where it gets
+  no `tabId`.
+- `enabled` is optional, a computed of the host's mobx
+  ([C3](#c3-host-provided-singletons)) for a kind that is not always available, such
+  as one that needs a certain API in the cluster. While it is `false`, the menu has
+  no item for the kind, `openDockTab` throws, and its open tabs stay with a note in
+  place of their content.
+- `menuItem` adds an item to the "New tab" menu of the dock, which opens a tab of
+  the kind, without `params`.
+- `canClose` is asked before the user closes the tab, and the tab stays when it
+  returns `false`, or a promise of it. When the user closes several tabs, the
+  ones without a question close at once and the others are asked about one after
+  another. The tab is not asked about again until the answer, so a promise has to
+  settle; the one of `ConfirmDialog.confirm` does, with `false` when another
+  question takes over the dialog.
+- `onClose` is called after the tab is closed, by the user or by the extension.
+
+The extension instance opens the tabs and reaches the ones it has. An id of a
+tab of the host or of another extension is ignored:
+
+- `openDockTab(registrationId, { title?, params? })` opens a tab, selects it, opens
+  the dock, and returns the `tabId`. Every call opens another tab: an extension that
+  wants one tab per resource looks for it in `getDockTabs()` first;
+- `getDockTabs()` returns the open tabs as `Common.Types.ExtensionDockTab`: the
+  `id`, the `registrationId`, the `title`, the `params`, whether the tab is
+  `selected`, and the level of its dot as `notification`, `undefined` without a dot.
+  It is observable;
+- `selectDockTab(tabId)` selects a tab and opens the dock;
+- `renameDockTab(tabId, title)` changes the title;
+- `notifyDockTab(tabId, { level })` marks a tab with a dot, for something new in it;
+- `closeDockTab(tabId)` closes a tab without asking its `canClose`.
+
+The dock is in the cluster frame, so these methods throw in the root frame.
+`openDockTab` also throws for an id that is not in `dockTabs`.
+
+`params` say what the tab is about, such as the namespace and the name of a
+resource. They are an object of JSON values, saved with the tab as JSON, so a value
+JSON has no form for is left out or changed as `JSON.stringify` does it. They stay as
+they are until the tab is closed, also across an update of the extension, so
+`Content` checks the ones it reads. Keep them small, and keep credentials out of
+them: they are saved unencrypted.
+
+The dot of `notifyDockTab` is for an event the user may have missed, such as an
+answer that is ready or a new error in a log. The host removes it once the tab is
+shown, which means selected, in an open dock, of the cluster the user looks at, and
+adds none to a tab that is shown already, so an extension calls the method at every
+event and never clears the dot. The dot is in the dock of its cluster only, and it is
+not saved.
+
+The `level` says how much it matters, and the theme gives it a color:
+
+- `info`, the default, in the accent color: something new, such as an answer;
+- `warning`: something to look into, such as a warning in a log;
+- `error`: something that failed, or that cannot go on without the user, such as a
+  question to approve.
+
+A dot changes only to a stronger level, so a new answer does not hide an error.
+
+The dot is gone once the user has seen the tab, also when they did nothing about it. A
+lasting state of the tab, such as work in progress or a question that still waits,
+belongs in `components.Icon`, and not in the title, which is saved.
+
+The tabs are saved with those of the host, per cluster, and have the same `tabId`
+and `params` after a restart. While the extension is disabled, not enabled for the
+cluster or not loaded yet, or the kind is not `enabled`, the tabs stay, with a note in
+place of their content, and the user can close them. `canClose` and `onClose` are not called then, so an extension
+that keeps data of its tabs compares it with `getDockTabs()` when it starts in a
+cluster frame.
+
+A cluster keeps its frame while the user looks at another cluster or at the catalog,
+so the `Content` of the selected tab stays mounted, keeps its state and goes on
+working, as the rest of the extension in that frame does. An extension that should
+pause meanwhile, such as one that follows a log, observes `status.active` of the
+cluster of the frame, which is `true` only while the cluster is shown:
+
+```tsx
+useEffect(() => {
+  let stop: (() => void) | undefined;
+  const dispose = reaction(
+    () => Renderer.Catalog.activeCluster.get()?.status.active ?? false,
+    (isShown) => {
+      stop?.();
+      stop = isShown ? followLogs(tabId) : undefined;
+    },
+    { fireImmediately: true },
+  );
+
+  return () => {
+    dispose();
+    stop?.();
+  };
+}, [tabId]);
+```
+
+Neither `document.visibilityState` nor an `IntersectionObserver` tells about it: they
+do not change when the host hides the frame. Work that has to go on after the user
+selects another tab or closes the dock, which unmount `Content`, runs outside the
+component.
+
+Freelens 2.3 adds the field and the methods. An earlier release does not read the
+field and has no such methods, so an extension that declares an older
+`engines.freelens` checks for `openDockTab` before it calls it.
+
 `LensMainExtension` fields: `terminalShellEnvModifier`, a function the host
 calls with the environment of every local shell it opens in a cluster's
 terminal. The
@@ -1236,7 +1615,7 @@ is no field for the application menu or the tray: both are the host's own.
 hooks `onActivate()` / `onDeactivate()`. `LensRendererExtension` adds the two
 methods that navigate: `navigate()` to the extension's own pages and
 `navigateToPreferences()` to its preferences tab, both described in
-[C9](#c9-routing).
+[C9](#c9-routing), and the methods of the dock, described with `dockTabs` above.
 
 Two of these matter more than they look:
 
@@ -1275,6 +1654,17 @@ empty or not an array of strings, or with a `columns` entry `columnsFor` would
 reject. The host logs the error with the extension's name, the entry's index and
 its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
 is not an array is rejected whole, as `customResources` is.
+A `resourceMaps` entry is rejected when it is not a registration: when `maps` or
+`kinds` is not an array, when `maps` names a section that has no map, when an entry of
+`kinds` has no `kind` or no `apiVersion`, or when one of its other fields is not of its
+type. The host logs the error with the extension's name, the entry's index and what is
+wrong, skips the entry and keeps the others; a `resourceMaps` that is not an array is
+rejected whole, as `customResources` is. What a function of an accepted entry throws
+costs what it says about that object
+([C5](#the-resource-map-shows-objects-and-what-they-are-connected-with)).
+An error that `canClose` throws, or a promise it rejects, closes the tab, so that a
+failed question cannot keep a tab open for good, and an error of `onClose`, or a promise
+it rejects, changes nothing. The host logs both with the extension's name.
 
 ### Two extensions can present the same resource
 

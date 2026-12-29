@@ -166,6 +166,27 @@ export {
 export * from "../../renderer/components/path-picker";
 export * from "../../renderer/components/radio";
 export * from "../../renderer/components/render-delay";
+// Explicit rather than a star export: the contract is the component and the
+// types of its props, none of which names a type of the canvas or of the
+// layout, nor the graph that the map is drawn from.
+export {
+  ResourceMap,
+  type ResourceMapExpand,
+  type ResourceMapExpectations,
+  type ResourceMapExpected,
+  type ResourceMapGroupBy,
+  type ResourceMapKind,
+  type ResourceMapKindRef,
+  type ResourceMapLane,
+  type ResourceMapLanePlace,
+  type ResourceMapObjectClick,
+  type ResourceMapObjectRef,
+  type ResourceMapProps,
+  type ResourceMapRelated,
+  type ResourceMapScope,
+  type ResourceMapStatus,
+  type ResourceMapStyle,
+} from "../../renderer/components/resource-map";
 export * from "../../renderer/components/resource-metrics";
 export * from "../../renderer/components/select";
 export * from "../../renderer/components/slider";

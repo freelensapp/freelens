@@ -60,6 +60,8 @@ const NonInjectedAnimate = (propsAndDeps: AnimateProps & Dependencies) => {
   useEffect(() => {
     if (enter) {
       setIsVisible(true);
+      // Entered again before it has left: its timer is cleared, so nothing else takes the class away.
+      setShowClassNameLeave(false);
 
       requestAnimationFrame(() => {
         setShowClassNameEnter(true);

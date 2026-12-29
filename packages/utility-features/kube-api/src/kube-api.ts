@@ -691,7 +691,7 @@ export class KubeApi<
     const url = this.formatUrlForListing(namespace);
     const res =
       query?.limit !== undefined || query?.continue !== undefined
-        ? withHeldObjects(await this.request.get(url, { query }, reqInit), findUnchanged)
+        ? await this.requestPage(url, query, reqInit, findUnchanged)
         : await this.requestAllPages(url, query, reqInit, findUnchanged);
     const parsed =
       resourceVersionKey === undefined
@@ -763,12 +763,10 @@ export class KubeApi<
     reqInit?: RequestInit,
     findUnchanged?: KubeApiListOptions["findUnchanged"],
   ) {
-    const requestPage = async (query: KubeApiQueryParams) =>
-      withHeldObjects(await this.request.get(url, { query }, reqInit), findUnchanged);
     // The API server rejects a `resourceVersion` together with `continue`: the token already
     // holds the snapshot of the first page.
     const { resourceVersion: _resourceVersion, ...continuedQuery } = query ?? {};
-    let res = await requestPage({ ...query, limit: listPageSize });
+    let res = await this.requestPage(url, { ...query, limit: listPageSize }, reqInit, findUnchanged);
     const items: unknown[] = [];
 
     for (let token = getContinueToken(res); token; token = getContinueToken(res)) {
@@ -776,7 +774,12 @@ export class KubeApi<
       reqInit?.signal?.throwIfAborted();
 
       try {
-        res = await requestPage({ ...continuedQuery, limit: listPageSize, continue: token });
+        res = await this.requestPage(
+          url,
+          { ...continuedQuery, limit: listPageSize, continue: token },
+          reqInit,
+          findUnchanged,
+        );
       } catch (error) {
         throw error instanceof JsonApiErrorParsed && error.code === 410 ? new ExpiredContinueError(error) : error;
       }
@@ -787,6 +790,24 @@ export class KubeApi<
     }
 
     return { ...(res as object), items: [...items, ...getPageItems(url, res)] };
+  }
+
+  /**
+   * Requests one page of a list. The API server sends `items: null` for an empty list of
+   * metadata, which this returns as `items: []`. The objects the caller already holds take the
+   * place of the items that have not changed, see `findUnchanged` of {@link KubeApiListOptions}.
+   */
+  private async requestPage(
+    url: string,
+    query: KubeApiQueryParams,
+    reqInit?: RequestInit,
+    findUnchanged?: KubeApiListOptions["findUnchanged"],
+  ): Promise<unknown> {
+    const res: unknown = await this.request.get(url, { query }, reqInit);
+
+    return typeof res === "object" && res !== null && "items" in res && res.items === null
+      ? { ...res, items: [] }
+      : withHeldObjects(res, findUnchanged);
   }
 
   async get(desc: ResourceDescriptor, query?: KubeApiQueryParams): Promise<Object | null> {
@@ -1246,15 +1267,10 @@ function withHeldObjects(res: unknown, findUnchanged: KubeApiListOptions["findUn
 }
 
 /**
- * The items of a page that has a `continue` token. `null` is an empty page, as the API server
- * sends for an empty list of metadata.
+ * The items of a page of a list that takes more than one.
  */
 function getPageItems(url: string, res: unknown): unknown[] {
   const items = typeof res === "object" && res !== null && "items" in res ? res.items : undefined;
-
-  if (items === null) {
-    return [];
-  }
 
   if (!Array.isArray(items)) {
     throw new Error(`GET multiple request to ${url} returned a page without a list of items`);

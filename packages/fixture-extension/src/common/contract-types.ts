@@ -47,10 +47,21 @@ export type FixtureCustomResourceRegistration = Common.Types.CustomResourceRegis
 export type FixtureCustomResourceColumnsRegistration = Common.Types.CustomResourceColumnsRegistration;
 export type FixtureCustomResourceColumn = Common.Types.CustomResourceColumn;
 export type FixtureCustomResourceColumnProps = Common.Types.CustomResourceColumnProps;
+export type FixtureDockTabRegistration = Common.Types.DockTabRegistration;
+export type FixtureDockTabComponents = Common.Types.DockTabComponents;
+export type FixtureDockTabContentProps = Common.Types.DockTabContentProps;
+export type FixtureDockTabIconProps = Common.Types.DockTabIconProps;
+export type FixtureExtensionDockTab = Common.Types.ExtensionDockTab;
+export type FixtureResourceMapRegistration = Common.Types.ResourceMapRegistration;
+export type FixtureResourceMapSection = Common.Types.ResourceMapSection;
+export type FixtureOpenDockTabOptions = Common.Types.OpenDockTabOptions;
+export type FixtureNotifyDockTabOptions = Common.Types.NotifyDockTabOptions;
+export type FixtureDockTabNotificationLevel = Common.Types.DockTabNotificationLevel;
 
 // The helper types the signatures of the API are written in, so that an
 // extension can type what it passes to them, and the declaration names them
 // without importing a package of its own.
+export type FixtureJsonObject = Common.Types.JsonObject;
 export type FixtureJsonValue = Common.Types.JsonValue;
 export type FixturePodPatch = Common.Types.PartialDeep<Renderer.K8sApi.Pod>;
 export type FixturePodPatchIntoArrays = Common.Types.PartialDeep<Renderer.K8sApi.Pod, { recurseIntoArrays: true }>;
@@ -241,6 +252,43 @@ export type OverviewStyleIsCardsOrCharts = Holds<
     : false
 >;
 
+// The resource map is a function component, a value only, and every type its
+// props are written in is a type only.
+export type FixtureResourceMapProps = Renderer.Component.ResourceMapProps;
+export type FixtureResourceMapKind = Renderer.Component.ResourceMapKind;
+export type FixtureResourceMapKindRef = Renderer.Component.ResourceMapKindRef;
+export type FixtureResourceMapObjectRef = Renderer.Component.ResourceMapObjectRef;
+export type FixtureResourceMapRelated = Renderer.Component.ResourceMapRelated;
+export type FixtureResourceMapStatus = Renderer.Component.ResourceMapStatus;
+export type FixtureResourceMapScope = Renderer.Component.ResourceMapScope;
+export type FixtureResourceMapExpected = Renderer.Component.ResourceMapExpected;
+export type FixtureResourceMapExpectations = Renderer.Component.ResourceMapExpectations;
+export type FixtureResourceMapLane = Renderer.Component.ResourceMapLane;
+export type FixtureResourceMapLanePlace = Renderer.Component.ResourceMapLanePlace;
+export type FixtureResourceMapGroupBy = Renderer.Component.ResourceMapGroupBy;
+export type FixtureResourceMapStyle = Renderer.Component.ResourceMapStyle;
+export type FixtureResourceMapExpand = Renderer.Component.ResourceMapExpand;
+export type FixtureResourceMapObjectClick = Renderer.Component.ResourceMapObjectClick;
+export type ResourceMapTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ResourceMap>[0] extends FixtureResourceMapProps
+    ? FixtureResourceMapProps extends Parameters<typeof Renderer.Component.ResourceMap>[0]
+      ? true
+      : false
+    : false
+>;
+// The entries of the field are those of the component.
+export type ResourceMapRegistrationTakesTheKindsOfTheComponent = Holds<
+  readonly FixtureResourceMapKind[] extends FixtureResourceMapRegistration["kinds"] ? true : false
+>;
+export type ResourceMapOfAnUnknownSectionIsRejected = Holds<
+  // @ts-expect-error there is no map of the overview
+  "overview" extends FixtureResourceMapSection ? true : false
+>;
+export type ResourceMapKindWithoutApiVersionIsRejected = Holds<
+  // @ts-expect-error a kind needs its `apiVersion`
+  { kind: string } extends FixtureResourceMapKind ? true : false
+>;
+
 // The same pairs in `Renderer.K8sApi`.
 export type FixtureRendererKubeApi = Renderer.K8sApi.KubeApi<Renderer.K8sApi.Pod>;
 export type FixtureRendererKubeJsonApi = Renderer.K8sApi.KubeJsonApi;
@@ -310,6 +358,22 @@ interface FixtureModelWithMethod
 }
 type FixtureDetails = FixtureRendererExtensionType["kubeObjectDetailItems"][number]["components"]["Details"];
 type FixtureRegisteredMenuItem = FixtureRendererExtensionType["kubeObjectMenuItems"][number]["components"]["MenuItem"];
+
+// So do the functions of a kind on a resource map.
+type FixtureRelate = NonNullable<FixtureResourceMapKind["relate"]>;
+
+export type RelateTypedForBuiltInKindFits = Holds<
+  ((object: Renderer.K8sApi.Pod) => FixtureResourceMapRelated[]) extends FixtureRelate ? true : false
+>;
+export type RelateTypedForModelWithMethodFits = Holds<
+  ((object: FixtureModelWithMethod) => FixtureResourceMapRelated[]) extends FixtureRelate ? true : false
+>;
+export type RelateRequiringMoreThanTheObjectIsRejected = Holds<
+  // @ts-expect-error the function gets only the object
+  ((object: unknown, extension: FixtureRendererExtensionType) => FixtureResourceMapRelated[]) extends FixtureRelate
+    ? true
+    : false
+>;
 
 export type DetailsTypedForBuiltInKindFits = Holds<
   ((props: Renderer.Component.KubeObjectDetailsProps<Renderer.K8sApi.Pod>) => null) extends FixtureDetails

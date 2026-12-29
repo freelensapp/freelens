@@ -103,7 +103,10 @@
       // the renderer's devDependencies be dependencies; the entries above
       // already cover the config and its inputs
       "electron-vite": false,
-      "ignoreBinaries": ["distwin-unpackedFreelens.exe"],
+      // knip reads every script as a POSIX shell command, but cmd.exe runs the
+      // start:win32 ones: `defined` is the operator of `if defined`, and the
+      // path of the executable loses its backslashes
+      "ignoreBinaries": ["defined", "distwin-unpackedFreelens.exe"],
       "ignoreDependencies": [
         // imported by the bundled static/build/main.js but declared as a
         // devDependency so electron-builder does not pack it into the app
