@@ -1375,6 +1375,43 @@ exports[`preferences - navigation to kubernetes preferences > given in preferenc
                   </div>
                 </section>
               </div>
+              <div
+                class="HorizontalLine size-xl"
+              />
+              <div
+                data-preference-item-test="auto-detect-prometheus"
+              >
+                <section
+                  id="prometheus"
+                >
+                  <h2>
+                    Prometheus
+                  </h2>
+                  <div
+                    class="SubTitle"
+                  >
+                    Auto-detect Prometheus
+                     
+                  </div>
+                  <label
+                    class="Switch"
+                    data-testid="switch"
+                  >
+                    Look for Prometheus in clusters without a chosen provider
+                    <input
+                      checked=""
+                      data-testid="auto-detect-prometheus-switch"
+                      role="switch"
+                      type="checkbox"
+                    />
+                  </label>
+                  <div
+                    class="hint"
+                  >
+                    Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                  </div>
+                </section>
+              </div>
             </section>
           </div>
           <div
