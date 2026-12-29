@@ -127,7 +127,13 @@ export class Cluster {
    * Prometheus preferences
    */
   readonly prometheusPreferences = computed(
-    () => pick(toJS(this.preferences), "prometheus", "prometheusProvider") as ClusterPrometheusPreferences,
+    () =>
+      pick(
+        toJS(this.preferences),
+        "prometheus",
+        "prometheusProvider",
+        "prometheusNamespaces",
+      ) as ClusterPrometheusPreferences,
   );
 
   constructor({ id, ...model }: ClusterModel) {

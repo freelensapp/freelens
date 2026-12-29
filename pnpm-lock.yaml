@@ -2072,9 +2072,6 @@ importers:
       '@freelensapp/feature-core':
         specifier: workspace:^
         version: link:../feature-core
-      '@freelensapp/utilities':
-        specifier: workspace:^
-        version: link:../../utility-features/utilities
       '@ogre-tools/injectable':
         specifier: 'catalog:'
         version: 27.0.0(@ogre-tools/fp@27.0.0)

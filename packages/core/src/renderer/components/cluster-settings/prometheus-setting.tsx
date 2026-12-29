@@ -5,12 +5,13 @@
  */
 
 import {
+  defaultPrometheusNamespaces,
+  getPrometheusNamespaces,
   gkeClusterNameAnnotation,
   gkePrometheusProviderKind,
   gmpFrontendAppLabels,
   gmpFrontendDocumentationUrl,
   gmpFrontendImage,
-  gmpFrontendNamespaces,
   gmpFrontendServiceNames,
 } from "@freelensapp/prometheus";
 import { Spinner } from "@freelensapp/spinner";
@@ -18,12 +19,16 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import { autorun, computed, observable } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import { getPrometheusServiceSource } from "../../../common/cluster/prometheus-service-source";
 import { initialFilesystemMountpoints } from "../../../common/cluster-types";
 import requestMetricsProvidersInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import openLinkInBrowserInjectable from "../../../common/utils/open-link-in-browser.injectable";
 import productNameInjectable from "../../../common/vars/product-name.injectable";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import { Checkbox } from "../checkbox";
+import { EditableList } from "../editable-list";
 import { Input } from "../input";
+import { systemNames } from "../input/input_validators";
 import { SubTitle } from "../layout/sub-title";
 import { Select } from "../select";
 
@@ -34,6 +39,7 @@ import type {
   RequestMetricsProviders,
 } from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import type { OpenLinkInBrowser } from "../../../common/utils/open-link-in-browser.injectable";
+import type { UserPreferencesState } from "../../../features/user-preferences/common/state.injectable";
 import type { SelectOption } from "../select";
 
 type PrometheusConfig = NonNullable<ClusterPrometheusPreferences["prometheus"]>;
@@ -69,6 +75,7 @@ interface Dependencies {
   productName: string;
   requestMetricsProviders: RequestMetricsProviders;
   openLinkInBrowser: OpenLinkInBrowser;
+  userPreferences: UserPreferencesState;
 }
 
 const requestMethodOptions: SelectOption<PrometheusRequestMethod>[] = [
@@ -237,12 +244,66 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     this.props.cluster.preferences.prometheusRequestMethod = this.requestMethod;
   };
 
+  private get serviceSource() {
+    const { cluster, userPreferences } = this.props;
+
+    return getPrometheusServiceSource(cluster.preferences, userPreferences.autoDetectPrometheus);
+  }
+
+  /**
+   * Stores the list only when it differs from the default one, so that a cluster without a changed list follows a later
+   * change of the default. An empty list is the default one as well.
+   */
+  onSaveNamespaces = (namespaces: string[]) => {
+    const isDefault =
+      namespaces.length === defaultPrometheusNamespaces.length &&
+      namespaces.every((namespace, index) => namespace === defaultPrometheusNamespaces[index]);
+
+    this.props.cluster.preferences.prometheusNamespaces = namespaces.length === 0 || isDefault ? undefined : namespaces;
+  };
+
+  renderNamespaces() {
+    const { cluster, productName } = this.props;
+
+    if (this.loading || this.serviceSource !== "lookup") {
+      return null;
+    }
+
+    const namespaces = getPrometheusNamespaces(cluster.preferences.prometheusNamespaces);
+
+    return (
+      <>
+        <hr />
+        <section data-testid="cluster-prometheus-namespaces">
+          <SubTitle title="Namespaces to search" id="prometheus-namespaces" />
+          <EditableList
+            placeholder="Add new namespaces (comma-separated)..."
+            separator=","
+            add={(added) =>
+              // Read again, as the list adds each of the comma-separated names on its own.
+              this.onSaveNamespaces([
+                ...new Set([...getPrometheusNamespaces(cluster.preferences.prometheusNamespaces), added]),
+              ])
+            }
+            validators={systemNames}
+            items={[...namespaces]}
+            remove={({ oldItem }) => this.onSaveNamespaces(namespaces.filter((namespace) => namespace !== oldItem))}
+            inputTheme="round-black"
+          />
+          <small className="hint">
+            {`${productName} looks for the Prometheus service only in these namespaces, in this order, and skips the ones that do not exist or that you may not read. The providers OpenShift, Lens and Stacklight look only in the namespace of their own, when it is in the list. Remove all namespaces to go back to the default list.`}
+          </small>
+        </section>
+      </>
+    );
+  }
+
   renderGkeHint() {
     const { openLinkInBrowser, productName } = this.props;
 
     return (
       <span data-testid="cluster-prometheus-gke-hint">
-        {`An address to the Google Managed Prometheus frontend (<namespace>/<service>:<port>), the query proxy that reads the GKE system metrics of the project. If left empty, ${productName} looks for a service named ${gmpFrontendServiceNames.join(" or ")} in the namespaces ${gmpFrontendNamespaces.join(", ")}, then for a service labeled app=${gmpFrontendAppLabels.join(" or app=")} in any namespace, and uses the first one whose pods run ${gmpFrontendImage}, on its port named "web" or else its first port. The metrics of every cluster of the project are shown unless that service has the annotation ${gkeClusterNameAnnotation} with the name of the GKE cluster. `}
+        {`An address to the Google Managed Prometheus frontend (<namespace>/<service>:<port>), the query proxy that reads the GKE system metrics of the project. If left empty, ${productName} looks in the namespaces to search for a service named ${gmpFrontendServiceNames.join(" or ")}, then for a service labeled app=${gmpFrontendAppLabels.join(" or app=")}, and uses the first one whose pods run the image ${gmpFrontendImage}, from any registry, on its port named "web" or else its first port. The metrics of every cluster of the project are shown unless that service has the annotation ${gkeClusterNameAnnotation} with the name of the GKE cluster. `}
         {"The frontend has to be deployed in the cluster with a Google service account that can read the metrics: see "}
         <a
           href={gmpFrontendDocumentationUrl}
@@ -281,6 +342,12 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                 What query format is used to fetch metrics from Prometheus. Select &quot;OpenShift&quot; for
                 OpenShift/OKD clusters where Prometheus requires bearer token authentication.
               </small>
+              {this.serviceSource === "none" && (
+                <small className="hint" data-testid="cluster-prometheus-auto-detect-off">
+                  Auto-detection of Prometheus is turned off in the preferences, so this cluster has no metrics until
+                  you select a provider.
+                </small>
+              )}
             </>
           )}
         </section>
@@ -304,6 +371,11 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                     : `An address to an existing Prometheus installation (<namespace>/<service>:<port>). ${this.props.productName} tries to auto-detect address if left empty.`}
               </small>
             </section>
+          </>
+        )}
+        {this.renderNamespaces()}
+        {this.canEditPrometheusPath && (
+          <>
             <hr />
             <section>
               <SubTitle title="Prometheus HTTPS requests" />
@@ -426,6 +498,7 @@ export const ClusterPrometheusSetting = withInjectables<Dependencies, ClusterPro
       productName: di.inject(productNameInjectable),
       requestMetricsProviders: di.inject(requestMetricsProvidersInjectable),
       openLinkInBrowser: di.inject(openLinkInBrowserInjectable),
+      userPreferences: di.inject(userPreferencesStateInjectable),
     }),
   },
 );
