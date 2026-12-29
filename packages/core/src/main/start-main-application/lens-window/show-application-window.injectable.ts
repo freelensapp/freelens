@@ -5,10 +5,12 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
+import { when } from "mobx";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import focusApplicationInjectable from "../../electron-app/features/focus-application.injectable";
 import createFirstApplicationWindowInjectable from "./application-window/create-first-application-window.injectable";
 import getCurrentApplicationWindowInjectable from "./application-window/get-current-application-window.injectable";
+import initialWindowIsDecidedInjectable from "./initial-window-is-decided.injectable";
 import splashWindowInjectable from "./splash-window/splash-window.injectable";
 
 const showApplicationWindowInjectable = getInjectable({
@@ -20,9 +22,19 @@ const showApplicationWindowInjectable = getInjectable({
     const splashWindow = di.inject(splashWindowInjectable);
     const userPreferencesState = di.inject(userPreferencesStateInjectable);
     const focusApplication = di.inject(focusApplicationInjectable);
+    const initialWindowIsDecided = di.inject(initialWindowIsDecidedInjectable);
 
     return async () => {
       focusApplication();
+
+      if (!initialWindowIsDecided.get()) {
+        await when(() => initialWindowIsDecided.get());
+
+        // The start-up shows this window itself, once it has loaded
+        if (getApplicationWindow()) {
+          return;
+        }
+      }
 
       const applicationWindow = getApplicationWindow() ?? createFirstApplicationWindow();
 

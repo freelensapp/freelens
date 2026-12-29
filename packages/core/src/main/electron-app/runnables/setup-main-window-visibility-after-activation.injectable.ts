@@ -4,7 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { afterApplicationIsLoadedInjectionToken } from "@freelensapp/application";
+import { onLoadOfApplicationInjectionToken } from "@freelensapp/application";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import showApplicationWindowInjectable from "../../start-main-application/lens-window/show-application-window.injectable";
@@ -29,8 +29,7 @@ const setupMainWindowVisibilityAfterActivationInjectable = getInjectable({
     },
   }),
 
-  // Not earlier: opening the window before show-initial-window does registers it twice, which fails the start-up
-  injectionToken: afterApplicationIsLoadedInjectionToken,
+  injectionToken: onLoadOfApplicationInjectionToken,
 });
 
 export default setupMainWindowVisibilityAfterActivationInjectable;
