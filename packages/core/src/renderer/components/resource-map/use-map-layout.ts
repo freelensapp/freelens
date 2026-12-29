@@ -5,6 +5,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isQuickToPlace, placeBeadGroups } from "./bead-layout";
+import { isQuickToLead, leadLines, noLedLines } from "./bead-lines";
 import { createBeadPlacer, type LayoutPlan } from "./bead-placer";
 import { type Layout, prepareLayout, type ResourceMapStyle } from "./layout";
 
@@ -34,7 +35,7 @@ export interface MapLayout {
   readonly layout: Layout;
   /** The part of the view that has places in the layout: all of it, unless a layout is on its way. */
   readonly placedView: GraphView;
-  /** The layout is an earlier one, as the places of a large group take a while. */
+  /** The layout is an earlier one, as the places of a large group take a while, and so do many lines between frames. */
   readonly isPlacing: boolean;
 }
 
@@ -44,6 +45,8 @@ const emptyLayout: Layout = {
   positions: new Map(),
   groups: [],
   areas: new Map(),
+  frames: new Map(),
+  lines: noLedLines,
   isOpen: false,
   blocks: new Map(),
 };
@@ -73,7 +76,8 @@ const placedPartOf = (view: GraphView, layout: Layout): Pick<MapLayout, "layout"
 /**
  * Places the nodes of a map. After a change in the cluster, beads that are not concerned by it keep their places.
  *
- * A large group of beads is placed by a worker. Until it is ready, the map has its earlier layout.
+ * A large group of beads is placed by a worker, which also leads the lines when there are many between the frames. Until
+ * it is ready, the map has its earlier layout.
  */
 export const useMapLayout = ({
   view,
@@ -100,7 +104,7 @@ export const useMapLayout = ({
   const [replans, setReplans] = useState(0);
   const plan = useMemo(
     (): LayoutPlan & { layout?: Layout } => {
-      const { groups, finish } = prepareLayout(view, {
+      const prepared = prepareLayout(view, {
         style,
         lanes,
         groupBy,
@@ -109,7 +113,11 @@ export const useMapLayout = ({
         pinned,
       });
 
-      return { scope, groups, finish, layout: isQuickToPlace(groups) ? finish(placeBeadGroups(groups)) : undefined };
+      if (!isQuickToPlace(prepared.groups) || !isQuickToLead(prepared.lines)) return { ...prepared, scope };
+
+      const layout = prepared.finish(placeBeadGroups(prepared.groups));
+
+      return { ...prepared, scope, layout: { ...layout, lines: leadLines(prepared.toLead(layout)) } };
     },
     // The lanes can come as a new array with every render of the parent. Moving a bead changes nothing else on the map.
     [view, style, JSON.stringify(lanes), groupBy, maxWidth, mapKey, resets, replans],

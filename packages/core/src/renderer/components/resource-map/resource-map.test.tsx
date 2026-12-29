@@ -21,8 +21,7 @@ import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { type DiRender, renderFor } from "../test-utils/renderFor";
-import { type BeadGroup, placeBeadGroup } from "./bead-layout";
-import { type CreateBeadWorker, createBeadWorkerInWindow } from "./bead-worker";
+import { type BeadJob, type CreateBeadWorker, createBeadWorkerInWindow, doBeadJob } from "./bead-worker";
 import createBeadWorkerInjectable from "./create-bead-worker.injectable";
 import { prepareLayout } from "./layout";
 import { ResourceMap } from "./resource-map";
@@ -1335,15 +1334,16 @@ describe("<ResourceMap />", () => {
     const users = Array.from({ length: 40 }, (_, index) => user(`web-${index}`));
     const loadUsers = (...deployments: KubeObject[]) => load({ Deployment: deployments });
     /** What the worker of the open map has to do. */
-    let waiting: BeadGroup[];
-    let answer: Parameters<CreateBeadWorker>[0];
+    let waiting: BeadJob[];
+    const answers = new WeakMap<BeadJob, Parameters<CreateBeadWorker>[0]>();
     const stop = vi.fn(() => {
       waiting = [];
     });
     /** Lets the worker place all that it has. */
     const arrive = () =>
       act(() => {
-        for (const group of waiting.splice(0)) answer({ key: group.key, block: placeBeadGroup(group) });
+        // The lines between frames come after the beads.
+        while (waiting.length > 0) for (const job of waiting.splice(0)) answers.get(job)?.(doBeadJob(job));
       });
     const renderBeads = (props: Partial<ResourceMapProps> = {}) =>
       renderMap({ defaultStyle: "beads", defaultGroupBy: "none", ...props });
@@ -1369,11 +1369,13 @@ describe("<ResourceMap />", () => {
 
     beforeEach(() => {
       waiting = [];
-      createWorker = (onPlaced) => {
-        answer = onPlaced;
-
-        return { place: (groups) => waiting.push(...groups), stop };
-      };
+      createWorker = (onDone) => ({
+        place: (jobs) => {
+          waiting.push(...jobs);
+          for (const job of jobs) answers.set(job, onDone);
+        },
+        stop,
+      });
     });
 
     it("says that they are on their way when the map has none yet, and then shows them", () => {
@@ -1503,7 +1505,7 @@ describe("<ResourceMap />", () => {
         // The one from before is dropped, for one around the beads.
         expect(waiting).toHaveLength(1);
         expect(waiting[0]).not.toBe(old);
-        expect(waiting[0].pinned?.size).toBe(101);
+        expect(waiting[0]).toHaveProperty("pinned.size", 101);
         arrive();
         expectOnlyNew(rendered, during);
 

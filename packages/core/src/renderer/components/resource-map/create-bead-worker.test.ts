@@ -7,11 +7,12 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { createContainer, getInjectable } from "@ogre-tools/injectable";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type BeadGroup, placeBeadGroup } from "./bead-layout";
+import { type BeadWorker, doBeadJob } from "./bead-worker";
 import createBeadWorkerInjectable from "./create-bead-worker.injectable";
 
 import type { Logger } from "@freelensapp/logger";
 
-import type { BeadWorker } from "./bead-worker";
+import type { LinesToLead } from "./bead-lines";
 
 /** The workers that were started. Like real ones, they get and give copies. */
 const started = vi.hoisted(
@@ -44,6 +45,17 @@ const star = (key: string, size: number, pinned?: BeadGroup["pinned"]): BeadGrou
   return { key, ids, links: ids.slice(1).map((id) => [ids[0], id] as const), pinned };
 };
 
+/** A line with a bead in its way, which is `y` below it. */
+const linesAround = (y: number): LinesToLead => ({
+  key: "lines",
+  beads: [
+    { id: "a", x: 0, y: 0, letters: 1 },
+    { id: "between", x: 200, y, letters: 7 },
+    { id: "b", x: 400, y: 0, letters: 1 },
+  ],
+  lines: [{ id: "a b", source: "a", target: "b" }],
+});
+
 describe("the worker that places beads", () => {
   const onPlaced = vi.fn();
   const logError = vi.fn();
@@ -52,9 +64,7 @@ describe("the worker that places beads", () => {
   let worker: BeadWorker;
   /** What the code in the worker does with the first message. */
   const answer = ({ sent, onmessage }: (typeof started)[number], count: number) => {
-    for (const group of sent[0].slice(0, count)) {
-      onmessage?.({ data: structuredClone({ key: group.key, block: placeBeadGroup(group) }) });
-    }
+    for (const job of sent[0].slice(0, count)) onmessage?.({ data: structuredClone(doBeadJob(job)) });
   };
 
   beforeEach(() => {
@@ -121,5 +131,47 @@ describe("the worker that places beads", () => {
     worker.stop();
     vi.runAllTimers();
     expect(onPlaced).toHaveBeenCalledTimes(4);
+  });
+
+  describe("with lines to lead", () => {
+    const [lines, newer] = [linesAround(4), linesAround(-4)];
+
+    it("gives the same ways as without it, after the groups before them", () => {
+      worker.place([groups[1], lines]);
+      answer(started[0], 2);
+
+      expect(onPlaced.mock.calls).toEqual([expected[1], [doBeadJob(lines)]]);
+      expect(onPlaced.mock.calls[1][0].lines.get("a b").path).toContain("A");
+    });
+
+    it("does not answer with those that newer ones overtook", () => {
+      worker.place([lines]);
+
+      const [first] = started;
+
+      worker.stop();
+      worker.place([newer]);
+      answer(first, 1);
+      expect(onPlaced).not.toHaveBeenCalled();
+      answer(started[1], 1);
+
+      expect(onPlaced.mock.calls).toEqual([[doBeadJob(newer)]]);
+      expect(doBeadJob(newer)).not.toEqual(doBeadJob(lines));
+    });
+
+    it("leads them in the window when the worker fails, and not once they are dropped", () => {
+      worker.place([lines]);
+      started[0].onerror?.({ message: "no worker" });
+      expect(onPlaced).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(onPlaced.mock.calls).toEqual([[doBeadJob(lines)]]);
+
+      worker.place([lines]);
+      worker.stop();
+      worker.place([newer]);
+      vi.runAllTimers();
+      expect(onPlaced.mock.calls).toEqual([[doBeadJob(lines)], [doBeadJob(newer)]]);
+      expect(started).toHaveLength(1);
+    });
   });
 });

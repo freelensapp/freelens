@@ -6,20 +6,18 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import BeadLayoutWorker from "./bead-layout.worker?worker";
-import { type CreateBeadWorker, createBeadWorkerInWindow, type PlacedGroup } from "./bead-worker";
+import { type BeadJob, type CreateBeadWorker, createBeadWorkerInWindow, type DoneBeadJob } from "./bead-worker";
 
-import type { BeadGroup } from "./bead-layout";
-
-/** Places beads in a web worker, which starts with the first group and lives until it is stopped. */
+/** Does what takes long for beads in a web worker, which starts with the first job and lives until it is stopped. */
 const createBeadWorkerInjectable = getInjectable({
   id: "create-bead-worker",
 
   instantiate: (di): CreateBeadWorker => {
     const logger = di.inject(loggerInjectionToken);
 
-    return (onPlaced) => {
-      const inWindow = createBeadWorkerInWindow(onPlaced);
-      const waiting = new Map<string, BeadGroup>();
+    return (onDone) => {
+      const inWindow = createBeadWorkerInWindow(onDone);
+      const waiting = new Map<string, BeadJob>();
       let worker: Worker | undefined;
       let hasFailed = false;
 
@@ -34,30 +32,30 @@ const createBeadWorkerInjectable = getInjectable({
       const start = () => {
         const started = new BeadLayoutWorker();
 
-        started.onmessage = ({ data }: MessageEvent<PlacedGroup>) => {
+        started.onmessage = ({ data }: MessageEvent<DoneBeadJob>) => {
           waiting.delete(data.key);
-          onPlaced(data);
+          onDone(data);
         };
         // A map that stops the window is better than one that never shows up.
         started.onerror = ({ message }) => {
-          const groups = [...waiting.values()];
+          const jobs = [...waiting.values()];
 
           logger.error("[RESOURCE-MAP]: the worker that places the beads failed", message);
           hasFailed = true;
           stop();
-          inWindow.place(groups);
+          inWindow.place(jobs);
         };
 
         return started;
       };
 
       return {
-        place: (groups) => {
-          if (hasFailed) return inWindow.place(groups);
+        place: (jobs) => {
+          if (hasFailed) return inWindow.place(jobs);
 
-          for (const group of groups) waiting.set(group.key, group);
+          for (const job of jobs) waiting.set(job.key, job);
           worker ??= start();
-          worker.postMessage(groups);
+          worker.postMessage(jobs);
         },
         stop,
       };

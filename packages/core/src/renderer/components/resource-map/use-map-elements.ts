@@ -18,6 +18,7 @@ import { useUnchanged } from "./use-unchanged";
 
 import type { Edge, Node } from "@xyflow/react";
 
+import type { LedLines } from "./bead-lines";
 import type { Layout, Point } from "./layout";
 import type { MapNodeData } from "./map-node";
 import type { PlacedBeads } from "./moved-beads";
@@ -32,6 +33,8 @@ export interface MapElementsParams {
   readonly layout: Layout;
   /** Where the user dragged beads to. */
   readonly placed: PlacedBeads;
+  /** The lines that go around beads. The others between beads are straight. */
+  readonly ledLines: LedLines;
   readonly style: ResourceMapStyle;
   /** The letters of the beads that the kinds give, by the keys of the kinds. */
   readonly shortNames: ReadonlyMap<string, string>;
@@ -65,6 +68,7 @@ export const useMapElements = ({
   view,
   layout,
   placed,
+  ledLines,
   style,
   shortNames,
   openedNamespaces,
@@ -123,8 +127,9 @@ export const useMapElements = ({
   );
   const edges = useMemo(() => {
     // The columns of the cards say where a line leads to, and the lines go around the cards. Beads are placed so that a
-    // straight line is in nobody's way.
+    // straight line in a frame is in nobody's way.
     const paths = style === "cards" ? linePathsOf(layout, view.edges) : undefined;
+    const markerEnd = { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" };
     const names = new Map(view.nodes.map(({ id, kind, label }) => [id, `${kind} ${label}`]));
 
     return view.edges.map(({ id, source, target, label, isDescribed }): Edge => {
@@ -137,16 +142,13 @@ export const useMapElements = ({
         ariaLabel: `${names.get(source)} ${label} ${names.get(target)}`,
       };
 
-      if (!paths) return { ...edge, type: "straight" };
+      const path = paths ? (paths.get(id) as string) : ledLines.get(id)?.path;
 
-      return {
-        ...edge,
-        type: "line",
-        markerEnd: { type: MarkerType.ArrowClosed, color: "var(--textColorPrimary)" },
-        data: { path: paths.get(id) as string } satisfies MapLineData,
-      };
+      if (path === undefined) return { ...edge, type: "straight" };
+
+      return { ...edge, type: "line", ...(paths && { markerEnd }), data: { path } satisfies MapLineData };
     });
-  }, [view, layout, style]);
+  }, [view, layout, ledLines, style]);
 
   const unchangedEdges = useUnchanged(edges);
   // The lines of the object that the map is narrowed down to stand out for as long as nothing else has the attention. A

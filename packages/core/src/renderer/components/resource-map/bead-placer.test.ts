@@ -4,10 +4,12 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type BeadGroup, placeBeadGroup } from "./bead-layout";
 import { type BeadPlacer, createBeadPlacer, type LayoutPlan } from "./bead-placer";
+import { doBeadJob } from "./bead-worker";
 
-import type { PlacedGroup } from "./bead-worker";
+import type { BeadGroup } from "./bead-layout";
+import type { LinesToLead } from "./bead-lines";
+import type { DoneBeadJob } from "./bead-worker";
 import type { Layout } from "./layout";
 
 const groupOf = (key: string): BeadGroup => ({ key, ids: [key], links: [] });
@@ -15,30 +17,46 @@ const groupOf = (key: string): BeadGroup => ({ key, ids: [key], links: [] });
 const planOf = (scope: string, ...keys: string[]): LayoutPlan => ({
   scope,
   groups: new Map(keys.map((key) => [key, groupOf(key)])),
+  lines: [],
   finish: (placed) => ({ blocks: new Map(placed) }) as unknown as Layout,
+  toLead: () => ({ key: "lines", beads: [], lines: [] }),
 });
+
+/** The beads of a plan whose line has one of them in its way. */
+const toLead: LinesToLead = {
+  key: "lines",
+  beads: [
+    { id: "a", x: 0, y: 0, letters: 1 },
+    { id: "between", x: 200, y: 0, letters: 7 },
+    { id: "b", x: 400, y: 0, letters: 1 },
+  ],
+  lines: [{ id: "a b", source: "a", target: "b" }],
+};
+const withLines = (plan: LayoutPlan): LayoutPlan => ({ ...plan, toLead: () => toLead });
 
 describe("the placer of the beads of a resource map", () => {
   /** What the worker has to do, in its order. */
   let waiting: string[];
-  let answer: (placed: PlacedGroup) => void;
+  let answer: (done: DoneBeadJob) => void;
   let placer: BeadPlacer;
   const stop = vi.fn(() => {
     waiting = [];
   });
   const onPlaced = vi.fn();
   const workerDoes = (count = waiting.length) => {
-    for (const key of waiting.splice(0, count)) answer({ key, block: placeBeadGroup(groupOf(key)) });
+    for (const key of waiting.splice(0, count)) {
+      answer(doBeadJob(key === toLead.key ? toLead : groupOf(key)));
+    }
   };
   const placedPlans = () => onPlaced.mock.calls.map(([plan]) => plan);
 
   beforeEach(() => {
     vi.clearAllMocks();
     waiting = [];
-    placer = createBeadPlacer((onGroup) => {
-      answer = onGroup;
+    placer = createBeadPlacer((onDone) => {
+      answer = onDone;
 
-      return { place: (groups) => waiting.push(...groups.map(({ key }) => key)), stop };
+      return { place: (jobs) => waiting.push(...jobs.map(({ key }) => key)), stop };
     }, onPlaced);
   });
 
@@ -126,5 +144,89 @@ describe("the placer of the beads of a resource map", () => {
     placer.stop();
     expect(waiting).toEqual([]);
     expect(onPlaced).not.toHaveBeenCalled();
+  });
+
+  describe("with lines to lead around the beads", () => {
+    const placedLines = () => onPlaced.mock.calls.map(([, { lines }]) => [...lines.keys()]);
+
+    it("leads them once the beads have their places, and finishes the plan with them", () => {
+      const plan = withLines(planOf("map", "a", "b"));
+
+      placer.follow(plan);
+      expect(waiting).toEqual(["a", "b"]);
+      workerDoes();
+      expect(waiting).toEqual(["lines"]);
+      expect(onPlaced).not.toHaveBeenCalled();
+
+      placer.follow(plan);
+      expect(waiting).toEqual(["lines"]);
+      workerDoes();
+      expect(placedPlans()).toEqual([plan]);
+      expect(placedLines()).toEqual([["a b"]]);
+      expect([...onPlaced.mock.calls[0][1].blocks.keys()]).toEqual(["a", "b"]);
+    });
+
+    it("starts with them when the map has places for all of its beads already", () => {
+      const plan = withLines(planOf("map"));
+
+      placer.follow(plan);
+      expect(waiting).toEqual(["lines"]);
+      workerDoes();
+      expect(placedPlans()).toEqual([plan]);
+    });
+
+    it("drops those of a plan for the next one, whose beads can stand elsewhere, and keeps the places", () => {
+      const next = withLines(planOf("map", "a"));
+
+      placer.follow(withLines(planOf("map", "a")));
+      workerDoes(1);
+      placer.follow(next);
+      expect(stop).toHaveBeenCalledOnce();
+      // Only the lines of the next one, and no group again.
+      expect(waiting).toEqual(["lines"]);
+      workerDoes();
+      expect(placedPlans()).toEqual([next]);
+      expect(placedLines()).toEqual([["a b"]]);
+    });
+
+    it("gets to an end when the plans come faster than it leads them", () => {
+      const plans = ["a", "b", "c", "d"].map((key) => withLines(planOf("map", key)));
+
+      placer.follow(plans[0]);
+      placer.follow(plans[1]);
+      workerDoes(1);
+      expect(waiting).toEqual(["lines"]);
+      // The second one runs to its end, also with its lines.
+      placer.follow(plans[2]);
+      placer.follow(plans[3]);
+      expect(stop).toHaveBeenCalledOnce();
+      expect(waiting).toEqual(["lines"]);
+      workerDoes();
+      expect(placedPlans()).toEqual([plans[1]]);
+
+      expect(waiting).toEqual(["d"]);
+      workerDoes(1);
+      workerDoes();
+      expect(placedPlans()).toEqual([plans[1], plans[3]]);
+      expect(waiting).toEqual([]);
+    });
+
+    it("drops them with a plan of another scope, and when the map needs no plan anymore", () => {
+      const other = planOf("other map", "a");
+
+      placer.follow(withLines(planOf("map", "a")));
+      workerDoes(1);
+      placer.follow(other);
+      expect(waiting).toEqual(["a"]);
+      workerDoes();
+      expect(placedPlans()).toEqual([other]);
+      expect(placedLines()).toEqual([[]]);
+
+      placer.follow(withLines(planOf("map")));
+      expect(waiting).toEqual(["lines"]);
+      placer.follow(undefined);
+      expect(waiting).toEqual([]);
+      expect(onPlaced).toHaveBeenCalledOnce();
+    });
   });
 });
