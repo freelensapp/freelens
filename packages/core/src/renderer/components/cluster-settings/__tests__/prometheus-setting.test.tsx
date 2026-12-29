@@ -59,7 +59,7 @@ describe("ClusterPrometheusSetting", () => {
     const dom = render(<ClusterPrometheusSetting cluster={clusterWithProvider("gke")} />);
     const hint = await dom.findByTestId("cluster-prometheus-gke-hint");
 
-    expect(hint.textContent).toContain("gke.gcr.io/prometheus-engine/frontend");
+    expect(hint.textContent).toContain("the image prometheus-engine/frontend, from any registry");
     expect(hint.textContent).toContain("looks in the namespaces to search");
     expect(hint.textContent).not.toContain("in any namespace");
 

@@ -264,10 +264,14 @@ export const getGkeQuery: GetPrometheusQuery = (opts, queryName) => {
 };
 
 /**
- * The image with a tag or a digest, or without either. A longer name that only starts the same is another image.
+ * The image from any registry, with a tag or a digest, or without either. A name that only starts or ends the same is
+ * another image.
  */
-const isGmpFrontendImage = (image = "") =>
-  image === gmpFrontendImage || image.startsWith(`${gmpFrontendImage}:`) || image.startsWith(`${gmpFrontendImage}@`);
+const isGmpFrontendImage = (image = "") => {
+  const repository = image.replace(/@.*$/, "").replace(/:[^/:]*$/, "");
+
+  return repository === gmpFrontendImage || repository.endsWith(`/${gmpFrontendImage}`);
+};
 
 /**
  * Whether the pods that the Service selects run the GMP frontend.
@@ -351,7 +355,7 @@ export async function findGmpFrontendService(lookup: PrometheusServiceLookup): P
     };
   }
 
-  throw new Error(`No service found whose pods run ${gmpFrontendImage}`);
+  throw new Error(`No service found whose pods run the image ${gmpFrontendImage}`);
 }
 
 const gkePrometheusProviderInjectable = getInjectable({

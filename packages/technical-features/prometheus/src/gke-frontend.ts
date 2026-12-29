@@ -32,9 +32,9 @@ export const gmpFrontendAppLabels = ["gmp-frontend", "frontend"];
 
 /**
  * A candidate Service counts only when one of its pods runs this image, so an unrelated `frontend` is not taken for
- * Prometheus.
+ * Prometheus. The registry is left out, because clusters also pull the image of `gke.gcr.io` from a mirror.
  */
-export const gmpFrontendImage = "gke.gcr.io/prometheus-engine/frontend";
+export const gmpFrontendImage = "prometheus-engine/frontend";
 
 /**
  * The annotation of the frontend Service that names the GKE cluster. The system metrics are kept per project, so

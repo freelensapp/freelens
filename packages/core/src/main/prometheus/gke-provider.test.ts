@@ -334,7 +334,7 @@ describe("the GKE prometheus provider", () => {
       return { lookup: createPrometheusServiceLookup(client as unknown as CoreV1Api, namespaces), calls };
     };
 
-    const frontendImage = `${gmpFrontendImage}:v0.15.3-gke.0`;
+    const frontendImage = `gke.gcr.io/${gmpFrontendImage}:v0.15.3-gke.0`;
 
     it("finds the frontend by name in a namespace of the list, confirmed by the image of its pods", async () => {
       const { lookup } = fakeLookup({
@@ -371,19 +371,30 @@ describe("the GKE prometheus provider", () => {
       await expect(findGmpFrontendService(lookup)).rejects.toThrow();
     });
 
-    it("rejects an image whose name only starts with the one of the frontend", async () => {
+    it.each([
+      "example.com/prometheus-engine/frontend-fork:1.0",
+      "example.com/my-prometheus-engine/frontend:1.0",
+      "example.com/prometheus-engine/frontend/other:1.0",
+    ])("rejects another image with a similar name, %s", async (image) => {
       const { lookup } = fakeLookup({
         services: [service("monitoring", "frontend")],
-        pods: [pod("monitoring", { app: "frontend" }, `${gmpFrontendImage}-fork:1.0`)],
+        pods: [pod("monitoring", { app: "frontend" }, image)],
       });
 
       await expect(findGmpFrontendService(lookup)).rejects.toThrow();
     });
 
-    it("accepts the image by digest", async () => {
+    it.each([
+      "gke.gcr.io/prometheus-engine/frontend",
+      "gke.gcr.io/prometheus-engine/frontend:v0.15.3-gke.0",
+      "gke.gcr.io/prometheus-engine/frontend@sha256:0123",
+      "gke.gcr.io/prometheus-engine/frontend:v0.15.3-gke.0@sha256:0123",
+      "europe-docker.pkg.dev/some-project/some-mirror/prometheus-engine/frontend:v0.15.3-gke.0",
+      "registry.example.com:5000/prometheus-engine/frontend",
+    ])("accepts the image %s", async (image) => {
       const { lookup } = fakeLookup({
         services: [service("monitoring", "frontend")],
-        pods: [pod("monitoring", { app: "frontend" }, `${gmpFrontendImage}@sha256:0123`)],
+        pods: [pod("monitoring", { app: "frontend" }, image)],
       });
 
       await expect(findGmpFrontendService(lookup)).resolves.toMatchObject({ namespace: "monitoring" });
@@ -513,7 +524,7 @@ describe("the GKE prometheus provider", () => {
       });
 
       await expect(findGmpFrontendService(lookup)).rejects.toThrow(
-        `No service found whose pods run ${gmpFrontendImage}`,
+        `No service found whose pods run the image ${gmpFrontendImage}`,
       );
     });
 
