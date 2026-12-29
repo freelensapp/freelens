@@ -45,7 +45,6 @@ export interface LensWindowConfiguration {
   resizable: boolean;
   windowFrameUtilitiesAreShown: boolean;
   centered: boolean;
-  ignoreSavedPosition?: boolean;
   titleBarStyle?: ElectronWindowTitleBarStyle;
 
   /**

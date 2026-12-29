@@ -29,7 +29,6 @@ const splashWindowInjectable = getInjectable({
       resizable: false,
       windowFrameUtilitiesAreShown: false,
       centered: true,
-      ignoreSavedPosition: true,
     });
   },
 });

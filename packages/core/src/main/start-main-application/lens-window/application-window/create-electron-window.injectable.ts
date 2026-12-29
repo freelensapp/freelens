@@ -42,7 +42,6 @@ export interface ElectronWindowConfiguration {
   resizable: boolean;
   windowFrameUtilitiesAreShown: boolean;
   centered: boolean;
-  ignoreSavedPosition?: boolean;
   titleBarStyle?: ElectronWindowTitleBarStyle;
   beforeOpen?: () => Promise<void>;
   onClose: () => void;
@@ -79,7 +78,7 @@ const createElectronWindowInjectable = getInjectable({
 
       const browserWindow = new BrowserWindow({
         // Electron ignores `center` when a position is given
-        ...(configuration.ignoreSavedPosition ? {} : { x, y }),
+        ...(configuration.centered ? {} : { x, y }),
         width,
         height,
         title: configuration.title,
