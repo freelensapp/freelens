@@ -283,6 +283,11 @@ const tryEvery = 20;
 const directions = 24;
 /** How much longer a line may get to not have a bead in its way, in pixels for each of them. */
 const crossingCost = 80;
+/**
+ * How much further than the nearest free place a bead may go for that. With many lines to it, one that comes to a place
+ * between many beads would otherwise look for a better one all over the map, for seconds.
+ */
+const mostDetour = 320;
 
 /** Whether a line between two beads runs through a third one, all of them by their corners. */
 const isInWay = (from: Point, to: Point, { x, y }: Point) => {
@@ -343,8 +348,9 @@ const findRoom = (
   };
   let best = middle;
   let least = Number.POSITIVE_INFINITY;
+  let furthest = Number.POSITIVE_INFINITY;
 
-  for (let distance = 0; distance < least; distance += tryEvery) {
+  for (let distance = 0; distance < Math.min(least, furthest); distance += tryEvery) {
     for (let direction = 0; direction < (distance > 0 ? directions : 1); direction++) {
       const angle = (direction * 2 * Math.PI) / directions;
       const at = { x: middle.x + distance * Math.cos(angle), y: middle.y + distance * Math.sin(angle) };
@@ -358,6 +364,8 @@ const findRoom = (
       );
 
       if (!hasRoom) continue;
+
+      furthest = Math.min(furthest, distance + mostDetour);
 
       let cost = distance;
 

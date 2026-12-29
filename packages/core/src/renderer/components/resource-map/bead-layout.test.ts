@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { isQuickToPlace, placeBeadGroup } from "./bead-layout";
+import { isQuickToPlace, placeBeadGroup, withPlacesBefore } from "./bead-layout";
 import { leadLines, linesToLead } from "./bead-lines";
 import { type Layout, type LayoutOptions, layoutView, prepareLayout } from "./layout";
 
@@ -320,6 +320,18 @@ describe("a large group of beads after changes", () => {
     const previous = layoutOf(starOf(apps.slice(0, 10)));
 
     expect(layoutOf(star, { previous }).positions).toEqual(layoutOf(star).positions);
+  });
+
+  // Looking all over the map for a place with fewer crossings takes many seconds here.
+  it("takes in an object that is connected with hundreds of others in no time", { timeout: 2_000 }, () => {
+    const ids = Array.from({ length: 600 }, (_, index) => `bead-${index}`);
+    const places = new Map(ids.map((id, index) => [id, { x: (index % 30) * 100, y: Math.floor(index / 30) * 100 }]));
+    const links = ids.filter((_, index) => index % 3 === 0).map((id) => ["all", id] as const);
+    const group = withPlacesBefore({ key: "", ids: ["all", ...ids], links }, { parts: [places], around: [] });
+    const { positions } = placeBeadGroup(group);
+
+    for (const [id, place] of places) expect(positions.get(id)).toEqual(place);
+    expect(positions.get("all")).toBeDefined();
   });
 
   it("stays when an object connects it with another group, which moves next to it as it was", () => {
