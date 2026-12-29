@@ -517,8 +517,8 @@ catalogs:
       specifier: 4.3.5
       version: 4.3.5
     tar:
-      specifier: 8.1.10
-      version: 8.1.10
+      specifier: 8.2.3
+      version: 8.2.3
     tar-stream:
       specifier: 3.3.0
       version: 3.3.0
@@ -770,7 +770,7 @@ importers:
         version: 5.5.0
       tar:
         specifier: 'catalog:'
-        version: 8.1.10
+        version: 8.2.3
       tcp-port-used:
         specifier: 'catalog:'
         version: 1.0.3(supports-color@8.1.1)
@@ -1263,7 +1263,7 @@ importers:
         version: 5.5.0
       tar:
         specifier: 'catalog:'
-        version: 8.1.10
+        version: 8.2.3
       tcp-port-used:
         specifier: 'catalog:'
         version: 1.0.3(supports-color@8.1.1)
@@ -6901,8 +6901,8 @@ packages:
     resolution: {integrity: sha512-lkukzdoGngZHJZXxW4S/E4Fp9ghTDlyZXrQGRNoJ/LXvDKcXUTq2sg5yQe74po7Voea6n/IN09+wE/QvJMiifA==}
     engines: {node: '>=18'}
 
-  tar@8.1.10:
-    resolution: {integrity: sha512-2IlAw0dLp0+kNuJYBrd8mqvIWu7TBJUY3+C0iJW2FvjIKGlzxwVVGN37xrdjvMzCmwxBgDSSYUjJa5LvAvw5Cg==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   tcp-port-used@1.0.3:
@@ -11479,7 +11479,7 @@ snapshots:
       minizlib: 3.1.0
       yallist: 5.0.0
 
-  tar@8.1.10: {}
+  tar@8.2.3: {}
 
   tcp-port-used@1.0.3(supports-color@8.1.1):
     dependencies:
