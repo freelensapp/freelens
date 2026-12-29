@@ -198,5 +198,6 @@ export type {
 } from "../../common/k8s-api/endpoints/metrics.api";
 export type {
   RequestMetrics,
+  RequestMetricsOptions,
   RequestMetricsParams,
 } from "../../common/k8s-api/endpoints/metrics.api/request-metrics.injectable";

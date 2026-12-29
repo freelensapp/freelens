@@ -142,4 +142,70 @@ describe("<Select />", () => {
 
     expect(container.querySelector(".Select__single-value")).not.toBeInTheDocument();
   });
+
+  it("filters the options by label by default, also when the values are symbols", () => {
+    const options = [
+      { label: "Option one label", value: Symbol("one") },
+      { label: "Option two label", value: Symbol("two") },
+    ];
+
+    const { container } = render(
+      <Select
+        menuIsOpen
+        menuPortalTarget={null}
+        inputValue="two"
+        onInputChange={vi.fn()}
+        onChange={vi.fn()}
+        options={options}
+      />,
+    );
+    const shownOptions = [...container.querySelectorAll(".Select__option")].map((option) => option.textContent);
+
+    expect(shownOptions).toEqual(["Option two label"]);
+  });
+
+  it("filters the options with the filter the caller supplies", () => {
+    const options = [
+      { label: "Option one label", value: "optionOneValue" },
+      { label: "Option two label", value: "optionTwoValue" },
+    ];
+
+    const { container } = render(
+      <Select
+        menuIsOpen
+        menuPortalTarget={null}
+        inputValue="one"
+        onInputChange={vi.fn()}
+        onChange={vi.fn()}
+        options={options}
+        filterOption={(option) => option.data.value === "optionTwoValue"}
+      />,
+    );
+    const shownOptions = [...container.querySelectorAll(".Select__option")].map((option) => option.textContent);
+
+    expect(shownOptions).toEqual(["Option two label"]);
+  });
+
+  it("keeps an open menu when it renders again, and begins at the first option again for another text", () => {
+    const select = (inputValue: string) => (
+      <Select
+        menuIsOpen
+        menuPortalTarget={null}
+        inputValue={inputValue}
+        onInputChange={vi.fn()}
+        onChange={vi.fn()}
+        options={[{ label: "Option one label", value: "one" }]}
+      />
+    );
+    const { container, rerender } = render(select("o"));
+    const menu = container.querySelector(".Select__menu-list");
+
+    rerender(select("o"));
+    expect(menu).toBeInTheDocument();
+    expect(container.querySelector(".Select__menu-list")).toBe(menu);
+
+    rerender(select("on"));
+    expect(container.querySelector(".Select__menu-list")).toBeInTheDocument();
+    expect(menu).not.toBeInTheDocument();
+  });
 });

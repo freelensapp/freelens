@@ -4,11 +4,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { kubeEventApiInjectable } from "@freelensapp/kube-api-specifics";
 import { type KubeEvent, KubeObject } from "@freelensapp/kube-object";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { cssNames, prevDefault } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { observableRef } from "mobx";
+import { observableRef, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
@@ -22,6 +23,7 @@ import { getEventCount, getEventLastSeen, getEventLastSeenTime } from "./event-o
 import styles from "./kube-event-details.module.scss";
 import eventStoreInjectable from "./store.injectable";
 
+import type { KubeEventApi } from "@freelensapp/kube-api";
 import type { Logger } from "@freelensapp/logger";
 
 import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
@@ -35,6 +37,7 @@ export interface KubeEventDetailsProps {
 interface Dependencies {
   subscribeStores: SubscribeStores;
   eventStore: EventStore;
+  kubeEventApi: KubeEventApi;
   showDetails: ShowDetails;
   logger: Logger;
 }
@@ -59,9 +62,32 @@ function renderMessageTooltip(event: KubeEvent) {
   );
 }
 
+// As in the event store, a Node's events go by its name: their involvedObject.uid is not reliable.
+function involvedObjectFieldSelector(object: KubeObject): string {
+  return object.kind === "Node"
+    ? `involvedObject.kind=Node,involvedObject.name=${object.getName()}`
+    : `involvedObject.uid=${object.getId()}`;
+}
+
+function isAbout(object: KubeObject, event: KubeEvent): boolean {
+  return object.kind === "Node"
+    ? event.involvedObject.kind === "Node" && event.involvedObject.name === object.getName()
+    : event.involvedObject.uid === object.getId();
+}
+
+// An object that changes often, such as a Lease, would otherwise list its events on every change.
+const relistIntervalMs = 10_000;
+
 @observer
 class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps & Dependencies> {
   private readonly disposers: (() => void)[] = [];
+
+  // The event store holds the events of the selected namespaces only, which may
+  // leave out the object's, so they are also listed for the object alone, as
+  // kubectl describe does.
+  @observableRef private accessor ownEvents: KubeEvent[] = [];
+  private loaded: { uid: string; resourceVersion: string; at: number } | undefined;
+  private relistTimer: ReturnType<typeof setTimeout> | undefined;
 
   // mobx-react 9 forbids reading this.props inside a derivation. getTableRow is
   // invoked from the virtual list of the table (a derivation other than this
@@ -76,14 +102,90 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
 
   componentDidMount() {
     this.disposers.push(this.props.subscribeStores([this.props.eventStore]));
+    void this.loadOwnEvents();
   }
 
   componentDidUpdate() {
     this.observableProps = this.props;
+    void this.loadOwnEvents();
   }
 
   componentWillUnmount() {
+    this.loaded = undefined;
+    clearTimeout(this.relistTimer);
     this.disposers.forEach((dispose) => dispose());
+  }
+
+  // Listed again when the object changes, which it usually does along with its
+  // events, at most once per interval: a change within the interval is listed
+  // at its end.
+  private async loadOwnEvents() {
+    const { object, kubeEventApi, logger } = this.props;
+
+    if (!(object instanceof KubeObject)) {
+      return;
+    }
+
+    const uid = object.getId();
+    const resourceVersion = object.getResourceVersion();
+    const { loaded } = this;
+
+    if (loaded?.uid === uid) {
+      if (loaded.resourceVersion === resourceVersion) {
+        return;
+      }
+
+      const wait = loaded.at + relistIntervalMs - Date.now();
+
+      if (wait > 0) {
+        this.relistTimer ??= setTimeout(() => {
+          this.relistTimer = undefined;
+          void this.loadOwnEvents();
+        }, wait);
+
+        return;
+      }
+    }
+
+    clearTimeout(this.relistTimer);
+    this.relistTimer = undefined;
+
+    const current = { uid, resourceVersion, at: Date.now() };
+
+    this.loaded = current;
+
+    try {
+      const events = await kubeEventApi.list(
+        { namespace: object.getNs() ?? "" },
+        { fieldSelector: involvedObjectFieldSelector(object) },
+      );
+
+      if (this.loaded === current) {
+        runInAction(() => {
+          this.ownEvents = events ?? [];
+        });
+      }
+    } catch (error) {
+      logger.warn("[KubeEventDetails]: failed to list the events of an object", error);
+    }
+  }
+
+  // Takes the store as an argument, since getTableRow reads it from observableProps.
+  private getEvents(object: KubeObject, eventStore: EventStore): KubeEvent[] {
+    const events = new Map<string, KubeEvent>();
+
+    for (const event of this.ownEvents) {
+      if (isAbout(object, event)) {
+        events.set(event.getId(), event);
+      }
+    }
+
+    // The store's copies come from its watch, so they are the more recent.
+    for (const event of eventStore.getEventsByObject(object)) {
+      events.set(event.getId(), event);
+    }
+
+    return [...events.values()];
   }
 
   renderRow(event: KubeEvent) {
@@ -133,7 +235,7 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
 
   getTableRow = (uid: string) => {
     const { object, eventStore } = this.observableProps;
-    const event = eventStore.getEventsByObject(object).find((event) => event.getId() === uid);
+    const event = this.getEvents(object, eventStore).find((event) => event.getId() === uid);
 
     return event ? this.renderRow(event) : undefined;
   };
@@ -151,7 +253,7 @@ class NonInjectedKubeEventDetails extends React.Component<KubeEventDetailsProps 
       return null;
     }
 
-    const events = sortEvents(eventStore.getEventsByObject(object));
+    const events = sortEvents(this.getEvents(object, eventStore));
     const virtual = events.length > detailsTableRows;
 
     return (
@@ -192,6 +294,7 @@ export const KubeEventDetails = withInjectables<Dependencies, KubeEventDetailsPr
     ...props,
     subscribeStores: di.inject(subscribeStoresInjectable),
     eventStore: di.inject(eventStoreInjectable),
+    kubeEventApi: di.inject(kubeEventApiInjectable),
     showDetails: di.inject(showDetailsInjectable),
     logger: di.inject(loggerInjectionToken),
   }),

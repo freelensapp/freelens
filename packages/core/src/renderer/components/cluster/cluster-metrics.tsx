@@ -9,7 +9,7 @@ import { bytesToUnits, cssNames } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { merge } from "es-toolkit/compat";
 import { observer } from "mobx-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { getMetricLastPoints, normalizeMetrics } from "../../../common/k8s-api/endpoints/metrics.api";
 import overviewStyleInjectable from "../../../features/user-preferences/common/overview-style.injectable";
 import activeThemeInjectable from "../../themes/active.injectable";
@@ -23,22 +23,21 @@ import { ClusterNoMetrics } from "./cluster-no-metrics";
 import selectedMetricsTimeRangeInjectable from "./overview/selected-metrics-time-range.injectable";
 import selectedMetricsTypeInjectable from "./overview/selected-metrics-type.injectable";
 import selectedNodeRoleForMetricsInjectable from "./overview/selected-node-role-for-metrics.injectable";
-import { createMetricsTimeRangeKey } from "./overview/time-range-key";
 
 import type { ChartOptions, ChartType, TooltipItem } from "chart.js";
 import type { IComputedValue } from "mobx";
 
-import type { ClusterMetricData } from "../../../common/k8s-api/endpoints/metrics.api/request-cluster-metrics-by-node-names.injectable";
-import type { IAsyncComputed } from "../../../common/utils/async-computed";
+import type { ClusterMetricKey } from "../../../common/k8s-api/endpoints/metrics.api/request-cluster-metrics-by-node-names.injectable";
 import type { OverviewStylePreference } from "../../../features/user-preferences/common/preferences-helpers";
 import type { LensTheme } from "../../themes/lens-theme";
 import type { ChartDataSets } from "../chart/chart";
+import type { ClusterOverviewMetrics } from "./cluster-metrics.injectable";
 import type { SelectedMetricsTimeRange } from "./overview/selected-metrics-time-range.injectable";
 import type { SelectedMetricsType } from "./overview/selected-metrics-type.injectable";
 import type { SelectedNodeRoleForMetrics } from "./overview/selected-node-role-for-metrics.injectable";
 
 interface Dependencies {
-  clusterOverviewMetrics: IAsyncComputed<Partial<ClusterMetricData> | undefined>;
+  clusterOverviewMetrics: ClusterOverviewMetrics;
   selectedMetricsType: SelectedMetricsType;
   selectedNodeRoleForMetrics: SelectedNodeRoleForMetrics;
   selectedMetricsTimeRange: SelectedMetricsTimeRange;
@@ -55,16 +54,7 @@ const NonInjectedClusterMetrics = observer((props: Dependencies) => {
     activeTheme,
     overviewStyle,
   } = props;
-  const currentRangeKey = createMetricsTimeRangeKey(selectedMetricsTimeRange.value.get());
-  const lastResolvedRangeKeyRef = useRef<string | undefined>(undefined);
-  const isPending = clusterOverviewMetrics.pending.get();
-
-  if (!isPending) {
-    lastResolvedRangeKeyRef.current = currentRangeKey;
-  }
-
-  const visibleMetrics =
-    isPending && currentRangeKey !== lastResolvedRangeKeyRef.current ? undefined : clusterOverviewMetrics.value.get();
+  const visibleMetrics = clusterOverviewMetrics.visible.get();
   const { start: minTime, end: maxTime, step } = selectedMetricsTimeRange.timestamps.get();
   const [plugins] = useState([new ZebraStripesPlugin()]);
   const {
@@ -74,15 +64,15 @@ const NonInjectedClusterMetrics = observer((props: Dependencies) => {
     cpuAllocatableCapacity,
     memoryRequests,
     memoryAllocatableCapacity,
-  } = getMetricLastPoints(visibleMetrics ?? {});
+  } = getMetricLastPoints(visibleMetrics);
   const metricType = selectedMetricsType.value.get();
   const metricNodeRole = selectedNodeRoleForMetrics.value.get();
-  const hasCPUMetrics = normalizeMetrics(visibleMetrics?.cpuUsage).data.result[0].values.length > 0;
-  const hasMemoryMetrics = normalizeMetrics(visibleMetrics?.memoryUsage).data.result[0].values.length > 0;
+  const hasCPUMetrics = normalizeMetrics(visibleMetrics.cpuUsage).data.result[0].values.length > 0;
+  const hasMemoryMetrics = normalizeMetrics(visibleMetrics.memoryUsage).data.result[0].values.length > 0;
   const metricValues =
     metricType === "cpu"
-      ? normalizeMetrics(visibleMetrics?.cpuUsage).data.result[0].values
-      : normalizeMetrics(visibleMetrics?.memoryUsage).data.result[0].values;
+      ? normalizeMetrics(visibleMetrics.cpuUsage).data.result[0].values
+      : normalizeMetrics(visibleMetrics.memoryUsage).data.result[0].values;
   const colors = { cpu: "#00a7a0", memory: "#C93DCE" };
   const data = metricValues.map((value) => ({
     x: value[0] * 1000, // Convert Unix seconds to milliseconds for Chart.js
@@ -181,7 +171,16 @@ const NonInjectedClusterMetrics = observer((props: Dependencies) => {
     : metricOptions;
 
   const renderMetrics = () => {
-    if (!metricValues.length && isPending) {
+    const ownMetrics: ClusterMetricKey[] =
+      metricType === "cpu"
+        ? ["cpuUsage", "cpuCapacity", ...(isCards ? (["cpuRequests", "cpuAllocatableCapacity"] as const) : [])]
+        : [
+            "memoryUsage",
+            "memoryCapacity",
+            ...(isCards ? (["memoryRequests", "memoryAllocatableCapacity"] as const) : []),
+          ];
+
+    if (clusterOverviewMetrics.waitsFor(ownMetrics)) {
       return <Spinner center />;
     }
 

@@ -23,6 +23,7 @@ const verticalPodAutoscalersSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToVerticalPodAutoscalersInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 50,
     };
   },

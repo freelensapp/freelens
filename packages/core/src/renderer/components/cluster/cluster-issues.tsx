@@ -9,18 +9,18 @@ import { Icon } from "@freelensapp/icon";
 import { Spinner } from "@freelensapp/spinner";
 import { cssNames, prevDefault } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { observableRef } from "mobx";
+import { computed, observableRef } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import activeThemeInjectable from "../../themes/active.injectable";
+import { getLoadErrorMessage } from "../../utils/get-load-error-message";
 import { ReactiveDuration } from "../duration/reactive-duration";
 import { getEventCount, getEventLastSeen, getEventLastSeenTime } from "../events/event-occurrence";
 import { getInvolvedObjectKey } from "../events/store";
 import eventStoreInjectable from "../events/store.injectable";
 import kubeSelectedUrlParamInjectable from "../kube-detail-params/kube-selected-url.injectable";
 import toggleKubeDetailsPaneInjectable from "../kube-detail-params/toggle-details.injectable";
-import { getLoadErrorMessage } from "../kube-object-list-layout/kube-object-list-layout";
 import { SubHeader } from "../layout/sub-header";
 import namespaceStoreInjectable from "../namespaces/store.injectable";
 import nodeStoreInjectable from "../nodes/store.injectable";
@@ -121,7 +121,8 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
     this.observableProps = this.props;
   }
 
-  get warnings(): Warning[] {
+  // Goes through every event of the cluster. Each row reads it, so it is computed once per change.
+  @computed get warnings(): Warning[] {
     const { nodeStore, eventStore, apiManager } = this.observableProps;
 
     return [

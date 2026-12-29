@@ -56,9 +56,8 @@ const downloadBinaryInjectable = getInjectable({
       let result: FetchResponse;
       const fetchOpts = {} as FetchRequestInit;
       const stall = opts?.stallTimeout ? withStallTimeout(opts.stallTimeout) : undefined;
-      const signals = [opts?.timeout ? withTimeout(opts.timeout).signal : undefined, stall?.controller.signal].filter(
-        (signal) => signal !== undefined,
-      );
+      const timeout = opts?.timeout ? withTimeout(opts.timeout) : undefined;
+      const signals = [timeout?.signal, stall?.controller.signal].filter((signal) => signal !== undefined);
 
       if (signals.length > 0) {
         fetchOpts.signal = signals.length === 1 ? signals[0] : AbortSignal.any(signals);
@@ -154,6 +153,7 @@ const downloadBinaryInjectable = getInjectable({
           response: Buffer.concat(chunks),
         };
       } finally {
+        timeout?.done();
         stall?.done();
       }
     };

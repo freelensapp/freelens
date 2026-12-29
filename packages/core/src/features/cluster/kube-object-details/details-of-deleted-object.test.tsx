@@ -61,6 +61,8 @@ describe("details of a kube object that is deleted", () => {
   let itemsByPath: Map<string, KubeObject>;
   let loadFromPath: ReturnType<typeof vi.fn<(path: string) => Promise<KubeObject>>>;
   let current: IAsyncComputed<CurrentKubeObject>;
+  let subscribeObject: ReturnType<typeof vi.fn>;
+  let unsubscribeObject: ReturnType<typeof vi.fn>;
   let showDetails: (path: string) => void;
   let hideDetails: () => void;
 
@@ -88,6 +90,8 @@ describe("details of a kube object that is deleted", () => {
 
     itemsByPath = observable.map<string, KubeObject>({}, { deep: false });
     loadFromPath = vi.fn<(path: string) => Promise<KubeObject>>();
+    unsubscribeObject = vi.fn();
+    subscribeObject = vi.fn(() => unsubscribeObject);
 
     builder.afterWindowStart(({ windowDi }) => {
       const apiManager = windowDi.inject(apiManagerInjectable);
@@ -97,6 +101,7 @@ describe("details of a kube object that is deleted", () => {
       const store = {
         api,
         loadFromPath,
+        subscribeObject,
         getByPath: (path: string) => itemsByPath.get(path),
       } as Partial<KubeObjectStore<KubeObject>> as KubeObjectStore<KubeObject>;
 
@@ -137,6 +142,22 @@ describe("details of a kube object that is deleted", () => {
     it("shows the object, not marked as deleted", () => {
       expect(current.value.get()).toEqual({ object: expect.any(KubeObject) });
       expect(current.value.get()?.deleted).toBeFalsy();
+    });
+
+    it("subscribes to the object while its details are open", () => {
+      expect(subscribeObject).toHaveBeenCalledExactlyOnceWith({
+        name: "some-pod",
+        namespace: "some-namespace",
+        resourceVersion: "some-resource-version",
+      });
+    });
+
+    it("stops the subscription when the drawer closes", async () => {
+      await act(async () => {
+        hideDetails();
+      });
+
+      expect(unsubscribeObject).toHaveBeenCalledTimes(1);
     });
 
     it("shows the toolbar", () => {

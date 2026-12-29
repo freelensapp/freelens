@@ -5,7 +5,7 @@
 
 import { KubeEvent, Node, Pod } from "@freelensapp/kube-object";
 import { noop } from "@freelensapp/utilities";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EventStore } from "../store";
 
 import type { KubeEventApi } from "@freelensapp/kube-api";
@@ -186,5 +186,23 @@ describe("EventStore.getWarnings", () => {
     ]);
 
     expect(warningNames()).toEqual(["node-2", "node-3", "service"]);
+  });
+});
+
+describe("EventStore.loadAll", () => {
+  it("lists every event, without a limit that would return only the first page", async () => {
+    const events = Array.from({ length: 1500 }, (_, index) => createEvent(`event-${index}`, { kind: "Pod" }));
+    const list = vi.fn().mockResolvedValue(events);
+    const store = new EventStore(dependencies, {
+      objectConstructor: KubeEvent,
+      isNamespaced: true,
+      list,
+    } as Partial<KubeEventApi> as KubeEventApi);
+
+    await store.loadAll({ namespaces: ["default"] });
+
+    expect(store.limit).toBeUndefined();
+    expect(list).toHaveBeenCalledWith(expect.anything(), {});
+    expect(store.items).toHaveLength(1500);
   });
 });

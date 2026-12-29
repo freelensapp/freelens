@@ -5,6 +5,7 @@
  */
 
 import { HorizontalPodAutoscaler } from "@freelensapp/kube-object";
+import { within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
 import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
@@ -83,6 +84,98 @@ describe("<HpaDetails/>", () => {
     result = render(<HorizontalPodAutoscalerDetails object={hpa} />);
 
     expect(result.queryByTestId("hpa-metrics")).toBeNull();
+  });
+
+  describe("behavior", () => {
+    it("shows both scaling rules", () => {
+      const hpa = new HorizontalPodAutoscaler({
+        ...hpaV2,
+        spec: {
+          ...hpaV2.spec,
+          behavior: {
+            scaleUp: {
+              stabilizationWindowSeconds: 0,
+              selectPolicy: "Max",
+              tolerance: "0.05",
+              policies: [
+                { type: "Pods", value: 4, periodSeconds: 15 },
+                { type: "Percent", value: 100, periodSeconds: 30 },
+              ],
+            },
+            scaleDown: {
+              stabilizationWindowSeconds: 300,
+              selectPolicy: "Min",
+              policies: [{ type: "Percent", value: 10, periodSeconds: 60 }],
+            },
+          },
+        },
+      });
+
+      result = render(<HorizontalPodAutoscalerDetails object={hpa} />);
+
+      const scaleUp = within(result.getByTestId("hpa-behavior-scale-up"));
+
+      expect(scaleUp.getByText("Scale Up")).toBeInTheDocument();
+      expect(scaleUp.getByText("Stabilization Window").nextSibling).toHaveTextContent("0s");
+      expect(scaleUp.getByText("Select Policy").nextSibling).toHaveTextContent("Max");
+      expect(scaleUp.getByText("Tolerance").nextSibling).toHaveTextContent("0.05");
+
+      const scaleUpPolicies = Array.from(
+        result.getByTestId("hpa-behavior-scale-up-policies").querySelectorAll(".TableRow"),
+        (row) => row.textContent,
+      );
+
+      expect(scaleUpPolicies).toEqual(["Pods415s", "Percent10030s"]);
+
+      const scaleDown = within(result.getByTestId("hpa-behavior-scale-down"));
+
+      expect(scaleDown.getByText("Scale Down")).toBeInTheDocument();
+      expect(scaleDown.getByText("Stabilization Window").nextSibling).toHaveTextContent("300s");
+      expect(scaleDown.getByText("Select Policy").nextSibling).toHaveTextContent("Min");
+      expect(scaleDown.queryByText("Tolerance")).toBeNull();
+
+      const scaleDownPolicies = Array.from(
+        result.getByTestId("hpa-behavior-scale-down-policies").querySelectorAll(".TableRow"),
+        (row) => row.textContent,
+      );
+
+      expect(scaleDownPolicies).toEqual(["Percent1060s"]);
+    });
+
+    it("shows only the scaling rule the object has", () => {
+      const hpa = new HorizontalPodAutoscaler({
+        ...hpaV2,
+        spec: {
+          ...hpaV2.spec,
+          behavior: {
+            scaleDown: {
+              selectPolicy: "Disabled",
+            },
+          },
+        },
+      });
+
+      result = render(<HorizontalPodAutoscalerDetails object={hpa} />);
+
+      expect(result.getByTestId("hpa-behavior")).toBeInTheDocument();
+      expect(result.queryByTestId("hpa-behavior-scale-up")).toBeNull();
+
+      const scaleDown = within(result.getByTestId("hpa-behavior-scale-down"));
+
+      expect(scaleDown.getByText("Select Policy").nextSibling).toHaveTextContent("Disabled");
+      expect(scaleDown.queryByText("Stabilization Window")).toBeNull();
+      expect(scaleDown.queryByText("Tolerance")).toBeNull();
+      expect(result.queryByTestId("hpa-behavior-scale-down-policies")).toBeNull();
+    });
+
+    it("does not show the behavior without it", () => {
+      const hpa = new HorizontalPodAutoscaler(hpaV2);
+
+      result = render(<HorizontalPodAutoscalerDetails object={hpa} />);
+
+      expect(result.queryByTestId("hpa-behavior")).toBeNull();
+      expect(result.queryByText("Behavior")).toBeNull();
+    });
   });
 
   it("shows proper metric name for autoscaling/v1", () => {

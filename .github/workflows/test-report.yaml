@@ -62,8 +62,9 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
-      # The open pull request whose head is the commit of the run. None when a
-      # newer commit was pushed meanwhile: the run of that one comments.
+      # The pull request whose head is the commit of the run, closed ones
+      # included, as auto-merge merges it before this run looks it up. None
+      # when a newer commit was pushed meanwhile: the run of that one comments.
       - name: Find the pull request
         id: pull-request
         shell: bash
@@ -72,7 +73,7 @@ jobs:
           HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          number="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/pulls" -f state=open -f head="${HEAD}" --jq '.[] | select(.head.sha == $ENV.HEAD_SHA) | .number' | head -n 1)"
+          number="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/pulls" -f state=all -f head="${HEAD}" --jq '.[] | select(.head.sha == $ENV.HEAD_SHA) | .number' | head -n 1)"
           echo "number=${number}" | tee -a "${GITHUB_OUTPUT}"
 
       - name: Summary of the reports

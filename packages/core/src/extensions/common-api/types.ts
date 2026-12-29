@@ -8,6 +8,7 @@
 // copy of type-fest in @freelensapp/type-fest, so that an extension can name
 // them: `Common.Types.PartialDeep<Pod>` for a patch, for one.
 export type {
+  JsonObject,
   JsonValue,
   PartialDeep,
   ReadonlyDeep,
@@ -42,6 +43,18 @@ export type {
   CustomResourceColumnsRegistration,
 } from "../../renderer/components/custom-resources/custom-resource-columns-registration";
 export type {
+  DockTabComponents,
+  DockTabContentProps,
+  DockTabIconProps,
+  DockTabRegistration,
+} from "../../renderer/components/dock/extension-tabs/dock-tab-registration";
+export type {
+  ExtensionDockTab,
+  NotifyDockTabOptions,
+  OpenDockTabOptions,
+} from "../../renderer/components/dock/extension-tabs/dock-tabs-of-extension.injectable";
+export type { DockTabNotificationLevel } from "../../renderer/components/dock/extension-tabs/notified-dock-tabs.injectable";
+export type {
   KubeObjectDetailComponents,
   KubeObjectDetailRegistration,
 } from "../../renderer/components/kube-object-details/kube-object-detail-registration";
@@ -54,6 +67,7 @@ export type {
   ClusterPageMenuComponents,
   ClusterPageMenuRegistration,
 } from "../../renderer/components/layout/cluster-page-menu";
+export type { ResourceMapRegistration, ResourceMapSection } from "../../renderer/components/resource-map/registration";
 export type { StatusBarRegistration } from "../../renderer/components/status-bar/status-bar-registration";
 export type {
   KubeObjectContextMenuItem,

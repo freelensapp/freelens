@@ -12,7 +12,7 @@ import type { AdditionalPrinterColumnsV1, KubeObject } from "@freelensapp/kube-o
 import type { Logger } from "@freelensapp/logger";
 import type { StrictReactNode } from "@freelensapp/utilities";
 
-import type { ComponentType } from "react";
+import type { ComponentType, ErrorInfo } from "react";
 
 import type { CustomResourceColumnProps } from "./custom-resource-columns-registration";
 
@@ -63,12 +63,13 @@ class NonInjectedCustomResourceColumnOfExtension extends React.Component<
     }
   }
 
-  componentDidCatch(error: Error) {
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     const { logger, extensionName, object, column } = this.props;
 
     logger.error(
       `[EXTENSIONS]: ${extensionName}: the column "${column.name}" of ${object.kind} failed to render, its value is shown instead`,
       error,
+      `Component stack:${errorInfo.componentStack ?? " unknown"}`,
     );
   }
 

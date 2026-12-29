@@ -3,11 +3,12 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { EventEmitter } from "node:events";
 import { loggerInjectionToken } from "@freelensapp/logger";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
 import prometheusHandlerInjectable from "../../cluster/prometheus-handler/prometheus-handler.injectable";
-import getMetricsInjectable from "../../get-metrics.injectable";
+import getMetricsInjectable, { metricsQueryTimeoutMs } from "../../get-metrics.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import addMetricsRouteInjectable from "./add-metrics-route.injectable";
 
@@ -240,6 +241,241 @@ describe("the metrics route", () => {
       expect(response).toEqual({});
       expect(cluster.metadata.prometheus).toMatchObject({ success: false });
       expect(logger.warn).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("given a query that fails", () => {
+    let attempts: number;
+
+    beforeEach(() => {
+      attempts = 0;
+      // Only what the retries wait with and what the attempts are timed with: Response bodies are read with the others.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const failWith = (status: number, body: string, { after = 0 }: { after?: number } = {}) => {
+      getMetrics = async () => {
+        attempts += 1;
+        vi.setSystemTime(Date.now() + after);
+
+        throw await requestError(status, body);
+      };
+    };
+
+    const settle = async () => {
+      const response = request();
+
+      await vi.runAllTimersAsync();
+
+      return response;
+    };
+
+    it("does not run it again when the proxy of the API server cut it", async () => {
+      failWith(
+        504,
+        JSON.stringify({
+          kind: "Status",
+          apiVersion: "v1",
+          status: "Failure",
+          message: "Timeout: request did not complete within the allotted timeout",
+          reason: "Timeout",
+          code: 504,
+        }),
+        { after: 60_000 },
+      );
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again on a fast 504", async () => {
+      failWith(504, "Gateway Timeout");
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again when Prometheus answers that it timed out", async () => {
+      failWith(
+        503,
+        JSON.stringify({ status: "error", errorType: "timeout", error: "query timed out in expression evaluation" }),
+      );
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again when it failed after a long attempt", async () => {
+      failWith(503, "Service Unavailable", { after: 30_000 });
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again when the request timed out on the way", async () => {
+      getMetrics = async () => {
+        attempts += 1;
+
+        throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      };
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+
+    it("does not run it again when getMetrics gave it up at its bound, and logs that it timed out", async () => {
+      // What the fetch of getMetrics rejects with when the bound aborts it: the reason of the timeout.
+      const reason = "Operation timed out: timeout 2m30s";
+
+      getMetrics = async () => {
+        attempts += 1;
+        vi.setSystemTime(Date.now() + metricsQueryTimeoutMs);
+
+        throw reason;
+      };
+
+      await settle();
+
+      expect(attempts).toBe(1);
+      expect(logger.warn).toHaveBeenCalledWith(
+        "[METRICS-ROUTE]: failed to get metrics for clusterId=some-cluster-id: Error: Metrics not available",
+        { query: "up", message: reason },
+      );
+    });
+
+    it("runs it again on a fast 5xx, and answers with the result of the attempt that succeeds", async () => {
+      const result = { status: "success", data: { resultType: "matrix", result: [] } };
+
+      getMetrics = async () => {
+        attempts += 1;
+
+        if (attempts < 3) {
+          throw await requestError(503, "Service Unavailable");
+        }
+
+        return result;
+      };
+
+      const { response } = (await settle()) as { response: unknown };
+
+      expect(attempts).toBe(3);
+      expect(response).toEqual(result);
+    });
+
+    it("runs it again at most five times in all on a fast 5xx", async () => {
+      failWith(502, "Bad Gateway");
+
+      await settle();
+
+      expect(attempts).toBe(5);
+    });
+
+    it("does not run it again on a 4xx", async () => {
+      failWith(403, forbidden);
+
+      await settle();
+
+      expect(attempts).toBe(1);
+    });
+  });
+
+  describe("given a renderer that drops the request while the query runs", () => {
+    let response: EventEmitter & { writableEnded: boolean };
+    let signals: (AbortSignal | undefined)[];
+
+    beforeEach(() => {
+      response = Object.assign(new EventEmitter(), { writableEnded: false });
+      signals = [];
+      getMetrics = (...args: unknown[]) => {
+        const signal = args[3] as AbortSignal | undefined;
+
+        signals.push(signal);
+
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError")));
+        });
+      };
+    });
+
+    const requestDropped = async () => {
+      const handled = di
+        .inject(addMetricsRouteInjectable)
+        .handler({ cluster, payload: "up", query: new URLSearchParams(), raw: { res: response } } as never);
+
+      await vi.waitFor(() => expect(signals).toHaveLength(1));
+      response.emit("close");
+
+      return handled;
+    };
+
+    it("cancels the request to Prometheus", async () => {
+      await requestDropped();
+
+      expect(signals[0]?.aborted).toBe(true);
+    });
+
+    it("does not run the query again", async () => {
+      await requestDropped();
+
+      expect(signals).toHaveLength(1);
+    });
+
+    it("neither logs a failure nor takes Prometheus to be unavailable", async () => {
+      await requestDropped();
+
+      expect(logger.warn).not.toHaveBeenCalled();
+      expect(cluster.metadata.prometheus).toBeUndefined();
+    });
+
+    it("sends no query when the request is dropped before its first attempt", async () => {
+      let detected: (details: Awaited<ReturnType<typeof getPrometheusDetails>>) => void = () => {};
+
+      getPrometheusDetails = () => new Promise((resolve) => (detected = resolve));
+      getMetrics = async (...args: unknown[]) => {
+        signals.push(args[3] as AbortSignal | undefined);
+
+        return {};
+      };
+
+      for (const payload of ["up", ["up"], { cpuUsage: {} }]) {
+        const handled = di
+          .inject(addMetricsRouteInjectable)
+          .handler({ cluster, payload, query: new URLSearchParams(), raw: { res: response } } as never);
+
+        response.emit("close");
+        detected({ prometheusPath: "monitoring/services/prometheus-operated:9090", provider });
+
+        await expect(handled).resolves.toEqual({ response: {} });
+      }
+
+      expect(signals).toHaveLength(0);
+      expect(logger.warn).not.toHaveBeenCalled();
+      expect(cluster.metadata.prometheus).toBeUndefined();
+    });
+
+    it("does not cancel anything when the response closes after it was written", async () => {
+      getMetrics = async (...args: unknown[]) => {
+        signals.push(args[3] as AbortSignal | undefined);
+
+        return {};
+      };
+
+      await di
+        .inject(addMetricsRouteInjectable)
+        .handler({ cluster, payload: "up", query: new URLSearchParams(), raw: { res: response } } as never);
+      response.writableEnded = true;
+      response.emit("close");
+
+      expect(signals[0]?.aborted).toBe(false);
     });
   });
 

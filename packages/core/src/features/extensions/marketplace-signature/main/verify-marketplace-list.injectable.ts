@@ -4,17 +4,20 @@
  */
 
 import { createHash } from "node:crypto";
-import path from "node:path";
 import { isObject } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
-import { verify } from "sigstore";
-import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
+import { bundleFromJSON } from "@sigstore/bundle";
+import { toSignedEntity, toTrustMaterial, Verifier } from "@sigstore/verify";
 import {
   githubActionsIssuer,
   marketplaceListSignerIdentity,
   sigstoreBundleOf,
   unsignedMarketplaceListText,
 } from "../common/marketplace-list-signature";
+import getSigstoreTrustedRootInjectable from "./get-sigstore-trusted-root.injectable";
+import { SigstoreUnreachableError } from "./tuf-fetcher";
+
+import type { VerificationPolicy } from "@sigstore/verify";
 
 import type { MarketplaceListSignature } from "../common/marketplace-list-signature";
 
@@ -23,19 +26,29 @@ export type VerifyMarketplaceList = (list: unknown) => Promise<MarketplaceListSi
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
+ * The policy `verify` of `sigstore` builds from `certificateIdentityURI` and
+ * `certificateIssuer`.
+ */
+const marketplaceListPolicy: VerificationPolicy = {
+  subjectAlternativeName: marketplaceListSignerIdentity,
+  extensions: { issuer: githubActionsIssuer },
+};
+
+/**
  * Whether `sigstoreBundle` of a marketplace list attests the build provenance
  * of the rest of the list, signed by the workflow of the marketplace.
  *
- * `verify` checks the certificate chain against the trusted root of Sigstore,
- * which it keeps up to date over TUF, the inclusion in the transparency log,
- * the signature of the envelope and the identity of the signer. Which artifact
- * the envelope is about is left to the caller: here, the digest of the text.
+ * The verifier checks the certificate chain against the trusted root of
+ * Sigstore, which is kept up to date over TUF, the inclusion in the
+ * transparency log, the signature of the envelope and the identity of the
+ * signer, as `verify` of `sigstore` does. Which artifact the envelope is about
+ * is left to the caller: here, the digest of the text.
  */
 const verifyMarketplaceListInjectable = getInjectable({
   id: "verify-marketplace-list",
 
   instantiate: (di): VerifyMarketplaceList => {
-    const tufCachePath = path.join(di.inject(directoryForUserDataInjectable), "sigstore");
+    const getSigstoreTrustedRoot = di.inject(getSigstoreTrustedRootInjectable);
 
     return async (list) => {
       const bundle = sigstoreBundleOf(list);
@@ -44,14 +57,35 @@ const verifyMarketplaceListInjectable = getInjectable({
         return { isSigned: false, reason: "the list is not signed" };
       }
 
+      const doesNotVerify = (error: unknown) =>
+        ({ isSigned: false, reason: `the signature of the list does not verify: ${errorMessage(error)}` }) as const;
+
+      let signedEntity: ReturnType<typeof toSignedEntity>;
+
       try {
-        await verify(bundle as Parameters<typeof verify>[0], {
-          certificateIssuer: githubActionsIssuer,
-          certificateIdentityURI: marketplaceListSignerIdentity,
-          tufCachePath,
-        });
+        signedEntity = toSignedEntity(bundleFromJSON(bundle));
       } catch (error) {
-        return { isSigned: false, reason: `the signature of the list does not verify: ${errorMessage(error)}` };
+        return doesNotVerify(error);
+      }
+
+      let trustedRoot: Awaited<ReturnType<typeof getSigstoreTrustedRoot>>;
+
+      try {
+        trustedRoot = await getSigstoreTrustedRoot();
+      } catch (error) {
+        if (error instanceof SigstoreUnreachableError) {
+          // Says nothing about the list: the network, the proxy or Sigstore
+          // failed, and the user has something else to fix than the list.
+          return { isSigned: false, reason: `the signature of the list cannot be checked: ${error.message}` };
+        }
+
+        return doesNotVerify(error);
+      }
+
+      try {
+        new Verifier(toTrustMaterial(trustedRoot)).verify(signedEntity, marketplaceListPolicy);
+      } catch (error) {
+        return doesNotVerify(error);
       }
 
       const envelope = isObject(bundle.dsseEnvelope) ? bundle.dsseEnvelope : undefined;

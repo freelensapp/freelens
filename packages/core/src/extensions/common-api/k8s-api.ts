@@ -108,6 +108,7 @@ const ExternalKubeApi = KubeApiCstr as unknown as new <
   opts: KubeApiOptions<Object, Data> & ExternalKubeApiOptions,
 ) => InternalKubeApi<Object, Data>;
 
+export { getStatusCode } from "@freelensapp/json-api";
 export { createKubeApiURL, parseKubeApi } from "@freelensapp/kube-api";
 // The whole of `@freelensapp/kube-object` is part of the API surface. The
 // package is private in v2 and is inlined into the bundled declaration, so a

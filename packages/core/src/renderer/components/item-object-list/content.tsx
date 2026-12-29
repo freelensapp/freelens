@@ -487,14 +487,15 @@ export class NonInjectedItemListLayoutContent<
     return this.props.getItems().map((item) => this.getRow(item.getId()));
   }
 
-  renderTableHeader() {
-    const { customizeTableRowProps, renderTableHeader, isSelectable, isConfigurable, store, tableId } = this.props;
+  renderTableHeader(hasSelection: boolean) {
+    const { customizeTableRowProps, renderTableHeader, isSelectable, isConfigurable, store, tableId, getItems } =
+      this.props;
 
     if (!renderTableHeader) {
       return null;
     }
 
-    const enabledItems = this.props.getItems().filter((item) => !customizeTableRowProps?.(item).disabled);
+    const enabledItems = () => getItems().filter((item) => !customizeTableRowProps?.(item).disabled);
 
     return (
       <TableHead showTopLine nowrap>
@@ -503,8 +504,8 @@ export class NonInjectedItemListLayoutContent<
             {() => (
               <TableCell
                 checkbox
-                isChecked={store.isSelectedAll(enabledItems)}
-                onClick={prevDefault(() => store.toggleSelectionAll(enabledItems))}
+                isChecked={hasSelection && store.isSelectedAll(enabledItems())}
+                onClick={prevDefault(() => store.toggleSelectionAll(enabledItems()))}
               />
             )}
           </Observer>
@@ -548,9 +549,12 @@ export class NonInjectedItemListLayoutContent<
       tableProps = {},
       tableId,
       getItems,
+      getIsReady,
       activeTheme,
     } = this.props;
-    const selectedItemId = detailsItem && detailsItem.getId();
+    // Until the list has loaded, the store may hold the open object alone, and the list scrolls to
+    // the selected item only once, so it would stay at the index the object had in that list.
+    const selectedItemId = getIsReady() ? detailsItem?.getId() : undefined;
     const classNames = cssNames(className, "grow", "shrink-0", "basis-0", activeTheme.get().type);
     const items = getItems();
     const selectedItems = store.pickOnlySelected(items);
@@ -577,7 +581,7 @@ export class NonInjectedItemListLayoutContent<
           className={classNames}
           {...tableProps}
         >
-          {this.renderTableHeader()}
+          {this.renderTableHeader(selectedItems.length > 0)}
           {this.renderItems()}
         </Table>
 

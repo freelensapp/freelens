@@ -1,0 +1,11 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// Each constraint is a group of drawer items; the line above every group but the
+// first tells where one constraint ends and the next begins.
+.constraint + .constraint {
+  margin-top: var(--margin);
+  border-top: 2px solid var(--borderColor);
+}

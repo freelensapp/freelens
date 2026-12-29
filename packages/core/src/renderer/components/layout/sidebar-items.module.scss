@@ -49,6 +49,13 @@
     }
   }
 
+  // The active item itself is highlighted. A section whose submenu is open shows the active item
+  // there, so the section is highlighted only while it is collapsed.
+  &:has(> .subMenu .navItem:global(.active)) > .navItem:global(.active):not(:hover) {
+    background: none;
+    color: inherit;
+  }
+
   .expandIcon {
     margin-left: auto;
     width: 24px;
@@ -67,10 +74,14 @@
         padding-top: 4px;
         padding-bottom: 4px;
 
-        &:global(.active),
         &:hover {
           color: var(--sidebarSubmenuActiveColor);
           background: none;
+        }
+
+        &:global(.active) {
+          background: var(--primary);
+          color: var(--sidebarActiveColor);
         }
       }
     }

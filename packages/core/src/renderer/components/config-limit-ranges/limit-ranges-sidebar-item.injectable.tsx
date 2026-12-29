@@ -23,6 +23,7 @@ const limitRangesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToLimitRangesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 40,
     };
   },

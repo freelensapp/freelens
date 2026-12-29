@@ -14,7 +14,8 @@ import type { Result } from "@freelensapp/utilities";
  *
  * Main loads every core store before it opens the first window. A request for
  * a store main has created but not loaded yet still waits for the load, rather
- * than answering with a state that was never read from the file.
+ * than answering with a state that was never read from the file, and a load
+ * that failed is answered with its error, so the frame does not wait forever.
  */
 const handleCorePersistentStorageStateInjectable = getRequestChannelListenerInjectable({
   id: "handle-core-persistent-storage-state",
@@ -33,7 +34,11 @@ const handleCorePersistentStorageStateInjectable = getRequestChannelListenerInje
         return { callWasSuccessful: false, error: `There is no core store named "${configName}"` };
       }
 
-      await storage.whenLoaded;
+      try {
+        await storage.whenLoaded;
+      } catch (error) {
+        return { callWasSuccessful: false, error: String(error) };
+      }
 
       return { callWasSuccessful: true, response: storage.toJSON() };
     };

@@ -6,9 +6,11 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import { registerInjectables as registerCertificateSigningRequestsInjectables } from "./certificate-signing-requests/register-injectables";
 import { registerInjectables as registerClusterRoleBindingsInjectables } from "./cluster-role-bindings/register-injectables";
 import { registerInjectables as registerClusterRolesInjectables } from "./cluster-roles/register-injectables";
 import { registerInjectables as registerPodSecurityPoliciesInjectables } from "./pod-security-policies/register-injectables";
+import { registerInjectables as registerResourceMapInjectables } from "./resource-map/register-injectables";
 import { registerInjectables as registerRoleBindingsInjectables } from "./role-bindings/register-injectables";
 import { registerInjectables as registerRolesInjectables } from "./roles/register-injectables";
 import { registerInjectables as registerServiceAccountsInjectables } from "./service-accounts/register-injectables";
@@ -16,6 +18,11 @@ import { registerInjectables as registerServiceAccountsInjectables } from "./ser
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    registerCertificateSigningRequestsInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     registerClusterRoleBindingsInjectables(di);
   } catch (e) {
@@ -28,6 +35,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerPodSecurityPoliciesInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerResourceMapInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

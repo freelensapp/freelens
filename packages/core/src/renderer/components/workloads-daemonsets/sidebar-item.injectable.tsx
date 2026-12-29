@@ -23,6 +23,7 @@ const daemonSetsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToDaemonsetsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 40,
     };
   },

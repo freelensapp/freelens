@@ -230,6 +230,7 @@ export class JsonApiErrorParsed {
   constructor(
     private error: JsonApiError | DOMException | KubeJsonApiError,
     private messages: string[],
+    private readonly responseStatus?: number,
   ) {}
 
   get isAborted() {
@@ -237,16 +238,67 @@ export class JsonApiErrorParsed {
   }
 
   /**
-   * The code of the error: the `code` of the Kubernetes `Status` in the body of the response,
-   * or the HTTP status of a response whose body could not be read.
+   * The HTTP status of the response the error was made from, or `undefined` for an error made
+   * without one.
+   */
+  get status(): number | undefined {
+    return this.responseStatus;
+  }
+
+  /**
+   * The code of the error: the `code` of the Kubernetes `Status` in the body of the response, or
+   * the HTTP status of the response when its body carries no numeric `code`, such as the text of
+   * the error page of a proxy or an empty body.
    */
   get code(): number | undefined {
-    return this.error.code;
+    const code = isObject(this.error) ? this.error.code : undefined;
+
+    return typeof code === "number" ? code : this.status;
   }
 
   toString() {
     return this.messages.join("\n");
   }
+}
+
+function isKubeStatus(value: object): value is { kind: "Status"; code: number } {
+  return "kind" in value && value.kind === "Status" && "code" in value && typeof value.code === "number";
+}
+
+/**
+ * The HTTP status code of a failed request, from any of the shapes a request rejects with:
+ *
+ * - a `JsonApiErrorParsed`, by its `code`;
+ * - the Kubernetes `Status` object a GET answered 403 rejects with, by its `code`;
+ * - an `Error` whose `cause`, or the `cause` of that cause, is one of the above, as the `Error`
+ *   a `KubeObjectStore` reports a failed load with.
+ *
+ * Anything else gives `undefined`: the error of a request that got no answer, an aborted
+ * request, and the text of a 403 body that is not a `Status`.
+ */
+export function getStatusCode(error: unknown): number | undefined {
+  const seen = new Set<object>();
+  let current = error;
+
+  while (isObject(current) && !seen.has(current)) {
+    seen.add(current);
+
+    if (current instanceof JsonApiErrorParsed) {
+      return current.isAborted ? undefined : current.code;
+    }
+
+    if (isKubeStatus(current)) {
+      return current.code;
+    }
+
+    if (!(current instanceof Error)) {
+      return undefined;
+    }
+
+    current = current.cause;
+  }
+
+  return undefined;
 }
 
 export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = JsonApiParams<Data>> {
@@ -372,7 +424,7 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
 
     if (read.tooLarge) {
       const message = `Response with status ${status} was not read, because its body is larger than the limit of ${maxResponseBodySize}`;
-      const error = new JsonApiErrorParsed({ code: status, message }, [message]);
+      const error = new JsonApiErrorParsed({ code: status, message }, [message], status);
 
       this.onError.emit(error, res);
       this.writeLog({ ...log, status, error });
@@ -386,7 +438,7 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
 
     if (!body.callWasSuccessful) {
       const message = `Response with status ${status} has a JSON content type, but its body of ${text.length} characters is not valid JSON${invalidJsonExcerpt(text, status)}`;
-      const error = new JsonApiErrorParsed({ code: status, message }, [message]);
+      const error = new JsonApiErrorParsed({ code: status, message }, [message], status);
 
       this.onError.emit(error, res);
       this.writeLog({ ...responseLog, error });
@@ -409,7 +461,7 @@ export class JsonApi<Data = JsonApiData, Params extends JsonApiParams<Data> = Js
       throw data;
     }
 
-    const error = new JsonApiErrorParsed(data as JsonApiError, this.parseError(data, res));
+    const error = new JsonApiErrorParsed(data as JsonApiError, this.parseError(data, res), status);
 
     this.onError.emit(error, res);
     this.writeLog({ ...responseLog, error });

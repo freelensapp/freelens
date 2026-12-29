@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
 import downloadBinaryInjectable, { getDownloadTooLargeError } from "./download-binary.injectable";
 import proxyFetchInjectable from "./proxy-fetch.injectable";
@@ -218,6 +218,58 @@ describe("download-binary", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe("with a timeout", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      { body: "a body read at once", options: {} },
+      { body: "a streamed body", options: { onProgress: () => {}, stallTimeout: 30_000 } },
+    ])("leaves no timer pending after a download that succeeds, with $body", async ({ options }) => {
+      respondWith({ body: streamOf(chunks), contentLength: String(content.length) });
+
+      expect(await downloadBinary(url, { ...options, timeout: 60_000 })).toEqual({
+        callWasSuccessful: true,
+        response: content,
+      });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("leaves no timer pending after a download that is answered with a failure", async () => {
+      respondWith({ status: 404, statusText: "Not Found" });
+
+      expect(await downloadBinary(url, { timeout: 60_000 })).toEqual({ callWasSuccessful: false, error: "Not Found" });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("leaves no timer pending after a download that gets no response", async () => {
+      respondWith({}).mockRejectedValueOnce(new Error("fetch failed"));
+
+      expect(await downloadBinary(url, { timeout: 60_000 })).toEqual({
+        callWasSuccessful: false,
+        error: expect.stringContaining("fetch failed"),
+      });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("still gives up a download whose body does not arrive within the timeout", async () => {
+      const stream = streamOf([chunks[0]], { end: false });
+
+      respondWith({ body: stream, contentLength: String(content.length) });
+
+      const result = downloadBinary(url, { onProgress: () => {}, timeout: 60_000 });
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(await result).toEqual({ callWasSuccessful: false, error: expect.stringContaining("timed out") });
+    });
   });
 
   describe("with a size limit", () => {

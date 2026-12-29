@@ -23,6 +23,7 @@ const podSecurityPoliciesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToPodSecurityPoliciesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 60,
     };
   },

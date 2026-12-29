@@ -22,6 +22,7 @@ const customResourceDefinitionsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToCustomResourceDefinitionsInjectable),
       isActive: di.inject(routeIsActiveInjectable, customResourceDefinitionsRoute),
       isVisible: customResourceDefinitionsRoute.isEnabled,
+      resource: customResourceDefinitionsRoute.resource,
       orderNumber: 0,
     };
   },

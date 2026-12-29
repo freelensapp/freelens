@@ -156,6 +156,28 @@ describe("the channel listener that answers the state of a core store", () => {
     });
   });
 
+  describe("given a core store whose load failed", () => {
+    beforeEach(() => {
+      const storage = di.inject(createCorePersistentStorageInjectionToken)({
+        configName: "some-core-store",
+        projectVersion: "1.0.0",
+        fromStore: () => {
+          throw new Error("some load error");
+        },
+        toJSON: () => ({}),
+      });
+
+      expect(() => storage.loadAndStartSyncing()).toThrow("some load error");
+    });
+
+    it("answers with the error rather than waiting for a load", async () => {
+      expect(await request("some-core-store")).toEqual({
+        callWasSuccessful: false,
+        error: "Error: some load error",
+      });
+    });
+  });
+
   it("refuses to create a second core store of the same configName", () => {
     const createCorePersistentStorage = di.inject(createCorePersistentStorageInjectionToken);
     const params = {

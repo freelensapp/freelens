@@ -23,6 +23,7 @@ const replicationControllerSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToReplicationControllersInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 61,
     };
   },

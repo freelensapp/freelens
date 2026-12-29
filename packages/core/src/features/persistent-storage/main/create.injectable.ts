@@ -14,6 +14,7 @@ import directoryForUserDataInjectable from "../../../common/app-paths/directory-
 import getBasenameOfPathInjectable from "../../../common/path/get-basename.injectable";
 import getConfigurationFileModelInjectable from "../../../main/get-configuration-file-model/get-configuration-file-model.injectable";
 import { persistentStorageIpcChannelPrefixesInjectionToken } from "../common/channel-prefix";
+import { recoverCorruptedConfigFile } from "./recover-corrupted-config-file";
 import { persistStateToConfigInjectionToken } from "./save-to-file";
 
 import type { MessageChannel } from "@freelensapp/messaging";
@@ -35,6 +36,13 @@ export interface PersistentStorageSyncOptions {
    * listens on its sync channel, on every load.
    */
   readonly onLoaded?: (filePath: string) => void;
+
+  /**
+   * Whether to move a file that is not valid JSON aside before opening the
+   * store. Core stores use this so one damaged file cannot abort startup;
+   * extension stores keep conf's failure behavior.
+   */
+  readonly recoverCorruptedFile?: boolean;
 }
 
 export type CreatePersistentStorage = <T extends object>(
@@ -56,7 +64,7 @@ const createPersistentStorageInjectable = getInjectable({
 
     return <T extends object>(
       rawParams: PersistentStorageParams<T>,
-      { syncChannelName, onLoaded }: PersistentStorageSyncOptions = {},
+      { syncChannelName, onLoaded, recoverCorruptedFile = false }: PersistentStorageSyncOptions = {},
     ) => {
       const { fromStore, toJSON, syncOptions, migrations, defaults, cwd = directoryForUserData, ...params } = rawParams;
       const displayName = kebabCase(params.configName).toUpperCase();
@@ -73,6 +81,21 @@ const createPersistentStorageInjectable = getInjectable({
         stopSyncing();
 
         logger.info(`[${displayName}]: LOADING ...`);
+
+        if (recoverCorruptedFile) {
+          const recovery = recoverCorruptedConfigFile({ cwd, ...params });
+
+          if (recovery && "backupPath" in recovery) {
+            logger.warn(
+              `[${displayName}]: corrupted configuration file ${recovery.filePath} was moved to ${recovery.backupPath}; loading defaults`,
+            );
+          } else if (recovery) {
+            logger.error(
+              `[${displayName}]: corrupted configuration file ${recovery.filePath} could not be moved aside`,
+              recovery.error,
+            );
+          }
+        }
 
         const config = getConfigurationFileModel<T & Record<string, unknown>>({
           projectName: "lens",

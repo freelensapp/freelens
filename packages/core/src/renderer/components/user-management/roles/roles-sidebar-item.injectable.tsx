@@ -23,6 +23,7 @@ const rolesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToRolesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 30,
     };
   },

@@ -904,7 +904,7 @@ On `LensRendererExtension`: `globalPages`, `clusterPages`, `clusterPageMenus`,
 `kubeObjectMenuItems`, `kubeWorkloadsOverviewItems`, `commands`, `welcomeMenus`,
 `catalogEntityDetailItems`, `topBarItems`, `additionalCategoryColumns`,
 `customCategoryViews`, `kubeObjectHandlers`, `customResources`,
-`customResourceColumns`.
+`customResourceColumns`, `resourceMaps`, `dockTabs`.
 
 On `LensMainExtension`: `terminalShellEnvModifier`, which the host calls with
 the environment of every terminal it opens. `appMenus` and `trayMenus` are gone
@@ -914,6 +914,18 @@ On both: `protocolHandlers`, plus the `onActivate()` / `onDeactivate()` hooks.
 
 A field you leave at its default contributes nothing, silently, so a
 registration that never appears is usually a typo in a field name.
+
+The host guards every component you register. An error one throws while it
+renders replaces that component alone, with the host's error view for a page or
+a panel and with nothing for a menu item, an icon, a status-bar or top-bar item,
+a preference input or hint, a cluster frame component or a table cell, and the
+host logs it with your extension's name, the field and the component stack.
+Freelens 2.2 adds this guard: on v1 and on 2.0 and 2.1 the same error takes down
+the whole window or the whole cluster view. You need no error boundary of your
+own around a registered component; keep yours while your `engines.freelens`
+range admits a release before 2.2. Which
+component gets which, and when it renders again, is in
+[C6 of the API contracts](./api.md#c6-registration-and-the-extension-instance).
 
 A registered component is typed with the props the host renders it with. A
 page component receives only `params` (`Common.Types.PageComponentProps`), a
@@ -1278,8 +1290,12 @@ status outside 2xx rejects, with one of two shapes, neither of them an `Error`:
   text of a body that is not JSON.
 - Every other failure rejects with a `JsonApiErrorParsed`. It has no
   `message`, and its `toString()` gives the messages parsed from the response,
-  one per line: the `message` of a `Status`, or the text of the body. The class
-  is not part of the API, so test for it by its shape, not with `instanceof`.
+  one per line: the `message` of a `Status`, or the text of the body. Its
+  `status` is the HTTP status of the response, and its `code` is the `code` of
+  the `Status` in the body, or that HTTP status when the body has no numeric
+  `code`, such as the text of the error page of a proxy or an empty body. The
+  class is not part of the API, so test for it by its shape, not with
+  `instanceof`.
 
 A response with a JSON `content-type` whose body does not parse rejects with a
 `JsonApiErrorParsed` whatever its status, 2xx included. Its `toString()` gives
@@ -1300,12 +1316,49 @@ cluster, should narrow it with a namespace, a label or field selector, or
 `limit` and `continue`.
 
 A request that gets no answer at all rejects with the `Error` of the
-underlying `fetch`. The usual `error instanceof Error ? error.message :
-String(error)` therefore shows `[object Object]` for a 403. A formatter that
-handles all three:
+underlying `fetch`, and an aborted request with the `DOMException` of the
+abort. Neither has a status code.
+
+**The status code of a failed request.** `K8sApi.getStatusCode(error)`, in
+`Main` and in `Renderer`, gives the status code of every shape above: the
+`code` of a `JsonApiErrorParsed`, and the `code` of the `Status` a GET answered
+403 rejects with. It follows the `cause` of an `Error`, so it also reads the
+`Error` a `KubeObjectStore` reports a failed load with, whose `cause` is the
+rejection of the request. It gives `undefined` for everything without a
+status code: the text of a 403 that is not a `Status`, the error of a request
+that got no answer, and an aborted request. Decide by the code, not by the text
+of the error:
+
+```ts
+type Failure = "forbidden" | "not-served" | "failed";
+
+function classifyFailure(error: unknown): Failure {
+  switch (Renderer.K8sApi.getStatusCode(error)) {
+    case 401:
+    case 403:
+      return "forbidden";
+    case 404:
+      // On a list of a custom resource: its CRD is not installed
+      return "not-served";
+    default:
+      return "failed";
+  }
+}
+```
+
+The usual `error instanceof Error ? error.message : String(error)` shows
+`[object Object]` for a 403. A formatter that handles all three shapes, with
+the status code when there is one:
 
 ```ts
 function describeError(error: unknown): string {
+  const code = Renderer.K8sApi.getStatusCode(error);
+  const message = describeMessage(error);
+
+  return code === undefined ? message : `${code}: ${message}`;
+}
+
+function describeMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }

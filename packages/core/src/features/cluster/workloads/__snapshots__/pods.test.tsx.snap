@@ -30,6 +30,35 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -448,6 +477,19 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div
@@ -1335,6 +1377,35 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -1753,6 +1824,19 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div
@@ -2482,6 +2566,35 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
             class="OrderableList sidebarNav sidebar-active-status"
           >
@@ -2900,6 +3013,19 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div

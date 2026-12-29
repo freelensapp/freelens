@@ -474,8 +474,11 @@ text. The script puts every value it takes from the XML into a code span:
 GitHub renders neither Markdown, HTML nor a mention there, while an HTML entity
 or a `<code>` element would still let `[text](url)` link and `@team` notify.
 The pull request is looked up by the head of the run, not taken from an
-artifact, and a run whose commit is no longer the head of an open pull request
-does not comment.
+artifact, and a run whose commit is no longer the head of its pull request
+does not comment. The pull request may be closed already: auto-merge merges it
+as soon as the required checks pass, before the run of `test-report.yaml` that
+the end of the tests started looks it up, and its head is still the commit of
+the run.
 
 A `workflow_run` workflow runs from the default branch only, so a change of
 `test-report.yaml` takes effect once it is merged; the summaries of the runs
@@ -1006,9 +1009,14 @@ it writes on GitHub is a potential trigger for it.
 comment or PR review comment), a **newly opened** issue (body or title), or a
 **submitted** PR review contains the string `@claude`, and its author has
 write access to the repository (the admin, maintain or write role). The
-workflow condition pre-filters on OWNER, MEMBER or COLLABORATOR, which does not
-imply write access, and the first step of the run checks the actual
-permission; a run triggered by anyone else fails there. The check is a plain
+workflow condition pre-filters on OWNER, MEMBER, COLLABORATOR or CONTRIBUTOR,
+none of which implies write access, and the first step of the run checks the
+actual permission; a run triggered by anyone else fails there. CONTRIBUTOR is
+in the list because the `author_association` of a payload can hide a private
+membership of the organization, and then gives CONTRIBUTOR for a member who
+has committed to the repository. A mention that the pre-filter turns away
+starts only the `log-rejected-trigger` job, which logs the event and the
+`author_association` it carried. The check is a plain
 `contains(github.event.comment.body, '@claude')` substring test, so the string
 fires the workflow wherever it appears — including inside a code span, a fenced
 block, a quoted line, or a URL. Markdown formatting is not an escape.
@@ -1018,7 +1026,7 @@ The trigger text may also carry `[model:<alias>]`, `[effort:<level>]` and
 the runner for that run (see the `parse` job for the accepted aliases). They are
 only read from the triggering text.
 
-The default model is `claude-opus-5-5[1m]` (Opus 5.5 with the 1M-token
+The default model is `claude-opus-5-6[1m]` (Opus 5.6 with the 1M-token
 context) and it runs at `high` effort. Naming a model explicitly drops that
 default: the run then uses the CLI default effort unless `[effort:...]` also
 says otherwise. Accepted levels are `low`, `medium`, `high`, `xhigh` and
@@ -1044,6 +1052,51 @@ says otherwise. Accepted levels are `low`, `medium`, `high`, `xhigh` and
    while a run is in flight; each occurrence starts another concurrent job.
 5. **Push first.** The workflow checks out the remote ref (the PR head, or the
    default branch for issues), so anything not pushed is invisible to it.
+
+## Usage of the Workflow Agent
+
+After the agent of the `claude` job, in both of its modes, the step "Report
+the usage of the agent" writes what the run used to the log of the job, and
+as a footer below `<!-- claude-usage -->` to the comment that the action
+keeps up to date during the run:
+
+- the result of the run, its turns and its duration;
+- the tokens of each model, input, cache read, cache write and output, and
+  their cost at API prices, which the subscription does not charge but which
+  says how heavy the run was;
+- the use of each window of the plan, as Claude Code reports it at the first
+  answer of the session, and again when the run reports a later state.
+
+Everything comes from `execution_file`, an output of
+`anthropics/claude-code-action` that holds every message of the session, and
+`.github/scripts/claude-usage.mjs` turns it into the log and the footer. No
+other Claude Code runs for it. `/usage` is not available: it needs a scope
+that the token of `claude setup-token` does not have. A later state of the
+plan is therefore known only when the session reports one after its first
+answer; without it the log says that there was no later report.
+
+The repository is public, so the log and the footer are too. Both show only
+the usage of the run and of the plan, nothing of the account: the script
+prints the fields it names, never a message as a whole, as the messages of
+the session also carry its configuration. The one exception is the
+`rate_limit_info` of an event, which the log also shows as it came: it holds
+the limits only, and shows which windows the session reported when one is
+missing from the lines above it.
+
+The comment of the action is the first comment of `claude[bot]` on the issue
+or the pull request whose body links the run, an issue comment or a reply in
+the thread of a review comment. Editing it never starts the workflow, which
+subscribes only to the creation of a comment. A rerun of the step replaces
+its footer rather than adding a second one.
+
+The script runs after the agent, which can write to the checkout, so the
+step uses the copy of `main` that "Use the latest agent rules" takes before
+the agent starts, as it does for the hook of the tool log: the checkout may
+also be the head of a fork. Until the script is on `main`, the step only
+says so. The execution file is written by the action after the agent, but
+it holds what the session produced, so its values are escaped before they
+go into the footer, and none of them can turn into Markdown, HTML or a
+mention there. The step never fails the job.
 
 ## GitHub Actions (Claude Code Action) Rules
 

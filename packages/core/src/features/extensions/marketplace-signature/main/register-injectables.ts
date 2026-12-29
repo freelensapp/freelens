@@ -6,12 +6,18 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import getSigstoreTrustedRootInjectable from "./get-sigstore-trusted-root.injectable";
 import verifyMarketplaceListInjectable from "./verify-marketplace-list.injectable";
 import verifyMarketplaceListChannelListenerInjectable from "./verify-marketplace-list-channel-listener.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(getSigstoreTrustedRootInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(verifyMarketplaceListChannelListenerInjectable);
   } catch (e) {

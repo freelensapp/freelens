@@ -23,6 +23,7 @@ const serviceAccountsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToServiceAccountsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 10,
     };
   },

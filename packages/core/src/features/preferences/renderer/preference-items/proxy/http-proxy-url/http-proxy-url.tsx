@@ -33,7 +33,8 @@ const NonInjectedHttpProxyUrl = observer(({ state }: Dependencies) => {
       <small className="hint">
         Proxy for the connections of the application: downloads, update checks, Helm and extensions. Takes an http://,
         https:// or socks5:// URL. It is also HTTPS_PROXY in the terminal outside clusters: reopen the terminal after
-        changing it.
+        changing it. What the window loads itself, such as the icons of the marketplace, goes through it without the
+        user name and password of the URL, which Chromium does not take.
       </small>
     </section>
   );

@@ -5,6 +5,7 @@
  */
 
 export * from "./can-be-created-token";
+export * from "./certificate-signing-request.api.injectable";
 export * from "./cluster.api.injectable";
 export * from "./cluster-role.api.injectable";
 export * from "./cluster-role-binding.api.injectable";
@@ -55,3 +56,4 @@ export * from "./validating-admission-policy-api.injectable";
 export * from "./validating-admission-policy-binding-api.injectable";
 export * from "./validating-webhook-configuration-api.injectable";
 export * from "./vertical-pod-autoscaler.api.injectable";
+export * from "./volume-attachment.api.injectable";

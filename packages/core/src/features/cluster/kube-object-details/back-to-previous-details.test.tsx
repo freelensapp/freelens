@@ -126,6 +126,7 @@ describe("going back to the previous details from details opened inside the deta
       const store = {
         api,
         loadFromPath,
+        subscribeObject: () => () => {},
         getByPath: (path: string) => itemsByPath.get(path),
       } as Partial<KubeObjectStore<KubeObject>> as KubeObjectStore<KubeObject>;
 

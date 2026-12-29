@@ -35,6 +35,63 @@ const rangeQueryParams = ["start", "end", "step"] as const;
 // This is used for backoff retry tracking.
 const ATTEMPTS = [false, false, false, false, true];
 
+/**
+ * A failed attempt that took at least this long ran into a timeout on its way to Prometheus, or is a query heavy
+ * enough that running it again only adds to the load that made it fail.
+ */
+const longAttemptMs = 10_000;
+
+/**
+ * How the proxies and Prometheus describe a query they cut: the API server's "Timeout: request did not complete
+ * within the allotted timeout", Prometheus' `"errorType":"timeout"` and "query timed out", Go's "context deadline
+ * exceeded".
+ */
+const timeoutDescription = /\btime(?:d ?)?out\b|deadline exceeded/i;
+
+function statusOf(error: Error): number | undefined {
+  if (isRequestError(error) && typeof error.statusCode === "number") {
+    return error.statusCode;
+  }
+
+  // A request to a direct URL gives the response as the cause, and no status on the error.
+  const status = (error.cause as { status?: unknown } | undefined)?.status;
+
+  return typeof status === "number" ? status : undefined;
+}
+
+/**
+ * Whether a failed attempt is worth repeating: only a fast failure that did not run into a timeout. A query that
+ * timed out, or failed only after a long time, would take as long the next time, and every attempt runs the whole
+ * query in Prometheus again, after the client has given up on the previous one.
+ */
+function isTransientFailure(error: unknown, duration: number): boolean {
+  // fetch gives up with a DOMException, which is not always an Error.
+  const name = isObject(error) ? (error as { name?: unknown }).name : undefined;
+
+  if (name === "AbortError" || name === "TimeoutError") {
+    return false;
+  }
+
+  if (!(error instanceof Error) || duration >= longAttemptMs || (isRequestError(error) && error.timedOut)) {
+    return false;
+  }
+
+  const status = statusOf(error);
+
+  // No status: the request did not get an answer at all, as when the connection was refused or reset.
+  if (status === undefined) {
+    return true;
+  }
+
+  if (status < 500 || status === 504) {
+    return false;
+  }
+
+  const body = isRequestError(error) ? error.error : undefined;
+
+  return !(body && timeoutDescription.test(body));
+}
+
 interface MetricsErrorDescription {
   query: string;
   status?: number;
@@ -77,6 +134,12 @@ async function describeError(query: string, error: unknown): Promise<MetricsErro
   return { query, message: error.message };
 }
 
+interface ClosingResponse {
+  readonly writableEnded: boolean;
+  on(event: "close", listener: () => void): unknown;
+  off(event: "close", listener: () => void): unknown;
+}
+
 function isMetricsErrorDescription(value: unknown): value is MetricsErrorDescription {
   return isObject(value) && typeof (value as { query?: unknown }).query === "string";
 }
@@ -88,6 +151,7 @@ const loadMetricsFor =
     cluster: Cluster,
     prometheusPath: string,
     queryParams: Partial<Record<string, string>>,
+    signal?: AbortSignal,
   ): Promise<PromiseSettledResult<any>[]> => {
     const queries = promQueries.map((p) => p.trim());
     const loaders = new Map<string, Promise<any>>();
@@ -95,18 +159,16 @@ const loadMetricsFor =
     async function loadMetric(query: string): Promise<any> {
       async function loadMetricHelper(): Promise<any> {
         for (const [attempt, lastAttempt] of ATTEMPTS.entries()) {
-          // retry
+          // A request dropped before this attempt, while the provider was detected or during the delay before a
+          // repeat, sends nothing: getMetrics need not honour a signal that aborted before the call.
+          signal?.throwIfAborted();
+
+          const startedAt = Date.now();
+
           try {
-            return await getMetrics(cluster, prometheusPath, { query, ...queryParams });
+            return await getMetrics(cluster, prometheusPath, { query, ...queryParams }, signal);
           } catch (error) {
-            if (
-              !isRequestError(error) ||
-              lastAttempt ||
-              (!lastAttempt &&
-                typeof error.statusCode === "number" &&
-                400 <= error.statusCode &&
-                error.statusCode < 500)
-            ) {
+            if (lastAttempt || signal?.aborted || !isTransientFailure(error, Date.now() - startedAt)) {
               const description = await describeError(query, error);
               throw new Error("Metrics not available", { cause: description });
             }
@@ -160,7 +222,21 @@ const addMetricsRouteInjectable = getRouteInjectable({
     return clusterRoute({
       method: "post",
       path: `${apiPrefix}/metrics`,
-    })(async ({ cluster, payload, query }) => {
+    })(async ({ cluster, payload, query, raw }) => {
+      // The renderer drops the request of a refresh that a newer one replaced. Cancelling the queries closes their
+      // requests to Prometheus, which then stops evaluating them, rather than running them to the end for nobody.
+      const controller = new AbortController();
+      const { signal } = controller;
+      // Both kinds of response emit "close", but the overloads of their `on` leave the union without a call signature
+      const response: ClosingResponse | undefined = raw?.res;
+      const abortWhenDropped = () => {
+        if (!response?.writableEnded) {
+          controller.abort();
+        }
+      };
+
+      response?.on("close", abortWhenDropped);
+
       const queryParams: Partial<Record<string, string>> = Object.fromEntries(
         rangeQueryParams.flatMap((name) => {
           const value = query.get(name);
@@ -190,13 +266,13 @@ const addMetricsRouteInjectable = getRouteInjectable({
 
         // return data in same structure as query
         if (typeof payload === "string") {
-          const [data] = allOrNone(await loadMetrics([payload], cluster, prometheusPath, queryParams));
+          const [data] = allOrNone(await loadMetrics([payload], cluster, prometheusPath, queryParams, signal));
 
           return { response: data };
         }
 
         if (Array.isArray(payload)) {
-          const data = allOrNone(await loadMetrics(payload, cluster, prometheusPath, queryParams));
+          const data = allOrNone(await loadMetrics(payload, cluster, prometheusPath, queryParams, signal));
 
           return { response: data };
         }
@@ -210,7 +286,12 @@ const addMetricsRouteInjectable = getRouteInjectable({
             );
           const supportedQueries = queries.filter(isDefined);
 
-          const settled = await loadMetrics(supportedQueries, cluster, prometheusPath, queryParams);
+          const settled = await loadMetrics(supportedQueries, cluster, prometheusPath, queryParams, signal);
+
+          if (signal.aborted) {
+            return { response: {} };
+          }
+
           const failures = settled.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
 
           // A view asks for its metrics together, so one query that Prometheus rejects would leave the view without
@@ -246,14 +327,23 @@ const addMetricsRouteInjectable = getRouteInjectable({
 
         return { response: {} };
       } catch (error) {
+        // Nobody waits for the answer of a dropped request, and its failure says nothing about Prometheus.
+        if (signal.aborted) {
+          return { response: {} };
+        }
+
         prometheusMetadata.success = false;
         logFailure(cluster, error);
 
         return { response: {} };
       } finally {
-        runInAction(() => {
-          cluster.metadata[ClusterMetadataKey.PROMETHEUS] = prometheusMetadata;
-        });
+        response?.off("close", abortWhenDropped);
+
+        if (!signal.aborted) {
+          runInAction(() => {
+            cluster.metadata[ClusterMetadataKey.PROMETHEUS] = prometheusMetadata;
+          });
+        }
       }
     });
   },

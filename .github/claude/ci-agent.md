@@ -298,9 +298,14 @@ The following CLI tools are explicitly allowed in the workflow:
 - `mkdir`, `touch`, `cp`, `mv`, `rm` — for file and directory operations
 - `tee`, `echo` — for pipeline debugging and scripting
 
-Give every Bash call a `description` that says in a few words what it does.
-The log of the job shows one line per tool call, and the description above
-the command, so that a maintainer can follow the run while it goes.
+The log of the job shows one line per tool call, `$ ` before a Bash command and
+`> ` before any other tool, with the description of the call above it, and the
+text of your messages, `: ` before each line, so that a maintainer can follow
+the run while it goes. The hook `.github/claude/tool-log.sh` writes both, on
+`PreToolUse` and on `MessageDisplay`; the results of the tools are not in the
+log. Give every Bash call a `description` that says in a few words what it
+does, and say in a sentence what you found or do next when that changes. The
+log is public, so never put a token or another credential into a message.
 
 Before committing any changes, apply the same validation rules as human
 developers:
