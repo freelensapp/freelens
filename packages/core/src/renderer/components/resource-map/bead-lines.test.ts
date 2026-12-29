@@ -178,6 +178,54 @@ describe("the lines that go around beads", () => {
     expect(nearest).toBeGreaterThan(12);
   });
 
+  it("find a way between beads that the user put close to each other", () => {
+    // Between most of them there is no room, and a bend around one of them runs into the next one.
+    const crowd = [
+      [185, -35],
+      [140, -30],
+      [270, -70],
+      [220, 80],
+      [115, -55],
+      [300, -5],
+      [125, 20],
+      [185, 15],
+      [210, 40],
+      [270, 20],
+      [265, 55],
+    ].map(([x, y], index) => bead(`crowd-${index}`, x, y));
+    const beads = [bead("a", 0, 0), bead("b", 400, 0), ...crowd];
+    const lines = [line("a", "b")];
+
+    expect(leadLines({ beads, lines }).size).toBe(1);
+    expect(nearestOf(beads, lines)[0]).toBeGreaterThanOrEqual(beadClearance);
+  });
+
+  it("are found from their other end when the search from the first one comes to a dead end", () => {
+    // From `a`, the best way to the bead above it is one that does not go on to `b`.
+    const beads = [
+      bead("a", 0, 0),
+      bead("b", 200, 0),
+      bead("beside b", 240, 5),
+      bead("below a", 10, 45),
+      bead("above a", 45, -40),
+      bead("next to a", 35, 5),
+    ];
+    const [there, back] = [line("a", "b"), line("b", "a")];
+    const led = leadLines({ beads, lines: [there] }).get(there.id);
+    const ledBack = leadLines({ beads, lines: [back] }).get(back.id);
+
+    expect(led).toMatchObject({ from: { x: 0, y: 0 }, to: { x: 200, y: 0 } });
+    expect(ledBack).toMatchObject({ from: { x: 200, y: 0 }, to: { x: 0, y: 0 } });
+
+    const [points, pointsBack] = [pointsOf(led!.path), pointsOf(ledBack!.path)];
+
+    // It starts at its own source, and is the same way as that of a line in the other direction.
+    expect(points[0]).toEqual({ x: 0, y: 0 });
+    expect(points.at(-1)).toEqual({ x: 200, y: 0 });
+    for (const point of points) expect(distanceTo(pointsBack, point)).toBeLessThan(1);
+    expect(nearestOf(beads, [there])[0]).toBeGreaterThanOrEqual(beadClearance);
+  });
+
   it("stay straight when there is no way", () => {
     const fence = Array.from({ length: 16 }, (_, index) =>
       bead(`fence-${index}`, 80 * Math.cos((index * Math.PI) / 8), 80 * Math.sin((index * Math.PI) / 8)),
