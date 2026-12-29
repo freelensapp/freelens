@@ -3,9 +3,18 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { type BeadGroup, beadGroupOf, beadSize, beadSpace, placeBeadGroups } from "./bead-layout";
+import {
+  type BeadGroup,
+  beadGroupOf,
+  beadSize,
+  beadSpace,
+  type PlacesBefore,
+  placeBeadGroups,
+  withPlacesBefore,
+} from "./bead-layout";
 import { type LedLines, type LinesToLead, leadLines, linesToLead, noLedLines } from "./bead-lines";
 import { defaultLanes, placeLanes } from "./lanes";
+import { type Packable, type Packed, packAgain } from "./pack-again";
 
 import type { ResourceMapGroupBy } from "./grouping";
 import type { ExtendedLane, PlacedLanes } from "./lanes";
@@ -38,6 +47,8 @@ const spaces = {
 };
 /** The title of the frame of what belongs to no single namespace. No namespace can have a capital in its name. */
 const clusterTitle = "Cluster";
+/** The key of the section of the collapsed namespaces. No namespace, kind or value of a label can have a space in it. */
+const collapsedKey = "collapsed namespaces";
 /** The width divided by the height that the map tends to. */
 const aspect = 2.4;
 /** About the width of a letter in the title of a frame, and the most width that a title gets before it is cut off. */
@@ -86,6 +97,22 @@ export interface Layout {
   readonly isOpen: boolean;
   /** The blocks of the beads by what they are made of, for the next layout to take over. */
   readonly blocks: ReadonlyMap<string, Block>;
+  /** Where the frames and the blocks of beads stand, for the next layout to leave them there. */
+  readonly arrangement?: Arrangement;
+}
+
+interface Arrangement {
+  /** The width that the map was wrapped at. */
+  readonly maxWidth?: number;
+  /** The boxes of the sections by their keys. */
+  readonly sections: ReadonlyMap<string, Box>;
+  /** The places of the blocks in the areas of their sections, by the keys of both. */
+  readonly blocks: ReadonlyMap<string, ReadonlyMap<string, Point>>;
+}
+
+export interface FirstShape {
+  readonly size: number;
+  readonly crossed: number;
 }
 
 /** The places of the nodes that belong together, from the corner of the block. */
@@ -93,6 +120,12 @@ export interface Block {
   readonly width: number;
   readonly height: number;
   readonly positions: ReadonlyMap<string, Point>;
+  /** Where its corner is in the area of the frame, when its beads were there before. */
+  readonly at?: Point;
+  /** The share of its lines that have one of its beads in their way. */
+  readonly crossed?: number;
+  /** How it was when it was placed from nothing, with the beads that joined it since then. */
+  readonly first?: FirstShape;
 }
 
 export type Neighbours = ReadonlyMap<string, readonly string[]>;
@@ -180,7 +213,7 @@ const pack = (
   space: Point,
   aspect: number,
   maxWidth = Number.POSITIVE_INFINITY,
-) => {
+): Packed => {
   const area = blocks.reduce((sum, block) => sum + (block.width + space.x) * (block.height + space.y), 0);
   const limit = Math.max(Math.min(Math.sqrt(area * aspect), maxWidth), ...blocks.map((block) => block.width));
   const offsets: Point[] = [];
@@ -207,7 +240,7 @@ const packColumns = (
   blocks: readonly { width: number; height: number }[],
   columns: readonly number[],
   space: Point,
-) => {
+): Packed => {
   const offsets: Point[] = [];
   let [x, height] = [0, 0];
 
@@ -246,12 +279,40 @@ export interface LayoutOptions {
   readonly pinned?: ReadonlyMap<string, Point>;
 }
 
+/** How much more room than a new map what stayed in its places can take, as a factor and in square pixels. */
+const spareArea = { factor: 1.5, more: 60_000 };
+
+/** Leaves what was on the map in its places, unless a new map would be much smaller. */
+const packStable = (items: readonly Packable[], space: Point, packed: Packed, widthBefore: number): Packed => {
+  if (!items.some(({ at }) => at)) return packed;
+
+  const again = packAgain(items, space, Math.max(packed.width, widthBefore));
+
+  return again.width * again.height > packed.width * packed.height * spareArea.factor + spareArea.more ? packed : again;
+};
+
+/**
+ * The share of a group that has to have been on the map for the group to stay there, and that of its largest part. In a
+ * group of more than `wear.from` beads, many new ones at once find worse places than all of them get from nothing.
+ */
+const leastKnown = { small: 1 / 2, large: 2 / 3, largestPart: 1 / 3 };
+/**
+ * When a group of more than `from` beads is placed from nothing again, as each change wears its shape: less than this
+ * share of its beads is left, or the share of its lines with a bead in their way has grown by more than this.
+ */
+const wear = { from: 20, leastLeft: 1 / 2, mostCrossed: 1 / 5 };
+
 interface Section {
   /** Empty for the nodes that belong to no group, which get no frame. */
   readonly title: string;
+  /** Tells it from the others, also when it has no title. */
+  readonly key: string;
   /** Beads get their places once the forces between them ran. */
   readonly blocks: readonly (Block | BeadGroup)[];
-  readonly pack: (blocks: readonly Block[]) => ReturnType<typeof pack>;
+  /** The keys of the blocks that the next layout leaves where they are. None for cards and around pinned beads. */
+  readonly blockKeys: readonly string[];
+  readonly space: Point;
+  readonly pack: (blocks: readonly Block[]) => Packed;
   readonly headings: readonly string[];
 }
 
@@ -325,17 +386,83 @@ export const prepareLayout = (
   // The order of the edges changes with that of the objects, and the shape of a block would change with it.
   for (const others of neighbours.values()) others.sort();
 
+  // A map of another width is wrapped again, as it would otherwise scroll sideways.
+  const arranged = previous?.arrangement?.maxWidth === maxWidth ? previous?.arrangement : undefined;
+  /** For each bead that a section still has, the block that it was in and its place in the area of the section. */
+  const placesBefore = (sectionKey: string, nodes: readonly ViewNode[]) => {
+    const ids = new Set(nodes.map(({ id }) => id));
+    const places = new Map<string, { block: string; point: Point }>();
+
+    for (const [key, { x, y }] of previous?.arrangement?.blocks.get(sectionKey) ?? []) {
+      for (const [id, point] of previous?.blocks.get(key)?.positions ?? []) {
+        if (ids.has(id)) places.set(id, { block: key, point: { x: x + point.x, y: y + point.y } });
+      }
+    }
+
+    return places;
+  };
+  /** What a group can start from, unless it is better placed from nothing. */
+  const beforeOf = (nodes: readonly ViewNode[], places: ReturnType<typeof placesBefore>): PlacesBefore | undefined => {
+    const ids = new Set(nodes.map(({ id }) => id));
+    // The order of the nodes is that of their names, or of the ways between them.
+    const known = [...ids].sort().flatMap((id) => {
+      const place = places.get(id);
+
+      return place ? [{ id, ...place }] : [];
+    });
+    const parts = [...Map.groupBy(known, ({ block }) => block)]
+      .map(([block, part]) => ({ block, points: new Map(part.map(({ id, point }) => [id, point])) }))
+      .sort((a, b) => b.points.size - a.points.size);
+    const [largest] = parts;
+
+    if (!largest || known.length < ids.size * leastKnown[ids.size > wear.from ? "large" : "small"]) return undefined;
+    if (largest.points.size < ids.size * leastKnown.largestPart) return undefined;
+
+    const {
+      positions,
+      first = { size: positions.size, crossed: 0 },
+      crossed = 0,
+    } = previous?.blocks.get(largest.block) as Block;
+    const left = [...places.values()].filter(({ block }) => block === largest.block).length;
+    // Those that are in another group now left no hole.
+    const elsewhere = left - largest.points.size;
+    const isThin = left < first.size * wear.leastLeft;
+    const isCrossed = crossed > first.crossed + wear.mostCrossed;
+
+    if (first.size > wear.from && (isThin || isCrossed)) return undefined;
+
+    return {
+      first:
+        largest.points.size > elsewhere ? { ...first, size: Math.max(ids.size, first.size - elsewhere) } : undefined,
+      parts: parts.map(({ points }) => points),
+      around: [...places].flatMap(([id, { point }]) => (ids.has(id) ? [] : [point])),
+    };
+  };
+
   const unplaced = new Map<string, BeadGroup>();
-  /** The keys of the blocks that the next layout can take over. */
-  const freeKeys = new Set<string>();
-  const placeBeads = (nodes: readonly ViewNode[], pinned?: ReadonlyMap<string, Point>): Block | BeadGroup => {
+  /** The blocks that the next layout can take over, by their keys, with the key of the group when they have no places. */
+  const freeBlocks = new Map<string, Block | string>();
+  const placeBeads = (
+    nodes: readonly ViewNode[],
+    { pinned, places = new Map() }: { pinned?: ReadonlyMap<string, Point>; places?: ReturnType<typeof placesBefore> },
+  ): { key: string; block: Block | BeadGroup } => {
     const group = beadGroupOf(nodes, neighbours, pinned);
-    const block = pinned ? undefined : previous?.blocks.get(group.key);
+    const { key } = group;
+    const block = pinned ? undefined : previous?.blocks.get(key);
 
-    if (!pinned) freeKeys.add(group.key);
-    if (!block) unplaced.set(group.key, group);
+    if (block) {
+      freeBlocks.set(key, block);
 
-    return block ?? group;
+      return { key, block };
+    }
+
+    const before = pinned ? undefined : beforeOf(nodes, places);
+    const unplacedGroup = before ? withPlacesBefore(group, before) : group;
+
+    unplaced.set(unplacedGroup.key, unplacedGroup);
+    if (!pinned) freeBlocks.set(key, unplacedGroup.key);
+
+    return { key, block: unplacedGroup };
   };
   const hasPinned = (nodes: readonly ViewNode[]) => nodes.some(({ id }) => pinned.has(id));
   /** With the places that beads got next to the pinned ones earlier, so that they do not move with every change. */
@@ -380,13 +507,18 @@ export const prepareLayout = (
       const { connected, single } = connectedBlocks(members, neighbours);
 
       if (style === "beads") {
-        const blocks = hasPinned(members)
-          ? [placeBeads(members, pinnedOf(members))]
-          : [...connected, ...single.map((node) => [node])].map((nodes) => placeBeads(nodes));
+        const places = placesBefore(title, members);
+        const isPinned = hasPinned(members);
+        const placed = isPinned
+          ? [placeBeads(members, { pinned: pinnedOf(members) })]
+          : [...connected, ...single.map((node) => [node])].map((nodes) => placeBeads(nodes, { places }));
 
         return {
           title,
-          blocks,
+          key: title,
+          blocks: placed.map(({ block }) => block),
+          blockKeys: isPinned ? [] : placed.map(({ key }) => key),
+          space: beadSpace,
           pack: (blocks) =>
             pack(blocks, beadSpace, isByKind ? columnAspect : aspect, maxWidth && maxWidth - 2 * groupPadding),
           headings: [],
@@ -397,18 +529,30 @@ export const prepareLayout = (
         .filter((block) => block.length > 0)
         .map((block) => layoutLanes(block, neighbours, placedLanes));
 
-      return { title, blocks, pack: (blocks) => pack(blocks, { x: 0, y: rowGap }, 0), headings: placedLanes.titles };
+      return {
+        title,
+        key: title,
+        blocks,
+        blockKeys: [],
+        space: { x: 0, y: rowGap },
+        pack: (blocks) => pack(blocks, { x: 0, y: rowGap }, 0),
+        headings: placedLanes.titles,
+      };
     });
 
   if (collapsed.length > 0) {
     const nodes = collapsed.sort(byName);
-    const blocks = hasPinned(nodes)
-      ? [placeBeads(nodes, pinnedOf(nodes))]
+    const isPinned = hasPinned(nodes);
+    const blocks = isPinned
+      ? [placeBeads(nodes, { pinned: pinnedOf(nodes) }).block]
       : nodes.map((node): Block => ({ ...nodeSizes[style], positions: new Map([[node.id, { x: 0, y: 0 }]]) }));
 
     sections.push({
       title: "",
+      key: collapsedKey,
       blocks,
+      blockKeys: isPinned || style === "cards" ? [] : nodes.map(({ id }) => id),
+      space: spaces[style].collapsed,
       pack: (blocks) => pack(blocks, spaces[style].collapsed, aspect, maxWidth && maxWidth - 2 * groupPadding),
       headings: [],
     });
@@ -428,28 +572,65 @@ export const prepareLayout = (
       const titleWidthOf = ({ title }: Section) =>
         style === "beads" ? Math.min(title.length * titleWidth.letter, titleWidth.most) + groupPadding : 0;
       const placedSections = sections.map((section) => {
+        const { key, blockKeys, space } = section;
         const blocks = section.blocks.map((block) => ("key" in block ? (placed.get(block.key) as Block) : block));
+        const packed = section.pack(blocks);
 
-        return { ...section, blocks, packed: section.pack(blocks) };
+        if (!arranged || blockKeys.length === 0) return { ...section, blocks, packed };
+
+        const placesOfBlocks = arranged.blocks.get(key);
+        const items = blocks.map(
+          (block, index): Packable => ({
+            width: block.width,
+            height: block.height,
+            // One that was just placed knows best where its beads were.
+            at: "key" in section.blocks[index] ? block.at : placesOfBlocks?.get(blockKeys[index]),
+            beads: [...block.positions.values()],
+          }),
+        );
+
+        return {
+          ...section,
+          blocks,
+          packed: packStable(items, space, packed, (arranged.sections.get(key)?.width ?? 0) - 2 * groupPadding),
+        };
       });
       const boxes = placedSections.map((section) => ({
         width: Math.max(section.packed.width + 2 * groupPadding, titleWidthOf(section)),
         height: section.packed.height + 2 * groupPadding + headerOf(section),
         isAloneInRow: isCluster(section.title),
+        at: arranged?.sections.get(section.key),
       }));
       // Lines between groups read from left to right only when the lanes of the groups are below each other.
       const isLinked = view.edges.some(({ source, target }) => groupOf(byId.get(source)) !== groupOf(byId.get(target)));
-      const { offsets, width, height } = isByKind
-        ? packColumns(
-            boxes,
-            // The collapsed namespaces, which are of no kind on the map, come last.
-            sections.map(({ title }) => laneOfKind.get(title) ?? placedLanes.titles.length),
-            spaces[style].group,
-          )
-        : pack(boxes, spaces[style].group, isLinked && style === "cards" ? 0 : aspect, maxWidth);
+      const packSections = () => {
+        const space = spaces[style].group;
+
+        if (isByKind) {
+          // The collapsed namespaces, which are of no kind on the map, come last.
+          const columns = sections.map(({ title }) => laneOfKind.get(title) ?? placedLanes.titles.length);
+
+          return packColumns(boxes, columns, space);
+        }
+
+        const packed = pack(boxes, space, isLinked && style === "cards" ? 0 : aspect, maxWidth);
+
+        return arranged && style === "beads" ? packStable(boxes, space, packed, previous?.width ?? 0) : packed;
+      };
+      const { offsets, width, height } = packSections();
       const beadBlocks = new Map(
-        [...freeKeys].map((key) => [key, (placed.get(key) ?? previous?.blocks.get(key)) as Block]),
+        [...freeBlocks].map(([key, block]) => [key, typeof block === "string" ? (placed.get(block) as Block) : block]),
       );
+      const arrangement: Arrangement = {
+        maxWidth,
+        sections: new Map(sections.map(({ key }, index) => [key, { ...boxes[index], ...offsets[index] }])),
+        blocks: new Map(
+          placedSections.map(({ key, blockKeys, packed }) => [
+            key,
+            new Map(blockKeys.map((blockKey, index) => [blockKey, packed.offsets[index]])),
+          ]),
+        ),
+      };
       const positions = new Map<string, Point>();
       const groups: GroupBox[] = [];
       const areas = new Map<string, Box>();
@@ -493,6 +674,7 @@ export const prepareLayout = (
         lines: noLedLines,
         isOpen: sections.length === 1 && groups.length === 0,
         blocks: beadBlocks,
+        arrangement: style === "beads" ? arrangement : undefined,
         width,
         height,
       };

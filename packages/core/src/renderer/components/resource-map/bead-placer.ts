@@ -15,7 +15,10 @@ export interface LayoutPlan extends PreparedLayout {
 }
 
 export interface BeadPlacer {
-  /** Takes the latest plan of the map, or none when all of the map is placed. */
+  /**
+   * Takes the latest plan of the map, or none when all of the map is placed. When another plan is placed than the latest
+   * one, the map has to come with a new one.
+   */
   readonly follow: (plan: LayoutPlan | undefined) => void;
   /** Drops everything. */
   readonly stop: () => void;
@@ -26,14 +29,14 @@ export interface BeadPlacer {
  * what runs for it, unless the new one needs that too.
  *
  * With changes that come faster than a layout takes, no plan would ever be ready that way. So after one was dropped, the
- * next one of the same scope runs to its end. Of those that come meanwhile, only the latest is kept, and follows it.
+ * next one of the same scope runs to its end. None of those that come meanwhile is started: they have the places from
+ * before it, and the map makes a new plan from the places that it gets now.
  */
 export const createBeadPlacer = (
   createBeadWorker: CreateBeadWorker,
   onPlaced: (plan: LayoutPlan, layout: Layout) => void,
 ): BeadPlacer => {
   let current: LayoutPlan | undefined;
-  let next: LayoutPlan | undefined;
   let hasDropped = false;
   /** The groups of the current plan that are ready, and the keys of what the worker has to do. */
   const placed = new Map<string, Block>();
@@ -61,7 +64,7 @@ export const createBeadPlacer = (
   const reset = () => {
     giveUp();
     placed.clear();
-    [current, next, hasDropped] = [undefined, undefined, false];
+    [current, hasDropped] = [undefined, false];
   };
 
   const finish = () => {
@@ -80,17 +83,15 @@ export const createBeadPlacer = (
   const deliver = (lines: LedLines) => {
     if (!current || !withoutLines) return;
 
-    const [ready, waiting, layout] = [current, next, { ...withoutLines, lines }];
+    const [ready, layout] = [current, { ...withoutLines, lines }];
 
-    [current, next, hasDropped, withoutLines] = [undefined, undefined, false, undefined];
+    [current, hasDropped, withoutLines] = [undefined, false, undefined];
+    placed.clear();
     onPlaced(ready, layout);
-    if (waiting) start(waiting);
-    else placed.clear();
   };
 
   const start = (plan: LayoutPlan) => {
     current = plan;
-    next = undefined;
 
     for (const key of placed.keys()) {
       if (!plan.groups.has(key)) placed.delete(key);
@@ -105,18 +106,14 @@ export const createBeadPlacer = (
 
   return {
     follow: (plan) => {
-      if (plan && (plan === current || plan === next)) return;
+      if (plan && plan === current) return;
       // The places of another scope can be wrong here, also those of the same groups.
       if (!plan || (current && plan.scope !== current.scope)) reset();
       if (!plan) return;
 
       const isNeeded = [...running].every((key) => plan.groups.has(key));
 
-      if (!isNeeded && hasDropped) {
-        next = plan;
-
-        return;
-      }
+      if (!isNeeded && hasDropped) return;
 
       if (!isNeeded) {
         giveUp();
