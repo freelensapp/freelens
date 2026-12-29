@@ -7,3 +7,4 @@
 export { prometheusFeature } from "./src/feature";
 export * from "./src/gke-frontend";
 export * from "./src/provider";
+export * from "./src/service-lookup";

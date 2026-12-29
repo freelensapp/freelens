@@ -9,14 +9,15 @@ import {
   gkePrometheusProviderKind,
   gmpFrontendAppLabels,
   gmpFrontendImage,
-  gmpFrontendNamespaces,
   gmpFrontendServiceNames,
 } from "./gke-frontend";
 import { createPrometheusProvider, prometheusProviderInjectionToken } from "./provider";
+import { listServicesInOrder } from "./service-lookup";
 
 import type { CoreV1Api, V1Service } from "@kubernetes/client-node";
 
 import type { GetPrometheusQuery, PrometheusServiceInfo } from "./provider";
+import type { PrometheusServiceLookup } from "./service-lookup";
 
 /**
  * The query option that carries the value of `gkeClusterNameAnnotation`.
@@ -286,35 +287,35 @@ async function runsGmpFrontend(client: CoreV1Api, service: V1Service): Promise<b
 }
 
 /**
- * The candidates for the GMP frontend, in the order they are tried: by name in the namespaces of a fixed list, then
- * by the label `app` in every namespace. A failed lookup only skips its candidates.
+ * The candidates for the GMP frontend, in the order they are tried: by name, then by the label `app`.
  */
-async function* listCandidates(client: CoreV1Api): AsyncGenerator<V1Service> {
-  for (const name of gmpFrontendServiceNames) {
-    for (const namespace of gmpFrontendNamespaces) {
-      try {
-        yield await client.readNamespacedService({ name, namespace });
-      } catch {
-        // A namespace or a service that does not exist, or one the user may not read.
+async function* listCandidates(lookup: PrometheusServiceLookup): AsyncGenerator<V1Service> {
+  const criteria = [
+    ...gmpFrontendServiceNames.map(
+      (name) =>
+        ({ metadata }: V1Service) =>
+          metadata?.name === name,
+    ),
+    ...gmpFrontendAppLabels.map(
+      (app) =>
+        ({ metadata }: V1Service) =>
+          metadata?.labels?.app === app,
+    ),
+  ];
+
+  for (const matches of criteria) {
+    for await (const service of listServicesInOrder(lookup)) {
+      if (matches(service)) {
+        yield service;
       }
-    }
-  }
-
-  for (const app of gmpFrontendAppLabels) {
-    try {
-      const { items } = await client.listServiceForAllNamespaces({ labelSelector: `app=${app}` });
-
-      yield* items;
-    } catch {
-      // Listing the services of every namespace may be forbidden.
     }
   }
 }
 
-export async function findGmpFrontendService(client: CoreV1Api): Promise<PrometheusServiceInfo> {
+export async function findGmpFrontendService(lookup: PrometheusServiceLookup): Promise<PrometheusServiceInfo> {
   const checked = new Set<string>();
 
-  for await (const service of listCandidates(client)) {
+  for await (const service of listCandidates(lookup)) {
     const namespace = service.metadata?.namespace;
     const name = service.metadata?.name;
     const ports = service.spec?.ports ?? [];
@@ -333,7 +334,7 @@ export async function findGmpFrontendService(client: CoreV1Api): Promise<Prometh
     checked.add(key);
 
     try {
-      if (!(await runsGmpFrontend(client, service))) {
+      if (!(await runsGmpFrontend(lookup.client, service))) {
         continue;
       }
     } catch {

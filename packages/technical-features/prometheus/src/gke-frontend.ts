@@ -20,15 +20,13 @@ export const gkePrometheusProviderKind = "gke";
 export const gmpFrontendDocumentationUrl = "https://cloud.google.com/stackdriver/docs/managed-prometheus/query-api-ui";
 
 /**
- * The names of the Service looked up in each of `gmpFrontendNamespaces`, in this order. Every namespace is tried
- * for a name before the next name is, so the specific name wins over the generic one.
+ * The names of the Service looked up in the namespaces to search, in this order. Every namespace is tried for a name
+ * before the next name is, so the specific name wins over the generic one.
  */
 export const gmpFrontendServiceNames = ["gmp-frontend", "frontend"];
 
-export const gmpFrontendNamespaces = ["gmp-public", "gmp-system", "monitoring", "default"];
-
 /**
- * The values of the label `app` a Service is looked up by in every namespace, in this order.
+ * The values of the label `app` a Service is looked up by after the names, in the same namespaces and in this order.
  */
 export const gmpFrontendAppLabels = ["gmp-frontend", "frontend"];
 

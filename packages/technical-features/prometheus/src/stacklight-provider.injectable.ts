@@ -8,7 +8,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import {
   bytesSent,
   createPrometheusProvider,
-  findFirstNamespacedService,
+  findNamespacedService,
   nodeFilter,
   nodeFilterAdditive,
   prometheusProviderInjectionToken,
@@ -152,7 +152,7 @@ const stacklightPrometheusProviderInjectable = getInjectable({
       kind: "stacklight",
       name: "Stacklight",
       isConfigurable: true,
-      getService: (client) => findFirstNamespacedService(client, "prometheus-server", "stacklight"),
+      getService: (lookup) => findNamespacedService(lookup, "prometheus-server", "stacklight"),
       getQuery: getStacklightLikeQueryFor({ rateAccuracy: "1m" }),
     }),
   injectionToken: prometheusProviderInjectionToken,

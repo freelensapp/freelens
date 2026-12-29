@@ -153,7 +153,7 @@ const lensPrometheusProviderInjectable = getInjectable({
       name: "Lens",
       isConfigurable: false,
       getQuery: getLensLikeQueryFor({ rateAccuracy: "1m" }),
-      getService: (client) => findNamespacedService(client, "prometheus", "lens-metrics"),
+      getService: (lookup) => findNamespacedService(lookup, "prometheus", "lens-metrics"),
     }),
   injectionToken: prometheusProviderInjectionToken,
 });

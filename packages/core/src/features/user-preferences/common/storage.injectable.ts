@@ -58,6 +58,7 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
         state.marketplaceIndexUrl = descriptors.marketplaceIndexUrl.fromStore(preferences.marketplaceIndexUrl);
         state.helmBinariesPath = descriptors.helmBinariesPath.fromStore(preferences.helmBinariesPath);
         state.helmServerSide = descriptors.helmServerSide.fromStore(preferences.helmServerSide);
+        state.autoDetectPrometheus = descriptors.autoDetectPrometheus.fromStore(preferences.autoDetectPrometheus);
         state.hiddenTableColumns = descriptors.hiddenTableColumns.fromStore(preferences.hiddenTableColumns);
         state.hiddenResourceMapKinds = descriptors.hiddenResourceMapKinds.fromStore(preferences.hiddenResourceMapKinds);
         state.httpsProxy = descriptors.httpsProxy.fromStore(preferences.httpsProxy);
@@ -97,6 +98,7 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
             marketplaceIndexUrl: descriptors.marketplaceIndexUrl.toStore(state.marketplaceIndexUrl),
             helmBinariesPath: descriptors.helmBinariesPath.toStore(state.helmBinariesPath),
             helmServerSide: descriptors.helmServerSide.toStore(state.helmServerSide),
+            autoDetectPrometheus: descriptors.autoDetectPrometheus.toStore(state.autoDetectPrometheus),
             hiddenTableColumns: descriptors.hiddenTableColumns.toStore(state.hiddenTableColumns),
             hiddenResourceMapKinds: descriptors.hiddenResourceMapKinds.toStore(state.hiddenResourceMapKinds),
             httpsProxy: descriptors.httpsProxy.toStore(state.httpsProxy),
