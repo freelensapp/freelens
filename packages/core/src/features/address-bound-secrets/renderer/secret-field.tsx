@@ -80,14 +80,13 @@ const NonInjectedSecretField = ({
     setStatus(undefined);
     setError(undefined);
 
-    if (hasAddress) {
-      void run(requestStatus);
-    }
+    // Without an address too, as the field also says whether the system can store a secret at all.
+    void run(requestStatus);
 
     return () => {
       lastRequest.current++;
     };
-  }, [subject, hasAddress]);
+  }, [subject]);
 
   const save = async () => {
     const value = keepsSpaces ? secret : secret.trim();
@@ -117,9 +116,11 @@ const NonInjectedSecretField = ({
           placeholder={
             isStored
               ? `The ${secretName} is stored.${isUnavailable ? "" : " Type a new one to replace it."}`
-              : hasAddress
-                ? `Type the ${secretName}`
-                : "Set the URL first"
+              : isUnavailable
+                ? undefined
+                : hasAddress
+                  ? `Type the ${secretName}`
+                  : "Set the URL first"
           }
           data-testid={testId}
         />

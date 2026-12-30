@@ -184,7 +184,14 @@ describe("ClusterPrometheusSetting", () => {
       const dom = render(<ClusterPrometheusSetting cluster={clusterWithProvider("openshift")} />);
 
       expect(((await dom.findByTestId(tokenInput)) as HTMLInputElement).disabled).toBe(true);
-      expect(requestToken).not.toHaveBeenCalled();
+    });
+
+    it("says that the system has no secret store before the URL is set too", async () => {
+      tokenResponse = { status: "fulfilled", isAvailable: false, isStored: false };
+
+      const dom = render(<ClusterPrometheusSetting cluster={clusterWithProvider("openshift")} />);
+
+      expect(await dom.findByText(/This system has no secret store/)).toBeDefined();
     });
 
     it("is removed on request, from the settings too", async () => {
