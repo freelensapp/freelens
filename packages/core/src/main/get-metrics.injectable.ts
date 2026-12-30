@@ -27,6 +27,7 @@ export type GetMetrics = (
   prometheusPath: string,
   queryParams: RequestMetricsParams & { query: string },
   signal?: AbortSignal,
+  prefix?: string,
 ) => Promise<unknown>;
 
 const getMetricsInjectable = getInjectable({
@@ -35,7 +36,7 @@ const getMetricsInjectable = getInjectable({
   instantiate: (di): GetMetrics => {
     const requestPrometheus = di.inject(requestPrometheusInjectable);
 
-    return async (cluster, prometheusPath, queryParams, signal) => {
+    return async (cluster, prometheusPath, queryParams, signal, prefix) => {
       const params = new URLSearchParams();
 
       for (const [key, value] of object.entries(queryParams)) {
@@ -45,6 +46,7 @@ const getMetricsInjectable = getInjectable({
       return requestPrometheus(cluster, prometheusPath, {
         endpoint: "query_range",
         params,
+        prefix,
         timeout: metricsQueryTimeoutMs,
         signal,
       });

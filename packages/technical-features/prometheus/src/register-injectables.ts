@@ -13,6 +13,8 @@ import lensPrometheusProviderInjectable from "./lens-provider.injectable";
 import openshiftPrometheusProviderInjectable from "./openshift-provider.injectable";
 import operatorPrometheusProviderInjectable from "./operator-provider.injectable";
 import stacklightPrometheusProviderInjectable from "./stacklight-provider.injectable";
+import victoriaMetricsHelmProviderInjectable from "./victoria-metrics-helm-provider.injectable";
+import victoriaMetricsOperatorProviderInjectable from "./victoria-metrics-operator-provider.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
@@ -49,6 +51,16 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(stacklightPrometheusProviderInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(victoriaMetricsHelmProviderInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(victoriaMetricsOperatorProviderInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

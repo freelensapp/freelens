@@ -50,6 +50,13 @@ const serviceOfProvider: Record<string, V1Service> = {
   }),
   helm14: service("monitoring", "prometheus-server", { app: "prometheus", component: "server", heritage: "Helm" }),
   gke: service("gmp-public", "frontend", { app: "frontend" }),
+  "victoria-metrics-operator": service("vm", "vmsingle-demo", {
+    "app.kubernetes.io/name": "vmsingle",
+    "managed-by": "vm-operator",
+  }),
+  "victoria-metrics-helm": service("monitoring", "vm-victoria-metrics-single-server", {
+    "app.kubernetes.io/name": "victoria-metrics-single",
+  }),
 };
 const kinds = Object.keys(serviceOfProvider);
 
@@ -162,6 +169,8 @@ describe("the namespaces where the Prometheus service is looked up", () => {
       "prometheus-stack",
       "kube-prometheus",
       "monitoring-system",
+      "vm",
+      "victoria-metrics",
     ]);
   });
 

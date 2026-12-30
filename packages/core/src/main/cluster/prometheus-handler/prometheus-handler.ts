@@ -42,6 +42,10 @@ export interface PrometheusDetails {
   prometheusPath: string;
   provider: PrometheusProvider;
   /**
+   * The path prefix the provider found with the service, for when the settings of the cluster have none.
+   */
+  prefix?: string;
+  /**
    * The options the provider found with the service, to add to the options of every query.
    */
   queryOpts?: Record<string, string>;
@@ -163,7 +167,7 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
   };
 
   const getQueryOpts = async (service: PrometheusService, prometheusPath: string) => {
-    const { findQueryOpts, kind, queryOpts } = service;
+    const { findQueryOpts, kind, prefix, queryOpts } = service;
 
     if (queryOpts || !findQueryOpts) {
       return queryOpts;
@@ -171,13 +175,14 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
 
     const { prometheus, prometheusRequestMethod } = cluster.preferences;
     // With the settings that the request depends on, so that a change of them does not wait for the next retry.
-    const key = JSON.stringify([kind, prometheusPath, prometheus, prometheusRequestMethod]);
+    const key = JSON.stringify([kind, prometheusPath, prefix, prometheus, prometheusRequestMethod]);
 
     return lookupQueryOpts(key, (signal) =>
       findQueryOpts((query) =>
         requestPrometheus(cluster, prometheusPath, {
           endpoint: "query",
           params: new URLSearchParams({ query }),
+          prefix,
           timeout: queryOptsLookupTimeoutMs,
           signal,
         }),
@@ -231,7 +236,12 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     const prometheusPath = ensurePrometheusPath(service, prometheus?.https);
     const provider = ensurePrometheusProvider(service);
 
-    return { prometheusPath, provider, queryOpts: await getQueryOpts(service, prometheusPath) };
+    return {
+      prometheusPath,
+      provider,
+      prefix: service.prefix,
+      queryOpts: await getQueryOpts(service, prometheusPath),
+    };
   };
 
   setupPrometheus(cluster.preferences);

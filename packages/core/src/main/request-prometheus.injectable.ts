@@ -18,6 +18,10 @@ export interface PrometheusRequest {
   readonly endpoint: "query" | "query_range";
   readonly params: URLSearchParams;
   /**
+   * The path prefix the provider found with the service. The one in the settings of the cluster wins.
+   */
+  readonly prefix?: string;
+  /**
    * How long to wait for the answer, in milliseconds.
    */
   readonly timeout: number;
@@ -89,9 +93,9 @@ const requestPrometheusInjectable = getInjectable({
     const proxyFetch = di.inject(proxyFetchInjectable);
 
     return async (cluster, prometheusPath, request) => {
-      const { endpoint, params, timeout, signal } = request;
+      const { endpoint, params, prefix, timeout, signal } = request;
       const requestMethod = cluster.preferences.prometheusRequestMethod === "GET" ? "GET" : "POST";
-      const apiPath = `${cluster.preferences.prometheus?.prefix || ""}/api/v1/${endpoint}`;
+      const apiPath = `${cluster.preferences.prometheus?.prefix || prefix || ""}/api/v1/${endpoint}`;
       const directUrl = cluster.preferences.prometheus?.directUrl;
 
       if (directUrl) {

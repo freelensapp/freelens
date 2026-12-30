@@ -43,6 +43,8 @@ describe("ClusterPrometheusSetting", () => {
     di.override(requestMetricsProvidersInjectable, () => async () => [
       { id: "operator", name: "Prometheus Operator", isConfigurable: true },
       { id: "gke", name: "Google Managed Prometheus", isConfigurable: true },
+      { id: "victoria-metrics-operator", name: "VictoriaMetrics Operator", isConfigurable: true },
+      { id: "victoria-metrics-helm", name: "VictoriaMetrics Helm", isConfigurable: true },
       { id: "lens", name: "Lens", isConfigurable: false },
     ]);
     di.override(openLinkInBrowserInjectable, () => openLinkInBrowser);
@@ -84,6 +86,23 @@ describe("ClusterPrometheusSetting", () => {
 
     expect(await dom.findByText(/tries to auto-detect address if left empty/)).toBeDefined();
     expect(dom.queryByTestId("cluster-prometheus-gke-hint")).toBeNull();
+  });
+
+  it.each([
+    ["victoria-metrics-operator", "managed by its operator"],
+    ["victoria-metrics-helm", "installed with the chart victoria-metrics-single or victoria-metrics-cluster"],
+  ])("says what the %s provider reads, and which path a vmselect needs", async (type, installation) => {
+    const dom = render(<ClusterPrometheusSetting cluster={clusterWithProvider(type)} />);
+
+    expect(await dom.findByText(new RegExp(`^VictoriaMetrics ${installation}`))).toBeDefined();
+    expect(dom.getByText(/needs \/select\/<tenant>\/prometheus/)).toBeDefined();
+  });
+
+  it("says nothing about VictoriaMetrics for another provider", async () => {
+    const dom = render(<ClusterPrometheusSetting cluster={clusterWithProvider("operator")} />);
+
+    expect(await dom.findByText(/An optional path prefix/)).toBeDefined();
+    expect(dom.queryByText(/vmselect|^VictoriaMetrics (managed|installed)/)).toBeNull();
   });
 
   it("shows no hint for the GMP frontend with Auto Detect", async () => {

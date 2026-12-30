@@ -13,6 +13,8 @@ import {
   gmpFrontendDocumentationUrl,
   gmpFrontendImage,
   gmpFrontendServiceNames,
+  victoriaMetricsHelmProviderKind,
+  victoriaMetricsOperatorProviderKind,
 } from "@freelensapp/prometheus";
 import { Spinner } from "@freelensapp/spinner";
 import { withInjectables } from "@ogre-tools/injectable-react";
@@ -140,6 +142,20 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
   @computed get isGke(): boolean {
     return this.selectedOption === gkePrometheusProviderKind;
+  }
+
+  /**
+   * What a VictoriaMetrics provider reads, and what the other one is for: both can have been installed with Helm.
+   */
+  @computed get victoriaMetricsInstallation(): string | undefined {
+    switch (this.selectedOption) {
+      case victoriaMetricsOperatorProviderKind:
+        return "VictoriaMetrics managed by its operator, as with the chart victoria-metrics-k8s-stack. For the charts victoria-metrics-single and victoria-metrics-cluster select VictoriaMetrics Helm.";
+      case victoriaMetricsHelmProviderKind:
+        return "VictoriaMetrics installed with the chart victoria-metrics-single or victoria-metrics-cluster. For the chart victoria-metrics-k8s-stack select VictoriaMetrics Operator.";
+      default:
+        return undefined;
+    }
   }
 
   componentDidMount() {
@@ -342,6 +358,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                 What query format is used to fetch metrics from Prometheus. Select &quot;OpenShift&quot; for
                 OpenShift/OKD clusters where Prometheus requires bearer token authentication.
               </small>
+              {this.victoriaMetricsInstallation && <small className="hint">{this.victoriaMetricsInstallation}</small>}
               {this.serviceSource === "none" && (
                 <small className="hint" data-testid="cluster-prometheus-auto-detect-off">
                   Auto-detection of Prometheus is turned off in the preferences, so this cluster has no metrics until
@@ -406,6 +423,8 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               <small className="hint">
                 An optional path prefix added to all Prometheus requests. Useful if Prometheus expects e.g. /prometheus
                 to be added to all requests.
+                {this.victoriaMetricsInstallation &&
+                  " The address of a vmselect needs /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
               </small>
             </section>
             {this.isOpenShift && (
