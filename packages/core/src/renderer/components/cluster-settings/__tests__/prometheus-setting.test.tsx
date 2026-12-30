@@ -161,17 +161,39 @@ describe("ClusterPrometheusSetting", () => {
       expect(cluster.preferences.prometheus).toEqual(address);
     });
 
-    it("keeps its authentication when another setting is saved", async () => {
+    it("holds the whole path, so the prefix of the service is hidden but stays stored", async () => {
+      const cluster = clusterWithProvider("mimir", { prometheus: address });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      expect(await dom.findByText("Custom path prefix")).toBeDefined();
+
+      await selectMode(dom, "External URL");
+
+      const url = await dom.findByPlaceholderText(urlPlaceholder);
+
+      expect(dom.queryByText("Custom path prefix")).toBeNull();
+      expect(dom.getByText(/The URL of Mimir ends with \/prometheus/)).toBeDefined();
+
+      fireEvent.change(url, { target: { value: "https://mimir.example.com/prometheus" } });
+      fireEvent.blur(url);
+
+      expect(cluster.preferences.prometheus?.prefix).toBe("/prometheus");
+    });
+
+    it("keeps its authentication when the URL is saved again", async () => {
       const cluster = clusterWithProvider("mimir", {
         prometheus: { ...address, externalUrl: "https://mimir.example.com", externalAuth: { type: "bearer" } },
       });
       const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
-      const prefix = await dom.findByDisplayValue("/prometheus");
+      const url = await dom.findByDisplayValue("https://mimir.example.com");
 
-      fireEvent.change(prefix, { target: { value: "/other" } });
-      fireEvent.blur(prefix);
+      fireEvent.change(url, { target: { value: "https://mimir.example.com/prometheus" } });
+      fireEvent.blur(url);
 
-      expect(cluster.preferences.prometheus).toMatchObject({ prefix: "/other", externalAuth: { type: "bearer" } });
+      expect(cluster.preferences.prometheus).toMatchObject({
+        externalUrl: "https://mimir.example.com/prometheus",
+        externalAuth: { type: "bearer" },
+      });
       expect(requestExternalPrometheusSecret).not.toHaveBeenCalledWith(
         expect.objectContaining({ operation: "delete" }),
       );

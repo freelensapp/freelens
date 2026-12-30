@@ -27,7 +27,7 @@ const externalUrl = {
   namespace: "",
   service: "",
   port: 0,
-  prefix: "/prometheus",
+  prefix: "",
   externalUrl: "https://mimir.example.com",
 };
 
@@ -68,7 +68,14 @@ describe("the source of the Prometheus service", () => {
         prometheus: { ...prometheus, externalUrl: "https://mimir.example.com" },
         prometheusProvider: { type: "mimir" },
       }),
-    ).toEqual({ ...address, namespace: "", service: "", port: 0, externalUrl: "https://mimir.example.com" });
+    ).toEqual({
+      ...address,
+      namespace: "",
+      service: "",
+      port: 0,
+      prefix: "",
+      externalUrl: "https://mimir.example.com",
+    });
     expect(
       getAppliedPrometheusSettings({
         prometheus: { ...prometheus, externalUrl: "https://mimir.example.com" },

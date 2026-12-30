@@ -124,7 +124,8 @@ const requestPrometheusInjectable = getInjectable({
       const { endpoint, params, prefix, timeout, signal } = request;
       const requestMethod = cluster.preferences.prometheusRequestMethod === "GET" ? "GET" : "POST";
       const settings = getAppliedPrometheusSettings(cluster.preferences);
-      const apiPath = `${settings?.prefix || prefix || ""}/api/v1/${endpoint}`;
+      const endpointPath = `/api/v1/${endpoint}`;
+      const apiPath = `${settings?.prefix || prefix || ""}${endpointPath}`;
 
       if (settings?.directUrl) {
         return requestDirectUrl(
@@ -147,7 +148,7 @@ const requestPrometheusInjectable = getInjectable({
         return requestDirectUrl(
           proxyFetch,
           cluster,
-          `${origin}${pathname.replace(/\/+$/, "")}${apiPath}`,
+          `${origin}${pathname.replace(/\/+$/, "")}${endpointPath}`,
           requestMethod,
           { ...tenantHeaders, ...authHeaders },
           request,

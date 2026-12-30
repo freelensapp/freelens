@@ -498,7 +498,12 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               {this.externalUrlError}
             </small>
           )}
-          <small className="hint">The URL of a Prometheus API, without /api/v1.</small>
+          <small className="hint">
+            The URL of a Prometheus API with its whole path, without /api/v1.
+            {this.victoriaMetricsInstallation &&
+              " The URL of a vmselect ends with /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
+            {this.isMimir && " The URL of Mimir ends with /prometheus."}
+          </small>
         </section>
         <ExternalPrometheusAuthSetting cluster={this.props.cluster} />
       </>
@@ -567,8 +572,8 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               {this.isMimir && (
                 <small className="hint">
                   Grafana Mimir, whose metrics are labeled as the ones of the Prometheus Helm chart. If they are labeled
-                  as the ones of the Prometheus Operator, select Prometheus Operator, with the address or the URL of
-                  Mimir and the path prefix /prometheus.
+                  as the ones of the Prometheus Operator, select Prometheus Operator, with the address of the gateway of
+                  Mimir and the path prefix /prometheus, or with an external URL that ends with /prometheus.
                 </small>
               )}
               {this.serviceSource === "none" && (
@@ -628,24 +633,28 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                 </section>
               </>
             )}
-            <hr />
-            <section>
-              <SubTitle title="Custom path prefix" />
-              <Input
-                theme="round-black"
-                value={this.customPrefix}
-                onChange={(value) => (this.customPrefix = value)}
-                onBlur={this.onSaveAll}
-                placeholder="/prometheus"
-              />
-              <small className="hint">
-                An optional path prefix added to all Prometheus requests. Useful if Prometheus expects e.g. /prometheus
-                to be added to all requests.
-                {this.victoriaMetricsInstallation &&
-                  " The address of a vmselect needs /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
-                {this.isMimir && " The address of Mimir needs /prometheus."}
-              </small>
-            </section>
+            {!this.isExternal && (
+              <>
+                <hr />
+                <section>
+                  <SubTitle title="Custom path prefix" />
+                  <Input
+                    theme="round-black"
+                    value={this.customPrefix}
+                    onChange={(value) => (this.customPrefix = value)}
+                    onBlur={this.onSaveAll}
+                    placeholder="/prometheus"
+                  />
+                  <small className="hint">
+                    An optional path prefix added to all Prometheus requests. Useful if Prometheus expects e.g.
+                    /prometheus to be added to all requests.
+                    {this.victoriaMetricsInstallation &&
+                      " The address of a vmselect needs /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
+                    {this.isMimir && " The address of Mimir needs /prometheus."}
+                  </small>
+                </section>
+              </>
+            )}
             {this.isMimir && this.renderMimirFilter()}
             {this.isMimir && (
               <>

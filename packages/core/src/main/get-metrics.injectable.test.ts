@@ -421,10 +421,10 @@ describe("a query to an external URL", () => {
     ]);
   });
 
-  it("adds the prefix", async () => {
+  it("leaves out the prefix stored for the service, as the URL holds the whole path", async () => {
     cluster.preferences.prometheusRequestMethod = "GET";
     cluster.preferences.prometheusProvider = { type: "operator" };
-    useUrl("http://prometheus.example.com:9090", { prefix: "/prometheus" });
+    useUrl("http://prometheus.example.com:9090/prometheus", { prefix: "/prometheus" });
 
     await query();
 
