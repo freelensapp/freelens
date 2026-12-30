@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -135,9 +135,11 @@ describe("accent color preference", () => {
 
   describe("with Ayu active", () => {
     beforeEach(() => {
-      runInAction(() => {
-        state.theme = "ayu";
-      });
+      act(() =>
+        runInAction(() => {
+          state.theme = "ayu";
+        }),
+      );
     });
 
     it("shows Ayu's own accent of each variant under Theme", () => {

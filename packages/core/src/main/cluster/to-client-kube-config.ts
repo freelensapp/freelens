@@ -5,7 +5,7 @@
 
 import { KubeConfig } from "@kubernetes/client-node";
 
-import type { KubeConfigData } from "../../common/kube-config";
+import type { KubeConfigData } from "../kube-config";
 
 /**
  * The `KubeConfig` of @kubernetes/client-node for a parsed kubeconfig, for the

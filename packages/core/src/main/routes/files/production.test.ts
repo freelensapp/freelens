@@ -4,8 +4,8 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import readFileBufferInjectable from "../../../common/fs/read-file-buffer.injectable";
 import staticFilesDirectoryInjectable from "../../../common/vars/static-files-directory.injectable";
+import readFileBufferInjectable from "../../fs/read-file-buffer.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import prodStaticFileRouteHandlerInjectable from "./production.injectable";
 

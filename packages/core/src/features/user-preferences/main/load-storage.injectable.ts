@@ -12,10 +12,10 @@ import userPreferencesPersistentStorageInjectable from "../common/storage.inject
 const loadUserPreferencesStorageInjectable = getInjectable({
   id: "load-user-preferences-storage",
   instantiate: (di) => ({
-    run: async () => {
+    run: () => {
       const storage = di.inject(userPreferencesPersistentStorageInjectable);
 
-      storage.loadAndStartSyncing();
+      return storage.loadAndStartSyncing();
     },
     runAfter: buildVersionInitializationInjectable,
   }),

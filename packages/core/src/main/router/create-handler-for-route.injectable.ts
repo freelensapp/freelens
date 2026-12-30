@@ -64,7 +64,7 @@ const createHandlerForRouteInjectable = getInjectable({
           });
 
           writeServerResponse(mappedResult);
-        } else if (!result.proxy) {
+        } else if (!result.proxy && !result.isAnswered) {
           const contentType = result.contentType || contentTypes.json;
 
           writeServerResponse(contentType.resultMapper(result));

@@ -7,12 +7,18 @@
  */
 
 import localTerminalSettingPresenterInjectable from "./local-terminal-setting-presenter.injectable";
+import validateDirectoryInjectable from "./validate-directory.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
     di.register(localTerminalSettingPresenterInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(validateDirectoryInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

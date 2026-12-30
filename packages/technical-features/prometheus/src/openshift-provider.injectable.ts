@@ -15,7 +15,7 @@ const openshiftPrometheusProviderInjectable = getInjectable({
       name: "OpenShift",
       isConfigurable: true,
       getQuery: getOperatorLikeQueryFor({ rateAccuracy: "1m" }),
-      getService: (client) => findNamespacedService(client, "prometheus-k8s", "openshift-monitoring"),
+      getService: (lookup) => findNamespacedService(lookup, "prometheus-k8s", "openshift-monitoring"),
     }),
   injectionToken: prometheusProviderInjectionToken,
 });

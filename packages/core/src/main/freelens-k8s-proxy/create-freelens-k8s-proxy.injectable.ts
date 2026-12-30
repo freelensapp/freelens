@@ -8,12 +8,12 @@ import assert from "node:assert";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import { observable, when } from "mobx";
-import getDirnameOfPathInjectable from "../../common/path/get-dirname.injectable";
-import randomBytesInjectable from "../../common/utils/random-bytes.injectable";
 import clusterApiUrlInjectable from "../../features/cluster/connections/main/api-url.injectable";
 import spawnInjectable from "../child-process/spawn.injectable";
 import broadcastConnectionUpdateInjectable from "../cluster/broadcast-connection-update.injectable";
+import getDirnameOfPathInjectable from "../path/get-dirname.injectable";
 import getPortFromStreamInjectable from "../utils/get-port-from-stream.injectable";
+import randomBytesInjectable from "../utils/random-bytes.injectable";
 import freelensK8sProxyCertificateInjectable from "./freelens-k8s-proxy-certificate.injectable";
 import freeLensK8sProxyPathInjectable from "./freelens-k8s-proxy-path.injectable";
 import waitUntilPortIsUsedInjectable from "./wait-until-port-is-used/wait-until-port-is-used.injectable";
@@ -21,6 +21,16 @@ import type { ChildProcess } from "node:child_process";
 
 import type { SelfSignedCert } from "../../common/certificate/certificate";
 import type { Cluster } from "../../common/cluster/cluster";
+
+/**
+ * The kubectl proxy code logs a proxied request whose client went away, such as
+ * a view that unmounted before its list arrived. Nothing failed.
+ */
+const isOnlyCanceledRequests = (output: string) => {
+  const lines = output.split("\n").filter((line) => line.trim() !== "");
+
+  return lines.length > 0 && lines.every((line) => /Error while proxying request: context canceled\s*$/.test(line));
+};
 
 export interface FreelensK8sProxy {
   readonly apiPrefix: string;
@@ -216,7 +226,7 @@ const createFreelensK8sProxyInjectable = getInjectable({
         assert(proxyProcess.stdout);
 
         proxyProcess.stderr.on("data", (data: Buffer) => {
-          if (data.includes("http: TLS handshake error")) {
+          if (data.includes("http: TLS handshake error") || isOnlyCanceledRequests(data.toString())) {
             return;
           }
 

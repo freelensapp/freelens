@@ -34,6 +34,8 @@ export class PortForwardDialogModel {
   });
 
   close = action(() => {
+    const onClose = this.data.get()?.onClose;
     this.data.set(undefined);
+    onClose?.();
   });
 }

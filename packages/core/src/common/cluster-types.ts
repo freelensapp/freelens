@@ -102,13 +102,28 @@ export interface ClusterPreferences extends ClusterPrometheusPreferences {
    */
   icon?: string | null;
   iconShortName?: string | null;
+  /**
+   * The accent color of the cluster, a hex color, which overrides the accent color of the
+   * preferences in both theme types while the cluster is shown. Unset keeps the accent of the
+   * preferences.
+   */
+  accentColor?: string;
   httpsProxy?: string;
   hiddenMetrics?: string[];
   nodeShellImage?: string;
   nodeShellWindowsImage?: string;
   imagePullSecret?: string;
+  debugContainerImage?: string;
   defaultNamespace?: string;
   skipNamespaceAuthorizationCheck?: boolean;
+  /**
+   * The kubectl to run for this cluster. Wins over the "Path to kubectl
+   * binary" preference and the kubectl matched to the cluster's version, and
+   * nothing is downloaded for the cluster while it is set.
+   */
+  kubectlPath?: string;
+  /** The helm to run for this cluster. Wins over the "Path to helm binary" preference. */
+  helmPath?: string;
 }
 
 /**
@@ -124,16 +139,19 @@ export interface ClusterPrometheusPreferences {
     prefix: string;
     /** When true, add "https:" prefix to service proxy path */
     https?: boolean;
-    /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift or Mimir) */
+    /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift) */
     directUrl?: string;
     /** Bearer token for authenticating to Prometheus (e.g. OpenShift service account token) */
     bearerToken?: string;
-    /** Additional HTTP headers sent with every metrics request (e.g. X-Scope-OrgID for Mimir) */
-    customHeaders?: Record<string, string>;
   };
   prometheusProvider?: {
     type: string;
   };
+  /**
+   * The namespaces where Freelens looks for the Prometheus service, in this order, when the user did not set its
+   * address. Stored only when the user changed the list; otherwise the default list is searched.
+   */
+  prometheusNamespaces?: string[];
   filesystemMountpoints?: string;
 }
 
@@ -198,6 +216,11 @@ export const initialNodeShellImage = "docker.io/library/alpine";
  * The default node shell image for Windows
  */
 export const initialNodeShellWindowsImage = "mcr.microsoft.com/powershell";
+
+/**
+ * The default image of a debug container
+ */
+export const initialDebugContainerImage = "docker.io/library/alpine";
 
 /**
  * The data representing a cluster's state, for passing between main and renderer

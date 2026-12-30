@@ -4,7 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CustomResourceDefinition } from "../../extensions/common-api/k8s-api";
 import customResourceDefinitionStoreInjectable from "../../renderer/components/custom-resource-definitions/store.injectable";
@@ -82,7 +82,7 @@ describe("cluster - custom resources in sidebar", () => {
 
   describe("when custom resource exists", () => {
     beforeEach(() => {
-      customResourceDefinitionStore.items.replace([customResourceDefinition]);
+      act(() => customResourceDefinitionStore.items.replace([customResourceDefinition]));
     });
 
     it("renders", () => {

@@ -9,12 +9,11 @@ import { waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
-import loadKubeconfigInjectable from "../../../../common/cluster/load-kubeconfig.injectable";
-import statInjectable from "../../../../common/fs/stat.injectable";
+import requestClusterKubeconfigContextsInjectable from "../../../../features/cluster/kubeconfig-contexts/renderer/request-cluster-kubeconfig-contexts.injectable";
+import requestPathKindInjectable from "../../../../features/path-kind/renderer/request-path-kind.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { renderFor } from "../../test-utils/renderFor";
 import { ClusterLocalTerminalSetting } from "../local-terminal-settings";
-import type { Stats } from "node:fs";
 
 import type { UserEvent } from "@testing-library/user-event";
 import type { Mock } from "vitest";
@@ -24,8 +23,8 @@ import type { DiRender } from "../../test-utils/renderFor";
 describe("ClusterLocalTerminalSettings", () => {
   let render: DiRender;
   let showErrorNotificationMock: Mock;
-  let statMock: Mock;
-  let loadKubeconfigMock: Mock;
+  let requestPathKindMock: Mock;
+  let requestClusterKubeconfigContextsMock: Mock;
   let user: UserEvent;
 
   beforeEach(() => {
@@ -33,14 +32,14 @@ describe("ClusterLocalTerminalSettings", () => {
 
     showErrorNotificationMock = vi.fn();
 
-    statMock = vi.fn();
+    requestPathKindMock = vi.fn();
 
-    di.override(statInjectable, () => statMock);
+    di.override(requestPathKindInjectable, () => requestPathKindMock);
 
     di.override(showErrorNotificationInjectable, () => showErrorNotificationMock);
 
-    loadKubeconfigMock = vi.fn();
-    di.override(loadKubeconfigInjectable, () => loadKubeconfigMock);
+    requestClusterKubeconfigContextsMock = vi.fn();
+    di.override(requestClusterKubeconfigContextsInjectable, () => requestClusterKubeconfigContextsMock);
 
     render = renderFor(di);
 
@@ -48,8 +47,9 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should render the current settings", async () => {
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({}),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [{ name: "some-context-name" }],
     }));
 
     const cluster = new Cluster({
@@ -68,8 +68,12 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should change placeholder for 'Default Namespace' to be the namespace from the kubeconfig", async () => {
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({ namespace: "blat" }),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [
+        { name: "some-other-context-name", namespace: "foo" },
+        { name: "some-context-name", namespace: "blat" },
+      ],
     }));
 
     const cluster = new Cluster({
@@ -88,8 +92,9 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should save the new default namespace after clicking away", async () => {
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({}),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [{ name: "some-context-name" }],
     }));
 
     const cluster = new Cluster({
@@ -112,16 +117,15 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should save the new CWD if path is a directory", async () => {
-    statMock.mockImplementation(async (path) => {
+    requestPathKindMock.mockImplementation(async (path) => {
       expect(path).toBe("/foobar");
 
-      return {
-        isDirectory: () => true,
-      } as Stats;
+      return { kind: "directory" };
     });
 
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({}),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [{ name: "some-context-name" }],
     }));
 
     const cluster = new Cluster({
@@ -141,17 +145,15 @@ describe("ClusterLocalTerminalSettings", () => {
   });
 
   it("should not save the new CWD if path is a file", async () => {
-    statMock.mockImplementation(async (path) => {
+    requestPathKindMock.mockImplementation(async (path) => {
       expect(path).toBe("/foobar");
 
-      return {
-        isDirectory: () => false,
-        isFile: () => true,
-      } as Stats;
+      return { kind: "file" };
     });
 
-    loadKubeconfigMock.mockImplementation(() => ({
-      getContextObject: () => ({}),
+    requestClusterKubeconfigContextsMock.mockImplementation(() => ({
+      currentContext: "some-context-name",
+      contexts: [{ name: "some-context-name" }],
     }));
 
     const cluster = new Cluster({

@@ -83,8 +83,7 @@ export type ItemListStore<I extends ItemObject, PreLoadStores extends boolean> =
       });
 
 export type RenderHeaderTitle<Item extends ItemObject, PreLoadStores extends boolean> =
-  | StrictReactNode
-  | ((parent: NonInjectedItemListLayout<Item, PreLoadStores>) => StrictReactNode);
+  StrictReactNode | ((parent: NonInjectedItemListLayout<Item, PreLoadStores>) => StrictReactNode);
 
 export type HeaderCustomizer = (placeholders: HeaderPlaceholders) => HeaderPlaceholders;
 export type ItemListLayoutProps<Item extends ItemObject, PreLoadStores extends boolean = boolean> = {

@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 export const COLUMN_PRIORITY = {
   NAME: 120,
   WARNING: 100,

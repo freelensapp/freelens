@@ -3,11 +3,6 @@
  * Copyright (c) OpenLens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
-/**
- * Copyright (c) Freelens Authors. All rights reserved.
- * Copyright (c) OpenLens Authors. All rights reserved.
- * Licensed under MIT License. See LICENSE in root directory for more information.
- */
 
 import { Button } from "@freelensapp/button";
 import { Icon } from "@freelensapp/icon";
@@ -17,13 +12,13 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import { observer } from "mobx-react";
 import { useEffect, useRef, useState } from "react";
 import extensionInstallationStateStoreInjectable from "../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
+import { supportedExtensionFormats } from "../../../features/extensions/installer/common/supported-extension-formats";
 import { Input, InputValidators } from "../input";
 import { unionInputValidatorsAsync } from "../input/input_validators";
 import { SubTitle } from "../layout/sub-title";
 import styles from "./install.module.scss";
 import installExtensionFromInputInjectable from "./install-extension-from-input.injectable";
 import installFromSelectFileDialogInjectable from "./install-from-select-file-dialog.injectable";
-import { supportedExtensionFormats } from "./supported-extension-formats";
 
 import type { ExtensionInstallationStateStore } from "../../../extensions/extension-installation-state-store/extension-installation-state-store";
 import type { InstallExtensionFromInput } from "./install-extension-from-input.injectable";

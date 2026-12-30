@@ -5,6 +5,7 @@
  */
 
 import { discoverFor } from "@freelensapp/react-testing-library-discovery";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 import navigateToProxyPreferencesInjectable from "./common/navigate-to-proxy-preferences.injectable";
@@ -74,7 +75,7 @@ describe("preferences - navigation to application preferences", () => {
       builder.beforeWindowStart(({ windowDi }) => {
         const navigateToProxyPreferences = windowDi.inject(navigateToProxyPreferencesInjectable);
 
-        navigateToProxyPreferences();
+        act(() => navigateToProxyPreferences());
       });
 
       rendered = await builder.render();

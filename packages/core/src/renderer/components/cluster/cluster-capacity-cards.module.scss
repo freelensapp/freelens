@@ -16,3 +16,11 @@
   gap: $margin * 2;
   flex-grow: 1;
 }
+
+// The place of a card whose metrics are still to come.
+.waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+}

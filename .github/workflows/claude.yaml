@@ -6,7 +6,18 @@
 # Only users with write access to the repo (admin, maintain or write role) can
 # trigger it. The parse job checks the permission of the user who wrote the
 # trigger; author_association in its condition is only a cheap pre-filter,
-# because MEMBER and COLLABORATOR do not imply write access.
+# because none of its values implies write access.
+#
+# The pre-filter lets CONTRIBUTOR through as well. The author_association of
+# a payload can hide a private membership of the organization: a member with
+# private membership who has committed to the repository is then CONTRIBUTOR
+# rather than MEMBER, as the REST API shows such a member to a reader outside
+# the organization. Write access implies being a member or a collaborator, and
+# either one with a commit is at least CONTRIBUTOR, whichever of the two the
+# payload shows. NONE, FIRST_TIMER, FIRST_TIME_CONTRIBUTOR and MANNEQUIN stay
+# out. parse logs the event and the author_association it read, and
+# log-rejected-trigger logs them for a mention that the pre-filter turns away,
+# so a skipped trigger shows the value that skipped it.
 #
 # Claude pushes commits via its own GitHub App token (independent of workflow
 # permissions). It is constrained by its system prompt to only push to the PR
@@ -18,6 +29,12 @@
 #     issue opened by a collaborator) is parsed for markers. The body of the
 #     issue or pull request a collaborator comments on may come from anyone,
 #     so it never selects the model, effort or runner.
+#   - Tag mode puts the earlier comments and reviews of the thread into the
+#     prompt, whoever wrote them, so the trigger check alone would let anyone
+#     who comments first steer the agent. include_comments_by_actor lets in
+#     only those with write access and the bots of this repository. The body
+#     of the issue or pull request still reaches the agent, and its rules in
+#     .github/claude/ci-agent.md say to treat it as data.
 #   - Every marker resolves to a value from a fixed list or a strict pattern,
 #     because the values end up in claude_args, which the action splits like
 #     a shell command line.
@@ -32,6 +49,9 @@
 # Jobs:
 #   1. parse – always ubuntu-26.04-arm, parses [model:xxx], [effort:xxx] and [runs-on:xxx]
 #      from the trigger text and detects whether the pull request is from a fork
+#   log-rejected-trigger – runs instead of parse when the text mentions the
+#      handle but the author_association fails the pre-filter, and only logs
+#      the event and the author_association
 #
 #   Linux / macOS path:
 #   2. claude – runs on the parsed runner, checks out code, invokes Claude Code
@@ -65,7 +85,7 @@ jobs:
         (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
         (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
       ) &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'),
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'),
         github.event.comment.author_association ||
         github.event.review.author_association ||
         github.event.issue.author_association)
@@ -82,12 +102,24 @@ jobs:
       is-fork: ${{ steps.fork.outputs.is-fork }}
       pr-number: ${{ steps.fork.outputs.pr-number }}
       is-agent-pr: ${{ steps.fork.outputs.is-agent-pr }}
+      comment-authors: ${{ steps.authors.outputs.comment-authors }}
 
     permissions:
       actions: read
       pull-requests: read
 
     steps:
+      # The value is the one the condition of the job read, from the same
+      # expression.
+      - name: Log the trigger
+        shell: bash
+        run: |
+          echo "Event: ${EVENT_NAME}, author_association: ${AUTHOR_ASSOCIATION:-<none>}, sender: ${SENDER}"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
+          SENDER: ${{ github.event.sender.login }}
+
       # The permission API reports maintain as write and triage as read. A
       # failed lookup fails the job, so an unknown permission never passes.
       - name: Require write access
@@ -106,11 +138,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SENDER: ${{ github.event.sender.login }}
 
+      # The action matches the logins exactly, and an empty list includes
+      # everyone, so a failed or empty lookup fails the job. claude[bot] writes
+      # the earlier answers of the agent, github-actions[bot] the test reports.
+      - name: List the authors whose comments reach the agent
+        id: authors
+        shell: bash
+        run: |
+          AUTHORS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/collaborators?permission=push&per_page=100" --jq '.[].login' | paste -sd, -)
+          if [ -z "$AUTHORS" ]; then
+            echo "::error::No collaborator with write access found"
+            exit 1
+          fi
+          AUTHORS="${AUTHORS},claude[bot],github-actions[bot]"
+          echo "Comments and reviews reach the agent from: $AUTHORS"
+          echo "comment-authors=$AUTHORS" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
       - name: Parse model, effort and runs-on
         id: parse
         shell: bash
         run: |
-          DEFAULT_MODEL="claude-opus-5-5[1m]"
+          DEFAULT_MODEL="claude-opus-5-6[1m]"
           DEFAULT_EFFORT="high"
           DEFAULT_RUNS_ON="ubuntu-26.04-arm"
           # ISSUE_BODY is set only for the issues event, where the issue
@@ -127,13 +177,19 @@ jobs:
           case "$MODEL_ALIAS" in
             fable|fable-5.1|claude-fable-5-1)           MODEL_ID="claude-fable-5-1" ;;
             fable-5|claude-fable-5)                     MODEL_ID="claude-fable-5" ;;
-            opus|opus-5.5-1m|opus-1m|claude-opus-5-5-1m) MODEL_ID="claude-opus-5-5[1m]" ;;
+            opus|opus-5.6-1m|opus-1m|claude-opus-5-6-1m) MODEL_ID="claude-opus-5-6[1m]" ;;
+            opus-5.6|claude-opus-5-6)                   MODEL_ID="claude-opus-5-6" ;;
+            opus-5.5-1m|claude-opus-5-5-1m)             MODEL_ID="claude-opus-5-5[1m]" ;;
             opus-5.5|claude-opus-5-5)                   MODEL_ID="claude-opus-5-5" ;;
             opus-5-1m|claude-opus-5-1m)                 MODEL_ID="claude-opus-5[1m]" ;;
             opus-5|claude-opus-5)                       MODEL_ID="claude-opus-5" ;;
             opus-4|opus-4.8|claude-opus-4-8)            MODEL_ID="claude-opus-4-8" ;;
-            sonnet-5-1m|sonnet-1m|claude-sonnet-5-1m)   MODEL_ID="claude-sonnet-5[1m]" ;;
-            sonnet|sonnet-5|claude-sonnet-5)            MODEL_ID="claude-sonnet-5" ;;
+            sonnet-5.6-1m|sonnet-1m|claude-sonnet-5-6-1m) MODEL_ID="claude-sonnet-5-6[1m]" ;;
+            sonnet|sonnet-5.6|claude-sonnet-5-6)        MODEL_ID="claude-sonnet-5-6" ;;
+            sonnet-5.5-1m|claude-sonnet-5-5-1m)         MODEL_ID="claude-sonnet-5-5[1m]" ;;
+            sonnet-5.5|claude-sonnet-5-5)               MODEL_ID="claude-sonnet-5-5" ;;
+            sonnet-5-1m|claude-sonnet-5-1m)             MODEL_ID="claude-sonnet-5[1m]" ;;
+            sonnet-5|claude-sonnet-5)                   MODEL_ID="claude-sonnet-5" ;;
             sonnet-4|sonnet-4.6|claude-sonnet-4-6)      MODEL_ID="claude-sonnet-4-6" ;;
             haiku|haiku-4|haiku-4.5)                    MODEL_ID="claude-haiku-4-5-20251001" ;;
             "")                                          MODEL_ID="$DEFAULT_MODEL" ;;
@@ -260,6 +316,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || (github.event.issue.pull_request && github.event.issue.number) || '' }}
 
+  # The complement of the pre-filter of parse: the same mention, an
+  # author_association outside its list. It reads nothing but the event name
+  # and the author_association, and has no permissions, so it shows why a
+  # mention was skipped without doing anything for it. Keep its condition in
+  # step with the one of parse.
+  log-rejected-trigger:
+    if: |
+      (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      ) &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'),
+        github.event.comment.author_association ||
+        github.event.review.author_association ||
+        github.event.issue.author_association)
+
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 2
+
+    permissions: {}
+
+    steps:
+      - name: Log the rejected trigger
+        shell: bash
+        run: |
+          echo "::notice::Skipped: ${EVENT_NAME} by ${SENDER} with author_association ${AUTHOR_ASSOCIATION:-<none>}, which the pre-filter of parse does not accept"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          AUTHOR_ASSOCIATION: ${{ github.event.comment.author_association || github.event.review.author_association || github.event.issue.author_association }}
+          SENDER: ${{ github.event.sender.login }}
+
   claude:
     needs: parse
     if: always() && needs.parse.result == 'success' && needs.parse.outputs.is-windows != 'true'
@@ -310,40 +399,57 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - name: Setup pnpm
+      # mise with pnpm, and with the cosign and yq that mise.lock pins, for
+      # `mise lock` and the lock generators. node stays with setup-node. No
+      # cache: installing takes seconds, and a hanging cache lookup once held
+      # the job for 25 minutes.
+      - name: Set up mise
         if: needs.parse.outputs.is-fork != 'true'
-        run: corepack enable
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
+          install_args: pnpm cosign yq
+          cache: false
+        timeout-minutes: 5
+        continue-on-error: true
 
+      # The caches are only restored: the session can change what they hold,
+      # and the workflows of the default branch restore the same keys. Their
+      # prefix is the runner label and its lowercase architecture, as those
+      # workflows name them, so that a run finds what they saved.
       - name: Get pnpm cache directory
         if: needs.parse.outputs.is-fork != 'true'
         shell: bash
+        env:
+          RUNS_ON: ${{ needs.parse.outputs.runs-on }}
         run: |
           pnpm_cache_dir="$(pnpm store path)"
           echo "pnpm_cache_dir=${pnpm_cache_dir}" | tee -a "${GITHUB_ENV}"
+          echo "cache_prefix=${RUNS_ON}-$(tr '[:upper:]' '[:lower:]' <<<"${RUNNER_ARCH}")" | tee -a "${GITHUB_ENV}"
 
-      - name: Use pnpm cache
+      - name: Restore pnpm cache
         if: needs.parse.outputs.is-fork != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.pnpm_cache_dir }}
-          key: ${{ runner.os }}-${{ runner.arch }}-node-${{ hashFiles('pnpm-lock.yaml') }}
+          key: ${{ env.cache_prefix }}-node-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-node-
+            ${{ env.cache_prefix }}-node-
 
-      - name: Use Turborepo cache
+      - name: Restore Turborepo cache
         if: needs.parse.outputs.is-fork != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.TURBOREPO_CACHE }}
-          key: ${{ runner.os }}-${{ runner.arch }}-turborepo-${{ hashFiles('package.json', 'freelens/package.json', 'packages/**/package.json', 'pnpm-lock.yaml','turbo.json','tsconfig*.json','packages/infrastructure/typescript/config/*.json') }}
+          key: ${{ env.cache_prefix }}-turborepo-${{ hashFiles('package.json', 'freelens/package.json', 'packages/**/package.json', 'pnpm-lock.yaml','turbo.json','tsconfig*.json','packages/infrastructure/typescript/config/*.json') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-turborepo-
+            ${{ env.cache_prefix }}-turborepo-
 
       # Turborepo does not cache the binaries, see "Bundled Binary Versions"
       # in AGENTS.md.
-      - name: Use bundled binaries cache
+      - name: Restore bundled binaries cache
         if: needs.parse.outputs.is-fork != 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: freelens/binaries
           key: ${{ runner.os }}-${{ runner.arch }}-binaries-${{ hashFiles('freelens/binaries.lock.json') }}
@@ -374,23 +480,12 @@ jobs:
         uses: trunk-io/trunk-action/install@v2.0.0
         continue-on-error: true
 
-      # mise with the cosign and yq that mise.lock pins, for `mise lock` and the
-      # lock generators. node stays with setup-node. No cache: installing takes
-      # seconds, and a hanging cache lookup once held the job for 25 minutes.
-      - name: Set up mise
-        if: needs.parse.outputs.is-fork != 'true'
-        uses: jdx/mise-action@v5
-        with:
-          version: 2026.11.10 # datasource=github-releases depName=jdx/mise
-          install_args: cosign yq
-          cache: false
-        timeout-minutes: 5
-        continue-on-error: true
-
       # Fetched by URL from the base repository, so the system prompt never
-      # comes from the tree under review. AGENTS.md holds the rules for every
-      # agent, .github/claude/ci-agent.md the ones for this workflow only. A
-      # missing file fails the step rather than running without those rules.
+      # comes from the tree under review, nor the hook that logs the tool
+      # calls, which runs as a command in fork review mode too. AGENTS.md
+      # holds the rules for every agent, .github/claude/ci-agent.md the ones
+      # for this workflow only. A missing file fails the step rather than
+      # running without those rules.
       - name: Use the latest agent rules
         shell: bash
         run: |
@@ -400,6 +495,8 @@ jobs:
             echo
             git show FETCH_HEAD:.github/claude/ci-agent.md
           } > /tmp/agent-rules.md
+          git show FETCH_HEAD:.github/claude/tool-log.sh > /tmp/claude-tool-log.sh
+          git show FETCH_HEAD:.github/scripts/claude-usage.mjs > /tmp/claude-usage.mjs || rm -f /tmp/claude-usage.mjs
           if [ "$IS_FORK" = "true" ]; then
             cat >> /tmp/agent-rules.md <<'EOF'
 
@@ -421,6 +518,7 @@ jobs:
           IS_FORK: ${{ needs.parse.outputs.is-fork }}
 
       - name: Run Claude Code
+        id: claude
         if: needs.parse.outputs.is-fork != 'true'
         uses: anthropics/claude-code-action@v1
         with:
@@ -437,6 +535,9 @@ jobs:
           # predates this one; action.yml of v1 has it.
           # trunk-ignore(actionlint/action)
           restrict_untrusted_prs: ${{ needs.parse.outputs.is-agent-pr == 'true' && 'false' || 'true' }}
+          include_comments_by_actor: ${{ needs.parse.outputs.comment-authors }}
+          settings: |
+            {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}], "MessageDisplay": [{"hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}]}}
           # The app token gets only contents, issues and pull requests unless
           # more is requested, whatever the Claude app itself is granted.
           additional_permissions: |
@@ -471,10 +572,14 @@ jobs:
       # (whose e command runs a shell) on its own, so --disallowedTools
       # takes them away again: a deny rule wins over both.
       - name: Run Claude Code (fork review mode)
+        id: claude-fork
         if: needs.parse.outputs.is-fork == 'true'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          include_comments_by_actor: ${{ needs.parse.outputs.comment-authors }}
+          settings: |
+            {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}], "MessageDisplay": [{"hooks": [{"type": "command", "command": "bash /tmp/claude-tool-log.sh"}]}]}}
           claude_args: |-
             --model "${{ needs.parse.outputs.model }}"
             ${{ needs.parse.outputs.effort-arg }}
@@ -486,6 +591,41 @@ jobs:
             --append-system-prompt-file /tmp/agent-rules.md
         env:
           CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1"
+
+      # See "Usage of the Workflow Agent" in AGENTS.md. The script is the copy
+      # of main taken before the agent ran, as the checkout may be a fork's.
+      - name: Report the usage of the agent
+        if: always() && (steps.claude.outputs.execution_file != '' || steps.claude-fork.outputs.execution_file != '')
+        continue-on-error: true
+        shell: bash
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file || steps.claude-fork.outputs.execution_file }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          if [ ! -f /tmp/claude-usage.mjs ]; then
+            echo "The usage report is not on main yet"
+            exit 0
+          fi
+          node /tmp/claude-usage.mjs log "$EXECUTION_FILE"
+
+          # The tracking comment of the action is the first comment of the app
+          # that links this run: an issue comment, or a reply in the thread of a
+          # review comment.
+          run_link="/actions/runs/${GITHUB_RUN_ID}"
+          for kind in issues pulls; do
+            id=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/${kind}/${NUMBER}/comments" \
+              --jq ".[] | select(.user.login == \"claude[bot]\" and (.body | contains(\"${run_link}\"))) | .id" 2>/dev/null |
+              head -n 1) || true
+            if [ -n "$id" ]; then
+              endpoint="repos/${GITHUB_REPOSITORY}/${kind}/comments/${id}"
+              gh api "$endpoint" --jq .body | node /tmp/claude-usage.mjs footer "$EXECUTION_FILE" > "${RUNNER_TEMP}/claude-usage.md"
+              gh api --method PATCH "$endpoint" -F "body=@${RUNNER_TEMP}/claude-usage.md" > /dev/null
+              echo "Usage footer added to ${kind} comment ${id}"
+              exit 0
+            fi
+          done
+          echo "No tracking comment of this run found"
 
   # ── Last resort: if the main claude job failed or timed out, re-run Claude to
   #    analyze WHY it failed and update the PR/issue. Feedback only — it must not
@@ -511,12 +651,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: |-
-            --model "claude-opus-5-5"
+            --model "claude-opus-5-6"
             --fallback-model claude-opus-5
             --max-turns 30
             --allowedTools "Read" "Grep" "Bash(gh:*)" "Bash(jq:*)" "Bash(cat:*)" "Bash(head:*)" "Bash(tail:*)" "Bash(sed:*)" "Bash(awk:*)"
@@ -575,6 +716,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # The script is written here, on Linux, and only executed on Windows, so
       # this job gets read access to the sources but no tool that runs them.
@@ -650,6 +792,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # The script may build or run the project, so the runner gets the same
       # toolchain as the integration tests. Building is left to the script.
@@ -659,8 +802,13 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - name: Setup pnpm
-        run: corepack enable
+      # pnpm comes from mise, as Node no longer bundles Corepack from version 26.
+      # mise verifies the download against mise.lock.
+      - name: Set up mise
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
+          install_args: pnpm
 
       - name: Install pnpm dependencies
         id: install-pnpm
@@ -720,6 +868,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download results from Windows
         uses: actions/download-artifact@v8

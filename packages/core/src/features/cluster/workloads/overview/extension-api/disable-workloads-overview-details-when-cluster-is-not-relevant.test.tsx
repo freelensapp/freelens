@@ -4,12 +4,14 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import asyncFn from "@async-fn/vitest";
+import { asyncFn } from "@freelensapp/test-utils";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import navigateToWorkloadsOverviewInjectable from "../../../../../common/front-end-routing/routes/cluster/workloads/overview/navigate-to-workloads-overview.injectable";
 import { getApplicationBuilder } from "../../../../../renderer/components/test-utils/get-application-builder";
 
-import type { AsyncFnMock } from "@async-fn/vitest";
+import type { AsyncFnMock } from "@freelensapp/test-utils";
+
 import type { RenderResult } from "@testing-library/react";
 
 import type { KubernetesCluster } from "../../../../../common/catalog-entities";
@@ -50,7 +52,7 @@ describe("disable workloads overview details when cluster is not relevant", () =
 
     const navigateToWorkloadsOverview = windowDi.inject(navigateToWorkloadsOverviewInjectable);
 
-    navigateToWorkloadsOverview();
+    act(() => navigateToWorkloadsOverview());
 
     builder.extensions.enable(testExtension);
   });

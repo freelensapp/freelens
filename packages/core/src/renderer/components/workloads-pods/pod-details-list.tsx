@@ -14,11 +14,13 @@ import { kebabCase } from "es-toolkit";
 import { untracked } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import { Badge } from "../badge";
 import { DrawerTitle } from "../drawer";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { LinkToNamespace, LinkToNode, LinkToPod } from "../kube-object-link";
 import { LineProgress } from "../line-progress";
 import { Table, TableCell, TableHead, TableRow } from "../table";
+import { detailsTableRows, detailsTableVirtualHeight } from "../table/details-table-rows";
 import { WithTooltip } from "../with-tooltip";
 import { PodPortsCell } from "./pod-ports-cell";
 import podStoreInjectable from "./store.injectable";
@@ -80,6 +82,9 @@ class NonInjectedPodDetailsList extends React.Component<PodDetailsListProps & De
     // Invoked by getTableRow from Table/VirtualList's render reaction, so
     // read this.props untracked to avoid mobx-react 9's foreign-derivation guard.
     const { maxCpu } = untracked(() => this.props);
+
+    if (Number.isNaN(usage)) return "N/A";
+
     const value = usage.toFixed(3);
 
     if (!maxCpu) {
@@ -103,6 +108,8 @@ class NonInjectedPodDetailsList extends React.Component<PodDetailsListProps & De
     // Invoked by getTableRow from Table/VirtualList's render reaction, so
     // read this.props untracked to avoid mobx-react 9's foreign-derivation guard.
     const { maxMemory } = untracked(() => this.props);
+
+    if (Number.isNaN(usage)) return "N/A";
 
     if (!maxMemory) return usage ? bytesToUnits(usage) : 0;
 
@@ -137,21 +144,25 @@ class NonInjectedPodDetailsList extends React.Component<PodDetailsListProps & De
     return (
       <TableRow key={pod.getId()} sortItem={pod} nowrap onClick={prevDefault(() => showDetails(pod.selfLink, false))}>
         <TableCell className="name">
-          <WithTooltip>
-            {linkToPod ? <LinkToPod name={pod.getName()} namespace={pod.getNs()} /> : pod.getName()}
-          </WithTooltip>
+          {linkToPod ? (
+            <Badge flat>
+              <LinkToPod name={pod.getName()} namespace={pod.getNs()} />
+            </Badge>
+          ) : (
+            <WithTooltip>{pod.getName()}</WithTooltip>
+          )}
         </TableCell>
         {hideNode || (
           <TableCell className="node">
-            <WithTooltip>
+            <Badge flat>
               <LinkToNode name={pod.getNodeName()} />
-            </WithTooltip>
+            </Badge>
           </TableCell>
         )}
         <TableCell className="namespace">
-          <WithTooltip>
+          <Badge flat>
             <LinkToNamespace namespace={pod.getNs()} />
-          </WithTooltip>
+          </Badge>
         </TableCell>
         <TableCell className="ready">
           {`${pod.getRunningContainers().length} / ${pod.getContainers().length}`}
@@ -185,7 +196,7 @@ class NonInjectedPodDetailsList extends React.Component<PodDetailsListProps & De
       return null;
     }
 
-    const virtual = pods.length > 20;
+    const virtual = pods.length > detailsTableRows;
 
     return (
       <div className="PodDetailsList flex flex-col">
@@ -196,14 +207,13 @@ class NonInjectedPodDetailsList extends React.Component<PodDetailsListProps & De
           selectable
           scrollable={false}
           virtual={virtual}
-          // 660 is the exact hight required for 20 items with the default paddings
-          virtualHeight={660}
+          virtualHeight={detailsTableVirtualHeight}
           sortable={{
             [sortBy.name]: (pod) => pod.getName(),
             [sortBy.node]: (pod) => pod.getNodeName(),
             [sortBy.namespace]: (pod) => pod.getNs(),
-            [sortBy.cpu]: (pod) => podStore.getPodKubeMetrics(pod).cpu,
-            [sortBy.memory]: (pod) => podStore.getPodKubeMetrics(pod).memory,
+            [sortBy.cpu]: (pod) => podStore.getPodKubeMetrics(pod).cpu || 0,
+            [sortBy.memory]: (pod) => podStore.getPodKubeMetrics(pod).memory || 0,
           }}
           sortByDefault={{ sortBy: sortBy.cpu, orderBy: "desc" }}
           sortSyncWithUrl={false}

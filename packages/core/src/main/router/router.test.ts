@@ -101,12 +101,31 @@ describe("router", () => {
       });
     });
 
-    it("given no content-type is specified, when handler resolves, resolves with JSON", async () => {
-      await routeHandlerMock.resolve({ response: "some-response-from-route-handler" });
+    it("given no content-type is specified, when handler resolves with object, resolves with JSON", async () => {
+      await routeHandlerMock.resolve({ response: { some: "object" } });
 
       await actualPromise;
 
       expect(responseStub.setHeader.mock.calls).toEqual([["Content-Type", "application/json"]]);
+    });
+
+    it("given no content-type is specified, when handler resolves with string, resolves as plain text", async () => {
+      await routeHandlerMock.resolve({ response: "some-response-from-route-handler" });
+
+      await actualPromise;
+
+      expect(responseStub.setHeader.mock.calls).toEqual([["Content-Type", "text/plain"]]);
+      expect(responseStub.end).toHaveBeenCalledWith("some-response-from-route-handler");
+    });
+
+    it("given no content-type is specified, when handler resolves with string error, resolves as plain text", async () => {
+      await routeHandlerMock.resolve({ error: "some-error", statusCode: 404 });
+
+      await actualPromise;
+
+      expect(responseStub.setHeader.mock.calls).toEqual([["Content-Type", "text/plain"]]);
+      expect(responseStub.statusCode).toBe(404);
+      expect(responseStub.end).toHaveBeenCalledWith("some-error");
     });
 
     it("given JSON content-type is specified, when handler resolves with object, resolves with JSON", async () => {
@@ -159,7 +178,8 @@ describe("router", () => {
 
     [
       { contentType: "text/plain", contentTypeObject: contentTypes.txt },
-      { contentType: "application/json", contentTypeObject: contentTypes.json },
+      // A string is not encoded as JSON, so it is not labeled as JSON either
+      { contentType: "application/json", contentTypeObject: contentTypes.json, stringContentType: "text/plain" },
       { contentType: "text/html", contentTypeObject: contentTypes.html },
       { contentType: "text/css", contentTypeObject: contentTypes.css },
       { contentType: "image/gif", contentTypeObject: contentTypes.gif },
@@ -178,7 +198,9 @@ describe("router", () => {
         });
 
         it("has content type specific headers", () => {
-          expect(responseStub.setHeader.mock.calls).toEqual([["Content-Type", scenario.contentType]]);
+          expect(responseStub.setHeader.mock.calls).toEqual([
+            ["Content-Type", scenario.stringContentType ?? scenario.contentType],
+          ]);
         });
 
         it("defaults to successful status code", () => {
@@ -273,7 +295,7 @@ describe("router", () => {
         await actualPromise;
 
         expect(responseStub.setHeader.mock.calls).toEqual([
-          ["Content-Type", scenario.contentType],
+          ["Content-Type", scenario.stringContentType ?? scenario.contentType],
           ["Some-Header", "some-header-value"],
         ]);
       });

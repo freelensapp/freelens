@@ -53,6 +53,11 @@ export const installedExtensionEntryModel = z.object({
    * record of what was done, not a claim about the tree on disk now.
    */
   verified: z.boolean(),
+  /**
+   * Whether the checksum came with an attested build provenance, from the
+   * signed list of the marketplace. Like `verified`, a record of the install.
+   */
+  provenance: z.boolean().optional(),
 });
 
 export type InstalledExtensionSource = z.infer<typeof installedExtensionSourceModel>;

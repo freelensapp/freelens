@@ -60,7 +60,21 @@ export type CommonStatusBarRegistration = Common.Types.StatusBarRegistration;
 export type CommonPageRegistration = Common.Types.PageRegistration;
 export type CommonAppPreferenceRegistration = Common.Types.AppPreferenceRegistration;
 export type CommonCustomResourceRegistration = Common.Types.CustomResourceRegistration;
+export type CommonCustomResourceColumnsRegistration = Common.Types.CustomResourceColumnsRegistration;
+export type CommonCustomResourceColumn = Common.Types.CustomResourceColumn;
+export type CommonCustomResourceColumnProps = Common.Types.CustomResourceColumnProps;
+export type CommonDockTabRegistration = Common.Types.DockTabRegistration;
+export type CommonDockTabComponents = Common.Types.DockTabComponents;
+export type CommonDockTabContentProps = Common.Types.DockTabContentProps;
+export type CommonDockTabIconProps = Common.Types.DockTabIconProps;
+export type CommonExtensionDockTab = Common.Types.ExtensionDockTab;
+export type CommonResourceMapRegistration = Common.Types.ResourceMapRegistration;
+export type CommonResourceMapSection = Common.Types.ResourceMapSection;
+export type CommonOpenDockTabOptions = Common.Types.OpenDockTabOptions;
+export type CommonNotifyDockTabOptions = Common.Types.NotifyDockTabOptions;
+export type CommonDockTabNotificationLevel = Common.Types.DockTabNotificationLevel;
 // The helper types the signatures of the API are written in.
+export type CommonJsonObject = Common.Types.JsonObject;
 export type CommonJsonValue = Common.Types.JsonValue;
 export type CommonPartialDeep = Common.Types.PartialDeep<Renderer.K8sApi.Pod, { recurseIntoArrays: true }>;
 export type CommonReadonlyDeep = Common.Types.ReadonlyDeep<Renderer.K8sApi.Pod>;
@@ -114,9 +128,94 @@ export type RendererTableOrderBy = Renderer.Component.TableOrderBy;
 export type RendererPieChartData = Renderer.Component.PieChartData;
 export type RendererSecretCertificatesProps = Renderer.Component.SecretCertificatesProps;
 
-// The overview cards and their props, the contract of their own that both
-// overviews of the host render with, and the preference that chooses between
-// them and the charts.
+// The copy controls of the details views, whose props name what they copy.
+export type RendererCopyToClipboardIconProps = Renderer.Component.CopyToClipboardIconProps;
+export type RendererCopyableMonacoEditorProps = Renderer.Component.CopyableMonacoEditorProps;
+export type RendererCopyableInputProps = Renderer.Component.CopyableInputProps;
+export type RendererCopyToClipboardIconTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.CopyToClipboardIcon>[0] extends RendererCopyToClipboardIconProps ? true : false
+>;
+export type RendererCopyableMonacoEditorTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.CopyableMonacoEditor>[0] extends RendererCopyableMonacoEditorProps ? true : false
+>;
+export type RendererCopyableInputTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.CopyableInput>[0] extends RendererCopyableInputProps ? true : false
+>;
+
+// The badge of an image, and the status of a container that gives the digest
+// of an image volume.
+export type RendererImageReferenceProps = Renderer.Component.ImageReferenceProps;
+export type RendererImageReferenceTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ImageReference>[0] extends RendererImageReferenceProps ? true : false
+>;
+export type K8sApiImageVolumeDigest = Holds<
+  NonNullable<
+    NonNullable<NonNullable<Renderer.K8sApi.PodContainerStatus["volumeMounts"]>[number]["volumeStatus"]>["image"]
+  >["imageRef"] extends string
+    ? true
+    : false
+>;
+
+// The generic components the host's views are built from. The enums of the
+// resizing anchor and its class are values and types alike, so they are named
+// as types here; the function components are values only, and their props
+// types only.
+export type RendererErrorBoundaryProps = Renderer.Component.ErrorBoundaryProps;
+export type RendererAnimateProps = Renderer.Component.AnimateProps;
+export type RendererAnimateName = Renderer.Component.AnimateName;
+export type RendererResizingAnchorProps = Renderer.Component.ResizingAnchorProps;
+export type RendererResizingAnchor = Renderer.Component.ResizingAnchor;
+export type RendererResizeDirection = Renderer.Component.ResizeDirection;
+export type RendererResizeSide = Renderer.Component.ResizeSide;
+export type RendererResizeGrowthDirection = Renderer.Component.ResizeGrowthDirection;
+export type RendererColorSwatchProps = Renderer.Component.ColorSwatchProps;
+export type RendererColorSwatchGroupProps = Renderer.Component.ColorSwatchGroupProps;
+export type RendererCustomColorSwatchProps = Renderer.Component.CustomColorSwatchProps;
+export type RendererOrderableListProps = Renderer.Component.OrderableListProps;
+export type RendererOrderableItemProps = Renderer.Component.OrderableItemProps;
+export type RendererVirtualListProps = Renderer.Component.VirtualListProps<string>;
+export type RendererVirtualListRef = Renderer.Component.VirtualListRef;
+export type RendererVirtualListAlign = Renderer.Component.VirtualListAlign;
+export type RendererErrorBoundaryTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ErrorBoundary>[0] extends RendererErrorBoundaryProps ? true : false
+>;
+export type RendererAnimateTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.Animate>[0] extends RendererAnimateProps ? true : false
+>;
+export type RendererResizingAnchorTakesItsProps = Holds<
+  ConstructorParameters<typeof Renderer.Component.ResizingAnchor>[0] extends RendererResizingAnchorProps ? true : false
+>;
+export type RendererColorSwatchTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ColorSwatch>[0] extends RendererColorSwatchProps ? true : false
+>;
+export type RendererColorSwatchGroupTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ColorSwatchGroup>[0] extends RendererColorSwatchGroupProps ? true : false
+>;
+export type RendererCustomColorSwatchTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.CustomColorSwatch>[0] extends RendererCustomColorSwatchProps ? true : false
+>;
+export type RendererOrderableListTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.OrderableList>[0] extends RendererOrderableListProps ? true : false
+>;
+export type RendererOrderableItemTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.OrderableItem>[0] extends RendererOrderableItemProps ? true : false
+>;
+export type RendererVirtualListTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.VirtualList<string>>[0] extends RendererVirtualListProps ? true : false
+>;
+// What the ref scrolls with is the API's own type, not one of the library
+// that virtualizes the list.
+export type RendererVirtualListRefTakesItsAlign = Holds<
+  Parameters<RendererVirtualListRef["scrollToItem"]>[1] extends RendererVirtualListAlign ? true : false
+>;
+
+// The card the host draws its cards on, the overview cards, the status chart and
+// their props, the contract of their own that both overviews of the host render
+// with, and the preference that chooses between the cards and the charts.
+export type RendererCardProps = Renderer.Component.CardProps;
+export type RendererCardTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.Card>[0] extends RendererCardProps ? true : false
+>;
 export type RendererCapacityCardProps = Renderer.Component.CapacityCardProps;
 export type RendererCapacityCardLabels = Renderer.Component.CapacityCardLabels;
 export type RendererStatusCardProps = Renderer.Component.StatusCardProps;
@@ -128,9 +227,50 @@ export type RendererCapacityCardTakesItsProps = Holds<
 export type RendererStatusCardTakesItsProps = Holds<
   Parameters<typeof Renderer.Component.StatusCard>[0] extends RendererStatusCardProps ? true : false
 >;
+// The status chart takes the props of the status card, so that the same data
+// renders as either, and the two props grow together.
+export type RendererStatusChartProps = Renderer.Component.StatusChartProps;
+export type RendererStatusChartPropsAreStatusCardProps = Holds<
+  RendererStatusChartProps extends RendererStatusCardProps
+    ? RendererStatusCardProps extends RendererStatusChartProps
+      ? true
+      : false
+    : false
+>;
+export type RendererStatusChartTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.StatusChart>[0] extends RendererStatusChartProps
+    ? RendererStatusChartProps extends Parameters<typeof Renderer.Component.StatusChart>[0]
+      ? true
+      : false
+    : false
+>;
 export type CommonOverviewStyleIsCardsOrCharts = Holds<
   ReturnType<typeof Common.App.Preferences.getOverviewStyle> extends "cards" | "charts"
     ? "cards" | "charts" extends ReturnType<typeof Common.App.Preferences.getOverviewStyle>
+      ? true
+      : false
+    : false
+>;
+
+// The resource map: the component, and every type that its props are written in.
+export type RendererResourceMapProps = Renderer.Component.ResourceMapProps;
+export type RendererResourceMapKind = Renderer.Component.ResourceMapKind;
+export type RendererResourceMapKindRef = Renderer.Component.ResourceMapKindRef;
+export type RendererResourceMapObjectRef = Renderer.Component.ResourceMapObjectRef;
+export type RendererResourceMapRelated = Renderer.Component.ResourceMapRelated;
+export type RendererResourceMapStatus = Renderer.Component.ResourceMapStatus;
+export type RendererResourceMapScope = Renderer.Component.ResourceMapScope;
+export type RendererResourceMapExpected = Renderer.Component.ResourceMapExpected;
+export type RendererResourceMapExpectations = Renderer.Component.ResourceMapExpectations;
+export type RendererResourceMapLane = Renderer.Component.ResourceMapLane;
+export type RendererResourceMapLanePlace = Renderer.Component.ResourceMapLanePlace;
+export type RendererResourceMapGroupBy = Renderer.Component.ResourceMapGroupBy;
+export type RendererResourceMapStyle = Renderer.Component.ResourceMapStyle;
+export type RendererResourceMapExpand = Renderer.Component.ResourceMapExpand;
+export type RendererResourceMapObjectClick = Renderer.Component.ResourceMapObjectClick;
+export type RendererResourceMapTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ResourceMap>[0] extends RendererResourceMapProps
+    ? RendererResourceMapProps extends Parameters<typeof Renderer.Component.ResourceMap>[0]
       ? true
       : false
     : false
@@ -264,4 +404,97 @@ export function checkCustomResources(extension: RendererExtension) {
   extension.customResources = [ExampleV1alpha1, ExampleV1alpha2];
   // @ts-expect-error a registration is the class, not its `crd`
   extension.customResources = [ExampleV1alpha1.crd];
+}
+
+// `columnsFor` ties each `Render` to the model class as `detailsFor` ties
+// `Details`, and an entry is either `Render` or `hidden: true`, never both.
+declare const columnsFor: typeof Renderer.K8sApi.columnsFor;
+declare const PodColumn: FunctionComponent<Common.Types.CustomResourceColumnProps<Renderer.K8sApi.Pod>>;
+declare const ExampleV1alpha1Column: FunctionComponent<Common.Types.CustomResourceColumnProps<ExampleV1alpha1>>;
+declare const ExampleV1alpha2ColumnClass: ComponentClass<Common.Types.CustomResourceColumnProps<ExampleV1alpha2>>;
+
+export function checkCustomResourceColumns(extension: RendererExtension) {
+  extension.customResourceColumns = [
+    columnsFor(ExampleV1alpha1, {
+      columns: {
+        Ready: { Render: ExampleV1alpha1Column },
+        Status: { hidden: true },
+        Revision: {
+          Render: ({ object, value, column }) => `${object.spec.title ?? ""} ${String(value)} ${column.name}`,
+        },
+      },
+    }),
+    columnsFor(ExampleV1alpha2, { columns: { Ready: { Render: ExampleV1alpha2ColumnClass } }, apiVersions: ["v2"] }),
+    // @ts-expect-error a function component written for `Pod`, registered for `Deployment`
+    columnsFor(Deployment, { columns: { Ready: { Render: PodColumn } } }),
+    // @ts-expect-error a function component written for `v1alpha1`, registered for `v1alpha2`
+    columnsFor(ExampleV1alpha2, { columns: { Ready: { Render: ExampleV1alpha1Column } } }),
+    // @ts-expect-error a class component written for `v1alpha2`, registered for `v1alpha1`
+    columnsFor(ExampleV1alpha1, { columns: { Ready: { Render: ExampleV1alpha2ColumnClass } } }),
+    // @ts-expect-error an entry with both `Render` and `hidden: true`
+    columnsFor(ExampleV1alpha1, { columns: { Ready: { Render: ExampleV1alpha1Column, hidden: true } } }),
+    // @ts-expect-error an entry with neither `Render` nor `hidden: true`
+    columnsFor(ExampleV1alpha1, { columns: { Ready: {} } }),
+    // @ts-expect-error `hidden` is only ever `true`
+    columnsFor(ExampleV1alpha1, { columns: { Ready: { hidden: false } } }),
+  ];
+}
+
+// The functions of a kind are typed with the object as `any`, so that one
+// written for a model class fits, a built-in class or an extension's own.
+declare const example: ExampleV1alpha1;
+
+export function checkResourceMaps(extension: RendererExtension): RendererResourceMapProps[] {
+  const ref = { kind: "Example", apiVersion: "example.freelens.app/v1alpha1" };
+  const service = { kind: "Service", apiVersion: "v1" };
+  const kinds: RendererResourceMapKind[] = [
+    {
+      ...ref,
+      shortName: "EX",
+      lane: { before: service },
+      onlyConnected: (object: ExampleV1alpha1, { isWholeCluster }) => !isWholeCluster && !object.spec.active,
+      relate: (object: ExampleV1alpha1) => [
+        { ref: { ...service, name: object.getName(), namespace: object.getNs() }, label: "routes to" },
+        { ref: { ...service, name: "gateway" }, direction: "from" },
+        { ref: { kind: "ConfigMap", apiVersion: "v1", name: "values", namespace: object.getNs() }, optional: true },
+      ],
+      statusOf: (object: ExampleV1alpha1) => ({ health: object.spec.active ? "ok" : "unknown", status: "Active" }),
+      shortStatusOf: (object: ExampleV1alpha1) => (object.spec.active ? undefined : "II"),
+      detailOf: (object: ExampleV1alpha1) => object.spec.title,
+      expects: () => ({ after: { what: "Service", kinds: [service], isInAnyNamespace: true } }),
+    },
+    { kind: "Pod", apiVersion: "v1", onlyConnected: true, detailOf: (pod: Renderer.K8sApi.Pod) => pod.getNodeName() },
+  ];
+
+  extension.resourceMaps = [
+    { maps: ["workloads", "network", "storage", "access-control"], kinds },
+    // @ts-expect-error there is no map of this section
+    { maps: ["overview"], kinds },
+    // @ts-expect-error a registration names its maps
+    { kinds },
+    // @ts-expect-error a kind without its `apiVersion`
+    { maps: ["network"], kinds: [{ kind: "Example" }] },
+    // @ts-expect-error a lane is one of `with`, `before` and `after`
+    { maps: ["network"], kinds: [{ ...ref, lane: { above: service } }] },
+    // @ts-expect-error a related object has a name
+    { maps: ["network"], kinds: [{ ...ref, relate: () => [{ ref: service }] }] },
+    // @ts-expect-error there is no such health
+    { maps: ["network"], kinds: [{ ...ref, statusOf: () => ({ health: "green" }) }] },
+    // @ts-expect-error a detail is a text
+    { maps: ["network"], kinds: [{ ...ref, detailOf: () => 1 }] },
+    // @ts-expect-error what is expected has kinds
+    { maps: ["network"], kinds: [{ ...ref, expects: () => ({ after: { what: "Service" } }) }] },
+  ];
+
+  return [
+    {},
+    { kinds, height: "fill", lanes: [{ title: "In", kinds: [service] }], defaultGroupBy: "label:app" },
+    { kinds, objects: [example, { ...service, name: "web" }], current: example, exclude: [example], expand: "related" },
+    // @ts-expect-error an object is named by its kind, its version and its name
+    { objects: [service] },
+    // @ts-expect-error there is no such click
+    { onObjectClick: "open" },
+    // @ts-expect-error a map has no nodes of its own
+    { nodes: [] },
+  ];
 }

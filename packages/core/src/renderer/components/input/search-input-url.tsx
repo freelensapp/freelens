@@ -105,7 +105,9 @@ class NonInjectedSearchInputUrl extends React.Component<SearchInputUrlProps & De
 
     if (storedValue) {
       this.inputVal = storedValue;
-      searchUrlParam.set(storedValue);
+      // Into the entry the list was opened at, so that a list opened by Back or Forward pushes nothing: a push would
+      // drop the entries ahead of it.
+      searchUrlParam.set(storedValue, { replaceHistory: true });
     } else {
       // If no stored value, check URL
       const urlValue = searchUrlParam.get();

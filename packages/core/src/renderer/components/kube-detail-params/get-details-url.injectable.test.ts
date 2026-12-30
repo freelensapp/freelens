@@ -78,5 +78,11 @@ describe("getDetailsUrl", () => {
       expect(params.get("kube-details")).toBe(selfLink);
       expect(params.get("kube-selected")).toBe(shown);
     });
+
+    it("drops kube-details for an empty self link", () => {
+      const params = new URLSearchParams(getDetailsUrl("", true));
+
+      expect(params.has("kube-details")).toBe(false);
+    });
   });
 });

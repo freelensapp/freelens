@@ -6,9 +6,10 @@
 
 import asyncFn from "@async-fn/vitest";
 import { showErrorNotificationInjectable, showSuccessNotificationInjectable } from "@freelensapp/notifications";
-import { type RenderResult, waitFor } from "@testing-library/react";
+import { flushPromises } from "@freelensapp/test-utils";
+import { act, type RenderResult, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import execFileInjectable from "../../common/fs/exec-file.injectable";
+import execFileInjectable from "../../main/fs/exec-file.injectable";
 import helmBinaryPathInjectable from "../../main/helm/helm-binary-path.injectable";
 import getActiveHelmRepositoriesInjectable from "../../main/helm/repositories/get-active-helm-repositories/get-active-helm-repositories.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
@@ -19,8 +20,8 @@ import type { AsyncResult } from "@freelensapp/utilities";
 import type { AsyncFnMock } from "@async-fn/vitest";
 import type { Mock } from "vitest";
 
-import type { ExecFile } from "../../common/fs/exec-file.injectable";
 import type { HelmRepo } from "../../common/helm/helm-repo";
+import type { ExecFile } from "../../main/fs/exec-file.injectable";
 import type { ApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 
 describe("add helm repository from list in preferences", () => {
@@ -57,9 +58,12 @@ describe("add helm repository from list in preferences", () => {
   });
 
   describe("when navigating to preferences containing helm repositories", () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       builder.preferences.navigate();
       builder.preferences.navigation.click("kubernetes");
+
+      // The kubeconfig sync section discovers its files in componentDidMount, after the click.
+      await act(() => flushPromises());
     });
 
     it("renders", () => {

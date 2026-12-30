@@ -6,7 +6,7 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import { action, compareStructural } from "mobx";
 import storeMigrationVersionInjectable from "../../../common/vars/store-migration-version.injectable";
-import createPersistentStorageInjectable from "../../persistent-storage/common/create.injectable";
+import { createCorePersistentStorageInjectionToken } from "../../persistent-storage/common/core-storage";
 import persistentStorageMigrationsInjectable from "../../persistent-storage/common/migrations.injectable";
 import { favoritesStoreMigrationInjectionToken } from "./migrations-token";
 import favoritesStateInjectable from "./state.injectable";
@@ -27,7 +27,7 @@ const favoritesPersistentStorageInjectable = getInjectable({
   id: "favorites-persistent-storage",
 
   instantiate: (di) => {
-    const createPersistentStorage = di.inject(createPersistentStorageInjectable);
+    const createPersistentStorage = di.inject(createCorePersistentStorageInjectionToken);
     const state = di.inject(favoritesStateInjectable);
 
     return createPersistentStorage<FavoritesStorageState>({

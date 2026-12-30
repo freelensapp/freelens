@@ -7,7 +7,6 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import emitAppEventInjectable from "../../../common/app-event-bus/emit-event.injectable";
-import statInjectable from "../../../common/fs/stat.injectable";
 import getBasenameOfPathInjectable from "../../../common/path/get-basename.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
 import appNameInjectable from "../../../common/vars/app-name.injectable";
@@ -15,6 +14,7 @@ import isMacInjectable from "../../../common/vars/is-mac.injectable";
 import isWindowsInjectable from "../../../common/vars/is-windows.injectable";
 import { buildVersionInitializable } from "../../../features/vars/build-version/common/token";
 import freelensProxyTokenInjectable from "../../freelens-proxy/freelens-proxy-token.injectable";
+import statInjectable from "../../fs/stat.injectable";
 import computeUserShellEnvironmentInjectable from "../../kube-tools/compute-user-shell-environment.injectable";
 import getUserShellInjectable from "../../kube-tools/get-user-shell.injectable";
 import resolveKubeToolsInjectable from "../../kube-tools/resolve-kube-tools.injectable";
@@ -74,7 +74,9 @@ const openLocalShellSessionInjectable = getInjectable({
       // Before the first await, so that a tab closed during any of them is seen.
       const signal = websocketClosedSignal(args.websocket);
       const closed = (stage: string) => closedDuring(signal, logger, `${args.cluster.id}:${args.tabId}`, stage);
-      const kubectl = createKubectl(args.cluster.version.get());
+      const kubectl = createKubectl(args.cluster.version.get(), {
+        clusterKubectlPath: args.cluster.preferences.kubectlPath,
+      });
       const kubeconfigManager = di.inject(kubeconfigManagerInjectable, args.cluster);
       // The websocket is already upgraded and writable here, long before the
       // PTY exists, which is exactly the stretch that used to be silent.
@@ -92,7 +94,9 @@ const openLocalShellSessionInjectable = getInjectable({
 
       status.info(`Checking kubectl v${kubectl.kubectlVersion} ...`);
 
-      const kubeTools = await resolveKubeTools.forCluster(kubectl, kubectlStatus).finally(() => kubectlStatus.done());
+      const kubeTools = await resolveKubeTools
+        .forCluster(args.cluster, kubectl, kubectlStatus)
+        .finally(() => kubectlStatus.done());
 
       if (closed(`checking kubectl v${kubectl.kubectlVersion}`)) {
         return;

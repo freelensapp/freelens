@@ -6,31 +6,16 @@
 import { observer } from "mobx-react";
 import { Badge } from "../badge";
 import { DrawerItem } from "../drawer";
+import { formatLabelSelector } from "../label-selector/format-label-selector";
 
-import type { LabelMatchExpression, LabelSelector, MatchResources } from "@freelensapp/kube-object";
-
-function formatExpression(expression: LabelMatchExpression): string {
-  switch (expression.operator) {
-    case "In":
-      return `${expression.key} in (${expression.values.join(", ")})`;
-    case "NotIn":
-      return `${expression.key} notin (${expression.values.join(", ")})`;
-    case "Exists":
-      return expression.key;
-    case "DoesNotExist":
-      return `!${expression.key}`;
-  }
-}
+import type { LabelSelector, MatchResources } from "@freelensapp/kube-object";
 
 const Selector = observer(function Selector({ name, selector }: { name: string; selector: LabelSelector | undefined }) {
   if (!selector) {
     return null;
   }
 
-  const requirements = [
-    ...Object.entries(selector.matchLabels ?? {}).map(([key, value]) => `${key}=${value ?? ""}`),
-    ...(selector.matchExpressions ?? []).map(formatExpression),
-  ];
+  const requirements = formatLabelSelector(selector);
 
   return (
     <DrawerItem name={name}>

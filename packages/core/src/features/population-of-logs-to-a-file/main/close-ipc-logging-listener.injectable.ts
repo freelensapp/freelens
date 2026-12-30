@@ -6,15 +6,15 @@
 
 import { getMessageChannelListenerInjectable } from "@freelensapp/messaging";
 import { closeIpcFileLoggerChannel } from "../common/ipc-file-logger-channel";
-import ipcFileLoggerInjectable from "./ipc-file-logger.injectable";
+import frameLogFilesInjectable from "./frame-log-files.injectable";
 
 const closeIpcFileLoggingListenerInjectable = getMessageChannelListenerInjectable({
   id: "close-ipc-file-logging",
   channel: closeIpcFileLoggerChannel,
   getHandler: (di) => {
-    const ipcFileLogger = di.inject(ipcFileLoggerInjectable);
+    const frameLogFiles = di.inject(frameLogFilesInjectable);
 
-    return (fileId) => ipcFileLogger.close(fileId);
+    return (_, sender) => frameLogFiles.close(sender);
   },
 });
 

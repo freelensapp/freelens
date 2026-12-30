@@ -6,6 +6,7 @@
 
 import { discoverFor } from "@freelensapp/react-testing-library-discovery";
 import { getInjectable } from "@ogre-tools/injectable";
+import { act } from "@testing-library/react";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
@@ -82,9 +83,11 @@ describe("preferences - hiding-of-empty-branches, given in preferences page", ()
         injectionToken: preferenceItemInjectionToken,
       });
 
-      runInAction(() => {
-        windowDi.register(someTabGroupInjectable, someTabInjectable, someOtherTabInjectable);
-      });
+      act(() =>
+        runInAction(() => {
+          windowDi.register(someTabGroupInjectable, someTabInjectable, someOtherTabInjectable);
+        }),
+      );
     });
 
     it("renders", () => {
@@ -128,9 +131,11 @@ describe("preferences - hiding-of-empty-branches, given in preferences page", ()
           injectionToken: preferenceItemInjectionToken,
         });
 
-        runInAction(() => {
-          windowDi.register(itemForTabInjectable);
-        });
+        act(() =>
+          runInAction(() => {
+            windowDi.register(itemForTabInjectable);
+          }),
+        );
       });
 
       it("renders", () => {
@@ -172,9 +177,11 @@ describe("preferences - hiding-of-empty-branches, given in preferences page", ()
             injectionToken: preferenceItemInjectionToken,
           });
 
-          runInAction(() => {
-            windowDi.register(itemForTabInjectable);
-          });
+          act(() =>
+            runInAction(() => {
+              windowDi.register(itemForTabInjectable);
+            }),
+          );
         });
 
         it("renders", () => {

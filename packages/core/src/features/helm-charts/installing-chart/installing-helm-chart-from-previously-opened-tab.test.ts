@@ -6,15 +6,15 @@
 
 import { asyncFn } from "@freelensapp/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import directoryForLensLocalStorageInjectable from "../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
-import writeJsonFileInjectable from "../../../common/fs/write-json-file.injectable";
 import { HelmChart } from "../../../common/k8s-api/endpoints/helm-charts.api";
 import requestHelmChartValuesInjectable from "../../../common/k8s-api/endpoints/helm-charts.api/request-values.injectable";
 import requestHelmChartVersionsInjectable from "../../../common/k8s-api/endpoints/helm-charts.api/request-versions.injectable";
 import requestCreateHelmReleaseInjectable from "../../../common/k8s-api/endpoints/helm-releases.api/request-create.injectable";
+import writeJsonFileInjectable from "../../../main/fs/write-json-file.injectable";
 import { TabKind } from "../../../renderer/components/dock/dock/store";
 import getRandomInstallChartTabIdInjectable from "../../../renderer/components/dock/install-chart/get-random-install-chart-tab-id.injectable";
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
+import directoryForLensLocalStorageInjectable from "../../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 
 import type { AsyncFnMock } from "@freelensapp/test-utils";
 
@@ -40,8 +40,11 @@ describe("installing helm chart from previously opened tab", () => {
     builder.namespaces.add("default");
     builder.namespaces.add("some-other-namespace");
 
+    builder.beforeApplicationStart(({ mainDi }) => {
+      mainDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    });
+
     builder.beforeWindowStart(({ windowDi }) => {
-      windowDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
       windowDi.override(requestHelmChartVersionsInjectable, () => requestHelmChartVersionsMock);
       windowDi.override(requestHelmChartValuesInjectable, () => requestHelmChartValuesMock);
       windowDi.override(requestCreateHelmReleaseInjectable, () => vi.fn());
@@ -57,7 +60,7 @@ describe("installing helm chart from previously opened tab", () => {
 
     beforeEach(async () => {
       builder.beforeWindowStart(async ({ windowDi }) => {
-        const writeJsonFile = windowDi.inject(writeJsonFileInjectable);
+        const writeJsonFile = builder.mainDi.inject(writeJsonFileInjectable);
 
         await writeJsonFile("/some-directory-for-lens-local-storage/some-cluster-id.json", {
           dock: {

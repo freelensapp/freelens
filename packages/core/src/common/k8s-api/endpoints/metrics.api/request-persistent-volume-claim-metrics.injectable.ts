@@ -10,7 +10,7 @@ import requestMetricsInjectable from "./request-metrics.injectable";
 import type { PersistentVolumeClaim } from "@freelensapp/kube-object";
 
 import type { MetricData } from "../metrics.api";
-import type { RequestMetricsParams } from "./request-metrics.injectable";
+import type { RequestMetricsOptions } from "./request-metrics.injectable";
 
 export interface PersistentVolumeClaimMetricData {
   diskUsage: MetricData;
@@ -19,7 +19,7 @@ export interface PersistentVolumeClaimMetricData {
 
 export type RequestPersistentVolumeClaimMetrics = (
   claim: PersistentVolumeClaim,
-  params?: RequestMetricsParams,
+  params?: RequestMetricsOptions,
 ) => Promise<PersistentVolumeClaimMetricData>;
 
 const requestPersistentVolumeClaimMetricsInjectable = getInjectable({

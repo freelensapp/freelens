@@ -119,9 +119,7 @@ export const importThemeChannel: RequestChannel<ImportThemeRequest, ImportThemeR
  * `invalid` refuses a name that cannot be the name of a theme, before anything is read or written.
  */
 export type ExportThemeResponse =
-  | { status: "canceled" }
-  | { status: "exported"; filePath: string }
-  | { status: "invalid"; error: string };
+  { status: "canceled" } | { status: "exported"; filePath: string } | { status: "invalid"; error: string };
 
 export const exportThemeChannel: RequestChannel<string, ExportThemeResponse> = {
   id: "export-theme",
@@ -131,9 +129,7 @@ export const exportThemeChannel: RequestChannel<string, ExportThemeResponse> = {
  * `invalid` refuses a name that cannot be the name of a theme, before anything is read or removed.
  */
 export type RemoveThemeResponse =
-  | { status: "removed" }
-  | { status: "not-found" }
-  | { status: "invalid"; error: string };
+  { status: "removed" } | { status: "not-found" } | { status: "invalid"; error: string };
 
 export const removeThemeChannel: RequestChannel<string, RemoveThemeResponse> = {
   id: "remove-theme",

@@ -18,6 +18,11 @@ import selectedMetricsTypeInjectable from "./overview/selected-metrics-type.inje
 import selectedNodeRoleForMetricsInjectable from "./overview/selected-node-role-for-metrics.injectable";
 
 import type { MetricData } from "../../../common/k8s-api/endpoints/metrics.api";
+import type {
+  ClusterMetricData,
+  ClusterMetricKey,
+} from "../../../common/k8s-api/endpoints/metrics.api/request-cluster-metrics-by-node-names.injectable";
+import type { ClusterOverviewMetrics } from "./cluster-metrics.injectable";
 
 const barChartMock = vi.fn();
 const switchersMock = vi.fn();
@@ -32,6 +37,10 @@ vi.mock("../chart", () => ({
 
 vi.mock("@freelensapp/spinner", () => ({
   Spinner: () => <div data-testid="spinner" />,
+}));
+
+vi.mock("./cluster-no-metrics", () => ({
+  ClusterNoMetrics: () => <div data-testid="no-metrics-message" />,
 }));
 
 vi.mock("./cluster-metric-switchers", () => ({
@@ -57,13 +66,29 @@ function metricWithValue(value: string): MetricData {
   };
 }
 
+/**
+ * The metrics of the overview as the chart reads them: what is shown for the selected time range, and which metrics
+ * the running refresh has yet to answer.
+ */
+const fakeOverviewMetrics = ({
+  visible,
+  pending = () => [],
+}: {
+  visible: () => Partial<ClusterMetricData>;
+  pending?: () => ClusterMetricKey[];
+}) =>
+  ({
+    visible: computed(visible),
+    waitsFor: (keys) => keys.some((key) => pending().includes(key) && visible()[key] === undefined),
+  }) as Partial<ClusterOverviewMetrics> as ClusterOverviewMetrics;
+
 describe("ClusterMetrics", () => {
   beforeEach(() => {
     barChartMock.mockReset();
     switchersMock.mockReset();
   });
 
-  it("hides stale cluster chart data on first mount when the singleton is pending", () => {
+  const setupWith = (metrics: { visible: () => Partial<ClusterMetricData>; pending?: () => ClusterMetricKey[] }) => {
     const di = getDiForUnitTesting();
     const render = renderFor(di);
 
@@ -71,23 +96,11 @@ describe("ClusterMetrics", () => {
       selectedMetricsTimeRangeInjectable,
       () =>
         ({
-          value: computed(() => ({ duration: null, customStart: 300, customEnd: 400 })),
-          timestamps: computed(() => ({ start: 300, end: 400, range: 100 })),
+          value: computed(() => ({ duration: 300, customStart: undefined, customEnd: undefined })),
+          timestamps: computed(() => ({ start: 10, end: 310, range: 300 })),
         }) as never,
     );
-    di.override(
-      clusterOverviewMetricsInjectable,
-      () =>
-        ({
-          pending: computed(() => true),
-          value: computed(() => ({
-            cpuUsage: metricWithValue("1"),
-            cpuCapacity: metricWithValue("10"),
-            memoryUsage: metricWithValue("2"),
-            memoryCapacity: metricWithValue("20"),
-          })),
-        }) as never,
-    );
+    di.override(clusterOverviewMetricsInjectable, () => fakeOverviewMetrics(metrics));
     di.override(selectedMetricsTypeInjectable, () => ({
       value: computed(() => "cpu" as const),
       set: vi.fn(),
@@ -99,6 +112,12 @@ describe("ClusterMetrics", () => {
       hasMasterNodes: computed(() => true),
       hasWorkerNodes: computed(() => true),
     }));
+
+    return render;
+  };
+
+  it("shows a spinner while the metrics of the chart are still to come", () => {
+    const render = setupWith({ visible: () => ({}), pending: () => ["cpuUsage", "cpuCapacity", "memoryUsage"] });
 
     render(<ClusterMetrics />);
 
@@ -106,77 +125,42 @@ describe("ClusterMetrics", () => {
     expect(screen.getByTestId("spinner")).toBeInTheDocument();
   });
 
-  it("hides stale cluster chart data until the new range resolves", () => {
-    const di = getDiForUnitTesting();
-    const render = renderFor(di);
-    const timeRange = observable.box({ duration: null, customStart: 100, customEnd: 200 });
-    const pending = observable.box(false);
-    const metricsValue = observable.box({
-      cpuUsage: metricWithValue("1"),
-      cpuCapacity: metricWithValue("10"),
-      memoryUsage: metricWithValue("2"),
-      memoryCapacity: metricWithValue("20"),
+  it("draws the chart as soon as its metrics are in, while the metrics of another resource are still to come", () => {
+    const visible = observable.box<Partial<ClusterMetricData>>({}, { deep: false });
+    const pending = observable.box<ClusterMetricKey[]>(["cpuUsage", "cpuCapacity", "memoryUsage", "memoryCapacity"]);
+    const render = setupWith({ visible: () => visible.get(), pending: () => pending.get() });
+
+    render(<ClusterMetrics />);
+
+    act(() => {
+      visible.set({ cpuUsage: metricWithValue("1"), cpuCapacity: metricWithValue("10") });
+      pending.set(["memoryUsage", "memoryCapacity"]);
     });
 
-    di.override(
-      selectedMetricsTimeRangeInjectable,
-      () =>
-        ({
-          value: computed(() => timeRange.get()),
-          timestamps: computed(() => {
-            const value = timeRange.get();
+    expect(screen.getByTestId("cluster-bar-chart")).toBeInTheDocument();
+    expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+  });
 
-            return {
-              start: value.customStart ?? 0,
-              end: value.customEnd ?? 0,
-              range: (value.customEnd ?? 0) - (value.customStart ?? 0),
-            };
-          }),
-        }) as never,
-    );
-    di.override(
-      clusterOverviewMetricsInjectable,
-      () =>
-        ({
-          pending: computed(() => pending.get()),
-          value: computed(() => metricsValue.get()),
-        }) as never,
-    );
-    di.override(selectedMetricsTypeInjectable, () => ({
-      value: computed(() => "cpu" as const),
-      set: vi.fn(),
-    }));
-    di.override(selectedNodeRoleForMetricsInjectable, () => ({
-      value: computed(() => "worker" as const),
-      set: vi.fn(),
-      nodes: computed(() => [{ getName: () => "worker-1" }] as never),
-      hasMasterNodes: computed(() => true),
-      hasWorkerNodes: computed(() => true),
-    }));
+  it("keeps the chart of the previous refresh while its metrics are asked again", () => {
+    const render = setupWith({
+      visible: () => ({ cpuUsage: metricWithValue("1"), cpuCapacity: metricWithValue("10") }),
+      pending: () => ["cpuUsage", "cpuCapacity"],
+    });
 
     render(<ClusterMetrics />);
 
     expect(screen.getByTestId("cluster-bar-chart")).toBeInTheDocument();
+    expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+  });
 
-    act(() => {
-      pending.set(true);
-      timeRange.set({ duration: null, customStart: 300, customEnd: 400 });
-    });
+  it("shows no chart and no spinner when the part of the chart failed", () => {
+    const render = setupWith({ visible: () => ({ memoryUsage: metricWithValue("2") }) });
+
+    render(<ClusterMetrics />);
 
     expect(screen.queryByTestId("cluster-bar-chart")).not.toBeInTheDocument();
-    expect(screen.getByTestId("spinner")).toBeInTheDocument();
-
-    act(() => {
-      metricsValue.set({
-        cpuUsage: metricWithValue("3"),
-        cpuCapacity: metricWithValue("30"),
-        memoryUsage: metricWithValue("4"),
-        memoryCapacity: metricWithValue("40"),
-      });
-      pending.set(false);
-    });
-
-    expect(screen.getByTestId("cluster-bar-chart")).toBeInTheDocument();
+    expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+    expect(screen.getByTestId("no-metrics-message")).toBeInTheDocument();
   });
 
   it("derives cpu and memory availability from the currently visible metrics", () => {
@@ -191,18 +175,15 @@ describe("ClusterMetrics", () => {
           timestamps: computed(() => ({ start: 10, end: 310, range: 300 })),
         }) as never,
     );
-    di.override(
-      clusterOverviewMetricsInjectable,
-      () =>
-        ({
-          pending: computed(() => false),
-          value: computed(() => ({
-            cpuUsage: undefined,
-            cpuCapacity: undefined,
-            memoryUsage: metricWithValue("2"),
-            memoryCapacity: metricWithValue("20"),
-          })),
-        }) as never,
+    di.override(clusterOverviewMetricsInjectable, () =>
+      fakeOverviewMetrics({
+        visible: () => ({
+          cpuUsage: undefined,
+          cpuCapacity: undefined,
+          memoryUsage: metricWithValue("2"),
+          memoryCapacity: metricWithValue("20"),
+        }),
+      }),
     );
     di.override(selectedMetricsTypeInjectable, () => ({
       value: computed(() => "memory" as const),
@@ -242,20 +223,17 @@ describe("ClusterMetrics", () => {
             timestamps: computed(() => ({ start: 10, end: 310, range: 300 })),
           }) as never,
       );
-      di.override(
-        clusterOverviewMetricsInjectable,
-        () =>
-          ({
-            pending: computed(() => false),
-            value: computed(() => ({
-              cpuUsage: metricWithValue("1"),
-              cpuRequests: metricWithValue("2"),
-              cpuAllocatableCapacity: metricWithValue("3"),
-              cpuCapacity: metricWithValue("4"),
-              memoryUsage: metricWithValue("5"),
-              memoryCapacity: metricWithValue("8"),
-            })),
-          }) as never,
+      di.override(clusterOverviewMetricsInjectable, () =>
+        fakeOverviewMetrics({
+          visible: () => ({
+            cpuUsage: metricWithValue("1"),
+            cpuRequests: metricWithValue("2"),
+            cpuAllocatableCapacity: metricWithValue("3"),
+            cpuCapacity: metricWithValue("4"),
+            memoryUsage: metricWithValue("5"),
+            memoryCapacity: metricWithValue("8"),
+          }),
+        }),
       );
       di.override(selectedMetricsTypeInjectable, () => ({
         value: computed(() => "cpu" as const),

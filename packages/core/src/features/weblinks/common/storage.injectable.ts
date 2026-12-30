@@ -7,7 +7,7 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import { action, compareStructural, toJS } from "mobx";
 import storeMigrationVersionInjectable from "../../../common/vars/store-migration-version.injectable";
-import createPersistentStorageInjectable from "../../persistent-storage/common/create.injectable";
+import { createCorePersistentStorageInjectionToken } from "../../persistent-storage/common/core-storage";
 import persistentStorageMigrationsInjectable from "../../persistent-storage/common/migrations.injectable";
 import { weblinkStoreMigrationInjectionToken } from "./migration-token";
 import weblinksStateInjectable from "./state.injectable";
@@ -26,7 +26,7 @@ const weblinksPersistentStorageInjectable = getInjectable({
   id: "weblinks-persistent-storage",
   instantiate: (di) => {
     const state = di.inject(weblinksStateInjectable);
-    const createPersistentStorage = di.inject(createPersistentStorageInjectable);
+    const createPersistentStorage = di.inject(createCorePersistentStorageInjectionToken);
 
     return createPersistentStorage<WeblinkStoreModel>({
       configName: "lens-weblink-store",

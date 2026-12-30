@@ -1,6 +1,6 @@
 {
   "name": "@freelensapp/json-api",
-  "version": "2.1.0-0",
+  "version": "2.3.0-0",
   "private": true,
   "description": "JSON api client",
   "homepage": "https://freelens.app",
@@ -20,7 +20,8 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
-    "clean:dist": "pnpm dlx rimraf@6.1.4 dist"
+    "clean:dist": "pnpm dlx rimraf@6.1.5 dist",
+    "test:unit": "vitest run -c ../../../vitest.config.mts --project @freelensapp/json-api"
   },
   "dependencies": {
     "@freelensapp/event-emitter": "workspace:^",
@@ -32,7 +33,8 @@
     "@freelensapp/logger": "workspace:^",
     "@freelensapp/typescript": "workspace:^",
     "@types/node": "catalog:",
-    "rfc6902": "catalog:"
+    "rfc6902": "catalog:",
+    "vitest": "catalog:"
   },
   "publishConfig": {
     "access": "public",

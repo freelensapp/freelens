@@ -6,7 +6,6 @@
 
 import "./events.scss";
 
-import { Icon } from "@freelensapp/icon";
 import { Link } from "@freelensapp/routing";
 import { cssNames, stopPropagation } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
@@ -18,11 +17,11 @@ import navigateToEventsInjectable from "../../../common/front-end-routing/routes
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import { ReactiveDuration } from "../duration/reactive-duration";
 import getDetailsUrlInjectable from "../kube-detail-params/get-details-url.injectable";
-import { KubeObjectAge } from "../kube-object/age";
 import { KubeObjectListLayout } from "../kube-object-list-layout";
 import { TabLayout } from "../layout/tab-layout-2";
 import { NamespaceSelectBadge } from "../namespaces/namespace-select-badge";
 import { WithTooltip } from "../with-tooltip";
+import { getEventCount, getEventLastSeen, getEventLastSeenTime } from "./event-occurrence";
 import eventStoreInjectable from "./store.injectable";
 
 import type { KubeEventApi } from "@freelensapp/kube-api";
@@ -37,13 +36,13 @@ import type { TableSortCallbacks, TableSortParams } from "../table";
 import type { EventStore } from "./store";
 
 enum columnId {
+  reason = "reason",
   message = "message",
   namespace = "namespace",
   object = "object",
   type = "type",
   count = "count",
   source = "source",
-  age = "age",
   lastSeen = "last-seen",
 }
 
@@ -77,17 +76,17 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
   @observableRef private accessor observableProps: Readonly<Dependencies & EventsProps>;
 
   readonly sorting = observable.object<TableSortParams>({
-    sortBy: columnId.age,
+    sortBy: columnId.lastSeen,
     orderBy: "asc",
   });
 
   private sortingCallbacks: TableSortCallbacks<KubeEvent> = {
     [columnId.namespace]: (event) => event.getNs(),
     [columnId.type]: (event) => event.type,
+    [columnId.reason]: (event) => event.reason ?? "",
     [columnId.object]: (event) => event.involvedObject.name,
-    [columnId.count]: (event) => event.getCount(),
-    [columnId.age]: (event) => -event.getCreationTimestamp(),
-    [columnId.lastSeen]: (event) => (event.lastTimestamp ? -new Date(event.lastTimestamp).getTime() : 0),
+    [columnId.count]: (event) => getEventCount(event),
+    [columnId.lastSeen]: (event) => -getEventLastSeenTime(event),
   };
 
   constructor(props: Dependencies & EventsProps) {
@@ -122,7 +121,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
   }
 
   customizeHeader: HeaderCustomizer = ({ info, title, ...headerPlaceholders }) => {
-    const { compact, eventStore, navigateToEvents } = this.observableProps;
+    const { compact, navigateToEvents } = this.observableProps;
     const { items, visibleItems } = this;
     const allEventsAreShown = visibleItems.length === items.length;
 
@@ -147,12 +146,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
     }
 
     return {
-      info: (
-        <>
-          {info}
-          <Icon small material="help_outline" className="help-icon" tooltip={`Limited to ${eventStore.limit}`} />
-        </>
-      ),
+      info,
       title,
       ...headerPlaceholders,
     };
@@ -166,6 +160,7 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
         {...layoutProps}
         isConfigurable
         tableId="events"
+        defaultHiddenTableColumns={[columnId.type]}
         store={eventStore}
         className={cssNames("Events", className, { compact })}
         renderHeaderTitle="Events"
@@ -181,30 +176,33 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
         sortingCallbacks={this.sortingCallbacks}
         searchFilters={[
           (event) => event.getSearchFields(),
+          (event) => event.reason ?? "",
           (event) => event.message,
           (event) => event.getSource(),
           (event) => event.involvedObject.name,
         ]}
         renderTableHeader={[
           { title: "Type", className: "type", sortBy: columnId.type, id: columnId.type },
+          { title: "Reason", className: "reason", sortBy: columnId.reason, id: columnId.reason },
           { title: "Message", className: "message", id: columnId.message },
           { title: "Namespace", className: "namespace", sortBy: columnId.namespace, id: columnId.namespace },
           { title: "Involved Object", className: "object", sortBy: columnId.object, id: columnId.object },
           { title: "Source", className: "source", id: columnId.source },
           { title: "Count", className: "count", sortBy: columnId.count, id: columnId.count },
-          { title: "Age", className: "age", sortBy: columnId.age, id: columnId.age },
           { title: "Last Seen", className: "last-seen", sortBy: columnId.lastSeen, id: columnId.lastSeen },
         ]}
         renderTableContents={(event) => {
           const { involvedObject, type, message } = event;
           const isWarning = event.isWarning();
+          const lastSeen = getEventLastSeen(event);
 
           return [
             <WithTooltip>{type}</WithTooltip>, // type of event: "Normal" or "Warning"
             {
               className: cssNames({ warning: isWarning }),
-              title: <WithTooltip>{message}</WithTooltip>,
+              title: <WithTooltip>{event.reason}</WithTooltip>,
             },
+            <WithTooltip>{message}</WithTooltip>,
             <NamespaceSelectBadge key="namespace" namespace={event.getNs()} />,
             <Link
               key="link"
@@ -214,10 +212,9 @@ class NonInjectedEvents extends React.Component<Dependencies & EventsProps> {
               <WithTooltip>{`${involvedObject.kind}: ${involvedObject.name}`}</WithTooltip>
             </Link>,
             <WithTooltip>{event.getSource()}</WithTooltip>,
-            event.getCount(),
-            <KubeObjectAge key="age" object={event} />,
-            <WithTooltip tooltip={event.lastTimestamp ? new Date(event.lastTimestamp) : undefined}>
-              <ReactiveDuration key="last-seen" timestamp={event.lastTimestamp} />
+            getEventCount(event),
+            <WithTooltip tooltip={lastSeen ? new Date(lastSeen) : undefined}>
+              <ReactiveDuration key="last-seen" timestamp={lastSeen} />
             </WithTooltip>,
           ];
         }}

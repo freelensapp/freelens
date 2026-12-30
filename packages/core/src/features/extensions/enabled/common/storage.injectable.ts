@@ -8,11 +8,11 @@ import { isDefined } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import { action, toJS } from "mobx";
 import z from "zod";
-import createPersistentStorageInjectable from "../../../persistent-storage/common/create.injectable";
+import { createCorePersistentStorageInjectionToken } from "../../../persistent-storage/common/core-storage";
 import persistentStorageMigrationsInjectable from "../../../persistent-storage/common/migrations.injectable";
-import { enabledExtensionsMigrationDeclarationInjectionToken } from "../main/migrations";
+import storageMigrationVersionInjectable from "../../../persistent-storage/common/storage-migration-version.injectable";
+import { enabledExtensionsMigrationDeclarationInjectionToken } from "./migrations";
 import enabledExtensionsStateInjectable from "./state.injectable";
-import { enabledExtensionsPersistentStorageVersionInitializable } from "./storage-version";
 
 import type { LensExtensionId } from "../../../../extensions/installed-extension";
 import type { LensExtensionState } from "./state.injectable";
@@ -29,7 +29,7 @@ interface EnabledExtensionsStorageModal {
 const enabledExtensionsPersistentStorageInjectable = getInjectable({
   id: "enabled-extensions-persistent-storage",
   instantiate: (di) => {
-    const createPersistentStorage = di.inject(createPersistentStorageInjectable);
+    const createPersistentStorage = di.inject(createCorePersistentStorageInjectionToken);
     const state = di.inject(enabledExtensionsStateInjectable);
 
     return createPersistentStorage<EnabledExtensionsStorageModal>({
@@ -52,7 +52,9 @@ const enabledExtensionsPersistentStorageInjectable = getInjectable({
       toJSON: () => ({
         extensions: [...toJS(state)],
       }),
-      projectVersion: di.inject(enabledExtensionsPersistentStorageVersionInitializable.stateToken),
+      // The version and the migrations are conf's, so they apply in main only;
+      // a frame gets the state of main's store.
+      projectVersion: di.inject(storageMigrationVersionInjectable, enabledExtensionsMigrationDeclarationInjectionToken),
       migrations: di.inject(persistentStorageMigrationsInjectable, enabledExtensionsMigrationDeclarationInjectionToken),
     });
   },

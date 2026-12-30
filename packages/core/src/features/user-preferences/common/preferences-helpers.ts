@@ -149,6 +149,8 @@ export type ClusterPageMenuOrder = {
 
 export const defaultExtensionRegistryUrlLocation = "default";
 export const defaultExtensionRegistryUrl = "https://registry.npmjs.org";
+export const defaultMarketplaceIndexUrl =
+  "https://raw.githubusercontent.com/freelensapp/freelens-marketplace/refs/heads/v1/extensions.json";
 
 type PreferencesModelType<field extends keyof PreferenceDescriptors> =
   PreferenceDescriptors[field] extends PreferenceDescription<infer T, any> ? T : never;

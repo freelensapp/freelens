@@ -4,8 +4,8 @@
  */
 
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
-import { asyncComputed } from "../../../common/utils/async-computed";
 import selectedMetricsTimeRangeInjectable from "../cluster/overview/selected-metrics-time-range.injectable";
+import { metricsComputed } from "./metrics-computed";
 
 import type { DiContainer, DiContainerForInjection, Injectable } from "@ogre-tools/injectable";
 
@@ -17,6 +17,10 @@ interface RequestContext<ObjectType> {
   start: number;
   end: number;
   range: number;
+  /**
+   * Drops the request when the user changes the time range while it runs.
+   */
+  signal: AbortSignal;
 }
 
 interface TimeRangedMetricsInjectableConfig<Params, ObjectType, Value> {
@@ -48,20 +52,25 @@ export const createTimeRangedMetricsInjectable = <Params, ObjectType, Value>({
       const selectedMetricsTimeRange = di.inject(selectedMetricsTimeRangeInjectable);
       const object = getObject(params);
 
-      return asyncComputed<Value>({
-        getValueFromObservedPromise: async () => {
+      // Undefined until the first answer, as the value of `asyncComputed` without a value when pending, which this
+      // type has always left out.
+      return metricsComputed({
+        getSelection: () => selectedMetricsTimeRange.value.get(),
+        getRequest: () => {
           const { start, end, range } = selectedMetricsTimeRange.timestamps.get();
 
-          return request({
+          return { start, end, range };
+        },
+        request: ({ start, end, range }, signal) =>
+          request({
             di,
             object,
             start,
             end,
             range,
-          });
-        },
-        betweenUpdates: "show-latest-value",
-      });
+            signal,
+          }),
+      }) as IAsyncComputed<Value>;
     },
     lifecycle: lifecycleEnum.keyedSingleton({
       getInstanceKey: (_di, params) => getObjectId(getObject(params)),

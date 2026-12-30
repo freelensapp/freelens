@@ -100,6 +100,12 @@ export interface SubscribableStore {
   };
   loadAll(opts?: KubeObjectStoreLoadAllParams): Promise<unknown>;
   subscribe(opts?: KubeObjectStoreSubscribeParams): Disposer;
+
+  /**
+   * The errors of the last load, as `KubeObjectStore.loadErrors` has them.
+   * Optional, for a store of an extension's own that predates it.
+   */
+  readonly loadErrors?: readonly Error[];
 }
 
 export type SubscribeStores = (stores: SubscribableStore[], opts?: KubeWatchSubscribeStoreOptions) => Disposer;

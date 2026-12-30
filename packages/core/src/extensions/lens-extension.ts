@@ -9,14 +9,17 @@ import { action, computed, observable } from "mobx";
 
 import type { ProtocolHandlerRegistration } from "../common/protocol-handler/registration";
 import type { Logger } from "./common-api";
-import type { EnsureHashedDirectoryForExtension } from "./extension-loader/file-system-provisioner-store/ensure-hashed-directory-for-extension.injectable";
 import type { InstalledExtension, LensExtensionId, LensExtensionManifest } from "./installed-extension";
 
 export const Disposers = Symbol("disposers");
 
 export interface LensExtensionDependencies {
   readonly logger: Logger;
-  ensureHashedDirectoryForExtension: EnsureHashedDirectoryForExtension;
+  /**
+   * Answers with the data folder of a store name, created. Main names the
+   * folder; the renderer asks main for it.
+   */
+  ensureHashedDirectoryForExtension: (storeName: string) => Promise<string>;
 }
 
 export class LensExtension {

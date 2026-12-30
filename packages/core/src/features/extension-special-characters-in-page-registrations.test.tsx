@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getApplicationBuilder } from "../renderer/components/test-utils/get-application-builder";
 import currentPathInjectable from "../renderer/routes/current-path.injectable";
@@ -37,7 +38,7 @@ describe("extension special characters in page registrations", () => {
     beforeEach(() => {
       const testExtension = builder.extensions.get("some-extension-id").applicationWindows.only;
 
-      testExtension.navigate("/some-page-id/");
+      act(() => testExtension.navigate("/some-page-id/"));
     });
 
     it("renders", () => {

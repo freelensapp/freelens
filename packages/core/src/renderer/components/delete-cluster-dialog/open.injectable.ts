@@ -9,9 +9,9 @@ import { isCurrentContext } from "./is-current-context";
 import deleteClusterDialogStateInjectable from "./state.injectable";
 
 import type { Cluster } from "../../../common/cluster/cluster";
-import type { KubeConfigData } from "../../../common/kube-config";
+import type { DeleteClusterDialogState } from "./state.injectable";
 
-export type OpenDeleteClusterDialog = (config: KubeConfigData, cluster: Cluster) => void;
+export type OpenDeleteClusterDialog = (config: DeleteClusterDialogState["config"], cluster: Cluster) => void;
 
 const openDeleteClusterDialogInjectable = getInjectable({
   id: "open-delete-cluster-dialog",

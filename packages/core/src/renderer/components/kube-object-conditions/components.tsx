@@ -1,7 +1,12 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { cssNames, isIso8601DateString } from "@freelensapp/utilities";
 import { upperFirst } from "es-toolkit";
 import * as yaml from "js-yaml";
-import { defaultYamlDumpOptions } from "../../../common/kube-helpers";
+import { defaultYamlDumpOptions } from "../../../common/yaml-dump-options";
 import { DurationAbsoluteTimestamp } from "../events";
 
 import type { Condition } from "@freelensapp/kube-object";

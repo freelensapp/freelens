@@ -6,10 +6,10 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { isObservableArray } from "mobx";
+import ensureHashedDirectoryForExtensionInjectable from "../features/file-system-provisioner/main/ensure-hashed-directory-for-extension.injectable";
 import catalogEntityRegistryInjectable from "../main/catalog/entity-registry.injectable";
 import navigateForExtensionInjectable from "../main/start-main-application/lens-window/navigate-for-extension.injectable";
 import { getEnvironmentSpecificDiForExtensionApi } from "./extension-api-di";
-import ensureHashedDirectoryForExtensionInjectable from "./extension-loader/file-system-provisioner-store/ensure-hashed-directory-for-extension.injectable";
 import { LensExtension } from "./lens-extension";
 
 import type { IComputedValue, IObservableArray } from "mobx";

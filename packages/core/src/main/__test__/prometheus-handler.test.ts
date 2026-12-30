@@ -7,13 +7,14 @@
 import { prometheusProviderInjectionToken } from "@freelensapp/prometheus";
 import { getInjectable } from "@ogre-tools/injectable";
 import { runInAction } from "mobx";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import { Cluster } from "../../common/cluster/cluster";
-import writeJsonFileInjectable from "../../common/fs/write-json-file.injectable";
+import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
 import prometheusHandlerInjectable from "../cluster/prometheus-handler/prometheus-handler.injectable";
 import createFreelensK8sProxyInjectable from "../freelens-k8s-proxy/create-freelens-k8s-proxy.injectable";
 import freelensProxyPortInjectable from "../freelens-proxy/freelens-proxy-port.injectable";
+import writeJsonFileInjectable from "../fs/write-json-file.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
 
 import type { PrometheusProvider } from "@freelensapp/prometheus";
@@ -62,6 +63,10 @@ describe("PrometheusHandler", () => {
     }));
     di.override(directoryForUserDataInjectable, () => "/some-user-data-dir");
     di.inject(freelensProxyPortInjectable).set(12345);
+
+    runInAction(() => {
+      di.inject(userPreferencesStateInjectable).autoDetectPrometheus = true;
+    });
 
     const writeJsonFile = di.inject(writeJsonFileInjectable);
     const kubeConfigPath = "/some/path-to-a-config";
@@ -239,6 +244,33 @@ describe("PrometheusHandler", () => {
       const details = await di.inject(prometheusHandlerInjectable, cluster).getPrometheusDetails();
 
       expect(details.provider.kind === "id_success_0");
+    });
+
+    it("does not try the providers when auto-detection is turned off in the preferences", async () => {
+      const provider = createTestPrometheusProvider("some-kind", ServiceResult.Success);
+      const getPrometheusService = vi.spyOn(provider, "getPrometheusService");
+
+      runInAction(() => {
+        di.register(
+          getInjectable({
+            id: "test-prometheus-provider",
+            injectionToken: prometheusProviderInjectionToken,
+            instantiate: () => provider,
+          }),
+        );
+        di.inject(userPreferencesStateInjectable).autoDetectPrometheus = false;
+      });
+
+      const handler = di.inject(prometheusHandlerInjectable, cluster);
+
+      await expect(handler.getPrometheusDetails()).rejects.toThrow("turned off in the preferences");
+      expect(getPrometheusService).not.toHaveBeenCalled();
+
+      runInAction(() => {
+        cluster.preferences.prometheusProvider = { type: "some-kind" };
+      });
+
+      await expect(handler.getPrometheusDetails()).resolves.toMatchObject({ provider: { kind: "some-kind" } });
     });
   });
 });

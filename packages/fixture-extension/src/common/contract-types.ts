@@ -44,10 +44,24 @@ export type FixturePageRegistration = Common.Types.PageRegistration;
 export type FixtureAppPreferenceRegistration = Common.Types.AppPreferenceRegistration;
 export type FixtureProtocolHandlerRegistration = Common.Types.ProtocolHandlerRegistration;
 export type FixtureCustomResourceRegistration = Common.Types.CustomResourceRegistration;
+export type FixtureCustomResourceColumnsRegistration = Common.Types.CustomResourceColumnsRegistration;
+export type FixtureCustomResourceColumn = Common.Types.CustomResourceColumn;
+export type FixtureCustomResourceColumnProps = Common.Types.CustomResourceColumnProps;
+export type FixtureDockTabRegistration = Common.Types.DockTabRegistration;
+export type FixtureDockTabComponents = Common.Types.DockTabComponents;
+export type FixtureDockTabContentProps = Common.Types.DockTabContentProps;
+export type FixtureDockTabIconProps = Common.Types.DockTabIconProps;
+export type FixtureExtensionDockTab = Common.Types.ExtensionDockTab;
+export type FixtureResourceMapRegistration = Common.Types.ResourceMapRegistration;
+export type FixtureResourceMapSection = Common.Types.ResourceMapSection;
+export type FixtureOpenDockTabOptions = Common.Types.OpenDockTabOptions;
+export type FixtureNotifyDockTabOptions = Common.Types.NotifyDockTabOptions;
+export type FixtureDockTabNotificationLevel = Common.Types.DockTabNotificationLevel;
 
 // The helper types the signatures of the API are written in, so that an
 // extension can type what it passes to them, and the declaration names them
 // without importing a package of its own.
+export type FixtureJsonObject = Common.Types.JsonObject;
 export type FixtureJsonValue = Common.Types.JsonValue;
 export type FixturePodPatch = Common.Types.PartialDeep<Renderer.K8sApi.Pod>;
 export type FixturePodPatchIntoArrays = Common.Types.PartialDeep<Renderer.K8sApi.Pod, { recurseIntoArrays: true }>;
@@ -126,9 +140,81 @@ export type FixtureRendererNavigate = typeof Renderer.Navigation.navigate;
 export type FixtureIconProps = Renderer.Component.IconProps;
 export type FixtureSecretCertificatesProps = Renderer.Component.SecretCertificatesProps;
 
-// The overview cards are function components, a value only, and their props
-// are types only, so no name is a pair. The props type an extension's own data
+// The copy controls are function components and their props types only, as
+// the overview cards below.
+export type FixtureCopyToClipboardIconProps = Renderer.Component.CopyToClipboardIconProps;
+export type FixtureCopyableMonacoEditorProps = Renderer.Component.CopyableMonacoEditorProps;
+export type FixtureCopyableInputProps = Renderer.Component.CopyableInputProps;
+export type CopyToClipboardIconTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.CopyToClipboardIcon>[0] extends FixtureCopyToClipboardIconProps ? true : false
+>;
+export type CopyableMonacoEditorTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.CopyableMonacoEditor>[0] extends FixtureCopyableMonacoEditorProps ? true : false
+>;
+export type CopyableInputTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.CopyableInput>[0] extends FixtureCopyableInputProps ? true : false
+>;
+
+// The generic components the host's views are built from. The enums of the
+// resizing anchor and its class are values and types alike, so they are named
+// as types here; the function components are values only, and their props
+// types only.
+export type FixtureErrorBoundaryProps = Renderer.Component.ErrorBoundaryProps;
+export type FixtureAnimateProps = Renderer.Component.AnimateProps;
+export type FixtureAnimateName = Renderer.Component.AnimateName;
+export type FixtureResizingAnchorProps = Renderer.Component.ResizingAnchorProps;
+export type FixtureResizingAnchor = Renderer.Component.ResizingAnchor;
+export type FixtureResizeDirection = Renderer.Component.ResizeDirection;
+export type FixtureResizeSide = Renderer.Component.ResizeSide;
+export type FixtureResizeGrowthDirection = Renderer.Component.ResizeGrowthDirection;
+export type FixtureColorSwatchProps = Renderer.Component.ColorSwatchProps;
+export type FixtureColorSwatchGroupProps = Renderer.Component.ColorSwatchGroupProps;
+export type FixtureCustomColorSwatchProps = Renderer.Component.CustomColorSwatchProps;
+export type FixtureOrderableListProps = Renderer.Component.OrderableListProps;
+export type FixtureOrderableItemProps = Renderer.Component.OrderableItemProps;
+export type FixtureVirtualListProps = Renderer.Component.VirtualListProps<string>;
+export type FixtureVirtualListRef = Renderer.Component.VirtualListRef;
+export type FixtureVirtualListAlign = Renderer.Component.VirtualListAlign;
+export type ErrorBoundaryTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ErrorBoundary>[0] extends FixtureErrorBoundaryProps ? true : false
+>;
+export type AnimateTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.Animate>[0] extends FixtureAnimateProps ? true : false
+>;
+export type ResizingAnchorTakesItsProps = Holds<
+  ConstructorParameters<typeof Renderer.Component.ResizingAnchor>[0] extends FixtureResizingAnchorProps ? true : false
+>;
+export type ColorSwatchTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ColorSwatch>[0] extends FixtureColorSwatchProps ? true : false
+>;
+export type ColorSwatchGroupTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ColorSwatchGroup>[0] extends FixtureColorSwatchGroupProps ? true : false
+>;
+export type CustomColorSwatchTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.CustomColorSwatch>[0] extends FixtureCustomColorSwatchProps ? true : false
+>;
+export type OrderableListTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.OrderableList>[0] extends FixtureOrderableListProps ? true : false
+>;
+export type OrderableItemTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.OrderableItem>[0] extends FixtureOrderableItemProps ? true : false
+>;
+export type VirtualListTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.VirtualList<string>>[0] extends FixtureVirtualListProps ? true : false
+>;
+// What the ref scrolls with is the API's own type, not one of the library
+// that virtualizes the list.
+export type VirtualListRefTakesItsAlign = Holds<
+  Parameters<FixtureVirtualListRef["scrollToItem"]>[1] extends FixtureVirtualListAlign ? true : false
+>;
+
+// The card, the overview cards and the status chart are function components, a
+// value only, and their props are types only, so no name is a pair. The props type an extension's own data
 // and have to be what the component takes.
+export type FixtureCardProps = Renderer.Component.CardProps;
+export type CardTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.Card>[0] extends FixtureCardProps ? true : false
+>;
 export type FixtureCapacityCardProps = Renderer.Component.CapacityCardProps;
 export type FixtureCapacityCardLabels = Renderer.Component.CapacityCardLabels;
 export type FixtureStatusCardProps = Renderer.Component.StatusCardProps;
@@ -140,6 +226,23 @@ export type CapacityCardTakesItsProps = Holds<
 export type StatusCardTakesItsProps = Holds<
   Parameters<typeof Renderer.Component.StatusCard>[0] extends FixtureStatusCardProps ? true : false
 >;
+// The status chart takes the props of the status card, so that an extension
+// renders the same data as either by the overview style.
+export type FixtureStatusChartProps = Renderer.Component.StatusChartProps;
+export type StatusChartPropsAreStatusCardProps = Holds<
+  FixtureStatusChartProps extends FixtureStatusCardProps
+    ? FixtureStatusCardProps extends FixtureStatusChartProps
+      ? true
+      : false
+    : false
+>;
+export type StatusChartTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.StatusChart>[0] extends FixtureStatusChartProps
+    ? FixtureStatusChartProps extends Parameters<typeof Renderer.Component.StatusChart>[0]
+      ? true
+      : false
+    : false
+>;
 export type FixtureOverviewStyle = ReturnType<typeof Common.App.Preferences.getOverviewStyle>;
 export type OverviewStyleIsCardsOrCharts = Holds<
   FixtureOverviewStyle extends "cards" | "charts"
@@ -147,6 +250,43 @@ export type OverviewStyleIsCardsOrCharts = Holds<
       ? true
       : false
     : false
+>;
+
+// The resource map is a function component, a value only, and every type its
+// props are written in is a type only.
+export type FixtureResourceMapProps = Renderer.Component.ResourceMapProps;
+export type FixtureResourceMapKind = Renderer.Component.ResourceMapKind;
+export type FixtureResourceMapKindRef = Renderer.Component.ResourceMapKindRef;
+export type FixtureResourceMapObjectRef = Renderer.Component.ResourceMapObjectRef;
+export type FixtureResourceMapRelated = Renderer.Component.ResourceMapRelated;
+export type FixtureResourceMapStatus = Renderer.Component.ResourceMapStatus;
+export type FixtureResourceMapScope = Renderer.Component.ResourceMapScope;
+export type FixtureResourceMapExpected = Renderer.Component.ResourceMapExpected;
+export type FixtureResourceMapExpectations = Renderer.Component.ResourceMapExpectations;
+export type FixtureResourceMapLane = Renderer.Component.ResourceMapLane;
+export type FixtureResourceMapLanePlace = Renderer.Component.ResourceMapLanePlace;
+export type FixtureResourceMapGroupBy = Renderer.Component.ResourceMapGroupBy;
+export type FixtureResourceMapStyle = Renderer.Component.ResourceMapStyle;
+export type FixtureResourceMapExpand = Renderer.Component.ResourceMapExpand;
+export type FixtureResourceMapObjectClick = Renderer.Component.ResourceMapObjectClick;
+export type ResourceMapTakesItsProps = Holds<
+  Parameters<typeof Renderer.Component.ResourceMap>[0] extends FixtureResourceMapProps
+    ? FixtureResourceMapProps extends Parameters<typeof Renderer.Component.ResourceMap>[0]
+      ? true
+      : false
+    : false
+>;
+// The entries of the field are those of the component.
+export type ResourceMapRegistrationTakesTheKindsOfTheComponent = Holds<
+  readonly FixtureResourceMapKind[] extends FixtureResourceMapRegistration["kinds"] ? true : false
+>;
+export type ResourceMapOfAnUnknownSectionIsRejected = Holds<
+  // @ts-expect-error there is no map of the overview
+  "overview" extends FixtureResourceMapSection ? true : false
+>;
+export type ResourceMapKindWithoutApiVersionIsRejected = Holds<
+  // @ts-expect-error a kind needs its `apiVersion`
+  { kind: string } extends FixtureResourceMapKind ? true : false
 >;
 
 // The same pairs in `Renderer.K8sApi`.
@@ -218,6 +358,22 @@ interface FixtureModelWithMethod
 }
 type FixtureDetails = FixtureRendererExtensionType["kubeObjectDetailItems"][number]["components"]["Details"];
 type FixtureRegisteredMenuItem = FixtureRendererExtensionType["kubeObjectMenuItems"][number]["components"]["MenuItem"];
+
+// So do the functions of a kind on a resource map.
+type FixtureRelate = NonNullable<FixtureResourceMapKind["relate"]>;
+
+export type RelateTypedForBuiltInKindFits = Holds<
+  ((object: Renderer.K8sApi.Pod) => FixtureResourceMapRelated[]) extends FixtureRelate ? true : false
+>;
+export type RelateTypedForModelWithMethodFits = Holds<
+  ((object: FixtureModelWithMethod) => FixtureResourceMapRelated[]) extends FixtureRelate ? true : false
+>;
+export type RelateRequiringMoreThanTheObjectIsRejected = Holds<
+  // @ts-expect-error the function gets only the object
+  ((object: unknown, extension: FixtureRendererExtensionType) => FixtureResourceMapRelated[]) extends FixtureRelate
+    ? true
+    : false
+>;
 
 export type DetailsTypedForBuiltInKindFits = Holds<
   ((props: Renderer.Component.KubeObjectDetailsProps<Renderer.K8sApi.Pod>) => null) extends FixtureDetails

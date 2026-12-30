@@ -18,6 +18,7 @@ import { PodDetailsAffinities } from "../workloads-pods/pod-details-affinities";
 import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsStatuses } from "../workloads-pods/pod-details-statuses";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "../workloads-pods/pod-details-topology-spread-constraints";
 import podStoreInjectable from "../workloads-pods/store.injectable";
 import replicaSetStoreInjectable from "./store.injectable";
 
@@ -67,6 +68,7 @@ class NonInjectedReplicaSetDetails extends React.Component<ReplicaSetDetailsProp
     const nodeSelector = replicaSet.getNodeSelectors();
     const images = replicaSet.getImages();
     const childPods = replicaSetStore.getChildPods(replicaSet);
+    const terminatingReplicas = replicaSet.getTerminating();
 
     return (
       <div className="ReplicaSetDetails">
@@ -91,9 +93,13 @@ class NonInjectedReplicaSetDetails extends React.Component<ReplicaSetDetailsProp
             ))}
           </DrawerItem>
         )}
-        <DrawerItem name="Replicas">{`${availableReplicas || 0} current / ${replicas || 0} desired`}</DrawerItem>
+        <DrawerItem name="Replicas">
+          {`${availableReplicas || 0} current / ${replicas || 0} desired`}
+          {terminatingReplicas > 0 && `, ${terminatingReplicas} terminating`}
+        </DrawerItem>
         <PodDetailsTolerations workload={replicaSet} />
         <PodDetailsAffinities workload={replicaSet} />
+        <PodDetailsTopologySpreadConstraints workload={replicaSet} />
         <DrawerItem name="Pod Status" className="pod-status">
           <PodDetailsStatuses pods={childPods} />
         </DrawerItem>

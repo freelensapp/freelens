@@ -6,15 +6,15 @@
 
 import "./file-picker.scss";
 
-import path from "node:path";
 import { Icon } from "@freelensapp/icon";
 import { Spinner } from "@freelensapp/spinner";
 import { sum } from "es-toolkit";
 import { orderBy } from "es-toolkit/compat";
-import fse from "fs-extra";
 import { observable } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import { getEnvironmentSpecificDiForExtensionApi } from "../../../extensions/extension-api-di";
+import requestUploadFilesInjectable from "../../../features/extension-api-files/renderer/request-upload-files.injectable";
 
 import type { StrictReactNode } from "@freelensapp/utilities";
 
@@ -178,17 +178,18 @@ class DefaultedFilePicker extends React.Component<FilePickerProps & typeof defau
 
         this.status = FileInputStatus.PROCESSING;
 
-        const paths: string[] = [];
-        const promises = totalSizeLimitedFiles.map(async (file) => {
-          const destinationPath = path.join(uploadDir, file.name);
+        // Main writes the files, and answers with their paths in the order of
+        // the files.
+        const requestUploadFiles =
+          getEnvironmentSpecificDiForExtensionApi("renderer").inject(requestUploadFilesInjectable);
+        const files = await Promise.all(
+          totalSizeLimitedFiles.map(async (file) => ({
+            name: file.name,
+            data: new Uint8Array(await file.arrayBuffer()),
+          })),
+        );
+        const paths = await requestUploadFiles({ directory: uploadDir, files });
 
-          paths.push(destinationPath);
-
-          const buffer = await file.arrayBuffer();
-          return fse.writeFile(destinationPath, Buffer.from(buffer));
-        });
-
-        await Promise.all(promises);
         this.props.handler(paths);
         this.status = FileInputStatus.CLEAR;
       } else {

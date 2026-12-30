@@ -100,6 +100,12 @@
       "matchDepNames": ["http-proxy-3", "http-proxy"]
     },
     {
+      "description": "One PR for pnpm in packageManager, in the catalog and in mise.toml with mise.lock. pnpm switches itself to the version of packageManager, so a pnpm from mise of another version makes every CI job download pnpm a second time.",
+      "groupName": "pnpm",
+      "groupSlug": "pnpm",
+      "matchDepNames": ["pnpm"]
+    },
+    {
       "description": "One PR for rolldown and the bundlers that pin it, vite and electron-vite: the catalog's rolldown stays on the version they build the application with, which the declaration bundle of @freelensapp/extensions checks.",
       "groupName": "rolldown and vite",
       "groupSlug": "rolldown-vite",
@@ -119,6 +125,19 @@
       "matchDepNames": ["node-pty"],
       "versioning": "deb",
       "enabled": true
+    },
+    {
+      "description": "One PR for sigstore and the packages of it that the marketplace uses directly, tuf-js among them: the catalog keeps them on the versions sigstore resolves, so that the lockfile has one copy of each.",
+      "groupName": "sigstore",
+      "groupSlug": "sigstore",
+      "matchDepNames": [
+        "sigstore",
+        "@sigstore/bundle",
+        "@sigstore/protobuf-specs",
+        "@sigstore/tuf",
+        "@sigstore/verify",
+        "tuf-js"
+      ]
     },
     {
       "description": "Bundle.",

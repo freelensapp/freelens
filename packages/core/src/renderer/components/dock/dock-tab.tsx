@@ -42,12 +42,19 @@ class NonInjectedDockTab extends React.Component<DockTabProps & Dependencies> {
   }
 
   close(id: string) {
-    this.props.dockStore.closeTab(id);
+    this.props.dockStore.requestCloseTab(id);
   }
 
   renderMenu(tabId: string) {
-    const { closeTab, closeAllTabs, closeOtherTabs, closeTabsToTheLeft, closeTabsToTheRight, tabs, getTabIndex } =
-      this.props.dockStore;
+    const {
+      requestCloseTab,
+      closeAllTabs,
+      closeOtherTabs,
+      closeTabsToTheLeft,
+      closeTabsToTheRight,
+      tabs,
+      getTabIndex,
+    } = this.props.dockStore;
     const closeAllDisabled = tabs.length === 1;
     const closeOtherDisabled = tabs.length === 1;
     const closeLeftDisabled = getTabIndex(tabId) === 0;
@@ -63,7 +70,7 @@ class NonInjectedDockTab extends React.Component<DockTabProps & Dependencies> {
         close={() => this.menuVisible.set(false)}
         toggleEvent="contextmenu"
       >
-        <MenuItem onClick={() => closeTab(tabId)}>Close</MenuItem>
+        <MenuItem onClick={() => requestCloseTab(tabId)}>Close</MenuItem>
         <MenuItem onClick={() => closeAllTabs()} disabled={closeAllDisabled}>
           Close all tabs
         </MenuItem>

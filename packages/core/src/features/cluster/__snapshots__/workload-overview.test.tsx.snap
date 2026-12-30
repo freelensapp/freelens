@@ -30,13 +30,43 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
-            class="container sidebarNav sidebar-active-status"
+            class="OrderableList sidebarNav sidebar-active-status"
           >
             <div
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -82,6 +112,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -90,6 +121,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -98,6 +130,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -198,6 +231,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -206,6 +240,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -251,6 +286,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -259,6 +295,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -267,6 +304,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -275,6 +313,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -380,6 +419,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -388,6 +428,7 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -436,6 +477,19 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div
@@ -555,45 +609,66 @@ exports[`workload overview > when navigating to workload overview > renders 1`] 
                 <div
                   class="workloads"
                 >
-                  <div
-                    class="workload"
+                  <section
+                    aria-label="Pods"
+                    class="StatusChart"
+                    data-testid="workload-overview-status-chart-pods"
                   >
                     <div
-                      class="title"
+                      class="StatusChart-header"
                     >
-                      <a>
+                      <button
+                        class="StatusChart-title"
+                        data-testid="workload-overview-status-chart-pods-title"
+                        type="button"
+                      >
                         Pods (0)
-                      </a>
+                      </button>
                     </div>
                     <div
-                      class="OverviewWorkloadStatus"
+                      class="StatusChart-body"
                     >
+                      <span
+                        class="StatusChart-probe"
+                        hidden=""
+                      />
                       <div
-                        class="flex flex-col items-center grow shrink-0 basis-0"
+                        class="Chart PieChart flex flex-col items-center StatusChart-ring"
+                        data-testid="workload-overview-status-chart-pods-ring"
                       >
                         <div
-                          class="Chart PieChart flex flex-col items-center"
-                          data-testid="workload-overview-status-chart-pods"
+                          class="chart-container"
                         >
+                          <canvas
+                            height="0"
+                            style="display: block; box-sizing: border-box; height: 0px; width: 0px;"
+                            width="0"
+                          />
                           <div
-                            class="chart-container"
-                          >
-                            <canvas
-                              height="0"
-                              style="display: block; box-sizing: border-box; height: 0px; width: 0px;"
-                              width="0"
-                            />
-                            <div
-                              class="chartjs-tooltip flex flex-col"
-                            />
-                          </div>
-                          <div
-                            class="legend flex flex-wrap"
+                            class="chartjs-tooltip flex flex-col"
                           />
                         </div>
                       </div>
+                      <div
+                        class="StatusChart-legend"
+                      >
+                        <div
+                          class="StatusChart-legendEntry"
+                        >
+                          <div
+                            class="StatusChart-legendContent"
+                          >
+                            <span
+                              class="StatusChart-empty"
+                              data-testid="workload-overview-status-chart-pods-empty"
+                            >
+                              None in any namespace
+                            </span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  </section>
                 </div>
               </div>
             </div>
@@ -763,13 +838,43 @@ exports[`workload overview > when navigating to workload overview > when the ove
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
-            class="container sidebarNav sidebar-active-status"
+            class="OrderableList sidebarNav sidebar-active-status"
           >
             <div
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -815,6 +920,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -823,6 +929,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -831,6 +938,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -931,6 +1039,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -939,6 +1048,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -984,6 +1094,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -992,6 +1103,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1000,6 +1112,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1008,6 +1121,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1113,6 +1227,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1121,6 +1236,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1169,6 +1285,19 @@ exports[`workload overview > when navigating to workload overview > when the ove
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div
@@ -1287,7 +1416,7 @@ exports[`workload overview > when navigating to workload overview > when the ove
                 data-testid="workload-status-cards"
               >
                 <button
-                  class="StatusCard"
+                  class="Card StatusCard"
                   data-testid="workload-status-card-pods"
                   type="button"
                 >
@@ -1325,10 +1454,28 @@ exports[`workload overview > when navigating to workload overview > when the ove
                     class="StatusCard-bar"
                   />
                   <span
-                    class="StatusCard-empty"
-                    data-testid="workload-status-card-pods-empty"
+                    class="StatusCard-details"
                   >
-                    None in any namespace
+                    <span
+                      aria-hidden="true"
+                      class="StatusCard-collapsible"
+                      data-collapsed="true"
+                      inert=""
+                    >
+                      <span
+                        class="StatusCard-legend"
+                      />
+                    </span>
+                    <span
+                      class="StatusCard-collapsible"
+                    >
+                      <span
+                        class="StatusCard-empty"
+                        data-testid="workload-status-card-pods-empty"
+                      >
+                        None in any namespace
+                      </span>
+                    </span>
                   </span>
                 </button>
               </div>

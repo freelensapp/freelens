@@ -1,0 +1,18 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+// The badges of the conditions carry the type of the condition as a class
+.details :global(.conditions) {
+  :global(.Approved) {
+    background: var(--colorOk);
+    color: white;
+  }
+
+  :global(.Denied),
+  :global(.Failed) {
+    background: var(--colorError);
+    color: white;
+  }
+}

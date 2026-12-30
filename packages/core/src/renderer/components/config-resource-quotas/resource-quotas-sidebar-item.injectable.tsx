@@ -23,6 +23,7 @@ const resourceQuotasSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToResourceQuotasInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 30,
     };
   },

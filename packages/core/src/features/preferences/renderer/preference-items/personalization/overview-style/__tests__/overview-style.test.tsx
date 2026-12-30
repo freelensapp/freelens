@@ -3,7 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderFor } from "../../../../../../../renderer/components/test-utils/renderFor";
@@ -73,7 +73,7 @@ describe("overview style preference", () => {
 
   it("previews the charts with the ring chart of the same sample pods", () => {
     expect(preview("charts")).toHaveTextContent("Pods (15)");
-    expect(preview("charts").querySelector(".OverviewWorkloadStatus .PieChart")).not.toBeNull();
+    expect(preview("charts").querySelector(".StatusChart .PieChart")).not.toBeNull();
     expect(preview("charts")).toHaveTextContent("Running: 12");
     expect(preview("charts")).toHaveTextContent("Pending: 2");
     expect(preview("charts")).toHaveTextContent("Failed: 1");
@@ -132,7 +132,9 @@ describe("overview style preference", () => {
   });
 
   it("follows a change of the preference made elsewhere", async () => {
-    state.overviewStyle = "cards";
+    act(() => {
+      state.overviewStyle = "cards";
+    });
 
     expect(await screen.findByRole("radio", { name: "Cards", checked: true })).toBeInTheDocument();
     expect(tile("cards")).toHaveClass("selected");

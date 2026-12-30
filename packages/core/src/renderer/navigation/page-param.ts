@@ -20,6 +20,16 @@ export interface PageParamDependencies {
   readonly history: ObservableHistory<unknown>;
 }
 
+// `toString` writes the parameter after all the others, so an address that holds the same values in another order
+// must still compare equal. The sort is stable: the values of a multi-value parameter keep their order.
+const sortParams = (search: string): string => {
+  const params = new URLSearchParams(search);
+
+  params.sort();
+
+  return params.toString();
+};
+
 // TODO: write tests
 export class PageParam<Value = any> {
   readonly name: string;
@@ -68,9 +78,17 @@ export class PageParam<Value = any> {
 
   @action
   set(value: Value, { mergeGlobals = true, replaceHistory = false } = {}): void {
-    const search = this.toString({ mergeGlobals, value });
+    const { history } = this.dependencies;
+    // The history takes an empty parameter out of the address with an entry of its own, so it is left out here.
+    const search = history.searchParams.normalize(this.toString({ mergeGlobals, value }));
 
-    this.dependencies.history.merge({ search }, replaceHistory);
+    // A value that the address already holds would add an entry that Back goes through with nothing changing. The
+    // address is read where `get()` reads it, so that a value read a step before a change is not written back.
+    if (sortParams(search) === sortParams(history.searchParams.toString())) {
+      return;
+    }
+
+    history.merge({ search }, replaceHistory);
   }
 
   /**

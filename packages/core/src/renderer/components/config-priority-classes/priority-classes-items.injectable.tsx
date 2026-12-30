@@ -23,6 +23,7 @@ const priorityClassesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToPriorityClassesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 70,
     };
   },

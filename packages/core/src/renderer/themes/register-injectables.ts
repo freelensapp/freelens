@@ -9,6 +9,7 @@
 import activeThemeInjectable from "./active.injectable";
 import activeThemeTypeInjectable from "./active-type.injectable";
 import applyLensThemeInjectable from "./apply-lens-theme.injectable";
+import clusterAccentColorInjectable from "./cluster-accent-color.injectable";
 import setupApplyActiveThemeInjectable from "./setup-apply-active-theme.injectable";
 import systemThemeConfigurationInjectable from "./system-theme.injectable";
 import xtermColorThemeInjectable from "./terminal-colors.injectable";
@@ -28,6 +29,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(applyLensThemeInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(clusterAccentColorInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

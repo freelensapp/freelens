@@ -1,6 +1,6 @@
 {
   "name": "@freelensapp/utilities",
-  "version": "2.1.0-0",
+  "version": "2.3.0-0",
   "private": true,
   "description": "A collection of useful types",
   "homepage": "https://freelens.app",
@@ -20,8 +20,8 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
-    "clean:dist": "pnpm dlx rimraf@6.1.4 dist",
-    "test:unit": "vitest run -c ../../../vitest.config.ts --project @freelensapp/utilities"
+    "clean:dist": "pnpm dlx rimraf@6.1.5 dist",
+    "test:unit": "vitest run -c ../../../vitest.config.mts --project @freelensapp/utilities"
   },
   "dependencies": {
     "@astronautlabs/jsonpath": "catalog:",
@@ -30,7 +30,6 @@
     "es-toolkit": "catalog:",
     "mobx": "catalog:",
     "react": "catalog:",
-    "tar": "catalog:",
     "verkit": "catalog:"
   },
   "devDependencies": {

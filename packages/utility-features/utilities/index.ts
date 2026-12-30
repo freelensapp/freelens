@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 export * from "./src/abort-controller";
 export * from "./src/array";
 export * from "./src/backoff-caller";
@@ -41,10 +47,8 @@ export * from "./src/result";
 export * from "./src/sha256";
 export * from "./src/sort-compare";
 export * from "./src/sort-function";
-export * from "./src/tar";
 export * from "./src/tuple";
 export * from "./src/type-narrowing";
 export * from "./src/typed-event-emitter";
 export * from "./src/types";
-export * from "./src/union-env-path";
 export * from "./src/wait";

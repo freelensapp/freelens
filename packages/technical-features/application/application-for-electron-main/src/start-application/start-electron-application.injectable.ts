@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { startApplicationInjectionToken } from "@freelensapp/application";
 import { runManySyncFor } from "@freelensapp/run-many";
 import { getInjectable2, instantiationDecoratorToken } from "@ogre-tools/injectable";

@@ -8,7 +8,7 @@
 // change.
 
 export type { Asyncify } from "./source/asyncify";
-export type { JsonValue } from "./source/json-value";
+export type { JsonObject, JsonValue } from "./source/json-value";
 export type { PackageJson } from "./source/package-json";
 export type { PartialDeep } from "./source/partial-deep";
 export type { PascalCase } from "./source/pascal-case";

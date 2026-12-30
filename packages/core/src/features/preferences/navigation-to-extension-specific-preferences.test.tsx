@@ -216,10 +216,13 @@ describe("preferences - navigation to extension specific preferences", () => {
         expect(discovered).not.toBeNull();
       });
 
-      it("does not show tab group for extensions for there being no content", () => {
-        const { discovered } = discover.querySingleElement("preference-tab-group", "extensions-tab-group");
+      it("shows no tab of its own in the group for extensions, for there being no content", () => {
+        const { discovered } = discover.getSingleElement("preference-tab-group", "extensions-tab-group");
+        const links = [...discovered.querySelectorAll("[data-preference-tab-link-test]")].map((link) =>
+          link.getAttribute("data-preference-tab-link-test"),
+        );
 
-        expect(discovered).toBeNull();
+        expect(links).toEqual(["marketplace"]);
       });
 
       describe("when navigating to specific extension tab", () => {

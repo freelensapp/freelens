@@ -20,26 +20,25 @@ export const gkePrometheusProviderKind = "gke";
 export const gmpFrontendDocumentationUrl = "https://cloud.google.com/stackdriver/docs/managed-prometheus/query-api-ui";
 
 /**
- * The names of the Service looked up in each of `gmpFrontendNamespaces`, in this order. Every namespace is tried
- * for a name before the next name is, so the specific name wins over the generic one.
+ * The names of the Service looked up in the namespaces to search, in this order. Every namespace is tried for a name
+ * before the next name is, so the specific name wins over the generic one.
  */
 export const gmpFrontendServiceNames = ["gmp-frontend", "frontend"];
 
-export const gmpFrontendNamespaces = ["gmp-public", "gmp-system", "monitoring", "default"];
-
 /**
- * The values of the label `app` a Service is looked up by in every namespace, in this order.
+ * The values of the label `app` a Service is looked up by after the names, in the same namespaces and in this order.
  */
 export const gmpFrontendAppLabels = ["gmp-frontend", "frontend"];
 
 /**
  * A candidate Service counts only when one of its pods runs this image, so an unrelated `frontend` is not taken for
- * Prometheus.
+ * Prometheus. The registry is left out, because clusters also pull the image of `gke.gcr.io` from a mirror.
  */
-export const gmpFrontendImage = "gke.gcr.io/prometheus-engine/frontend";
+export const gmpFrontendImage = "prometheus-engine/frontend";
 
 /**
- * The annotation of the frontend Service that names the GKE cluster. The system metrics are kept per project, so
- * without it the queries see every cluster of the project.
+ * The annotation of the frontend Service that names the GKE cluster. The system metrics are kept per project, so the
+ * queries have to filter on the cluster. The provider finds its name and location in the metrics of the node of the
+ * frontend; the annotation wins over them, and is for when they cannot be found.
  */
 export const gkeClusterNameAnnotation = "freelens.app/gke-cluster-name";

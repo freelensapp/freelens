@@ -23,6 +23,7 @@ const networkPoliciesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToNetworkPoliciesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 40,
     };
   },

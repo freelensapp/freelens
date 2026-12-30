@@ -7,11 +7,8 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { getInjectable } from "@ogre-tools/injectable";
-import writeFileInjectable from "../../../../common/fs/write-file.injectable";
-import tempDirectoryPathInjectable from "../../../../common/os/temp-directory-path.injectable";
-import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
+import requestStageExtensionTarballInjectable from "../../../../features/extensions/installer/renderer/request-stage-tarball.injectable";
 import { getMessageFromError } from "../get-message-from-error/get-message-from-error";
-import { validatePackage } from "./validate-package";
 
 import type { LensExtensionId, LensExtensionManifest } from "../../../../extensions/installed-extension";
 import type { InstallChecksum } from "../../../../features/extensions/installer/common/checksums";
@@ -23,7 +20,11 @@ export interface InstallRequestValidated {
   data: Uint8Array;
   id: LensExtensionId;
   manifest: LensExtensionManifest;
-  tempFile: string; // temp system path to packed extension for unpacking
+  /**
+   * Where main staged the tarball for unpacking, in the downloads directory of
+   * the installer.
+   */
+  tempFile: string;
   source?: InstalledExtensionSource;
   checksum?: InstallChecksum;
 }
@@ -34,20 +35,20 @@ const createTempFilesAndValidateInjectable = getInjectable({
   id: "create-temp-files-and-validate",
   instantiate: (di): CreateTempFilesAndValidate => {
     const logger = di.inject(loggerInjectionToken);
-    const writeFile = di.inject(writeFileInjectable);
-    const joinPaths = di.inject(joinPathsInjectable);
     const showErrorNotification = di.inject(showErrorNotificationInjectable);
-    const tempDirectoryPath = di.inject(tempDirectoryPathInjectable);
-
-    const getTempExtensionPackagePath = (fileName: string) => joinPaths(tempDirectoryPath, "lens-extensions", fileName);
+    const requestStageExtensionTarball = di.inject(requestStageExtensionTarballInjectable);
 
     return async ({ fileName, data, source, checksum }) => {
-      // validate packages
-      const tempFile = getTempExtensionPackagePath(fileName);
-
       try {
-        await writeFile(tempFile, data);
-        const manifest = await validatePackage(tempFile);
+        // Main writes the tarball into the downloads directory, at a path it
+        // picks, and reads the manifest: both need Node.
+        const result = await requestStageExtensionTarball({ fileName, data });
+
+        if (!result.callWasSuccessful) {
+          throw new Error(result.error);
+        }
+
+        const { tarball: tempFile, manifest } = result.response;
 
         return {
           fileName,

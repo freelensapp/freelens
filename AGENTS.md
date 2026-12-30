@@ -86,6 +86,8 @@ const require = createRequire("<repo>/packages/core/package.json");
 const { Agent, fetch } = require("undici");
 ```
 
+## Copyright Headers
+
 Source files carry one of two header variants. Which one a file gets depends
 on whether it continues code from the original OpenLens fork, not on what its
 neighbours in the same directory look like.
@@ -122,18 +124,37 @@ A file continues fork code when its path was present in the fork-import commit
 git ls-tree -r --name-only 0a5798c9 | grep -x <path>
 ```
 
-or when `git log --follow -- <path>` traces it back to a path that was — that
-is, git itself detects the file as a rename, move, or copy of fork-era code:
+or when `git log --follow -- <path>` traces it back to a path that was through
+renames only, that is, the file is a fork-era file moved or renamed since:
 
 ```sh
-git log --follow --format= --name-only -- <path> | sort -u
+git log --follow --format= --name-status -- <path> | grep -E '^[RC][0-9]'
 ```
+
+Every step on the way back has to be an `R` (rename). A `C` (copy) is a new
+file: git reports a copy for a file written after the pattern of another, which
+is the same inspiration as above, and on short files it reports one when little
+more than the header matches. Stylesheets follow the rule as far as their
+history shows it, on a best-effort basis.
 
 Never add the `OpenLens Authors` line to a file that does not already have it
 just because neighbouring files do. Do not touch legal or license text
 (`LICENSE`, `README.md`, `freelens/license-header.txt`,
 `freelens/static/build/license.txt`) or the upstream copyright notices of
 vendored third-party code, which are unrelated to either header variant.
+
+A review of a pull request checks the headers of the files it touches, as the
+check of anything else in it. Every file it adds gets the single-line variant,
+unless git reports the file as a rename of a fork-era file. A file it renames or
+moves keeps the variant it had. No other file gains or loses the
+`OpenLens Authors` line. A file without a header, or with two header blocks, is
+a finding too. These commands list the files to look at, with `R` or `C` for
+what git takes as a rename or a copy:
+
+```sh
+git diff --name-status --diff-filter=ACR origin/main...HEAD
+git diff -U0 origin/main...HEAD | grep -E '^[-+] \* Copyright'
+```
 
 See [#2352](https://github.com/freelensapp/freelens/issues/2352) for the
 cleanup that established this rule.
@@ -304,6 +325,47 @@ DOM _type_ names such as `HTMLElement` still resolve in the main program,
 because `@types/react` declares empty stand-ins for them; values such as
 `document` and `window` do not.
 
+### Node in the renderer bundle
+
+The type check and the Biome rule below look only at some of our own files:
+not at npm packages, not at the other workspace packages, and not at our files
+without a context segment in their path. Node reaches the renderer through
+those unnoticed, so the production build of the renderer checks the bundle
+itself.
+
+Every Node builtin the renderer imports resolves through
+`runtimeRequireExternalsPlugin` in `freelens/electron.vite.config.ts`. At the
+end of the build, the plugin takes the modules left in the bundle after tree
+shaking that import a builtin, the bundles of the workers of the renderer
+included, and checks them against two lists in `scripts/`:
+
+- `renderer-node-packages.jsonc`, the npm packages that may still import a
+  builtin. The plugin maps the importers under `node_modules` to their package
+  and compares the packages with the list. **The list may only shrink**, as
+  the legacy lists do: a package that is not on it fails the build, and so
+  does a listed package that no longer imports a builtin, until it is removed
+  from the list.
+- `renderer-forbidden-builtins.jsonc`, the builtins that no module of the
+  bundle may import at all, a file of our own, of another workspace package or
+  of an npm package. A builtin is named once, without `node:` and without a
+  subpath, and covers every spelling: `path` also forbids `node:path`,
+  `path/posix` and `path/win32`. **The list may only grow**: add a builtin once
+  the renderer no longer imports it, so that it cannot come back.
+
+The error names each package, or each module that imports a forbidden builtin,
+with the chain of importers from the first file of our own, for example
+`…/request-remove-context.injectable.ts → proper-lockfile → signal-exit → assert`,
+or the file alone when it imports the builtin itself. The fix is in that file:
+move the work to main, or use something that does not need Node. Never add a
+package to the first list or remove a builtin from the second.
+
+The check runs in `pnpm build`, not in `pnpm build:dev` or the development
+server. It counts a module that imports a builtin and is in the bundle, even
+when tree shaking removed the code of the module that uses the builtin. A
+forbidden builtin counts even when nothing uses what it exports, as with a bare
+`import "node:path"`. An import whose bindings are all unused never reaches the
+bundler, because the TypeScript transform drops it.
+
 ### The editor
 
 VS Code uses the root `tsconfig.json`, which has DOM and Node together, for
@@ -397,7 +459,8 @@ layouts of `download-artifact`, a directory per artifact and, when the pattern
 matches a single artifact, as for the integration tests of a pull request, that
 one extracted into the path itself. It runs in:
 
-- the `report` job of each of the two workflows, for the summary of the run;
+- the `unit tests` and `integration tests` jobs, the required check of the
+  matrix of each workflow, for the summary of the run;
 - `test-report.yaml`, a `workflow_run` workflow, for the comment on the pull
   request, one per workflow, which each run edits rather than adding a new
   one. The run of a pull request of a fork has a token that cannot comment,
@@ -411,12 +474,15 @@ text. The script puts every value it takes from the XML into a code span:
 GitHub renders neither Markdown, HTML nor a mention there, while an HTML entity
 or a `<code>` element would still let `[text](url)` link and `@team` notify.
 The pull request is looked up by the head of the run, not taken from an
-artifact, and a run whose commit is no longer the head of an open pull request
-does not comment.
+artifact, and a run whose commit is no longer the head of its pull request
+does not comment. The pull request may be closed already: auto-merge merges it
+as soon as the required checks pass, before the run of `test-report.yaml` that
+the end of the tests started looks it up, and its head is still the commit of
+the run.
 
 A `workflow_run` workflow runs from the default branch only, so a change of
-`test-report.yaml` takes effect once it is merged; the `report` jobs run in the
-pull request itself.
+`test-report.yaml` takes effect once it is merged; the summaries of the runs
+come from the pull request itself.
 
 ## Dependency Injection System
 
@@ -554,11 +620,28 @@ and coverage is not uniform below that floor's neighbours: v1.22.17 has no
 on rather than failing. `.github/workflows/kubectl-checksums-check.yaml`
 verifies added pins and asserts that no existing digest changed.
 
+A cluster older than the pins is served by a binary the user chooses instead:
+the "Path to kubectl binary" and "Path to helm binary" of the cluster's
+settings (`ClusterPreferences.kubectlPath` and `helmPath`) win over the global
+preferences and the version-matched kubectl, and nothing is downloaded for a
+cluster that names its own kubectl.
+
+Such a binary may be built on Kubernetes client libraries older than 1.22,
+which understand only `client.authentication.k8s.io/v1beta1` in the exec
+credential plugin of the proxy kubeconfig and reject the `v1` it normally
+names. `getExecCredentialApiVersion` reads the client version of every binary
+of the user's the cluster runs, its own or the global ones, and the proxy
+kubeconfig is written with `v1beta1` when one of them is older; current clients
+accept it too. Such an old client also does not set `KUBERNETES_EXEC_INFO`, so
+the file sets it in `exec.env`, or `freelens-k8s-proxy credential` would answer
+with `v1`. The bundled and downloaded binaries are never read: they are all new
+enough.
+
 ### Development Tools (mise)
 
-The development tools (`cosign`, `node`, `yq`) are declared in `mise.toml` and
-pinned with their checksums in `mise.lock`. The lock uses lockfile format
-version 3 (`lockfile_version = 3`), which **needs mise 2026.9.16 or newer**: an
+The development tools (`cosign`, `node`, `pnpm`, `yq`) are declared in
+`mise.toml` and pinned with their checksums in `mise.lock`. The lock uses
+lockfile format version 3 (`lockfile_version = 3`), which **needs mise 2026.9.16 or newer**: an
 older mise rejects the lock, so `mise install` fails until mise is upgraded.
 
 After changing a version in `mise.toml`, regenerate the lock with `mise lock`,
@@ -567,6 +650,16 @@ re-locks only the platform it runs on and leaves the others stale.
 
 The workflows set up Node from `.nvmrc` rather than through mise, so a Node
 version change goes into both `mise.toml` and `.nvmrc`.
+
+pnpm comes from mise in the workflows, not from Corepack, which Node no longer
+bundles. mise is only one way to install it, and developers may use any other:
+whichever pnpm runs reads `packageManager` from the root `package.json` and
+switches itself to that version, whose integrity `pnpm-lock.yaml` pins under
+`packageManagerDependencies`. So `packageManager` decides the version, and
+carries no Corepack hash. The pnpm of `mise.toml` must still equal it: when
+they differ, every CI job downloads pnpm a second time before installing
+anything. Renovate keeps them together, with the catalog entry of
+`pnpm-workspace.yaml`, in one group.
 
 ## Common Development Tasks
 
@@ -627,6 +720,11 @@ does not pin it can break the application without failing the build: the
 bundle is written, and the renderer fails to parse it at runtime, which only
 the integration tests notice. So the catalog never runs ahead of vite, and no
 `overrides` entry forces the catalog's rolldown on vite.
+
+electron-vite pins a minor of rolldown of its own, which can lag behind the
+one vite pins. It calls rolldown only to bundle `electron.vite.config.ts`, so
+the `electron-vite>rolldown` entry of `overrides` keeps it on the catalog's
+rolldown, the one vite builds with, whatever minor electron-vite pins.
 
 `rolldown.dts.config.mjs` checks it: the `rolldown-follows-vite` plugin fails
 the declaration bundle when the rolldown that vite or electron-vite resolves is
@@ -806,7 +904,9 @@ to the other skill, are relative, because an installed plugin has only its own
 directory. Every other link is a full URL: the extension documents of this
 repository at the release tag the template of the migration issue pins, and
 freelensapp/freelens-example-extension at `main`, because the template is read
-as it is now. A `references/` file is only for content that exists nowhere
+as it is now, and so is `docs/extensions.md` of freelensapp/freelens-marketplace
+at `v1`, the branch of the index the application reads, which holds the format
+of a marketplace entry. A `references/` file is only for content that exists nowhere
 else, which is the template of the migration issue.
 
 The skills depend on freelensapp/freelens-example-extension by name: they cite
@@ -814,7 +914,10 @@ sections of its `AGENTS.md` and `README.md` by their headings and its files by
 their paths, and `create-extension` puts every tracked file of the template
 into one of its groups (keep, adapt, remove, rewrite). A change there that
 renames such a section, moves or removes such a file, or adds a tracked file
-needs a matching change of the skill here.
+needs a matching change of the skill here. The same holds for the sections of
+`docs/extensions.md` of freelensapp/freelens-marketplace that `create-extension`
+cites by their headings: "A manifest", "Versions", "Icon", "Adding an
+extension" and "Updating an extension".
 
 The template of the migration issue, `references/migration-issue.md` of
 `port-extension-to-v2`, is an issue body:
@@ -906,9 +1009,14 @@ it writes on GitHub is a potential trigger for it.
 comment or PR review comment), a **newly opened** issue (body or title), or a
 **submitted** PR review contains the string `@claude`, and its author has
 write access to the repository (the admin, maintain or write role). The
-workflow condition pre-filters on OWNER, MEMBER or COLLABORATOR, which does not
-imply write access, and the first step of the run checks the actual
-permission; a run triggered by anyone else fails there. The check is a plain
+workflow condition pre-filters on OWNER, MEMBER, COLLABORATOR or CONTRIBUTOR,
+none of which implies write access, and the first step of the run checks the
+actual permission; a run triggered by anyone else fails there. CONTRIBUTOR is
+in the list because the `author_association` of a payload can hide a private
+membership of the organization, and then gives CONTRIBUTOR for a member who
+has committed to the repository. A mention that the pre-filter turns away
+starts only the `log-rejected-trigger` job, which logs the event and the
+`author_association` it carried. The check is a plain
 `contains(github.event.comment.body, '@claude')` substring test, so the string
 fires the workflow wherever it appears — including inside a code span, a fenced
 block, a quoted line, or a URL. Markdown formatting is not an escape.
@@ -918,7 +1026,7 @@ The trigger text may also carry `[model:<alias>]`, `[effort:<level>]` and
 the runner for that run (see the `parse` job for the accepted aliases). They are
 only read from the triggering text.
 
-The default model is `claude-opus-5-5[1m]` (Opus 5.5 with the 1M-token
+The default model is `claude-opus-5-6[1m]` (Opus 5.6 with the 1M-token
 context) and it runs at `high` effort. Naming a model explicitly drops that
 default: the run then uses the CLI default effort unless `[effort:...]` also
 says otherwise. Accepted levels are `low`, `medium`, `high`, `xhigh` and
@@ -944,6 +1052,51 @@ says otherwise. Accepted levels are `low`, `medium`, `high`, `xhigh` and
    while a run is in flight; each occurrence starts another concurrent job.
 5. **Push first.** The workflow checks out the remote ref (the PR head, or the
    default branch for issues), so anything not pushed is invisible to it.
+
+## Usage of the Workflow Agent
+
+After the agent of the `claude` job, in both of its modes, the step "Report
+the usage of the agent" writes what the run used to the log of the job, and
+as a footer below `<!-- claude-usage -->` to the comment that the action
+keeps up to date during the run:
+
+- the result of the run, its turns and its duration;
+- the tokens of each model, input, cache read, cache write and output, and
+  their cost at API prices, which the subscription does not charge but which
+  says how heavy the run was;
+- the use of each window of the plan, as Claude Code reports it at the first
+  answer of the session, and again when the run reports a later state.
+
+Everything comes from `execution_file`, an output of
+`anthropics/claude-code-action` that holds every message of the session, and
+`.github/scripts/claude-usage.mjs` turns it into the log and the footer. No
+other Claude Code runs for it. `/usage` is not available: it needs a scope
+that the token of `claude setup-token` does not have. A later state of the
+plan is therefore known only when the session reports one after its first
+answer; without it the log says that there was no later report.
+
+The repository is public, so the log and the footer are too. Both show only
+the usage of the run and of the plan, nothing of the account: the script
+prints the fields it names, never a message as a whole, as the messages of
+the session also carry its configuration. The one exception is the
+`rate_limit_info` of an event, which the log also shows as it came: it holds
+the limits only, and shows which windows the session reported when one is
+missing from the lines above it.
+
+The comment of the action is the first comment of `claude[bot]` on the issue
+or the pull request whose body links the run, an issue comment or a reply in
+the thread of a review comment. Editing it never starts the workflow, which
+subscribes only to the creation of a comment. A rerun of the step replaces
+its footer rather than adding a second one.
+
+The script runs after the agent, which can write to the checkout, so the
+step uses the copy of `main` that "Use the latest agent rules" takes before
+the agent starts, as it does for the hook of the tool log: the checkout may
+also be the head of a fork. Until the script is on `main`, the step only
+says so. The execution file is written by the action after the agent, but
+it holds what the session produced, so its values are escaped before they
+go into the footer, and none of them can turn into Markdown, HTML or a
+mention there. The step never fails the job.
 
 ## GitHub Actions (Claude Code Action) Rules
 

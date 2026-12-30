@@ -22,6 +22,7 @@ import type { ObservableHashSet, StrictReactNode } from "@freelensapp/utilities"
 import type { IComputedValue, ObservableSet } from "mobx";
 import type {
   GroupBase,
+  MenuProps,
   MultiValue,
   OptionsOrGroups,
   PropsValue,
@@ -150,6 +151,22 @@ class NonInjectedSelect<
     return `theme-${themeName}`;
   }
 
+  // The same component with every render, as a new one would build the menu again and lose how far it is scrolled. Only
+  // another text begins at the first match again.
+  private readonly ThemedMenu = ({ className, ...props }: MenuProps<Option, IsMulti, Group>) => {
+    const { id: inputId, menuClass, components: { Menu: WrappedMenu = Menu } = {} } = this.props;
+
+    return (
+      <WrappedMenu
+        {...props}
+        key={props.selectProps.inputValue}
+        className={cssNames(menuClass, this.themeClass, className, {
+          [`${inputId}-options`]: !!inputId,
+        })}
+      />
+    );
+  };
+
   onKeyDown(evt: React.KeyboardEvent<HTMLDivElement>) {
     this.props.onKeyDown?.(evt);
 
@@ -209,14 +226,14 @@ class NonInjectedSelect<
   render() {
     const {
       className,
-      menuClass,
-      components: { Menu: WrappedMenu = Menu, ...components } = {},
+      components,
       styles,
       value = null,
       options,
       isMulti,
       id: inputId,
       onChange,
+      filterOption = defaultFilter, // This is done because the default filter crashes on symbols
       ...props
     } = this.props;
 
@@ -245,7 +262,7 @@ class NonInjectedSelect<
         }}
         instanceId={inputId}
         inputId={inputId}
-        filterOption={defaultFilter} // This is done because the default filter crashes on symbols
+        filterOption={filterOption}
         isMulti={isMulti}
         options={convertedOptions}
         value={this.findSelectedPropsValue(value, convertedOptions, isMulti)}
@@ -255,14 +272,7 @@ class NonInjectedSelect<
         onChange={action(onChange)} // This is done so that all changes are actionable
         components={{
           ...components,
-          Menu: ({ className, ...props }) => (
-            <WrappedMenu
-              {...props}
-              className={cssNames(menuClass, this.themeClass, className, {
-                [`${inputId}-options`]: !!inputId,
-              })}
-            />
-          ),
+          Menu: this.ThemedMenu,
         }}
       />
     );

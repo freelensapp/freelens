@@ -5,9 +5,9 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../../common/cluster/cluster";
-import statInjectable from "../../../../../common/fs/stat.injectable";
-import readKubeconfigFileInjectable from "../../../../../common/kube-helpers/read-kubeconfig-file.injectable";
+import statInjectable from "../../../../../main/fs/stat.injectable";
 import { getDiForUnitTesting } from "../../../../../main/getDiForUnitTesting";
+import readKubeconfigFileInjectable from "../../../../../main/kube-helpers/read-kubeconfig-file.injectable";
 import clusterApiUrlInjectable from "../api-url.injectable";
 import type { Stats } from "node:fs";
 

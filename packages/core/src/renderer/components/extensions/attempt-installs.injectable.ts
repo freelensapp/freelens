@@ -5,7 +5,7 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import statInjectable from "../../../common/fs/stat.injectable";
+import requestPathKindInjectable from "../../../features/path-kind/renderer/request-path-kind.injectable";
 import installFromDirectoryInjectable from "./attempt-install/install-from-directory.injectable";
 import installFromFileInjectable from "./attempt-install/install-from-file.injectable";
 
@@ -22,14 +22,16 @@ const attemptInstallsInjectable = getInjectable({
   instantiate: (di): AttemptInstalls => {
     const installFromFile = di.inject(installFromFileInjectable);
     const installFromDirectory = di.inject(installFromDirectoryInjectable);
-    const stat = di.inject(statInjectable);
+    const requestPathKind = di.inject(requestPathKindInjectable);
 
     return async (paths) => {
       await Promise.allSettled(
         paths.map(async (filePath) => {
-          const stats = await stat(filePath).catch(() => undefined);
+          const answer = await requestPathKind(filePath).catch(() => undefined);
 
-          return stats?.isDirectory() ? installFromDirectory(filePath) : installFromFile(filePath);
+          return answer && "kind" in answer && answer.kind === "directory"
+            ? installFromDirectory(filePath)
+            : installFromFile(filePath);
         }),
       );
     };

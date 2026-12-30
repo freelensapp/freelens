@@ -11,13 +11,9 @@ import {
   clusterSetFrameIdHandler,
   clusterStates,
 } from "../../../../common/ipc/cluster";
-import {
-  windowActionHandleChannel,
-  windowLocationChangedChannel,
-  windowOpenAppMenuAsContextMenuChannel,
-} from "../../../../common/ipc/window";
+import { windowActionHandleChannel, windowOpenAppMenuAsContextMenuChannel } from "../../../../common/ipc/window";
 import { getApplicationMenuTemplate } from "../../../../features/application-menu/main/populate-application-menu.injectable";
-import { handleWindowAction, onLocationChange } from "../../../ipc/window";
+import { handleWindowAction } from "../../../ipc/window";
 
 import type { IpcMainInvokeEvent } from "electron";
 import type { IComputedValue, ObservableMap } from "mobx";
@@ -57,8 +53,6 @@ export const setupIpcMainHandlers = ({
   });
 
   ipcMainHandle(windowActionHandleChannel, (event, action) => handleWindowAction(action));
-
-  ipcMainOn(windowLocationChangedChannel, () => onLocationChange());
 
   ipcMainHandle(broadcastMainChannel, (event, channel, ...args) => broadcastMessage(channel, ...args));
 

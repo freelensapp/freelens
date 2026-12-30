@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 export { default as asyncFn } from "./src/act-async-fn";
 export * from "./src/flush-promises";
 export * from "./src/get-global-override";

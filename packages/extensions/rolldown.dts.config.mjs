@@ -6,7 +6,8 @@
 // Bundles the declaration tree emitted by `tsc -p tsconfig.dts.generated.json`
 // (see `dist-types/`) into a single self-contained `dist/extension-api.d.ts`.
 // The declarations already exist, so `rolldown-plugin-dts` only bundles them
-// (`dtsInput`) and never runs a compiler of its own.
+// (`dtsOnly`, with a declaration as the entry) and never runs a compiler of its
+// own.
 //
 // The emitted declarations keep bare `@freelensapp/*` specifiers exactly as
 // written in the sources. Those packages are private workspace packages in v2
@@ -193,8 +194,8 @@ const declarationChunk = /\.d\.[cm]?ts$/;
 // Rolldown can put its JavaScript runtime (`__exportAll` and friends) in a
 // chunk of its own, next to the declaration rather than inside it. No
 // declaration imports it, and it does not parse as one, but it would still be
-// written to `dist/`. The dts plugin's `emitDtsOnly` cannot drop it: the
-// generator plugin that implements that option is left out with `dtsInput`.
+// written to `dist/`. The dts plugin does not drop it, not even with
+// `dtsOnly`: it removes a runtime chunk only when a declaration imports it.
 // So this plugin drops every chunk that is not a declaration, ahead of
 // `declared-externals`, which parses each chunk as a declaration.
 const declarationsOnly = {
@@ -316,7 +317,7 @@ export default defineConfig({
     // No generator runs on declaration input, but the plugin still picks one
     // up front, and with TypeScript 7 installed it picks `tsgo`, which refuses
     // to start without a tsconfig. Oxc needs none.
-    dts({ dtsInput: true, emitDtsOnly: true, generator: "oxc", tsconfig: false }),
+    dts({ dtsOnly: true, generator: "oxc", tsconfig: false }),
     declarationsOnly,
     declaredExternals,
   ],

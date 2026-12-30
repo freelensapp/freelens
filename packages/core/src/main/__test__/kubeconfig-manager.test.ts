@@ -9,19 +9,20 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import { Cluster } from "../../common/cluster/cluster";
-import ensureDirInjectable from "../../common/fs/ensure-dir.injectable";
-import pathExistsInjectable from "../../common/fs/path-exists.injectable";
-import pathExistsSyncInjectable from "../../common/fs/path-exists-sync.injectable";
-import readJsonSyncInjectable from "../../common/fs/read-json-sync.injectable";
-import removePathInjectable from "../../common/fs/remove.injectable";
-import writeFileInjectable from "../../common/fs/write-file.injectable";
-import writeJsonSyncInjectable from "../../common/fs/write-json-sync.injectable";
-import readKubeconfigFileInjectable from "../../common/kube-helpers/read-kubeconfig-file.injectable";
 import normalizedPlatformInjectable from "../../common/vars/normalized-platform.injectable";
 import freelensK8sProxyManagerInjectable from "../cluster/freelens-k8s-proxy-manager.injectable";
 import freelensK8sProxyCredentialCommandInjectable from "../freelens-k8s-proxy/freelens-k8s-proxy-credential-command.injectable";
 import freelensProxyPortInjectable from "../freelens-proxy/freelens-proxy-port.injectable";
+import ensureDirInjectable from "../fs/ensure-dir.injectable";
+import pathExistsInjectable from "../fs/path-exists.injectable";
+import pathExistsSyncInjectable from "../fs/path-exists-sync.injectable";
+import readJsonSyncInjectable from "../fs/read-json-sync.injectable";
+import removePathInjectable from "../fs/remove.injectable";
+import writeFileInjectable from "../fs/write-file.injectable";
+import writeJsonSyncInjectable from "../fs/write-json-sync.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
+import readKubeconfigFileInjectable from "../kube-helpers/read-kubeconfig-file.injectable";
+import getExecCredentialApiVersionInjectable from "../kubeconfig-manager/get-exec-credential-api-version.injectable";
 import kubeconfigManagerInjectable from "../kubeconfig-manager/kubeconfig-manager.injectable";
 import kubectlBinaryNameInjectable from "../kubectl/binary-name.injectable";
 import kubectlDownloadingNormalizedArchInjectable from "../kubectl/normalized-arch.injectable";
@@ -32,11 +33,12 @@ import type { AsyncFnMock } from "@async-fn/vitest";
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { Mocked, MockedFunction } from "vitest";
 
-import type { EnsureDirectory } from "../../common/fs/ensure-dir.injectable";
-import type { PathExists } from "../../common/fs/path-exists.injectable";
-import type { RemovePath } from "../../common/fs/remove.injectable";
-import type { WriteFile } from "../../common/fs/write-file.injectable";
-import type { ReadKubeconfigFile } from "../../common/kube-helpers/read-kubeconfig-file.injectable";
+import type { EnsureDirectory } from "../fs/ensure-dir.injectable";
+import type { PathExists } from "../fs/path-exists.injectable";
+import type { RemovePath } from "../fs/remove.injectable";
+import type { WriteFile } from "../fs/write-file.injectable";
+import type { ReadKubeconfigFile } from "../kube-helpers/read-kubeconfig-file.injectable";
+import type { ExecCredentialApiVersion } from "../kubeconfig-manager/get-exec-credential-api-version.injectable";
 import type { KubeconfigManager } from "../kubeconfig-manager/kubeconfig-manager";
 
 const clusterServerUrl = "https://192.168.64.3:8443";
@@ -52,6 +54,7 @@ describe("kubeconfig manager tests", () => {
   let pathExistsMock: AsyncFnMock<PathExists>;
   let kubeConfManager: KubeconfigManager;
   let ensureServerMock: AsyncFnMock<() => Promise<void>>;
+  let execCredentialApiVersion: ExecCredentialApiVersion;
 
   beforeEach(async () => {
     di = getDiForUnitTesting();
@@ -102,6 +105,9 @@ describe("kubeconfig manager tests", () => {
       ensureRunning: ensureServerMock,
       ensureFreelensK8sProxyUrl: vi.fn(),
     }));
+
+    execCredentialApiVersion = "client.authentication.k8s.io/v1";
+    di.override(getExecCredentialApiVersionInjectable, () => async () => execCredentialApiVersion);
 
     clusterFake = new Cluster({
       id: "foo",
@@ -393,6 +399,93 @@ describe("kubeconfig manager tests", () => {
           });
         });
       });
+    });
+  });
+
+  describe("exec credential API version", () => {
+    const kubeconfig = JSON.stringify({
+      apiVersion: "v1",
+      clusters: [{ name: "kind-kind", cluster: { server: clusterServerUrl } }],
+      contexts: [{ context: { cluster: "kind-kind", user: "kind-kind" }, name: "kind-kind" }],
+      users: [{ name: "kind-kind" }],
+      kind: "Config",
+      preferences: {},
+    });
+
+    let manager: KubeconfigManager;
+
+    const writtenKubeconfig = (index: number) => String(writeFileMock.mock.calls[index]?.[1]);
+
+    /** Lets one preparation of the file finish, in the order it awaits the mocks. */
+    const prepare = async ({ fileExists }: { fileExists?: boolean } = {}) => {
+      const paths = manager.ensurePaths();
+
+      if (fileExists !== undefined) {
+        await pathExistsMock.resolve(fileExists);
+      }
+
+      await ensureServerMock.resolve();
+      await readFileMock.resolve(kubeconfig);
+      await writeFileMock.resolve();
+
+      return paths;
+    };
+
+    beforeEach(() => {
+      manager = di.inject(
+        kubeconfigManagerInjectable,
+        new Cluster({ id: "exec-version", contextName: "kind-kind", kubeConfigPath: "/kind-config.yml" }),
+      );
+    });
+
+    it("writes v1 without KUBERNETES_EXEC_INFO for current clients", async () => {
+      await prepare();
+
+      expect(writtenKubeconfig(0)).toContain("apiVersion: client.authentication.k8s.io/v1\n");
+      expect(writtenKubeconfig(0)).not.toContain("KUBERNETES_EXEC_INFO");
+    });
+
+    it("writes v1beta1 with KUBERNETES_EXEC_INFO for a client older than Kubernetes 1.22", async () => {
+      execCredentialApiVersion = "client.authentication.k8s.io/v1beta1";
+
+      await prepare();
+
+      expect(writtenKubeconfig(0)).toContain("apiVersion: client.authentication.k8s.io/v1beta1\n");
+      expect(writtenKubeconfig(0)).toContain("name: KUBERNETES_EXEC_INFO");
+      expect(writtenKubeconfig(0)).toContain(
+        `value: ${JSON.stringify(
+          JSON.stringify({ apiVersion: "client.authentication.k8s.io/v1beta1", kind: "ExecCredential", spec: {} }),
+        )}`,
+      );
+    });
+
+    it("writes the file again when the clients of the cluster change", async () => {
+      await prepare();
+
+      execCredentialApiVersion = "client.authentication.k8s.io/v1beta1";
+      await prepare({ fileExists: true });
+
+      expect(writeFileMock).toHaveBeenCalledTimes(2);
+      expect(writtenKubeconfig(1)).toContain("apiVersion: client.authentication.k8s.io/v1beta1\n");
+    });
+
+    it("keeps the file while the clients of the cluster stay the same", async () => {
+      await prepare();
+
+      const paths = manager.ensurePaths();
+
+      await pathExistsMock.resolve(true);
+      await paths;
+
+      expect(writeFileMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes the file once for callers that ask while it is being written", async () => {
+      const first = manager.ensurePaths();
+      const second = prepare();
+
+      expect(await first).toEqual(await second);
+      expect(writeFileMock).toHaveBeenCalledTimes(1);
     });
   });
 });

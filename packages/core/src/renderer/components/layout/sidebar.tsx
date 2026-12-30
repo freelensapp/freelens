@@ -16,11 +16,12 @@ import favoritesSidebarItemInjectable from "../favorites/sidebar-item.injectable
 import favoritesSidebarItemsComputedInjectable, {
   FavoriteSidebarItem,
 } from "../favorites/sidebar-items-computed.injectable";
-import OrderableList from "../orderable-list/orderable-list";
+import { OrderableList } from "../orderable-list/orderable-list";
 import styles from "./sidebar.module.scss";
 import { SidebarCluster } from "./sidebar-cluster";
 import useSidebarHook from "./sidebar-hook";
 import { SidebarItem } from "./sidebar-item";
+import { SidebarSearch } from "./sidebar-search";
 
 import type { IComputedValue } from "mobx";
 
@@ -50,6 +51,7 @@ const NonInjectedSidebar = observer(
     return (
       <div className={cssNames("flex flex-col")} data-testid="cluster-sidebar">
         <SidebarCluster clusterEntity={entityRegistry.activeEntity} />
+        <SidebarSearch />
 
         <OrderableList
           className={`${styles.sidebarNav} sidebar-active-status`}

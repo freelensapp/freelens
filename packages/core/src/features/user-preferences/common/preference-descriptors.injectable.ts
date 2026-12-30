@@ -66,13 +66,16 @@ export type PreferenceDescriptors = {
   readonly kubectlBinariesPath: PreferenceDescription<string | undefined>;
   readonly helmBinariesPath: PreferenceDescription<string | undefined>;
   readonly helmServerSide: PreferenceDescription<boolean>;
+  readonly autoDetectPrometheus: PreferenceDescription<boolean>;
   readonly openAtLogin: PreferenceDescription<boolean>;
+  readonly showSplashScreen: PreferenceDescription<boolean>;
   readonly showTrayIcon: PreferenceDescription<boolean>;
   readonly hotbarAutoHide: PreferenceDescription<boolean>;
   readonly persistentSearch: PreferenceDescription<boolean>;
   readonly logViewerPreferences: PreferenceDescription<Partial<LogViewerPreferences>, LogViewerPreferences>;
   readonly terminalCopyOnSelect: PreferenceDescription<boolean>;
   readonly hiddenTableColumns: PreferenceDescription<[string, string[]][], Map<string, Set<string>>>;
+  readonly hiddenResourceMapKinds: PreferenceDescription<[string, string[]][], Map<string, Set<string>>>;
   readonly syncKubeconfigEntries: PreferenceDescription<
     KubeconfigSyncEntry[],
     ObservableMap<string, KubeconfigSyncValue>
@@ -80,7 +83,32 @@ export type PreferenceDescriptors = {
   readonly editorConfiguration: PreferenceDescription<Partial<EditorConfiguration>, EditorConfiguration>;
   readonly terminalConfig: PreferenceDescription<Partial<TerminalConfig>, TerminalConfig>;
   readonly extensionRegistryUrl: PreferenceDescription<StoredExtensionRegistry, ExtensionRegistry>;
+  readonly marketplaceIndexUrl: PreferenceDescription<string | undefined>;
   readonly clusterPageMenuOrder: PreferenceDescription<ClusterPageMenuOrder | undefined>;
+};
+
+/** The names in each set by the name of the set, without the empty ones. */
+const entriesOfSets = (sets: Map<string, Set<string>>) => {
+  const entries = [...sets]
+    .filter(([, names]) => names.size > 0)
+    .map(([key, names]): [string, string[]] => [key, [...names]]);
+
+  return entries.length > 0 ? entries : undefined;
+};
+
+/** The opposite of `entriesOfSets`. It leaves out what is not such an entry, as the file can hold anything. */
+const setsOfEntries = (stored: unknown) => {
+  const sets = new Map<string, Set<string>>();
+
+  for (const entry of Array.isArray(stored) ? stored : []) {
+    const [key, names] = Array.isArray(entry) ? entry : [];
+
+    if (typeof key !== "string" || !Array.isArray(names)) continue;
+
+    sets.set(key, new Set(names.filter((name) => typeof name === "string")));
+  }
+
+  return sets;
 };
 
 const userPreferenceDescriptorsInjectable = getInjectable({
@@ -171,9 +199,17 @@ const userPreferenceDescriptorsInjectable = getInjectable({
         fromStore: (val) => val ?? true,
         toStore: (val) => (val ? undefined : val),
       }),
+      autoDetectPrometheus: getPreferenceDescriptor<boolean>({
+        fromStore: (val) => val ?? true,
+        toStore: (val) => (val ? undefined : val),
+      }),
       openAtLogin: getPreferenceDescriptor<boolean>({
         fromStore: (val) => val ?? false,
         toStore: (val) => (!val ? undefined : val),
+      }),
+      showSplashScreen: getPreferenceDescriptor<boolean>({
+        fromStore: (val) => val ?? true,
+        toStore: (val) => (val ? undefined : val),
       }),
       showTrayIcon: getPreferenceDescriptor<boolean>({
         fromStore: (val) => val ?? true,
@@ -215,17 +251,11 @@ const userPreferenceDescriptorsInjectable = getInjectable({
       }),
       hiddenTableColumns: getPreferenceDescriptor<[string, string[]][], Map<string, Set<string>>>({
         fromStore: (val = []) => new Map(val.map(([tableId, columnIds]) => [tableId, new Set(columnIds)])),
-        toStore: (val) => {
-          const res: [string, string[]][] = [];
-
-          for (const [table, columns] of val) {
-            if (columns.size) {
-              res.push([table, Array.from(columns)]);
-            }
-          }
-
-          return res.length ? res : undefined;
-        },
+        toStore: entriesOfSets,
+      }),
+      hiddenResourceMapKinds: getPreferenceDescriptor<[string, string[]][], Map<string, Set<string>>>({
+        fromStore: setsOfEntries,
+        toStore: entriesOfSets,
       }),
       syncKubeconfigEntries: (() => {
         const map = observable.map<string, KubeconfigSyncValue>();
@@ -266,14 +296,19 @@ const userPreferenceDescriptorsInjectable = getInjectable({
         fromStore: (val) => merge(defaultTerminalConfig, val),
         toStore: (val) => val,
       }),
+      // The URL is the setting: an empty one is the default registry. An older version chose the
+      // location separately, so a stored `default` keeps the default even with a URL beside it, and
+      // a stored `custom` without one falls back to it.
       extensionRegistryUrl: getPreferenceDescriptor<StoredExtensionRegistry, ExtensionRegistry>({
         fromStore: (val) =>
-          !val || val.location === "npmrc"
-            ? {
-                location: defaultExtensionRegistryUrlLocation,
-              }
-            : val,
+          val?.location === "custom" && val.customUrl?.trim()
+            ? { location: "custom", customUrl: val.customUrl.trim() }
+            : { location: defaultExtensionRegistryUrlLocation },
         toStore: (val) => (val.location === defaultExtensionRegistryUrlLocation ? undefined : val),
+      }),
+      marketplaceIndexUrl: getPreferenceDescriptor<string | undefined>({
+        fromStore: (val) => val || undefined,
+        toStore: (val) => val || undefined,
       }),
       clusterPageMenuOrder: getPreferenceDescriptor<ClusterPageMenuOrder | undefined>({
         fromStore: (val) => val,

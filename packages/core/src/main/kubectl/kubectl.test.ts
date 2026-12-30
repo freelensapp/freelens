@@ -388,6 +388,53 @@ describe("kubectl", () => {
       expect(downloadBinary).not.toHaveBeenCalled();
     });
 
+    describe("with the cluster's own kubectl", () => {
+      const clusterKubectlPath = "/opt/kubectl-1.16/kubectl";
+
+      it("returns it over the version-matched kubectl, without checking the bundle or downloading", async () => {
+        const downloadBinary = vi.fn(async () => ({ callWasSuccessful: true, response: downloaded }) as const);
+        const runBinary = vi.fn(dependencies.execFile);
+        const kubectl = new Kubectl(
+          { ...dependencies, downloadBinary, execFile: runBinary as unknown as KubectlDependencies["execFile"] },
+          pinnedVersion,
+          {
+            clusterKubectlPath,
+          },
+        );
+
+        expect(await kubectl.getPath()).toBe(clusterKubectlPath);
+        expect(await kubectl.ensureKubectl()).toBe(true);
+        expect(downloadBinary).not.toHaveBeenCalled();
+        expect(runBinary).not.toHaveBeenCalled();
+      });
+
+      it("returns it over the user's kubectl when downloading is turned off", async () => {
+        const kubectl = new Kubectl(
+          {
+            ...dependencies,
+            state: { ...dependencies.state, downloadKubectlBinaries: false, kubectlBinariesPath: "/some/kubectl" },
+          },
+          pinnedVersion,
+          { clusterKubectlPath },
+        );
+
+        expect(await kubectl.getPath()).toBe(clusterKubectlPath);
+      });
+
+      it("is ignored when it is empty", async () => {
+        const kubectl = new Kubectl(
+          {
+            ...dependencies,
+            state: { ...dependencies.state, downloadKubectlBinaries: false, kubectlBinariesPath: "/some/kubectl" },
+          },
+          pinnedVersion,
+          { clusterKubectlPath: "" },
+        );
+
+        expect(await kubectl.getPath()).toBe("/some/kubectl");
+      });
+    });
+
     it("reports an unusable bundle, and returns the bare binary name", async () => {
       const problems: string[] = [];
 

@@ -27,6 +27,7 @@ import freelensProxyTokenInjectable from "./freelens-proxy-token.injectable";
 import getClusterForRequestInjectable from "./get-cluster-for-request.injectable";
 import kubeApiUpgradeRequestInjectable from "./proxy-functions/kube-api-upgrade-request.injectable";
 import shellApiRequestInjectable from "./proxy-functions/shell-api-request.injectable";
+import { freelensUserAgent } from "./user-agent";
 import type net from "node:net";
 
 import type { DiContainer } from "@ogre-tools/injectable";
@@ -459,6 +460,7 @@ describe("Freelens proxy kube api requests", () => {
   let target: http2.Http2SecureServer;
   let targetSessions: http2.ServerHttp2Session[];
   let targetReceived: { url?: string; host?: string; authorization?: string; origin?: string; httpVersion: string }[];
+  let userAgentsReceived: (string | undefined)[];
   let watchReceived: Promise<http2.Http2ServerRequest>;
   let pendingReceived: Promise<http2.Http2ServerRequest>;
   let timeout: number | undefined;
@@ -484,6 +486,7 @@ describe("Freelens proxy kube api requests", () => {
     let receivePending: (req: http2.Http2ServerRequest) => void;
 
     targetReceived = [];
+    userAgentsReceived = [];
     targetSessions = [];
     watchReceived = new Promise((resolve) => {
       receiveWatch = resolve;
@@ -502,6 +505,7 @@ describe("Freelens proxy kube api requests", () => {
           origin: req.headers.origin,
           httpVersion: req.httpVersion,
         });
+        userAgentsReceived.push(req.headers["user-agent"]);
 
         // A request the target has not answered yet, not even with its headers.
         if (req.url.endsWith("/pending")) {
@@ -518,7 +522,10 @@ describe("Freelens proxy kube api requests", () => {
           return;
         }
 
-        if (req.url.endsWith("/aborted")) {
+        // A response the target cuts off after its headers and part of its
+        // body, as a connection reset in the middle of a download does. The
+        // query is left out, so a watch or a followed log is cut off too.
+        if (req.url.split("?")[0].endsWith("/aborted")) {
           res.writeHead(200).write("some-partial-body");
           setTimeout(() => req.stream.close(http2.constants.NGHTTP2_INTERNAL_ERROR), 10);
 
@@ -729,6 +736,31 @@ describe("Freelens proxy kube api requests", () => {
     expect(targetReceived[0].origin).toBeUndefined();
   });
 
+  it("forwards the User-Agent of the browser as Freelens', for the field manager of a write", async () => {
+    const response = await getHttp1(
+      port,
+      "/api-kube/api/v1/namespaces/default/pods",
+      {
+        "user-agent":
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Freelens/2.1.0 Chrome/142.0.0.0 Electron/39.0.0 Safari/537.36",
+      },
+      "POST",
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(userAgentsReceived).toEqual([freelensUserAgent]);
+  });
+
+  it.each(["kubectl/v1.34.0 (linux/amd64) kubernetes/abcdef0", "Helm/3.19.0", freelensUserAgent])(
+    "keeps a User-Agent that is not a browser's, %s",
+    async (userAgent) => {
+      const response = await getHttp1(port, "/api-kube/api/v1/pods", { "user-agent": userAgent });
+
+      expect(response.statusCode).toBe(200);
+      expect(userAgentsReceived).toEqual([userAgent]);
+    },
+  );
+
   it("forwards the request below the path of the target over HTTP/2, as a request for the target", async () => {
     const response = await getHttp1(port, "/api-kube/api/v1/pods");
 
@@ -860,10 +892,114 @@ describe("Freelens proxy kube api requests", () => {
     expect(await getHttp2(session, "/api-kube/api/v1/pods")).toEqual({ statusCode: 200, body: "some-body" });
   });
 
-  it("ends the response when the target aborts its own", async () => {
-    const response = await getHttp1(port, "/api-kube/api/v1/aborted");
+  /**
+   * Reads a response over HTTP/1.1 until its connection closes, and tells
+   * whether it arrived whole, rather than rejecting when it did not.
+   */
+  const readHttp1 = (path: string) =>
+    new Promise<{ statusCode?: number; body: string; complete: boolean }>((resolve, reject) => {
+      https
+        .get(
+          { host: "127.0.0.1", port, path, agent: false, rejectUnauthorized: false, headers: withAuth({}) },
+          (res) => {
+            let body = "";
 
-    expect(response).toEqual({ statusCode: 200, body: "some-partial-body" });
+            res.setEncoding("utf8");
+            res.on("data", (chunk: string) => (body += chunk));
+            res.on("error", () => {});
+            res.once("close", () => resolve({ statusCode: res.statusCode, body, complete: res.complete }));
+          },
+        )
+        .on("error", reject);
+    });
+
+  /**
+   * The same over HTTP/2, where a response that does not arrive whole ends
+   * with a reset of its stream.
+   */
+  const readHttp2 = async (path: string) => {
+    const session = await connectSession();
+    const stream = session.request({ ":path": path, ...withAuth({}) });
+    let statusCode: number | undefined;
+    let body = "";
+
+    stream.setEncoding("utf8");
+    stream.on("response", (headers) => (statusCode = headers[":status"]));
+    stream.on("data", (chunk: string) => (body += chunk));
+    await untilClosed(stream);
+
+    expect(session.closed || session.destroyed).toBe(false);
+
+    return { statusCode, body, rstCode: stream.rstCode };
+  };
+
+  /**
+   * As the main process reads a response of the proxy, with undici.
+   */
+  const readWithUndici = async (path: string) => {
+    const dispatcher = new Agent({ connect: { rejectUnauthorized: false } });
+
+    try {
+      const response = await undiciFetch(`https://127.0.0.1:${port}${path}`, {
+        dispatcher,
+        headers: { authorization: `Bearer ${proxyToken}` },
+      });
+
+      return { statusCode: response.status, body: await response.text() };
+    } finally {
+      await dispatcher.destroy();
+    }
+  };
+
+  const cutOffList = "/api-kube/api/v1/pods/aborted";
+  const cutOffStreams = [
+    ["a watch", "/api-kube/api/v1/pods/aborted?watch=true"],
+    ["a watch of the renderer", "/api-kube/api/v1/pods/aborted?watch=1"],
+    ["a followed log", "/api-kube/api/v1/namespaces/default/pods/some-pod/log/aborted?follow=true"],
+  ];
+
+  it("fails a list over HTTP/1.1 that the target cuts off after its headers, rather than ending it", async () => {
+    expect(await readHttp1(cutOffList)).toEqual({ statusCode: 200, body: "some-partial-body", complete: false });
+  });
+
+  it("resets the HTTP/2 stream of a list that the target cuts off after its headers, and not the session", async () => {
+    expect(await readHttp2(cutOffList)).toEqual({
+      statusCode: 200,
+      body: "some-partial-body",
+      rstCode: http2.constants.NGHTTP2_INTERNAL_ERROR,
+    });
+  });
+
+  it("fails the body of a list that the target cuts off after its headers, for the main process", async () => {
+    await expect(readWithUndici(cutOffList)).rejects.toThrow();
+  });
+
+  it("logs no error when the target cuts off a list after its headers", async () => {
+    await readHttp1(cutOffList);
+
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it.each(cutOffStreams)(
+    "ends %s over HTTP/1.1 that the target cuts off, for its client to start again",
+    async (_name, path) => {
+      expect(await readHttp1(path)).toEqual({ statusCode: 200, body: "some-partial-body", complete: true });
+    },
+  );
+
+  it.each(cutOffStreams)(
+    "ends %s over HTTP/2 that the target cuts off, for its client to start again",
+    async (_name, path) => {
+      expect(await readHttp2(path)).toEqual({
+        statusCode: 200,
+        body: "some-partial-body",
+        rstCode: http2.constants.NGHTTP2_NO_ERROR,
+      });
+    },
+  );
+
+  it.each(cutOffStreams)("ends %s that the target cuts off, for the main process", async (_name, path) => {
+    expect(await readWithUndici(path)).toEqual({ statusCode: 200, body: "some-partial-body" });
   });
 
   it("sends the headers of a watch over HTTP/1.1 before its first event", async () => {
@@ -963,6 +1099,24 @@ describe("Freelens proxy kube api requests", () => {
     await afterTheAbort();
 
     expect(logError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["logs at error level the failure of a request of a connected cluster", false, 1],
+    ["logs at debug level the failure of a request of a cluster disconnected meanwhile", true, 0],
+  ])("%s", async (_name, disconnect, errors) => {
+    const response = getHttp1(port, "/api-kube/api/v1/pods/pending");
+
+    await pendingReceived;
+    // A disconnect stops the proxy of the cluster, as the target going away does here.
+    clusterDisconnected = disconnect;
+
+    for (const session of targetSessions) {
+      session.destroy();
+    }
+
+    expect((await response).statusCode).toBe(500);
+    expect(logError).toHaveBeenCalledTimes(errors);
   });
 
   it("ends an HTTP/2 request once it has been idle for the timeout of its target, and not the session", async () => {

@@ -123,6 +123,22 @@ Teal included, stores its color. A stored accent equal to the `primary` of the
 active variant leaves the theme as it is too, so Teal on `freelens` looks the
 same as "Theme".
 
+A cluster can have an accent color of its own, the Accent Color of its
+settings, below its Icon Color. One choice applies to both variants, and
+replaces the accent of the preferences in whichever variant is in use, the
+same tokens with the text on the accent computed the same way. It applies to
+everything the cluster shows, and, while the cluster is shown, to the parts of
+the window around it, such as the top bar and the status bar. The catalog,
+the welcome page, the preferences and every other page that shows no cluster
+keep the accent of the preferences. "Default", the first swatch, stores no
+choice and keeps the accent of the preferences for the cluster too.
+
+The swatches are the same in the preferences and in the settings of a cluster.
+Each icon color of a cluster has an accent of the same name and hue. The
+accents in the hues of the status colors, Red, Orange, Olive and Green, are
+muted tones, so that they never read as an error, a warning or a success.
+Every swatch reaches the WCAG AA contrast of 4.5:1 with the text drawn on it.
+
 ## Built-in themes
 
 Freelens comes with these themes, each with a dark and a light variant:
@@ -283,7 +299,10 @@ goes away, Freelens falls back to the default theme.
 use: `name` is the theme's `metadata.name`, such as `freelens` or `ayu`, the
 same in both variants, so `type` is what tells dark from light. `isDefault`
 is set for the default theme only. `colors` and
-`terminalColors` are complete, with the accent color applied, and
-`monacoTheme` is the name the variant's editor theme is registered under in
-Monaco. `clouds-midnight` stays registered as the dark editor theme of the
+`terminalColors` are complete, with the accent color applied: the one of
+the cluster the frame shows, when it has its own, and the one of the
+preferences otherwise. In the main window, that is the cluster whose view is
+shown, so the value changes as the user moves between a cluster and the
+catalog. `monacoTheme` is the name the variant's editor theme is registered
+under in Monaco. `clouds-midnight` stays registered as the dark editor theme of the
 default theme.

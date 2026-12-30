@@ -21,9 +21,6 @@ on:
       version:
         description: The version of the bump manual, as "2.1.0"
         required: false
-  release:
-    types:
-      - released
 
 permissions:
   contents: write
@@ -49,22 +46,19 @@ jobs:
         with:
           token: ${{ secrets.GH_TOKEN }}
 
-      # yq comes from mise so that its version has a single source (mise.toml)
-      # and the download is verified against mise.lock.
+      # yq and pnpm come from mise so that their versions have a single source
+      # (mise.toml) and the downloads are verified against mise.lock.
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.11.10 # datasource=github-releases depName=jdx/mise
-          install_args: yq
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
+          install_args: yq pnpm
 
       - name: Setup node
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-
-      - name: Setup pnpm
-        run: corepack enable
 
       - name: Get pnpm cache directory
         shell: bash
@@ -107,8 +101,7 @@ jobs:
           sed -e 's/\x1b\[[0-9;]*m//g' .github/update.log > .github/pr_body.log
           sed -i 's/<release version="[^"]*" date="[^"]*">/<release version="'"$(cat .github/version.log)"'" date="'$(LC_ALL=C date +%Y-%m-%d)'">/' freelens/build/metainfo.xml
         env:
-          # A release runs it without inputs.
-          BUMP: ${{ inputs.bump || 'prerelease' }}
+          BUMP: ${{ inputs.bump }}
           VERSION: ${{ inputs.version }}
 
       - name: Update pnpm dependencies

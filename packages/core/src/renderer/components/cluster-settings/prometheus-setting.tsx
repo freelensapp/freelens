@@ -5,25 +5,32 @@
  */
 
 import {
+  defaultPrometheusNamespaces,
+  getPrometheusNamespaces,
   gkeClusterNameAnnotation,
   gkePrometheusProviderKind,
   gmpFrontendAppLabels,
   gmpFrontendDocumentationUrl,
   gmpFrontendImage,
-  gmpFrontendNamespaces,
   gmpFrontendServiceNames,
+  victoriaMetricsHelmProviderKind,
+  victoriaMetricsOperatorProviderKind,
 } from "@freelensapp/prometheus";
 import { Spinner } from "@freelensapp/spinner";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { autorun, computed, observable } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import { getPrometheusServiceSource } from "../../../common/cluster/prometheus-service-source";
 import { initialFilesystemMountpoints } from "../../../common/cluster-types";
 import requestMetricsProvidersInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import openLinkInBrowserInjectable from "../../../common/utils/open-link-in-browser.injectable";
 import productNameInjectable from "../../../common/vars/product-name.injectable";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import { Checkbox } from "../checkbox";
+import { EditableList } from "../editable-list";
 import { Input } from "../input";
+import { systemNames } from "../input/input_validators";
 import { SubTitle } from "../layout/sub-title";
 import { Select } from "../select";
 
@@ -34,6 +41,7 @@ import type {
   RequestMetricsProviders,
 } from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import type { OpenLinkInBrowser } from "../../../common/utils/open-link-in-browser.injectable";
+import type { UserPreferencesState } from "../../../features/user-preferences/common/state.injectable";
 import type { SelectOption } from "../select";
 
 type PrometheusConfig = NonNullable<ClusterPrometheusPreferences["prometheus"]>;
@@ -45,10 +53,7 @@ function buildPrometheusConfig(
   https: boolean,
   directUrl?: string,
   bearerToken?: string,
-  customHeaders?: Record<string, string>,
 ): PrometheusConfig {
-  const headers = customHeaders && Object.keys(customHeaders).length > 0 ? customHeaders : undefined;
-
   return {
     namespace: parsed[0] || "",
     service: parsed[1] || "",
@@ -57,7 +62,6 @@ function buildPrometheusConfig(
     https,
     directUrl: directUrl || undefined,
     bearerToken: bearerToken || undefined,
-    customHeaders: headers,
   };
 }
 
@@ -73,6 +77,7 @@ interface Dependencies {
   productName: string;
   requestMetricsProviders: RequestMetricsProviders;
   openLinkInBrowser: OpenLinkInBrowser;
+  userPreferences: UserPreferencesState;
 }
 
 const requestMethodOptions: SelectOption<PrometheusRequestMethod>[] = [
@@ -98,9 +103,6 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   @observable accessor useHttps = false; // whether to use https scheme for service proxy
   @observable accessor directUrl = ""; // direct URL to Prometheus (bypasses K8s service proxy)
   @observable accessor bearerToken = ""; // bearer token for Prometheus authentication
-  @observable accessor anonymousTenant = false; // Mimir: send X-Scope-OrgID: anonymous
-  @observable accessor customHeaders = observable.array<{ key: string; value: string }>();
-  @observable accessor connectionMode: "direct" | "service" = "service"; // Mimir: K8s service (default) or direct URL
   @observable accessor requestMethod: PrometheusRequestMethod = "POST";
   @observable accessor selectedOption: ProviderValue = autoDetectPrometheus;
   @observable accessor loading = true;
@@ -142,12 +144,18 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     return this.selectedOption === gkePrometheusProviderKind;
   }
 
-  @computed get isMimir(): boolean {
-    return this.selectedOption === "mimir";
-  }
-
-  @computed get isDirectMode(): boolean {
-    return this.connectionMode === "direct";
+  /**
+   * What a VictoriaMetrics provider reads, and what the other one is for: both can have been installed with Helm.
+   */
+  @computed get victoriaMetricsInstallation(): string | undefined {
+    switch (this.selectedOption) {
+      case victoriaMetricsOperatorProviderKind:
+        return "VictoriaMetrics managed by its operator, as with the chart victoria-metrics-k8s-stack. For the charts victoria-metrics-single and victoria-metrics-cluster select VictoriaMetrics Helm.";
+      case victoriaMetricsHelmProviderKind:
+        return "VictoriaMetrics installed with the chart victoria-metrics-single or victoria-metrics-cluster. For the chart victoria-metrics-k8s-stack select VictoriaMetrics Operator.";
+      default:
+        return undefined;
+    }
   }
 
   componentDidMount() {
@@ -170,26 +178,12 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           this.useHttps = Boolean(prometheus.https);
           this.directUrl = prometheus.directUrl || "";
           this.bearerToken = prometheus.bearerToken || "";
-
-          const headers = prometheus.customHeaders || {};
-
-          this.anonymousTenant = headers["X-Scope-OrgID"] === "anonymous";
-
-          const nonOrgIdHeaders = Object.entries(headers)
-            .filter(([key]) => key !== "X-Scope-OrgID")
-            .map(([key, value]) => ({ key, value }));
-
-          this.customHeaders.replace(nonOrgIdHeaders);
-          this.connectionMode = prometheus.directUrl ? "direct" : "service";
         } else {
           this.path = "";
           this.customPrefix = "";
           this.useHttps = false;
           this.directUrl = "";
           this.bearerToken = "";
-          this.anonymousTenant = false;
-          this.customHeaders.clear();
-          this.connectionMode = "service";
         }
 
         this.requestMethod = prometheusRequestMethod === "GET" ? "GET" : "POST";
@@ -218,30 +212,9 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   }
 
   private sanitizePrefix(prefix: string): string {
-    const trimmed = prefix.trim();
-
-    if (!trimmed) return "";
-
-    return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+    if (!prefix) return "";
+    return prefix.startsWith("/") ? prefix : `/${prefix}`;
   }
-
-  buildCustomHeaders = (): Record<string, string> => {
-    const headers: Record<string, string> = {};
-
-    if (this.anonymousTenant) {
-      headers["X-Scope-OrgID"] = "anonymous";
-    }
-
-    for (const { key, value } of this.customHeaders) {
-      const trimmedKey = key.trim();
-
-      if (trimmedKey) {
-        headers[trimmedKey] = value;
-      }
-    }
-
-    return headers;
-  };
 
   parsePrometheusPath = (): PrometheusConfig | undefined => {
     if (!this.selectedOption) {
@@ -249,13 +222,12 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     }
 
     const prefix = this.sanitizePrefix(this.customPrefix);
-    const allHeaders = this.buildCustomHeaders();
 
-    // For directUrl-only providers (OpenShift, Mimir) allow saving without a service path
-    if ((this.isOpenShift || this.isMimir) && this.directUrl) {
+    // For OpenShift, allow saving with just directUrl (no service path needed)
+    if (this.isOpenShift && this.directUrl) {
       const parsed = this.path ? this.path.split(/\/|:/, 3) : [];
 
-      return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken, allHeaders);
+      return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken);
     }
 
     if (!this.path) {
@@ -268,7 +240,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
       return undefined;
     }
 
-    return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken, allHeaders);
+    return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken);
   };
 
   onSaveProvider = () => {
@@ -288,12 +260,66 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     this.props.cluster.preferences.prometheusRequestMethod = this.requestMethod;
   };
 
+  private get serviceSource() {
+    const { cluster, userPreferences } = this.props;
+
+    return getPrometheusServiceSource(cluster.preferences, userPreferences.autoDetectPrometheus);
+  }
+
+  /**
+   * Stores the list only when it differs from the default one, so that a cluster without a changed list follows a later
+   * change of the default. An empty list is the default one as well.
+   */
+  onSaveNamespaces = (namespaces: string[]) => {
+    const isDefault =
+      namespaces.length === defaultPrometheusNamespaces.length &&
+      namespaces.every((namespace, index) => namespace === defaultPrometheusNamespaces[index]);
+
+    this.props.cluster.preferences.prometheusNamespaces = namespaces.length === 0 || isDefault ? undefined : namespaces;
+  };
+
+  renderNamespaces() {
+    const { cluster, productName } = this.props;
+
+    if (this.loading || this.serviceSource !== "lookup") {
+      return null;
+    }
+
+    const namespaces = getPrometheusNamespaces(cluster.preferences.prometheusNamespaces);
+
+    return (
+      <>
+        <hr />
+        <section data-testid="cluster-prometheus-namespaces">
+          <SubTitle title="Namespaces to search" id="prometheus-namespaces" />
+          <EditableList
+            placeholder="Add new namespaces (comma-separated)..."
+            separator=","
+            add={(added) =>
+              // Read again, as the list adds each of the comma-separated names on its own.
+              this.onSaveNamespaces([
+                ...new Set([...getPrometheusNamespaces(cluster.preferences.prometheusNamespaces), added]),
+              ])
+            }
+            validators={systemNames}
+            items={[...namespaces]}
+            remove={({ oldItem }) => this.onSaveNamespaces(namespaces.filter((namespace) => namespace !== oldItem))}
+            inputTheme="round-black"
+          />
+          <small className="hint">
+            {`${productName} looks for the Prometheus service only in these namespaces, in this order, and skips the ones that do not exist or that you may not read. The providers OpenShift, Lens and Stacklight look only in the namespace of their own, when it is in the list. Remove all namespaces to go back to the default list.`}
+          </small>
+        </section>
+      </>
+    );
+  }
+
   renderGkeHint() {
     const { openLinkInBrowser, productName } = this.props;
 
     return (
       <span data-testid="cluster-prometheus-gke-hint">
-        {`An address to the Google Managed Prometheus frontend (<namespace>/<service>:<port>), the query proxy that reads the GKE system metrics of the project. If left empty, ${productName} looks for a service named ${gmpFrontendServiceNames.join(" or ")} in the namespaces ${gmpFrontendNamespaces.join(", ")}, then for a service labeled app=${gmpFrontendAppLabels.join(" or app=")} in any namespace, and uses the first one whose pods run ${gmpFrontendImage}, on its port named "web" or else its first port. The metrics of every cluster of the project are shown unless that service has the annotation ${gkeClusterNameAnnotation} with the name of the GKE cluster. `}
+        {`An address to the Google Managed Prometheus frontend (<namespace>/<service>:<port>), the query proxy that reads the GKE system metrics of the project. If left empty, ${productName} looks in the namespaces to search for a service named ${gmpFrontendServiceNames.join(" or ")}, then for a service labeled app=${gmpFrontendAppLabels.join(" or app=")}, and uses the first one whose pods run the image ${gmpFrontendImage}, from any registry, on its port named "web" or else its first port. ${productName} detects the GKE cluster from the metrics of the node the frontend runs on, and shows the metrics of that cluster only. If it cannot be detected, the metrics of every cluster of the project are shown, unless that service has the annotation ${gkeClusterNameAnnotation} with the name of the GKE cluster. The annotation also wins over a detected name. `}
         {"The frontend has to be deployed in the cluster with a Google service account that can read the metrics: see "}
         <a
           href={gmpFrontendDocumentationUrl}
@@ -330,150 +356,60 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               />
               <small className="hint">
                 What query format is used to fetch metrics from Prometheus. Select &quot;OpenShift&quot; for
-                OpenShift/OKD clusters, or &quot;Mimir&quot; for Grafana Mimir deployments.
+                OpenShift/OKD clusters where Prometheus requires bearer token authentication.
               </small>
+              {this.victoriaMetricsInstallation && <small className="hint">{this.victoriaMetricsInstallation}</small>}
+              {this.serviceSource === "none" && (
+                <small className="hint" data-testid="cluster-prometheus-auto-detect-off">
+                  Auto-detection of Prometheus is turned off in the preferences, so this cluster has no metrics until
+                  you select a provider.
+                </small>
+              )}
             </>
           )}
         </section>
         {this.canEditPrometheusPath && (
           <>
-            {this.isMimir && (
-              <>
-                <hr />
-                <section>
-                  <SubTitle title="Connection mode" />
-                  <Select
-                    id="mimir-connection-mode"
-                    value={this.connectionMode}
-                    onChange={(option) => {
-                      this.connectionMode = option?.value ?? "direct";
-
-                      // Saving the external mode now would store a configuration without its URL, which is not
-                      // typed yet, and reloading it would switch back to the service: the URL saves it on blur.
-                      if (this.connectionMode === "service") {
-                        this.directUrl = "";
-                        this.onSaveAll();
-                      }
-                    }}
-                    options={[
-                      { value: "service" as const, label: "In-cluster K8s service", isSelected: !this.isDirectMode },
-                      { value: "direct" as const, label: "External URL", isSelected: this.isDirectMode },
-                    ]}
-                    themeName="lens"
-                  />
-                  <small className="hint">
-                    Choose how to reach Mimir. Use &quot;External URL&quot; for a remote endpoint accessible over the
-                    network, or &quot;In-cluster K8s service&quot; if Mimir runs inside the cluster.
-                  </small>
-                </section>
-              </>
-            )}
-            {this.isMimir && this.isDirectMode ? (
-              <>
-                <hr />
-                <section>
-                  <SubTitle title="Mimir endpoint URL" />
-                  <Input
-                    theme="round-black"
-                    value={this.directUrl}
-                    onChange={(value) => (this.directUrl = value)}
-                    onBlur={this.onSaveAll}
-                    placeholder="https://mimir.example.com"
-                  />
-                  <small className="hint">
-                    The URL of your Mimir query endpoint. Queries are sent directly to this URL, bypassing the
-                    Kubernetes API service proxy.
-                  </small>
-                </section>
-                <hr />
-                <section>
-                  <SubTitle title="Use HTTPS" />
-                  <Checkbox
-                    label="Upgrade http:// to https:// automatically"
-                    value={this.useHttps}
-                    onChange={(checked) => {
-                      this.useHttps = checked;
-                      this.onSaveAll();
-                    }}
-                  />
-                  <small className="hint">
-                    When enabled, automatically upgrades http:// endpoint URLs to https://. Recommended for external
-                    Mimir endpoints.
-                  </small>
-                </section>
-              </>
-            ) : !this.isMimir ? (
-              <>
-                <hr />
-                <section>
-                  <SubTitle title="Prometheus service address" />
-                  <Input
-                    theme="round-black"
-                    value={this.path}
-                    onChange={(value) => (this.path = value)}
-                    onBlur={this.onSaveAll}
-                    placeholder="<namespace>/<service>:<port>"
-                  />
-                  <small className="hint">
-                    {this.isOpenShift
-                      ? `An address to the Prometheus service (<namespace>/<service>:<port>). For OpenShift this is typically openshift-monitoring/prometheus-k8s:9091. Can be left empty when using a Prometheus ingress/route.`
-                      : this.isGke
-                        ? this.renderGkeHint()
-                        : `An address to an existing Prometheus installation (<namespace>/<service>:<port>). ${this.props.productName} tries to auto-detect address if left empty.`}
-                  </small>
-                </section>
-                <hr />
-                <section>
-                  <SubTitle title="Prometheus HTTPS requests" />
-                  <Checkbox
-                    label={`Use HTTPS for Prometheus requests`}
-                    value={this.useHttps}
-                    onChange={(checked) => {
-                      this.useHttps = checked;
-                      this.onSaveAll();
-                    }}
-                  />
-                  <small className="hint">
-                    {this.isOpenShift
-                      ? "Enable HTTPS for the Kubernetes API service proxy path. Not needed when using a Prometheus ingress/route (the route URL scheme is used instead)."
-                      : "Externally hosted Prometheus might listen using HTTPS. Usually this is not needed."}
-                  </small>
-                </section>
-              </>
-            ) : (
-              <>
-                <hr />
-                <section>
-                  <SubTitle title="Mimir service address" />
-                  <Input
-                    theme="round-black"
-                    value={this.path}
-                    onChange={(value) => (this.path = value)}
-                    onBlur={this.onSaveAll}
-                    placeholder="<namespace>/<service>:<port>"
-                  />
-                  <small className="hint">
-                    An address to the Mimir query-frontend service inside the cluster
-                    (&lt;namespace&gt;/&lt;service&gt;:&lt;port&gt;).
-                  </small>
-                </section>
-                <hr />
-                <section>
-                  <SubTitle title="HTTPS requests" />
-                  <Checkbox
-                    label="Use HTTPS for Prometheus requests"
-                    value={this.useHttps}
-                    onChange={(checked) => {
-                      this.useHttps = checked;
-                      this.onSaveAll();
-                    }}
-                  />
-                  <small className="hint">
-                    Enable HTTPS for the Kubernetes API service proxy path. Usually this is not needed.
-                  </small>
-                </section>
-              </>
-            )}
+            <hr />
+            <section>
+              <SubTitle title="Prometheus service address" />
+              <Input
+                theme="round-black"
+                value={this.path}
+                onChange={(value) => (this.path = value)}
+                onBlur={this.onSaveAll}
+                placeholder="<namespace>/<service>:<port>"
+              />
+              <small className="hint">
+                {this.isOpenShift
+                  ? `An address to the Prometheus service (<namespace>/<service>:<port>). For OpenShift this is typically openshift-monitoring/prometheus-k8s:9091. Can be left empty when using a Prometheus ingress/route.`
+                  : this.isGke
+                    ? this.renderGkeHint()
+                    : `An address to an existing Prometheus installation (<namespace>/<service>:<port>). ${this.props.productName} tries to auto-detect address if left empty.`}
+              </small>
+            </section>
+          </>
+        )}
+        {this.renderNamespaces()}
+        {this.canEditPrometheusPath && (
+          <>
+            <hr />
+            <section>
+              <SubTitle title="Prometheus HTTPS requests" />
+              <Checkbox
+                label={`Use HTTPS for Prometheus requests`}
+                value={this.useHttps}
+                onChange={(checked) => {
+                  this.useHttps = checked;
+                  this.onSaveAll();
+                }}
+              />
+              <small className="hint">
+                {this.isOpenShift
+                  ? "Enable HTTPS for the Kubernetes API service proxy path. Not needed when using a Prometheus ingress/route (the route URL scheme is used instead)."
+                  : "Externally hosted Prometheus might listen using HTTPS. Usually this is not needed."}
+              </small>
+            </section>
             <hr />
             <section>
               <SubTitle title="Custom path prefix" />
@@ -487,6 +423,8 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               <small className="hint">
                 An optional path prefix added to all Prometheus requests. Useful if Prometheus expects e.g. /prometheus
                 to be added to all requests.
+                {this.victoriaMetricsInstallation &&
+                  " The address of a vmselect needs /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
               </small>
             </section>
             {this.isOpenShift && (
@@ -523,75 +461,6 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                     Service account bearer token for authenticating to Prometheus. On OpenShift, Prometheus requires
                     authentication via kube-rbac-proxy. Generate a long-lived token with: oc create token
                     &lt;service-account&gt; -n openshift-monitoring --duration=8760h
-                  </small>
-                </section>
-              </>
-            )}
-            {this.isMimir && (
-              <>
-                <hr />
-                <section>
-                  <SubTitle title="Tenant" />
-                  <Checkbox
-                    label="Anonymous tenant (send X-Scope-OrgID: anonymous)"
-                    value={this.anonymousTenant}
-                    onChange={(checked) => {
-                      this.anonymousTenant = checked;
-                      this.onSaveAll();
-                    }}
-                  />
-                  <small className="hint">
-                    Enable this when Mimir is configured without authentication. Adds the{" "}
-                    <code>X-Scope-OrgID: anonymous</code> header required by multi-tenant Mimir instances running in
-                    no-auth mode.
-                  </small>
-                </section>
-                <hr />
-                <section>
-                  <SubTitle title="Additional headers" />
-                  {this.customHeaders.map((header, index) => (
-                    <div key={index} style={{ display: "flex", gap: "8px", marginBottom: "8px", alignItems: "center" }}>
-                      <Input
-                        theme="round-black"
-                        value={header.key}
-                        onChange={(value) => (this.customHeaders[index].key = value)}
-                        onBlur={this.onSaveAll}
-                        placeholder="Header name"
-                        style={{ flex: 1 }}
-                      />
-                      <Input
-                        theme="round-black"
-                        value={header.value}
-                        onChange={(value) => (this.customHeaders[index].value = value)}
-                        onBlur={this.onSaveAll}
-                        placeholder="Header value"
-                        style={{ flex: 1 }}
-                      />
-                      <button
-                        type="button"
-                        className="btn-link"
-                        onClick={() => {
-                          this.customHeaders.splice(index, 1);
-                          this.onSaveAll();
-                        }}
-                        style={{ cursor: "pointer", padding: "4px 8px", color: "var(--colorError)" }}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => this.customHeaders.push({ key: "", value: "" })}
-                    style={{ cursor: "pointer", padding: "4px 0" }}
-                  >
-                    + Add header
-                  </button>
-                  <br />
-                  <small className="hint">
-                    Custom HTTP headers sent with every metrics request. Useful for authentication tokens, routing, or
-                    tenant identification.
                   </small>
                 </section>
               </>
@@ -648,6 +517,7 @@ export const ClusterPrometheusSetting = withInjectables<Dependencies, ClusterPro
       productName: di.inject(productNameInjectable),
       requestMetricsProviders: di.inject(requestMetricsProvidersInjectable),
       openLinkInBrowser: di.inject(openLinkInBrowserInjectable),
+      userPreferences: di.inject(userPreferencesStateInjectable),
     }),
   },
 );

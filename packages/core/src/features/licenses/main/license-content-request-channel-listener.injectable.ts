@@ -4,9 +4,9 @@
  */
 
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
-import readFileInjectable from "../../../common/fs/read-file.injectable";
 import joinPathsInjectable from "../../../common/path/join-paths.injectable";
 import staticFilesDirectoryInjectable from "../../../common/vars/static-files-directory.injectable";
+import readFileInjectable from "../../../main/fs/read-file.injectable";
 import { licenseContentChannel } from "../common/license-content-channel";
 
 // The license manifest (static/build/license.txt) is a packaged application

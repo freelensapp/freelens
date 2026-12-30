@@ -13,6 +13,7 @@ import { abortFetchWhenClientCloses, isClientGone } from "./abort-when-client-cl
 import { hasAllowedHost, hasAllowedOrigin } from "./allowed-request";
 import { toClusterRoute } from "./cluster-route-redirect";
 import { stripToken, tokenFromHeaders } from "./freelens-proxy-token";
+import { userAgentForCluster } from "./user-agent";
 import type http from "node:http";
 
 import type { Logger } from "@freelensapp/logger";
@@ -148,6 +149,12 @@ export class FreelensProxy {
    * cluster, for every kube api request on its way to the cluster.
    */
   protected readonly clusterRoutes = new WeakMap<object, Omit<ClusterRouteRedirect, "location">>();
+
+  /**
+   * The cluster of every kube api request on its way to the cluster, which a
+   * failure of the request is reported for.
+   */
+  protected readonly requestClusters = new WeakMap<object, Cluster>();
 
   constructor(private readonly dependencies: Dependencies) {
     this.configureProxy(dependencies.proxy);
@@ -376,21 +383,42 @@ export class FreelensProxy {
         return;
       }
 
-      // The target cut off a response whose headers have gone out already,
-      // as freelens-k8s-proxy does to its watches when it exits. The client
-      // sees its response end, and restarts a watch.
+      // The target cut off a response whose headers have gone out already, as
+      // freelens-k8s-proxy does to its watches when it exits, and as a
+      // connection reset in the middle of a download does to any response.
       if (res.headersSent) {
         this.dependencies.logger.debug(`[FREELENS-PROXY]: target ended the response early: ${describeError(error)}`, {
           url: req.url,
         });
-        res.end();
+
+        if (isLongRunningRequest(req.url ?? "")) {
+          // A watch or a followed log has no length to fall short of: its
+          // client takes the end of the response for the end of the stream,
+          // and starts it again.
+          res.end();
+        } else {
+          // Any other response, ended, would reach the client as a whole one
+          // with part of its body. Destroyed, it fails the transfer on the
+          // client: a reset of the stream over HTTP/2, a closed connection
+          // over HTTP/1.1.
+          res.destroy(error);
+        }
 
         return;
       }
 
-      this.dependencies.logger.error(`[FREELENS-PROXY]: http proxy errored for cluster: ${describeError(error)}`, {
-        url: req.url,
-      });
+      // A disconnect stops the proxy of the cluster, which fails the requests
+      // still on their way, such as those of a refresh of its accessibility.
+      if (this.requestClusters.get(req)?.disconnected.get()) {
+        this.dependencies.logger.debug(
+          `[FREELENS-PROXY]: request of a disconnected cluster failed: ${describeError(error)}`,
+          { url: req.url },
+        );
+      } else {
+        this.dependencies.logger.error(`[FREELENS-PROXY]: http proxy errored for cluster: ${describeError(error)}`, {
+          url: req.url,
+        });
+      }
 
       if (target) {
         this.dependencies.logger.debug(`Failed proxy to target: ${JSON.stringify(target, null, 2)}`);
@@ -470,6 +498,15 @@ export class FreelensProxy {
       // gateway such as the GitLab agent server refuses an origin it does not
       // know, so it is not forwarded.
       delete req.headers.origin;
+
+      // The renderer cannot set its `User-Agent`, and the cluster would name
+      // the field manager of its writes after the browser's
+      const userAgent = req.headers["user-agent"];
+
+      if (userAgent !== undefined) {
+        req.headers["user-agent"] = userAgentForCluster(userAgent);
+      }
+
       req.url = req.url.replace(apiKubePrefix, "");
 
       // A cluster the user has not connected gets no proxy process started for
@@ -511,6 +548,8 @@ export class FreelensProxy {
 
       if (proxyTarget) {
         const { apiUrl } = freelensK8sProxyManager;
+
+        this.requestClusters.set(req, cluster);
 
         if (apiUrl) {
           this.clusterRoutes.set(req, {

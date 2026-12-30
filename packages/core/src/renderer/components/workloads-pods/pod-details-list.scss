@@ -13,14 +13,6 @@
 
   .Table {
     margin: 0 (-$margin * 3);
-
-    &.virtual {
-      height: 500px;
-    }
-
-    .TableHead.sticky {
-      top: calc(var(--drawer-spacing) * -1);
-    }
   }
 
   .TableCell {

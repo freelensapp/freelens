@@ -29,6 +29,7 @@ import { registerInjectables as registerKubectlInjectables } from "./kubectl/reg
 import { registerInjectables as registerLoggerInjectables } from "./logger/register-injectables";
 import { registerInjectables as registerMonacoInjectables } from "./monaco/register-injectables";
 import { registerInjectables as registerNavigationInjectables } from "./navigation/register-injectables";
+import { registerInjectables as registerPathInjectables } from "./path/register-injectables";
 import { registerInjectables as registerPortForwardInjectables } from "./port-forward/register-injectables";
 import { registerInjectables as registerProtocolHandlerInjectables } from "./protocol-handler/register-injectables";
 import { registerInjectables as registerRemoteHelpersInjectables } from "./remote-helpers/register-injectables";
@@ -37,6 +38,7 @@ import { registerInjectables as registerSearchStoreInjectables } from "./search-
 import { registerInjectables as registerStartFrameInjectables } from "./start-frame/register-injectables";
 import storesAndApisCanBeCreatedInjectable from "./stores-apis-can-be-created.injectable";
 import { registerInjectables as registerThemesInjectables } from "./themes/register-injectables";
+import { registerInjectables as registerUserDirectoryPathsInjectables } from "./user-directory-paths/register-injectables";
 import { registerInjectables as registerUtilsInjectables } from "./utils/register-injectables";
 import { registerInjectables as registerWindowInjectables } from "./window/register-injectables";
 
@@ -164,6 +166,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    registerPathInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     registerPortForwardInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
@@ -195,6 +202,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerThemesInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerUserDirectoryPathsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

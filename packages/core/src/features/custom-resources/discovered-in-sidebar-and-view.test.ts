@@ -30,11 +30,12 @@ const gatewaysItemTestId = `${groupItemTestId}/gateways`;
 // resources of the groups Kubernetes defines itself.
 const discoveredResources: KubeApiResource[] = [
   { group: "", version: "v1", apiName: "pods", kind: "Pod", namespaced: true },
+  // A kind of a group Kubernetes defines that has no view of its own
   {
-    group: "certificates.k8s.io",
+    group: "flowcontrol.apiserver.k8s.io",
     version: "v1",
-    apiName: "certificatesigningrequests",
-    kind: "CertificateSigningRequest",
+    apiName: "flowschemas",
+    kind: "FlowSchema",
     namespaced: false,
   },
   { group, version: "v1", apiName: "httproutes", kind: "HTTPRoute", namespaced: true },
@@ -145,7 +146,9 @@ describe("Custom resources known from discovery, for a user who may not list the
 
     it("shows no subresource and no resource of a group Kubernetes defines", () => {
       expect(result.queryByTestId(`${httpRoutesItemTestId}/status`)).not.toBeInTheDocument();
-      expect(result.queryByTestId("sidebar-item-custom-resource-group-certificates.k8s.io")).not.toBeInTheDocument();
+      expect(
+        result.queryByTestId("sidebar-item-custom-resource-group-flowcontrol.apiserver.k8s.io"),
+      ).not.toBeInTheDocument();
     });
 
     describe("when the discovered kind is opened from the sidebar", () => {
@@ -171,7 +174,7 @@ describe("Custom resources known from discovery, for a user who may not list the
         await waitFor(
           () => {
             for (const title of ["Name", "Namespace", "Age"]) {
-              expect(result.getByText(title, { selector: ".TableHead *" })).toBeInTheDocument();
+              expect(result.getByText(title, { selector: ".TableHead .badge" })).toBeInTheDocument();
             }
           },
           { timeout: 300 },

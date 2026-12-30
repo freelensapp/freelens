@@ -144,6 +144,15 @@ async function main() {
       author: "Blake Embrey (hello@blakeembrey.com)",
       licenseText: spdxLicenseList.MIT.licenseText,
     },
+    // Parts of the `path` module of Node.js v24.23.0 (`lib/path.js`) are
+    // copied as TypeScript into `packages/core/src/common/path/node-path-copy.ts`,
+    // because the renderer has no Node, and must be listed here to keep their
+    // copyright in the generated license manifest.
+    "node-path:MIT": {
+      name: "Node.js path module",
+      author: "Joyent, Inc. and other Node contributors",
+      licenseText: spdxLicenseList.MIT.licenseText,
+    },
   };
 
   const npmDependencies = await getDependenciesFromPnpmApi(prod);

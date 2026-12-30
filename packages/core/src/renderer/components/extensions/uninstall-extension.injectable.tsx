@@ -8,10 +8,10 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { showErrorNotificationInjectable, showSuccessNotificationInjectable } from "@freelensapp/notifications";
 import { getInjectable } from "@ogre-tools/injectable";
 import { when } from "mobx";
-import extensionDiscoveryInjectable from "../../../extensions/extension-discovery/extension-discovery.injectable";
 import extensionInstallationStateStoreInjectable from "../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
 import extensionLoaderInjectable from "../../../extensions/extension-loader/extension-loader.injectable";
 import { extensionDisplayName, getExtensionId, sanitizeExtensionName } from "../../../extensions/lens-extension";
+import requestUninstallExtensionInjectable from "../../../features/extensions/discovery/renderer/request-uninstall-extension.injectable";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import { getMessageFromError } from "./get-message-from-error/get-message-from-error";
 
@@ -22,7 +22,7 @@ const uninstallExtensionInjectable = getInjectable({
 
   instantiate: (di) => {
     const extensionLoader = di.inject(extensionLoaderInjectable);
-    const extensionDiscovery = di.inject(extensionDiscoveryInjectable);
+    const requestUninstallExtension = di.inject(requestUninstallExtensionInjectable);
     const extensionInstallationStateStore = di.inject(extensionInstallationStateStoreInjectable);
     const logger = di.inject(loggerInjectionToken);
     const showSuccessNotification = di.inject(showSuccessNotificationInjectable);
@@ -52,7 +52,12 @@ const uninstallExtensionInjectable = getInjectable({
         logger.debug(`[EXTENSIONS]: trying to uninstall ${extensionId}`);
         extensionInstallationStateStore.setUninstalling(extensionId);
 
-        await extensionDiscovery.uninstallExtension(extensionId);
+        // Main uninstalls: it owns the extension discovery and the files.
+        const uninstalled = await requestUninstallExtension(extensionId);
+
+        if (!uninstalled.callWasSuccessful) {
+          throw new Error(uninstalled.error);
+        }
 
         // wait for the ExtensionLoader to actually uninstall the extension
         await when(() => !extensionLoader.userExtensions.get().has(extensionId));

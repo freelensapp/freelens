@@ -8,7 +8,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import execHelmInjectable, { proxyKubeconfigHelmOptions } from "./exec-helm/exec-helm.injectable";
 
 import type { HelmReleaseRevision } from "../../common/k8s-api/endpoints/helm-releases.api/request-history.injectable";
-import type { ProxyKubeconfigPaths } from "../kubeconfig-manager/kubeconfig-manager";
+import type { ClusterHelmTarget } from "./exec-helm/exec-helm.injectable";
 
 export interface GetHelmReleaseHistoryData {
   name: string;
@@ -16,7 +16,7 @@ export interface GetHelmReleaseHistoryData {
 }
 
 export type GetHelmReleaseHistory = (
-  kubeconfig: ProxyKubeconfigPaths,
+  kubeconfig: ClusterHelmTarget,
   data: GetHelmReleaseHistoryData,
 ) => Promise<HelmReleaseRevision[]>;
 

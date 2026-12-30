@@ -169,6 +169,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -631,12 +669,40 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       Synced Items
                        
                     </div>
-                    <div
-                      class="loading-spinner"
-                    >
+                    <div>
                       <div
-                        class="Spinner singleColor"
-                      />
+                        class="item flex gap-2 items-center justify-between mt-3"
+                      >
+                        <i
+                          class="Icon material focusable"
+                        >
+                          <span
+                            class="icon"
+                            data-icon-name="folder"
+                          >
+                            folder
+                          </span>
+                        </i>
+                        <div
+                          class="flex-grow break-all"
+                        >
+                          /some-home-dir/.kube
+                        </div>
+                        <i
+                          class="Icon material interactive focusable"
+                          tabindex="0"
+                        >
+                          <span
+                            class="icon"
+                            data-icon-name="delete"
+                          >
+                            delete
+                          </span>
+                        </i>
+                        <div>
+                          Remove
+                        </div>
+                      </div>
                     </div>
                   </section>
                 </div>
@@ -684,6 +750,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>
@@ -1062,6 +1165,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -1621,6 +1762,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -1996,6 +2174,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -2553,6 +2769,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>
@@ -2991,6 +3244,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -3544,6 +3835,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>
@@ -3925,6 +4253,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -4481,6 +4847,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -4856,6 +5259,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -5405,6 +5846,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -5780,6 +6258,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -6373,6 +6889,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -6748,6 +7301,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -7339,6 +7930,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>
@@ -7787,6 +8415,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </div>
                 </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </nav>
@@ -8377,6 +9043,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                     </div>
                   </section>
                 </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
+                    </div>
+                  </section>
+                </div>
               </section>
             </div>
             <div
@@ -8752,6 +9455,44 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="label"
                     >
                       Terminal
+                    </div>
+                  </div>
+                </div>
+                <div
+                  class="TabSeparator"
+                >
+                  <div
+                    class="HorizontalLine size-sm"
+                  />
+                </div>
+                <div
+                  data-preference-tab-group-test="extensions-tab-group"
+                >
+                  <div
+                    class="header flex items-center"
+                  >
+                    <i
+                      class="Icon mr-3 material focusable smallest"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="extension"
+                      >
+                        extension
+                      </span>
+                    </i>
+                    Extensions
+                  </div>
+                  <div
+                    class="Tab flex gap-2 items-center"
+                    data-preference-tab-link-test="marketplace"
+                    role="tab"
+                    tabindex="0"
+                  >
+                    <div
+                      class="label"
+                    >
+                      Marketplace
                     </div>
                   </div>
                 </div>
@@ -9298,6 +10039,43 @@ exports[`add helm repository from list in preferences > when navigating to prefe
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="auto-detect-prometheus"
+                >
+                  <section
+                    id="prometheus"
+                  >
+                    <h2>
+                      Prometheus
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Auto-detect Prometheus
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Look for Prometheus in clusters without a chosen provider
+                      <input
+                        checked=""
+                        data-testid="auto-detect-prometheus-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      Applies to every cluster set to "Auto Detect Prometheus". When disabled, such a cluster has no metrics until a Prometheus provider is chosen in its settings.
                     </div>
                   </section>
                 </div>

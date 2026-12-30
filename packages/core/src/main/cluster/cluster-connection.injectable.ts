@@ -10,7 +10,6 @@ import { ApiException, type KubeConfig } from "@kubernetes/client-node";
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import { limitAsync } from "es-toolkit";
 import { compareStructural, reaction, runInAction } from "mobx";
-import loadKubeconfigInjectable from "../../common/cluster/load-kubeconfig.injectable";
 import { ClusterMetadataKey, ClusterStatus } from "../../common/cluster-types";
 import broadcastMessageInjectable from "../../common/ipc/broadcast-message.injectable";
 import { clusterListNamespaceForbiddenChannel } from "../../common/ipc/cluster";
@@ -18,6 +17,7 @@ import { formatKubeApiResource } from "../../common/rbac";
 import { replaceObservableObject } from "../../common/utils/replace-observable-object";
 import clusterVersionDetectorInjectable from "../cluster-detectors/cluster-version-detector.injectable";
 import detectClusterMetadataInjectable from "../cluster-detectors/detect-cluster-metadata.injectable";
+import { afterClusterActivationInjectionToken } from "./after-cluster-activation";
 import broadcastConnectionUpdateInjectable from "./broadcast-connection-update.injectable";
 import createAuthorizationApiInjectable from "./create-authorization-api.injectable";
 import createCanIInjectable from "./create-can-i.injectable";
@@ -25,6 +25,7 @@ import createCoreApiInjectable from "./create-core-api.injectable";
 import createRequestNamespaceListPermissionsInjectable from "./create-request-namespace-list-permissions.injectable";
 import freelensK8sProxyManagerInjectable from "./freelens-k8s-proxy-manager.injectable";
 import createListNamespacesInjectable from "./list-namespaces.injectable";
+import loadKubeconfigInjectable from "./load-kubeconfig.injectable";
 import loadProxyKubeconfigInjectable from "./load-proxy-kubeconfig.injectable";
 import prometheusHandlerInjectable from "./prometheus-handler/prometheus-handler.injectable";
 import removeProxyKubeconfigInjectable from "./remove-proxy-kubeconfig.injectable";
@@ -33,11 +34,11 @@ import requestApiResourcesInjectable from "./request-api-resources.injectable";
 import type { Logger } from "@freelensapp/logger";
 
 import type { Cluster } from "../../common/cluster/cluster";
-import type { LoadKubeconfig } from "../../common/cluster/load-kubeconfig.injectable";
 import type { BroadcastMessage } from "../../common/ipc/broadcast-message.injectable";
 import type { KubeApiResource } from "../../common/rbac";
 import type { DetectClusterMetadata } from "../cluster-detectors/detect-cluster-metadata.injectable";
 import type { FallibleOnlyClusterMetadataDetector } from "../cluster-detectors/token";
+import type { AfterClusterActivation } from "./after-cluster-activation";
 import type { BroadcastConnectionUpdate } from "./broadcast-connection-update.injectable";
 import type { CreateAuthorizationApi } from "./create-authorization-api.injectable";
 import type { CreateCanI } from "./create-can-i.injectable";
@@ -48,6 +49,7 @@ import type {
 } from "./create-request-namespace-list-permissions.injectable";
 import type { FreelensK8sProxyManager } from "./freelens-k8s-proxy-manager.injectable";
 import type { CreateListNamespaces } from "./list-namespaces.injectable";
+import type { LoadKubeconfig } from "./load-kubeconfig.injectable";
 import type { LoadProxyKubeconfig } from "./load-proxy-kubeconfig.injectable";
 import type { ClusterPrometheusHandler } from "./prometheus-handler/prometheus-handler";
 import type { RemoveProxyKubeconfig } from "./remove-proxy-kubeconfig.injectable";
@@ -70,6 +72,7 @@ interface Dependencies {
   loadProxyKubeconfig: LoadProxyKubeconfig;
   removeProxyKubeconfig: RemoveProxyKubeconfig;
   loadKubeconfig: LoadKubeconfig;
+  afterActivation: () => AfterClusterActivation[];
 }
 
 /**
@@ -132,6 +135,14 @@ class ClusterConnection {
    * waits for an interactive login, no other caller must start another attempt.
    */
   private isRefreshing = false;
+
+  /**
+   * Counts the disconnects. A refresh of the accessibility that started before
+   * the latest one belongs to a connection that has ended: its requests fail as
+   * the proxy stops, and its results would refill the state the disconnect
+   * cleared.
+   */
+  private disconnects = 0;
 
   constructor(
     private readonly dependencies: Dependencies,
@@ -359,6 +370,15 @@ class ClusterConnection {
         level: "info",
         message: "Connected, waiting for view to load ...",
       });
+
+      for (const work of this.dependencies.afterActivation()) {
+        work.run(this.cluster).catch((error) => {
+          this.dependencies.logger.warn(
+            `[CLUSTER]: ${work.id} failed after the activation: ${error}`,
+            this.cluster.getMeta(),
+          );
+        });
+      }
     }
 
     this.activated = true;
@@ -395,6 +415,7 @@ class ClusterConnection {
       this.cluster.accessible.set(false);
       this.cluster.ready.set(false);
       this.activated = false;
+      this.disconnects += 1;
       this.cluster.allowedNamespaces.clear();
       this.dependencies.logger.info(`[CLUSTER]: disconnected`, { id: this.cluster.id });
     });
@@ -406,7 +427,19 @@ class ClusterConnection {
   }
 
   async refreshAccessibilityAndMetadata() {
+    // The access reviews go through the proxy, which answers 503 once the
+    // cluster is disconnected. The renderer asks for a refresh when its CRD
+    // list changes, which happens as the watches end on a disconnect.
+    if (this.cluster.disconnected.get()) {
+      return;
+    }
+
     await this.refreshAccessibility();
+
+    if (this.cluster.disconnected.get()) {
+      return;
+    }
+
     await this.refreshMetadata();
   }
 
@@ -421,12 +454,21 @@ class ClusterConnection {
 
   private async refreshAccessibility(): Promise<void> {
     this.dependencies.logger.info(`[CLUSTER]: refreshAccessibility`, this.cluster.getMeta());
+    const disconnects = this.disconnects;
+    const isCanceled = () => this.disconnects !== disconnects;
+    const cancel = () => {
+      this.dependencies.logger.debug(
+        `[CLUSTER]: dropped the refresh of a disconnected cluster`,
+        this.cluster.getMeta(),
+      );
+    };
     const proxyConfig = await this.dependencies.loadProxyKubeconfig();
     const api = this.dependencies.createAuthorizationApi(proxyConfig);
-    const canI = this.dependencies.createCanI(api);
-    const requestNamespaceListPermissions = this.cluster.preferences.skipNamespaceAuthorizationCheck
+    const canI = this.dependencies.createCanI(api, { isCanceled });
+    const requestNamespaceListPermissions: RequestNamespaceListPermissions = this.cluster.preferences
+      .skipNamespaceAuthorizationCheck
       ? async () => () => true
-      : this.dependencies.createRequestNamespaceListPermissions(api);
+      : this.dependencies.createRequestNamespaceListPermissions(api, { isCanceled });
 
     const isAdmin = await canI({
       namespace: "kube-system",
@@ -437,12 +479,22 @@ class ClusterConnection {
       verb: "watch",
       resource: "*",
     });
-    const allowedNamespaces = await this.requestAllowedNamespaces(proxyConfig);
-    const knownResources = await (async () => {
-      const result = await this.dependencies.requestApiResources(this.cluster);
 
-      if (result.callWasSuccessful) {
-        return result.response;
+    if (isCanceled()) {
+      return cancel();
+    }
+
+    const allowedNamespaces = await this.requestAllowedNamespaces(proxyConfig);
+
+    if (isCanceled()) {
+      return cancel();
+    }
+
+    const knownResources = await (async () => {
+      const result = await this.dependencies.requestApiResources(this.cluster, { isCanceled });
+
+      if (result.callWasSuccessful || isCanceled()) {
+        return result.callWasSuccessful ? result.response : [];
       }
 
       if (this.cluster.knownResources.length > 0) {
@@ -461,11 +513,20 @@ class ClusterConnection {
 
       return [];
     })();
-    const resourcesToShow = await this.getResourcesToShow(
-      allowedNamespaces,
-      knownResources,
-      requestNamespaceListPermissions,
+
+    if (isCanceled()) {
+      return cancel();
+    }
+
+    // The namespaces not reviewed yet when the cluster disconnects are not
+    // reviewed at all.
+    const resourcesToShow = await this.getResourcesToShow(allowedNamespaces, knownResources, async (namespace) =>
+      isCanceled() ? () => false : requestNamespaceListPermissions(namespace),
     );
+
+    if (isCanceled()) {
+      return cancel();
+    }
 
     runInAction(() => {
       this.cluster.isAdmin.set(isAdmin);
@@ -633,9 +694,18 @@ class ClusterConnection {
       return [];
     }
 
+    const [firstNamespace, ...otherNamespaces] = allowedNamespaces;
+    const canListInFirst = await req(firstNamespace);
+
+    if (knownResources.every(canListInFirst)) {
+      return knownResources.map(formatKubeApiResource);
+    }
+
     const requestNamespaceListPermissions = limitAsync(req, 5);
-    const namespaceListPermissions = allowedNamespaces.map(requestNamespaceListPermissions);
-    const canListResources = await Promise.all(namespaceListPermissions);
+    const canListResources = [
+      canListInFirst,
+      ...(await Promise.all(otherNamespaces.map(requestNamespaceListPermissions))),
+    ];
 
     return knownResources.filter((resource) => canListResources.some((fn) => fn(resource))).map(formatKubeApiResource);
   }
@@ -656,6 +726,7 @@ const clusterConnectionInjectable = getInjectable({
         detectClusterMetadata: di.inject(detectClusterMetadataInjectable),
         loadProxyKubeconfig: di.inject(loadProxyKubeconfigInjectable, cluster),
         loadKubeconfig: di.inject(loadKubeconfigInjectable, cluster),
+        afterActivation: () => di.injectMany(afterClusterActivationInjectionToken),
         removeProxyKubeconfig: di.inject(removeProxyKubeconfigInjectable, cluster),
         requestApiResources: di.inject(requestApiResourcesInjectable),
         createAuthorizationApi: di.inject(createAuthorizationApiInjectable),

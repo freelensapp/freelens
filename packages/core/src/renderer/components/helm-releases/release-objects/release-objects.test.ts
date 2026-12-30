@@ -129,11 +129,11 @@ describe("the trigger that reloads the list of Helm releases", () => {
   it("lists and watches only the metadata of the objects labelled by Helm", () => {
     expect(requests()).toEqual([
       {
-        url: "/api/v1/namespaces/ns/secrets?labelSelector=owner%3Dhelm",
+        url: "/api/v1/namespaces/ns/secrets?labelSelector=owner%3Dhelm&limit=500",
         accept: metadataListAccept,
       },
       {
-        url: "/api/v1/namespaces/ns/configmaps?labelSelector=owner%3Dhelm",
+        url: "/api/v1/namespaces/ns/configmaps?labelSelector=owner%3Dhelm&limit=500",
         accept: metadataListAccept,
       },
       {

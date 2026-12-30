@@ -5,6 +5,7 @@
  */
 
 import { getRandomIdInjectionToken } from "@freelensapp/random";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getApplicationBuilder } from "../test-utils/get-application-builder";
 import setStatusBarStatusInjectable from "./set-status-bar-status.injectable";
@@ -164,7 +165,7 @@ describe("<StatusBar />", () => {
       const di = builder.applicationWindow.only.di;
       const setStatusBarStatus = di.inject(setStatusBarStatusInjectable);
 
-      setStatusBarStatus(value);
+      act(() => setStatusBarStatus(value));
     });
 
     it("renders", () => {

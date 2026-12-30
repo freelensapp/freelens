@@ -7,7 +7,7 @@
 // way a third-party extension is written — the only import that reaches into
 // Freelens is `@freelensapp/extensions`, and it is compiled against the built
 // `dist/extension-api.d.ts` rather than the workspace source — and it is kept
-// to the six things that break silently:
+// to the nine things that break silently:
 //
 //  1. a component with a hook, which throws "invalid hook call" under two Reacts
 //  2. an observable the host has to react to, which fails *without* an error
@@ -23,6 +23,13 @@
 //     `./registration-pairings.ts`
 //  6. one `customResources` registration of the same model, which only reaches
 //     the host if its registrator can read the class's `crd` off the bundle
+//  7. one `customResourceColumns` registration of the same model made with
+//     `Renderer.K8sApi.columnsFor`, which renders one printer column and
+//     hides another in the host's details of the resource
+//  8. one `dockTabs` registration, whose tab the extension opens with
+//     `openDockTab` and whose content gets the params saved with the tab
+//  9. one `resourceMaps` registration of the same model, and the map of the
+//     host rendered with the same kinds in the details of an object
 //
 // Everything here is asserted from
 // `packages/core/src/extensions/__tests__/fixture-extension.test.tsx`.
@@ -110,6 +117,57 @@ export class FixtureExampleMenuItem extends Component<Common.Types.KubeObjectMen
   }
 }
 
+/**
+ * A printer column of `FixtureExample`, typed for the class: registered with
+ * `columnsFor` for another kind, or another version of the kind, it does not
+ * compile.
+ */
+export const FixtureExampleTitleColumn = ({
+  object,
+  value,
+  column,
+}: Common.Types.CustomResourceColumnProps<FixtureExample>) => (
+  <span data-testid="fixture-example-column">{`${column.name} of ${object.getName()}: ${String(value)}`}</span>
+);
+
+/**
+ * What a resource map cannot know about a `FixtureExample` by itself. The
+ * functions are typed for the class, and use only its fields: the objects need
+ * not be instances of it.
+ */
+export const fixtureMapKinds: Renderer.Component.ResourceMapKind[] = [
+  {
+    kind: FixtureExample.kind,
+    apiVersion: FixtureExample.crd.apiVersions[0],
+    shortName: "FIX",
+    lane: { before: { kind: "Service", apiVersion: "v1" } },
+    relate: ({ spec, metadata }: FixtureExample) => [
+      {
+        ref: { kind: "Service", apiVersion: "v1", name: spec.title ?? metadata.name, namespace: metadata.namespace },
+        label: "routes to",
+      },
+    ],
+    statusOf: ({ spec }: FixtureExample) =>
+      spec.active ? { health: "ok", status: "Active" } : { health: "unknown", status: "Inactive" },
+  },
+];
+
+/** The map of the host around an object, with the kinds of the extension. */
+export const FixtureExampleMap = ({ object }: Renderer.Component.KubeObjectDetailsProps<FixtureExample>) => (
+  <Renderer.Component.ResourceMap
+    kinds={[...fixtureMapKinds, { kind: "Service", apiVersion: "v1" }]}
+    objects={[object]}
+    current={object}
+    expand="related"
+    data-testid="fixture-example-map"
+  />
+);
+
+/** The content of a dock tab, which reads the params it was opened with. */
+export const FixtureDockTabContent = ({ params }: Common.Types.DockTabContentProps) => (
+  <span data-testid="fixture-dock-tab">{String(params.name)}</span>
+);
+
 export default class FixtureRendererExtension extends Renderer.LensExtension {
   /**
    * The declarative registration. It reaches the host only through the
@@ -133,6 +191,24 @@ export default class FixtureRendererExtension extends Renderer.LensExtension {
 
   /** The host reads the group and plural from the class's `crd`. */
   customResources = [FixtureExample];
+
+  /** The `Title` printer column rendered by the extension, the `Active` one hidden. */
+  customResourceColumns = [
+    Renderer.K8sApi.columnsFor(FixtureExample, {
+      columns: { Title: { Render: FixtureExampleTitleColumn }, Active: { hidden: true } },
+    }),
+  ];
+
+  /** The kind on the map of the Network section, before the Services. */
+  resourceMaps: Common.Types.ResourceMapRegistration[] = [{ maps: ["network"], kinds: fixtureMapKinds }];
+
+  dockTabs: Common.Types.DockTabRegistration[] = [
+    { id: "fixture", title: "Fixture", components: { Content: FixtureDockTabContent } },
+  ];
+
+  openFixtureTab(name: string) {
+    return this.openDockTab("fixture", { params: { name } });
+  }
 
   /** `getProbeHost` lives in `src/common/`, so the renderer bundle carries code shared with main. */
   protected onActivate(): void {

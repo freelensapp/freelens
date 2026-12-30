@@ -435,6 +435,113 @@ function through the API and change a cluster's status the way the host does.
 than the host's fails silently, as [C3](#c3-host-provided-singletons)
 describes: it does not fire where it should, and nothing reports it.
 
+### `KubeObjectStore.loadErrors` holds the errors of the last load
+
+`loadAll` of a `K8sApi.KubeObjectStore` loads a namespaced kind with one list
+for each namespace, and a cluster-scoped kind, or every namespace, with one
+list. Given `onLoadFailure`, it loads what it can: a list that fails, such as
+the one of a namespace the user may not read, goes to the callback, and the
+store is loaded all the same, with `isLoaded` `true` and `failedLoading`
+`false`. Without `onLoadFailure`, the first list that fails fails the load,
+and `failedLoading` is `true`. A list in the host, and the subscription of a
+store that it starts, loads with `onLoadFailure`.
+
+**Guarantee.** `store.loadErrors` is a read-only array of the errors of the
+last load of the store, observable through the host's mobx
+([C3](#c3-host-provided-singletons)), whoever started that load:
+
+- Each is an `Error` whose `cause` is what the request rejected with, so what
+  the rejection carries of the answer stays readable from it.
+- A load with `onLoadFailure` holds one for each list that failed, the same
+  objects the callback gets. A load without it holds the one error it failed
+  with.
+- A load replaces them when it starts, so a load that succeeds clears them. A
+  store that follows the selected namespaces loads again when they change,
+  which replaces them as well.
+- An aborted load adds none, and neither does a load that a newer one has
+  replaced.
+- The watch of a subscribed store lists again when the API server no longer
+  has its place. A list of it that fails adds its error until one succeeds,
+  or until the subscription ends.
+
+`Renderer.Component.KubeObjectListLayout` shows the `loadErrors` of the stores
+it subscribes, its `store` and its `dependentStores`, as the warning of its
+header, so a view of an extension and the list it shows see the same errors.
+
+```tsx
+import { Renderer } from "@freelensapp/extensions";
+import { observer } from "mobx-react";
+
+// `Example`, a `Renderer.K8sApi.LensExtensionKubeObject` of the extension
+type ExampleStore = Renderer.K8sApi.KubeObjectStore<Example>;
+
+const ExampleLoadErrors = observer(({ store }: { store: ExampleStore }) => (
+  <>
+    {store.loadErrors.map((error, index) => (
+      <p key={index}>{error.message}</p>
+    ))}
+  </>
+));
+```
+
+`packages/core/src/common/k8s-api/__tests__/kube-object.store.test.ts` covers
+the store and
+`packages/core/src/renderer/components/kube-object-list-layout/kube-object-list-layout.test.tsx`
+the warning of the list.
+
+**Failure mode.** A view that reads `failedLoading` alone takes a load that
+failed in part for one that succeeded, and a list the user may not read for an
+empty one. `loadErrors` read outside a reaction is the state at that moment
+and does not change with the next load. A store-like object of an extension's
+own given to `KubeObjectListLayout` shows no warning unless it has
+`loadErrors` too.
+
+### `Renderer.K8sApi.requestMetrics` can be dropped with a signal
+
+`Renderer.K8sApi.requestMetrics(query, params)` asks the host's metrics route
+for the range queries of `query`, which the route runs against the cluster's
+Prometheus. Its `params` are a `Renderer.K8sApi.RequestMetricsOptions`: the
+`RequestMetricsParams` of the range, and an optional `signal`.
+
+**Guarantee.** An aborted `signal` drops the request:
+
+- The promise rejects, as an aborted `fetch` does.
+- The route cancels the queries it sent to Prometheus for the request, and
+  closes their requests, rather than running them to the end for nobody. A
+  dropped request leaves no log and does not mark the cluster's metrics as
+  unavailable.
+- A request with a signal is never shared. Two identical requests without one
+  that are in flight together get the answer of a single request to the route;
+  a request with a signal always sends its own, because the signal of either
+  would otherwise drop both.
+
+A view that asks for the same metrics again, as on a timer, aborts the signal
+of the request it no longer waits for, so the queries of an answer nobody shows
+do not keep running beside the new ones:
+
+```ts
+import { Renderer } from "@freelensapp/extensions";
+
+let controller: AbortController | undefined;
+
+async function refresh(query: Record<string, Partial<Record<string, string>>>) {
+  controller?.abort();
+  controller = new AbortController();
+
+  return Renderer.K8sApi.requestMetrics(query, { signal: controller.signal });
+}
+```
+
+`packages/core/src/common/k8s-api/endpoints/metrics.api/request-metrics.injectable.test.ts`
+covers the signal and the sharing, and
+`packages/core/src/main/routes/metrics/add-metrics-route.test.ts` the
+cancelling of the queries.
+
+**Failure mode.** A request without a signal cannot be dropped: its queries run
+until Prometheus answers or cuts them, whether anything still waits for them or
+not. A rejection of an aborted request handled as a failure shows an error for
+a request the view dropped itself.
+
 ### `Credentials` keeps an extension's values encrypted at rest
 
 `Common.Credentials.forExtension(extension)` returns the credentials of an
@@ -536,6 +643,12 @@ the ring and pie charts or as cards, by the user's choice in Preferences →
 Personalization → Overview style. An extension shows its own numbers the same
 way with the components the overviews render:
 
+- **`Renderer.Component.Card`** is the panel the host draws its cards on, the
+  capacity and status cards below and the cards of the extensions page among
+  them; a status chart has no panel of its own. Its props,
+  `CardProps`, are the `children`, a `className`, an `aria-label` and an
+  `onClick` that makes the whole card a button. An extension draws a card of
+  its own on it, so that it looks like the cards of the host in every theme.
 - **`Renderer.Component.CapacityCard`** shows the usage of one resource on the
   scale of what is allocatable. Its props, `CapacityCardProps`, are a
   `title`, the `usage` and `allocatable` values, the optional `requests`,
@@ -553,27 +666,47 @@ way with the components the overviews render:
   `StatusCardStatus` has a `label`, a `count`, a CSS `color` and a `tone`
   (`StatusCardTone`): `healthy` statuses make the healthy share, `failing` ones
   the number that fail.
+- **`Renderer.Component.StatusChart`** shows the same as a status card the
+  way the Charts style does: the title with the total in parentheses
+  (`Pods (39)`), a ring of the statuses, and a legend below it with the
+  `label` and the count of each status. Its props, `StatusChartProps`, are
+  `StatusCardProps`, so the same data renders as either. A status chart draws
+  no panel of its own: the overviews draw their rings on a shared panel, and
+  an extension places the chart on a panel of its own. With an `onClick`, the
+  title is a button that calls it, drawn as a link; the ring is not a button.
+  Without items, the ring is grey and the legend gives way to the
+  `emptyText`, or to the `noStatusText` when there are items without a
+  status. The chart accepts the `tone` of a status and does not show it: it
+  has no healthy share and no failing count.
 - **`Common.App.Preferences.getOverviewStyle()`** returns `"charts"`, the
   default, or `"cards"`. It is observable: an `observer` component that calls
-  it renders again when the user switches.
+  it renders again when the user switches, so it renders a `StatusChart` for
+  `"charts"` and a `StatusCard` for `"cards"` from the same props.
 
 The props are the contract, not the shape of the host's metrics or stores, and
 both are plain data with no host type in them. The cards take every color from
 the theme ([C10](#c10-styling-and-css)) apart from the `color` of a status,
 which is what the extension gives: a theme variable such as `var(--colorOk)`
-keeps the card in step with the theme. Each card is a `<section>` named by its
-title, or a `<button>` when it has an `onClick`. A `data-testid` given to a
-card is the prefix of the test ids of its parts. The cards set no width:
-the host lays them out in a grid of columns at least 200px wide, 16px apart.
-They are square panels without a border, drawn in `--contentColor` like the
-other panels of the overviews, so an extension that shows them among panels of
-its own spaces them the same way. A status card that is a button shows the
-hover with its background, tinted with `--primary`, and the focus with an
-outline.
+keeps the card in step with the theme. The canvas of a status chart cannot
+draw a CSS color, so the chart resolves the `color` of each status against its
+own element, and again when the active theme changes; a variable the
+extension sets on an element around the chart resolves as well. Each card is
+a `<section>` named by its title (a `Card` by its `aria-label`), or a
+`<button>` when it has an `onClick`; a status chart is always a `<section>`
+named by its title. A `data-testid` given to a card or a chart is the prefix
+of the test ids of its parts. The cards set no width: the host lays them out
+in a grid of columns at least 200px wide, 16px apart. Every card is a `Card`:
+a square panel without a border, drawn in `--contentColor` like the other
+panels of the overviews, so an extension that shows them among panels of its
+own spaces them the same way. A card that is a button shows the hover with
+its background, tinted with `--primary`, and the focus with an outline.
 
-Every part of a card has a class that starts with the name of the card, such
-as `.CapacityCard-title`, `.CapacityCard-legendRow` or `.StatusCard-header`,
-and none has a generic class such as `.header` or `.title`. The styles of the
+The panel has the class `.Card`, and each card adds its own, `.CapacityCard`
+or `.StatusCard`. Every part of a card has a class that starts with the name of
+the card, such as `.CapacityCard-title`, `.CapacityCard-legendRow` or
+`.StatusCard-header`, and every part of a status chart one that starts with
+`StatusChart-`, such as `.StatusChart-title` or `.StatusChart-legendItem`, and
+none has a generic class such as `.header` or `.title`. The styles of the
 page a card is on therefore do not reach into it, and an extension may restyle
 a part by its class ([C10](#c10-styling-and-css)). The state of a part is a
 data attribute rather than a class: `data-warning` on a legend row of a
@@ -582,8 +715,452 @@ on its legend swatches, `data-healthy` on the bar segments of a healthy
 status of a status card, and `data-failing` on its legend rows of a failing
 one.
 
+A status card animates a change of its statuses, so that its height changes
+smoothly rather than at once, and not at all with reduced motion. The row of
+a status without items, whether given with a count of 0 or left out of the
+list, closes rather than leaving the card at once, and opens again when the
+status gets items back. A row follows its status by its `label`, so the
+labels of one card are distinct. A closed row is not part of the card: it is
+hidden from screen readers, and has no test id and no `data-failing`.
+
+A status chart animates a change of its statuses in the same way, and not at
+all with reduced motion: the arc of a status grows and shrinks, to no width
+when it has no items, and its legend entry opens and closes. A status keeps
+its place in the ring and the legend while the statuses before it come and go,
+whether they are given with a count of 0 or left out of the list, and a status
+the chart gets for the first time comes after those it has. The tooltip names
+the `label` and the share of the status under the cursor, and never of a
+status without items.
+
 `packages/core/src/extensions/__tests__/extension-api-overview-cards.test.tsx`
 covers the components and the preference as an extension reaches them.
+
+### The copy controls copy what a view shows
+
+The details views of the host copy a value to the clipboard in one click. An
+extension does the same with the components they render:
+
+- **`Renderer.Component.CopyToClipboardIcon`** copies the text its `getText`
+  returns, and calls it on each click, so the text is the one of that moment.
+  It shows the `content_copy` icon with the tooltip and the `aria-label`
+  "Copy", and `done` with "Copied!" for a few seconds after the write
+  succeeds. A write the clipboard refuses leaves "Copy" in place and shows no
+  notification. Its props, `CopyToClipboardIconProps`, are `getText`, a
+  `className` and a `data-testid`.
+- **`Renderer.Component.CopyableMonacoEditor`** is a `MonacoEditor` with the
+  icon next to its top-right corner, outside the editor, so that it covers
+  neither the text, the minimap nor the scrollbar. Its props,
+  `CopyableMonacoEditorProps`, are those of `MonacoEditor` and a
+  `data-testid`.
+- **`Renderer.Component.CopyableInput`** is an `Input` with the icon after
+  it. Its props, `CopyableInputProps`, are those of `Input`, a
+  `getTextToCopy` that turns what the input shows into the text to copy, as
+  the details of a secret decode its value, `children` that are shown between
+  the input and the icon, such as more icons of the input, and a
+  `data-testid`.
+
+The editor and the input copy what they show: the last value they were given,
+or the last edit made in them, whichever came later. An unsaved edit is
+therefore copied, and `onChange` still gets every edit. A `data-testid` given
+to either is the test id of the whole, and the same with `-copy` the one of
+its icon.
+
+The parts have global classes an extension may restyle
+([C10](#c10-styling-and-css)): `.CopyToClipboardIcon` next to `.Icon` on the
+icon, `.CopyableMonacoEditor` on the wrapper of the editor and
+`.CopyableMonacoEditor-editor` on the editor, `.CopyableInput` on the wrapper
+of the input and `.CopyableInput-input` on the input. They take no color of
+their own.
+
+`packages/core/src/extensions/__tests__/extension-api-copy-to-clipboard.test.tsx`
+covers the components as an extension reaches them.
+
+### An image shows the image the node pulled for it
+
+The details of a pod show the image of a container, and the reference of an
+image volume, as a badge whose tooltip is the image the node pulled for it. An
+extension shows an image the same way with
+**`Renderer.Component.ImageReference`**. Its props, `ImageReferenceProps`, are
+the `reference`, the image as the object names it, which is the label of the
+badge, the `digest`, the image the node pulled, which is its tooltip, a
+`className` and a `data-testid`. Without a `digest`, or with an empty one, the badge has no
+tooltip. The host takes the `digest` of a container from the `imageID` of its
+status, and the one of an image volume from the `volumeStatus.image.imageRef`
+of the mount of the volume in the status of a container, which `K8sApi` types
+as `PodContainerStatus.volumeMounts`. A cluster that does not report the
+digest of an image volume leaves its badge without a tooltip.
+
+The badge has the global class `.ImageReference`, which an extension may
+restyle ([C10](#c10-styling-and-css)). It takes no color of its own.
+
+`packages/core/src/extensions/__tests__/extension-api-image-reference.test.tsx`
+covers the component as an extension reaches it.
+
+### The generic components are the ones the host's views are built from
+
+The host builds its views from a set of generic components. An extension
+renders the same ones, rather than its own copies with their own look and
+their own bugs. Each is a component of `Renderer.Component` and its props
+type, and no type of a library it is built on is part of either: the
+libraries stay an implementation detail that the host may replace.
+
+An extension renders them inside the host's React tree, as it renders any
+component of `Renderer.Component`. `ErrorBoundary` and `Animate` read the
+host's values from there, the history and the default durations, which an
+extension reaches in no other way
+([C7](#c7-the-dependency-injection-surface)). Rendered into a React root of
+the extension's own, they throw.
+
+- **`Renderer.Component.ErrorBoundary`** renders its `children` until one of
+  them throws while it renders. It then shows the error and the component
+  stack in place of the children, with a link to the issue tracker of
+  Freelens and a "Back" button that goes back in the history of the window.
+  Its props, `ErrorBoundaryProps`, are the `children` and a `resetKey`: when
+  it changes, the boundary renders the children again. Give it with the
+  children, from the same render, such as the path of the page they show.
+- **`Renderer.Component.Animate`** renders its only child with the classes of
+  an animation: `.Animate` and the `name`, and `.enter` from the frame after
+  it is shown, or `.leave` from when `enter` turns false, for the
+  `leaveDuration`, after which it renders nothing. It sets the durations as
+  the custom properties `--enter-duration` and `--leave-duration` on the
+  child. Its props, `AnimateProps`, are the `children`, the `name`
+  (`AnimateName`): `opacity`, the default, `slide-right`, `opacity-scale`, or
+  the name of an animation of the extension's own stylesheet, `enter`, which
+  is `true` by default, `enterDuration` and `leaveDuration` in milliseconds,
+  which are the host's defaults when they are not given, and `onEnter` and
+  `onLeave`.
+- **`Renderer.Component.ResizingAnchor`** is the edge the user drags to
+  resize a panel. It is positioned absolutely on the side of its parent that
+  `placement` (`ResizeSide`) and `direction` (`ResizeDirection`) say:
+  `leading` is the left or the top, `trailing` the right or the bottom. Its
+  props, `ResizingAnchorProps`, are those two, `getCurrentExtent` that returns
+  the width or the height of the panel, `onDrag` that gets the new one,
+  between `minExtent` and `maxExtent`, `growthDirection`
+  (`ResizeGrowthDirection`) for a panel that grows towards the top or the
+  left, `onStart`, `onEnd`, `onDoubleClick`, `onlyButtons` to resize with
+  some mouse buttons only, `disabled`, and the callbacks for the extent
+  crossing its limits. A `maxExtent` below the `minExtent` throws.
+- **`Renderer.Component.ColorSwatch`** is a button that shows a `color`, or
+  its `children` as text when it has no color, for a choice that is not one.
+  Its props, `ColorSwatchProps`, are those of a `<button>` but its `color`
+  and `children`, `selected`, and a `tooltip` shown above or below it.
+  **`Renderer.Component.ColorSwatchGroup`** lays out swatches in a row that
+  wraps, as a group named by its `label` (`ColorSwatchGroupProps`).
+  **`Renderer.Component.CustomColorSwatch`** is a swatch that opens a panel
+  with a picker for any color and a field for its hex code. Its props,
+  `CustomColorSwatchProps`, are the custom `value` in use, or `undefined`,
+  an `initialColor` the picker starts from, `onChange`, which gets the color
+  as `#rrggbb` when the picker is released, when the field is left or
+  confirmed, and when the panel closes, and a `data-testid` that is the
+  prefix of the test ids of the panel (`-panel`) and the field (`-hex`).
+- **`Renderer.Component.OrderableList`** is a vertical list whose items the
+  user reorders by dragging them. Its props, `OrderableListProps`, are the
+  `children`, each with a key unique in the list, a `className`, and
+  `onReorder`, which gets the index of the dragged item and the index it was
+  dropped at. The list shows the new order at once, and the order of its
+  children again when they change, so the extension keeps the order it is
+  told. It wraps each child in a **`Renderer.Component.OrderableItem`**,
+  whose props, `OrderableItemProps`, are the `item` and its `id`. Outside a
+  list an item shows its element and cannot be dragged.
+- **`Renderer.Component.VirtualList`** renders only the rows of a long list
+  that are shown. Its props, `VirtualListProps`, are the `items`, either
+  strings or objects with a `getId()`, their `rowHeights` in pixels, `getRow`,
+  which gets the index of a string item or the id of an object and returns
+  the element of its row, the `selectedItemId` it scrolls to, a `width`, a
+  `fixedHeight` instead of the height of its parent, `onScroll` with the
+  scroll event of the list, an `outerRef` to the element that scrolls, and
+  `initialOffset` and `readyOffset`, the number of rows it renders beyond
+  those shown, first and once it has rendered. The style of a row element
+  gets the position of the row. Its ref, `VirtualListRef`, has
+  `scrollToItem`, which takes the index and a `VirtualListAlign`: `start`,
+  `center`, `end`, `auto` or `smart`, and `resetAfterIndex`, which measures
+  the rows again.
+
+They have global classes an extension may restyle
+([C10](#c10-styling-and-css)): `.ErrorBoundary`; `.Animate` with the name of
+the animation, `.enter` and `.leave`; `.ResizingAnchor` with the direction,
+the placement, `.disabled` and `.resizing`, and `.resizing` on the `<body>`
+while it is dragged; `.ColorSwatch`, whose state is `aria-pressed` for the
+selected swatch and `data-text` for one without a color,
+`.ColorSwatchGroup`, `.CustomColorSwatch`, `.CustomColorSwatch-panel` and
+`.CustomColorSwatch-hex`; `.OrderableList` and `.OrderableItem`; and
+`.VirtualList`. They take every color from the theme, but the color a
+swatch shows.
+
+`packages/core/src/extensions/__tests__/extension-api-generic-components.test.tsx`
+covers the components as an extension reaches them.
+
+### The resource map shows objects and what they are connected with
+
+**`Renderer.Component.ResourceMap`** is the map of the Workloads, Network,
+Storage and Access Control sections and of the details of the built-in kinds. An
+extension renders the same map with the kinds or the objects that it chooses,
+its custom resources next to the built-in kinds:
+
+```tsx
+const release = { kind: "Release", apiVersion: "example.com/v1" };
+const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+
+const kinds: Renderer.Component.ResourceMapKind[] = [
+  {
+    ...release,
+    relate: (object: Release) => [
+      { ref: { ...deployment, name: object.spec.workload, namespace: object.getNs() }, label: "manages" },
+    ],
+    detailOf: (object: Release) => object.spec.version,
+  },
+  { ...deployment, onlyConnected: true },
+  { kind: "Pod", apiVersion: "v1", onlyConnected: true },
+];
+
+const ReleaseMapPage = () => <Renderer.Component.ResourceMap kinds={kinds} height="fill" />;
+const ReleaseMap = ({ object }: { object: Release }) => (
+  <Renderer.Component.ResourceMap kinds={kinds} objects={[object]} current={object} expand="related" />
+);
+```
+
+**Guarantee.** The map loads the objects of its kinds, follows the cluster, and
+draws what it knows by itself: the owners of an object, the Services and the
+Ingresses before a workload, what a workload uses, volumes, and the bindings of
+roles, with the status and the details of the built-in kinds. For everything else,
+it asks the functions of the kind. It also promises that:
+
+- **The contents of ConfigMaps and Secrets are never loaded.** They are drawn by
+  their names, from what refers to them, and only when their kind is on the map. To
+  tell which ones do not exist, main lists and watches the names alone, as the
+  `Table` that `kubectl get` prints, and passes nothing else on to the window. It
+  does so while a map is open, and only in the namespaces of the ConfigMaps and
+  Secrets that something on the map needs.
+- **What is not known is not claimed.** An object that another one names is
+  drawn as "Not found" only when its kind is on the map and was listed without
+  it. When its kind is not on the map, could not be listed, or is not in the
+  cluster, it is not drawn, and one in a namespace that the map does not show is
+  only mentioned. A map of `objects` still shows each object it is given, as one
+  that could not be read when nothing is known about it. A ConfigMap or a Secret is
+  "Not found" only once the names of its namespace have arrived without it. Until
+  then, and without the right to `list` them, it is drawn with no word on whether it
+  exists.
+- **What is optional is not missing.** A reference with `optional: true`, in a pod
+  or in what `relate` returns, does not mark an object as "Not found". One other
+  reference on the map that needs the object does. What a pod that has ended or a
+  job that has completed refers to is optional too.
+- **The arrays and the functions can be new with every render.** Only a change of
+  the kinds or the objects themselves loads the lists again. New functions draw
+  the map again from what it has loaded.
+
+**Surface.** All props of `ResourceMapProps` are optional:
+
+- `kinds`: the kinds on the map, each a `ResourceMapKind`. The map shows every
+  object of them in the selected namespaces.
+- `objects`: the objects to show in place of every object of the kinds, as
+  objects or as `ResourceMapObjectRef`: a `kind`, an `apiVersion`, a `name`, and
+  the `namespace` of an object that is in one. The namespaces that the user
+  selects do not matter, and the map does not touch the shared stores
+  ([C6](#two-extensions-can-present-the-same-resource)).
+- `expand` (`ResourceMapExpand`): how far a map of `objects` goes from them.
+  `none`, the default, shows them alone, `owned` adds what they own by their
+  `ownerReferences`, and `related` what leads to or from them, as far as
+  `kinds` go and within the namespaces of the objects.
+- `current`: the object whose details the map is in. It stands out, and a click on
+  it does nothing.
+- `exclude`: objects to leave out.
+- `lanes`: the columns of the cards from left to right, each a `ResourceMapLane`
+  with its `kinds` (`ResourceMapKindRef`) and an optional `title`. The default ones
+  follow a request from the Ingress to the pods and on to what they use. A kind in
+  several lanes is placed by the connections of each object: right before what it
+  points to, or else right after what points to it. The `lane` of a kind adds a
+  column to these, also for a kind that is in one of them. A kind in none, and
+  without a `lane`, has a column of its own.
+- `defaultStyle` (`ResourceMapStyle`): `cards`, or `beads`, which is the default
+  of a map of `objects`. `defaultGroupBy` (`ResourceMapGroupBy`): `none`, which
+  is the default of a map of `objects`, `namespace`, `kind` or `label:<name>`. The
+  user can change both.
+- `onObjectClick` (`ResourceMapObjectClick`): `narrow-then-details` narrows the
+  map to the object and opens its details with the next click, `narrow` and
+  `details` do one of them, and `none`, the default of a map of `objects`,
+  does nothing.
+
+  **A map that a click narrows has a field that does the same.** It finds an object
+  by its kind, its name or both, and narrows the map to it, also when the object is
+  in a collapsed namespace, is left out for want of room, or is of a kind that the
+  user hid. The object is then shown, and the others of its kind stay hidden. A map
+  with `details` or `none` does not have the field.
+- `maxNodes`: the most nodes to show at once, 300 by default.
+- `height`: the most height in pixels, 480 by default, or `fill` for all that is
+  left in the parent, a flex column.
+- `className` and `data-testid`.
+
+A `ResourceMapKind` has the `kind` and the `apiVersion`. Kinds are told apart by their
+group, and the version is only the one that the map prefers. The rest is what the map
+cannot know by itself, all of it optional:
+
+- `onlyConnected`: shows only the objects that are connected with those of
+  another kind. A function decides for each object. It gets the object and a
+  `ResourceMapScope`, whose `isWholeCluster` tells whether every namespace is
+  selected.
+- `shortName`: the letters of its beads, at most four.
+- `lane` (`ResourceMapLanePlace`): a column of its cards, `{ with }` that of
+  another kind, or `{ before }` or `{ after }` it. The kinds with the same place
+  share a column. A place next to a kind with several columns is next to its first
+  one, and a place next to a kind that has no column adds none.
+
+  **`lane` adds a column, and never takes one away.** That is the same for every
+  kind that has a column already, from the `lanes` of the map or from another entry:
+  it keeps that one, its first, and gets a second. An object stands in the first
+  column for as long as its arrows go from left to right there. Only one with an
+  arrow that would point back goes to another column, right before what it points
+  to, or else right after what points to it. When no column is on that side, it
+  stays in the first. Connections with a kind that has no column do not count.
+- `relate`: what an object is connected with, besides its owner, as a list of
+  `ResourceMapRelated`. The arrow goes from the object to the `ref`, or the other
+  way with the `direction` `from`, for an object that names what is before it. The
+  `label` says what the relation is, as in "Release web _manages_ Deployment web".
+  The line is named with it for a screen reader, and it has no other effect. An
+  object that does not exist is drawn as "Not found", a ConfigMap or a Secret
+  included. With `optional`, the map does not mark it: the object does without the
+  `ref`, as a HelmRelease does without the values that it names with
+  `optional: true`.
+- `statusOf`: the `health` of an object, `ok`, `warning`, `error` or `unknown`,
+  which gives it its color, and a `status` in a word or two
+  (`ResourceMapStatus`). It returns nothing for an object that it has nothing to say
+  about, which then keeps what the map knows by itself, such as the status of its
+  `Ready` condition.
+- `shortStatusOf`: a status of at most five characters, for a bead whose color
+  does not say enough.
+- `detailOf`: what an object is, in a word or two, such as its version.
+- `expects`: what should be connected with an object, `before` it, `after` it or
+  both (`ResourceMapExpectations`). A `ResourceMapExpected` has the `kinds`, any of
+  which will do, and `what` is missing without them, such as `Service`. The map
+  marks an object that lacks it, but only when it knows all the objects of these
+  kinds. With `isInAnyNamespace`, the other object can be in another namespace, and
+  the map gives no warning unless it shows all of them.
+
+The object that a function gets is typed as `any`, so that a function written for a
+model class fits. **It need not be an instance of that class**: the map reads the
+shared store of the kind, whose objects can be of the class of the host or of another
+extension ([C6](#two-extensions-can-present-the-same-resource)). It is always a
+`K8sApi.KubeObject`, so a function reads its fields and calls static methods of the
+model, and not the instance methods of the extension's class.
+
+The map has the global class `.ResourceMap`, for its size and its place
+([C10](#c10-styling-and-css)). The classes inside it are not part of the contract.
+The libraries that draw the map and place the beads are not either, and no type of
+them is in the props.
+
+**Failure mode.** A function that throws, or that returns something else than its
+type says, costs what it says about that object: the map shows the object with what
+it knows by itself. `onlyConnected` then counts as `true`. The host logs the
+error once for each function of a kind while the map is open:
+`[RESOURCE-MAP]: "relate" of Release failed for shop/web`. A kind that could not
+be listed is named above the map, and the others are shown. A kind that the cluster
+does not have is left out without a word. A `ref` without the `namespace` of an
+object that is in one names no object, so it is drawn as "Not found", or for a
+ConfigMap or a Secret, with no word on whether it exists. The map throws outside of
+a cluster frame, and outside of the host's React tree.
+
+`packages/core/src/extensions/__tests__/extension-api-resource-map.test.tsx`
+covers the component as an extension reaches it.
+
+### The resource stack and the file picker take a path of the extension's
+
+Two members of the API read or write files at a path the extension names:
+the resource stack of `K8sApi.createResourceStack(cluster, name)` and
+`Renderer.Component.FilePicker` with `uploadDir`. The path may be anywhere the
+user can reach, such as a folder the extension ships or one it wrote; it is not
+held to a directory of the host. Main reads and writes the files in both
+processes, so neither needs Node in the renderer.
+
+- **`kubectlApplyFolder(folderPath, templateContext?, extraArgs?)`** and
+  **`kubectlDeleteFolder`** read the regular files directly in `folderPath`,
+  following symbolic links, as UTF-8 text, in the order the directory lists
+  them. Anything else in the folder, a directory, a named pipe, a socket or a
+  device, is left out, and a symbolic link that points nowhere fails the call.
+  The folder is an absolute path of an existing directory: from `Renderer`, a
+  relative one is refused; from `Main`, it resolves against the working
+  directory of main. A file whose name ends in `.hb` is rendered with
+  Handlebars in the process of the caller, so `templateContext` may hold any
+  value. Every resource gets the labels `app.kubernetes.io/name` (the `name`
+  of the stack), `app.kubernetes.io/managed-by` and
+  `app.kubernetes.io/created-by: resource-stack`, and kubectl selects them by
+  the first unless `extraArgs` has `-l` or `--label`.
+- **`FilePicker` with `uploadDir`** writes each picked file directly into
+  `uploadDir` under its own name, replacing a regular file of that name, and
+  calls `handler` with the paths, in the order of the files. `uploadDir` is an
+  absolute path of an existing directory, which the picker does not create. A
+  name that is empty, `.`, `..` or has a `/` or `\` in it is refused, and so is
+  a name whose path is not a regular file, so that every file the picker writes
+  is a regular file directly in `uploadDir`. The names a file dialog gives are
+  plain names. Without `uploadDir`, the picker hands the `File` objects to
+  `handler` and writes nothing.
+
+**Failure mode.** Both stack methods reject with the error of reading the
+folder, including a folder that is refused. The picker calls no `handler` when
+a file cannot be written, and shows the error on its icon; the files written
+before the failing one stay.
+
+### `Store.ExtensionStore` keeps the state of a file in main
+
+`Common.Store.ExtensionStore` keeps its model in a JSON file,
+`<cwd>/<configName>.<fileExtension>`, and the same class works in both
+processes. Main reads and writes the file; a frame, the root frame or the frame
+of a cluster, opens no file and gets the state from main.
+
+- **In main**, `loadExtension(extension)` opens the file with all the options
+  of `ExtensionStoreParams`: it runs `migrations` (`projectVersion` defaults to
+  the version of the extension), fills in `defaults`, validates against
+  `schema`, and calls `fromStore` with the result before it returns. Every
+  change of `toJSON()` is written to the file and sent to every frame.
+- **In a frame**, `loadExtension(extension)` asks main for the state, and the
+  frame waits for the answer, so `fromStore` has run with it when
+  `loadExtension()` returns, as in main. Code that reads the store right after
+  the call, or a subclass that sets a flag around `super.loadExtension()` to
+  tell the load from a later sync, sees the loaded state. The answer is the
+  state of main's store on the same file when main has loaded one. Otherwise it
+  is the file as it is, read without writing it: no migration runs, no version
+  is recorded, a missing file is not created, and `defaults` are filled in for
+  the answer only. When main loads its store on that file later, it migrates
+  the file and sends its state to the frames, which call `fromStore` with it.
+  Main does not wait for its extensions to activate, so either part may load
+  first.
+- **After the load**, a change of `toJSON()` in a frame is sent to main, and
+  main applies it to its store on the same file, writes it and sends it to
+  every frame. A change from main calls `fromStore` in every frame. A frame
+  listens for main's changes before anything main sends after its answer can
+  reach it, so it misses none. `load()` loads again, in the same way.
+
+Which options apply where:
+
+| Options                                                                                                                              | In main                | In a frame                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `defaults`, `schema`, `fileExtension`, `accessPropertiesByDotNotation`, `clearInvalidConfig`, `encryptionKey`, `encryptionAlgorithm` | as `conf` applies them | sent to main, which reads the file with them when it has no store on it                           |
+| `projectVersion`, `projectSuffix`, `configFileMode`                                                                                  | as `conf` applies them | sent to main; a read without writing has no use for them                                          |
+| `migrations`, `beforeEachMigration`, `serialize`, `deserialize`, `ajvOptions`, and any other                                         | as `conf` applies them | not sent: they apply in main only, and a frame that reads before main loads gets the file as JSON |
+
+So the main part of an extension declares the migrations and the functions of
+its stores; those its renderer part declares have no effect.
+
+A store that only the renderer part of an extension creates, with no store of
+main on the same file, is read and never written: a change stays in the frame
+that made it, and the next load reads the file again.
+
+**`cwd`.** The directory of the file is `rawParams.cwd` when it is given, and
+`<directory for user data>/extension-store/<storeName>` otherwise. `cwd()` is
+protected, so a subclass may override it, and the result is used as it is. It
+may be any directory the user can reach; it is not held to a directory of the
+host. In a frame it is an absolute path, and `configName` and `fileExtension`
+are plain names, not empty, not `.` or `..`, and without `/`, `\` or NUL, so
+the file is always directly in `cwd`; a leading dot of `fileExtension` is
+dropped, as `conf` does. Main checks this before it touches the file system.
+In main, `conf` applies its own rules.
+
+**Failure mode.** In main, `loadExtension()` throws the error of `conf`. In a
+frame, it throws an `Error` with the message of main when main refuses the
+request or cannot read the file: a request that breaks the rules above,
+something at the path of the file that is not a regular file (a directory, a
+named pipe, a device), a file that is not JSON while `clearInvalidConfig` is
+off, or a key that does not decrypt it. Main refuses what is not a regular file
+without reading it, so a named pipe does not block it. The store then has the state it had before the call, and does not
+sync.
 
 ---
 
@@ -600,7 +1177,8 @@ injectables, scoped to the extension and torn down with it.
 `appPreferenceTabs`, `entitySettings`, `statusBarItems`, `kubeObjectDetailItems`,
 `kubeObjectMenuItems`, `kubeWorkloadsOverviewItems`, `commands`, `welcomeMenus`,
 `catalogEntityDetailItems`, `topBarItems`, `additionalCategoryColumns`,
-`customCategoryViews`, `kubeObjectHandlers`, `customResources`.
+`customCategoryViews`, `kubeObjectHandlers`, `customResources`,
+`customResourceColumns`, `resourceMaps`, `dockTabs`.
 
 Every component in a renderer registration is typed with the props the host
 renders it with and nothing more, so a component that requires another prop
@@ -679,6 +1257,58 @@ fields (`kind!: "Example"`) under standard class-field semantics
 after the base constructor has assigned the object's data, and reset `kind` and
 `apiVersion` to `undefined`.
 
+The host puts an error boundary around every component it takes from these
+fields, and around none of its own, so an error a component throws while React
+renders it replaces that component alone and the host's UI around it stays.
+The boundary logs the error with the extension's name, the field and the
+component stack:
+`[EXTENSIONS]: <name>: a component of "<field>" failed to render and is replaced`.
+In place of the component it renders:
+
+- the host's error view, the one of `Renderer.Component.ErrorBoundary`, for a
+  page or a panel: the `Page` of `globalPages` and `clusterPages`, the `View`
+  of `entitySettings` and `customCategoryViews`, the `Content` of `dockTabs`, and
+  the `Details` of
+  `catalogEntityDetailItems`, `kubeWorkloadsOverviewItems` and
+  `kubeObjectDetailItems`;
+- nothing, in a slot too small for the view: the `MenuItem` of
+  `kubeObjectMenuItems`, the `Item` (and the deprecated `item`) of
+  `statusBarItems`, the `Item` of `topBarItems`, the `Icon` of
+  `clusterPageMenus` and of `dockTabs`, the `Input` and the `Hint` of
+  `appPreferences`, each on
+  its own, the `Component` of `clusterFrameComponents`, and the element the
+  `renderCell` of `additionalCategoryColumns` returns.
+
+The `Render` of a `customResourceColumns` column has a boundary of its own,
+described with the field below, which shows the value of the column in its
+place.
+
+`renderCell` is a callback the catalog's table calls from its own render: an
+error the call throws leaves the cell empty, and is logged the same way, as
+`a render callback of "additionalCategoryColumns" threw and is skipped`, with
+no component stack, since no component of the extension has rendered yet.
+
+A component that failed renders again when what it shows changes: the `object`
+of a `kubeObjectDetailItems` `Details` or a `kubeObjectMenuItems` `MenuItem`,
+compared by identity, so a new version of the same object from a watch counts,
+and the `entity` of a `catalogEntityDetailItems` `Details` or an
+`entitySettings` `View`. Any other one renders again when the host mounts it
+anew, such as after a navigation away and back, or after the "Back" button of
+the error view.
+
+The boundary catches what React catches: an error thrown while the component
+renders, in a lifecycle method or in an effect. An error in an event handler or
+in asynchronous code does not reach it, and stays the extension's to handle.
+An extension needs no boundary of its own around a registered component. One it
+keeps still works and catches first, so the host's boundary sees nothing.
+
+Freelens 2.2 adds these boundaries. On an earlier release the same error
+replaces the nearest boundary of the host, often the whole window or the whole
+cluster view, so an extension whose `engines.freelens` range admits an earlier
+release keeps boundaries of its own. The fields without components,
+`appPreferenceTabs`, `commands`, `welcomeMenus`, `kubeObjectHandlers`,
+`customResources` and `resourceMaps`, have no boundary.
+
 `customResources` takes the model classes of the custom resources the extension
 presents with pages of its own, typed `Common.Types.CustomResourceRegistration`:
 
@@ -705,6 +1335,273 @@ included. The registration is opt-in, so a model the extension declares without
 presenting it, one it only decorates through `kubeObjectDetailItems` or
 `kubeObjectMenuItems`, stays out of the field and in the tree.
 
+`customResourceColumns` decides how the host shows the printer columns
+(`additionalPrinterColumns`) of a custom resource, in its details and in its
+list: a column rendered with a component of the extension's, or hidden.
+`Renderer.K8sApi.columnsFor(Class, { columns, apiVersions? })` builds an entry,
+with `kind` and `apiVersions` resolved as for `detailsFor`:
+
+```tsx
+customResourceColumns = [
+  Renderer.K8sApi.columnsFor(FluxInstance, {
+    columns: {
+      Ready: { Render: ({ object }) => <ReadyBadge object={object} /> },
+      Status: { hidden: true },
+      Revision: { Render: ({ object, value }) => <Revision object={object} revision={value} /> },
+    },
+  }),
+];
+```
+
+`columns` maps the `name` of a printer column, exactly as the definition writes
+it, to one of:
+
+- `{ Render }`: a component the host renders in place of the value, with the
+  props `{ object, value, column }`: the object, typed as an instance of the
+  class, so a component written for another kind does not compile; `value`,
+  what the column's `jsonPath` gives for the object; and `column`, the printer
+  column as the definition writes it;
+- `{ hidden: true }`: the host does not show the column.
+
+The types are `Common.Types.CustomResourceColumnsRegistration`,
+`CustomResourceColumn` and `CustomResourceColumnProps`.
+
+A registration applies to the objects of its `kind` whose `apiVersion` it
+lists, while the extension is enabled for the cluster. A column it names that
+the definition's version does not have is ignored, so one registration fits
+releases of the definition that add or drop a column; a column it does not name
+shows as before. In the details, a hidden column is left out and a rendered one
+is a `DrawerItem` titled with the column's name; the conditions below the
+columns are the host's as before. The details show the printer columns of the
+object's own version, and those of the preferred version only when the
+definition does not list it. In the list, a hidden column is left out of the
+header, the cells and the columns the user can toggle, and a rendered one's
+cells render the component; the list shows the objects of the preferred
+version, so it applies the registrations of that version. Sorting keeps the raw
+value of the column, whatever the component renders. Reordering is not offered:
+an extension that wants another order hides the columns and renders its own
+items through `kubeObjectDetailItems`.
+
+Each `Render` renders inside an error boundary of the host's. A component that
+throws gets the host's rendering of the value in its place, and the host logs
+the error with the extension's name, the kind, the column and the component
+stack; the rest of the
+details and the list render as before. When two enabled extensions name the
+same column of the same kind and version, the host uses the registration of the
+extension registered first and logs a warning naming both.
+
+Freelens 2.2 adds the field and `columnsFor`. An earlier release does not read
+the field, so the columns show as the host shows them, and has no
+`Renderer.K8sApi.columnsFor`: an extension that declares an older
+`engines.freelens` reads the helper as possibly `undefined` and skips the
+registration without it.
+
+`resourceMaps` adds kinds to the resource maps of the host, typed
+`Common.Types.ResourceMapRegistration`:
+
+```ts
+resourceMaps: Common.Types.ResourceMapRegistration[] = [
+  {
+    maps: ["network"],
+    kinds: [
+      {
+        kind: "HTTPRoute",
+        apiVersion: "gateway.networking.k8s.io/v1",
+        shortName: "HTTP",
+        lane: { before: { kind: "Service", apiVersion: "v1" } },
+        relate: (route: HTTPRoute) => HTTPRoute.getBackends(route).map((ref) => ({ ref, label: "routes to" })),
+      },
+    ],
+  },
+];
+```
+
+- `maps` names the sections of the sidebar whose maps get the kinds
+  (`Common.Types.ResourceMapSection`): `workloads`, `network`, `storage` and
+  `access-control`. The maps in the details of the built-in kinds do not get them.
+- `kinds` are the entries of `Renderer.Component.ResourceMap`, with the same guarantees
+  and the same functions
+  ([C5](#the-resource-map-shows-objects-and-what-they-are-connected-with)).
+
+The kinds are on the maps while the extension is enabled for the cluster, and come and
+go on an open map. A kind that the cluster does not have changes nothing.
+
+The user can hide each of the kinds on a map. The maps of the sections remember that for
+every cluster, also while the extension is disabled, so its kind can be hidden from the
+start when the extension is enabled again.
+
+Several entries can be for one kind: that of the host, and those of any number of
+extensions. They add up, in the order of registration, with the host first:
+
+| Of the entries                          | The map uses                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `relate`                                | the relations of all of them. One that the map knows by itself stays as it is                           |
+| `statusOf`, `shortStatusOf`, `detailOf` | the last one that says something, and otherwise what the host shows                                     |
+| `expects`                               | for each side of an object, the first one that expects something there                                  |
+| `onlyConnected`                         | that of the host, or for a kind that only extensions add, all the objects when one of them asks for all |
+| `shortName`                             | that of the host, or for a kind that only extensions add, the first one given                           |
+| `lane`                                  | all of them, each place once, next to the column of the host. The first one is where the kind belongs   |
+
+An entry for a kind that a map of the host has already therefore adds only its
+functions, `onlyConnected` aside, and a second column: which objects of that kind
+are shown, and how, stays with the host.
+
+A second column is for a kind of the host that also stands before a kind of the
+extension. A HelmRelease takes its values from ConfigMaps and Secrets, which the maps
+of the host have after the pods, as what a workload uses:
+
+```ts
+const deployment = { kind: "Deployment", apiVersion: "apps/v1" };
+const helmRelease = { kind: "HelmRelease", apiVersion: "helm.toolkit.fluxcd.io/v2" };
+
+const kinds: Renderer.Component.ResourceMapKind[] = [
+  { ...helmRelease, lane: { before: deployment }, relate },
+  { kind: "ConfigMap", apiVersion: "v1", lane: { before: helmRelease } },
+  { kind: "Secret", apiVersion: "v1", lane: { before: helmRelease } },
+];
+```
+
+A ConfigMap that `relate` connects with the `direction` `from` then stands before its
+HelmRelease, also when a workload uses it too. One that only a workload uses does not
+move. Without a HelmRelease on the map, nothing changes.
+
+Freelens 2.3 adds the field and the component. An earlier release does not read the
+field, and has no `Renderer.Component.ResourceMap`: an extension that declares an older
+`engines.freelens` reads the component as possibly `undefined`.
+
+`dockTabs` takes the kinds of tabs the extension adds to the dock of the cluster
+view, next to the terminals, the resource editors and the logs, typed
+`Common.Types.DockTabRegistration`:
+
+```tsx
+dockTabs: Common.Types.DockTabRegistration[] = [
+  {
+    id: "notes",
+    title: "Notes",
+    components: {
+      Content: ({ tabId, params }) => <Notes extension={this} tabId={tabId} namespace={params.namespace} />,
+      Icon: ({ tabId }) => <NotesIcon tabId={tabId} />,
+    },
+    menuItem: { title: "Notes" },
+    canClose: (tabId) =>
+      isEmpty(tabId) || Renderer.Component.ConfirmDialog.confirm({ message: "Close the tab and delete its notes?" }),
+    onClose: (tabId) => deleteNotes(tabId),
+  },
+];
+```
+
+- `id` names the kind, uniquely within the extension. The open tabs are saved
+  with it, so a kind that is renamed leaves its open tabs without content.
+- `title` is the title of a tab opened without one. The second and further ones
+  get a number.
+- `components.Content` is what the tab shows. Only the selected tab of an open
+  dock is mounted, so whatever has to outlive a switch to another tab is kept
+  outside the component, under the `tabId`. It gets the `params` the tab was opened
+  with, or an empty object, and the same object for as long as it is mounted.
+- `components.Icon` is optional. It is mounted for every tab, selected or not, so
+  it can show the state of its tab, and for the item of the menu, where it gets
+  no `tabId`.
+- `enabled` is optional, a computed of the host's mobx
+  ([C3](#c3-host-provided-singletons)) for a kind that is not always available, such
+  as one that needs a certain API in the cluster. While it is `false`, the menu has
+  no item for the kind, `openDockTab` throws, and its open tabs stay with a note in
+  place of their content.
+- `menuItem` adds an item to the "New tab" menu of the dock, which opens a tab of
+  the kind, without `params`.
+- `canClose` is asked before the user closes the tab, and the tab stays when it
+  returns `false`, or a promise of it. When the user closes several tabs, the
+  ones without a question close at once and the others are asked about one after
+  another. The tab is not asked about again until the answer, so a promise has to
+  settle; the one of `ConfirmDialog.confirm` does, with `false` when another
+  question takes over the dialog.
+- `onClose` is called after the tab is closed, by the user or by the extension.
+
+The extension instance opens the tabs and reaches the ones it has. An id of a
+tab of the host or of another extension is ignored:
+
+- `openDockTab(registrationId, { title?, params? })` opens a tab, selects it, opens
+  the dock, and returns the `tabId`. Every call opens another tab: an extension that
+  wants one tab per resource looks for it in `getDockTabs()` first;
+- `getDockTabs()` returns the open tabs as `Common.Types.ExtensionDockTab`: the
+  `id`, the `registrationId`, the `title`, the `params`, whether the tab is
+  `selected`, and the level of its dot as `notification`, `undefined` without a dot.
+  It is observable;
+- `selectDockTab(tabId)` selects a tab and opens the dock;
+- `renameDockTab(tabId, title)` changes the title;
+- `notifyDockTab(tabId, { level })` marks a tab with a dot, for something new in it;
+- `closeDockTab(tabId)` closes a tab without asking its `canClose`.
+
+The dock is in the cluster frame, so these methods throw in the root frame.
+`openDockTab` also throws for an id that is not in `dockTabs`.
+
+`params` say what the tab is about, such as the namespace and the name of a
+resource. They are an object of JSON values, saved with the tab as JSON, so a value
+JSON has no form for is left out or changed as `JSON.stringify` does it. They stay as
+they are until the tab is closed, also across an update of the extension, so
+`Content` checks the ones it reads. Keep them small, and keep credentials out of
+them: they are saved unencrypted.
+
+The dot of `notifyDockTab` is for an event the user may have missed, such as an
+answer that is ready or a new error in a log. The host removes it once the tab is
+shown, which means selected, in an open dock, of the cluster the user looks at, and
+adds none to a tab that is shown already, so an extension calls the method at every
+event and never clears the dot. The dot is in the dock of its cluster only, and it is
+not saved.
+
+The `level` says how much it matters, and the theme gives it a color:
+
+- `info`, the default, in the accent color: something new, such as an answer;
+- `warning`: something to look into, such as a warning in a log;
+- `error`: something that failed, or that cannot go on without the user, such as a
+  question to approve.
+
+A dot changes only to a stronger level, so a new answer does not hide an error.
+
+The dot is gone once the user has seen the tab, also when they did nothing about it. A
+lasting state of the tab, such as work in progress or a question that still waits,
+belongs in `components.Icon`, and not in the title, which is saved.
+
+The tabs are saved with those of the host, per cluster, and have the same `tabId`
+and `params` after a restart. While the extension is disabled, not enabled for the
+cluster or not loaded yet, or the kind is not `enabled`, the tabs stay, with a note in
+place of their content, and the user can close them. `canClose` and `onClose` are not called then, so an extension
+that keeps data of its tabs compares it with `getDockTabs()` when it starts in a
+cluster frame.
+
+A cluster keeps its frame while the user looks at another cluster or at the catalog,
+so the `Content` of the selected tab stays mounted, keeps its state and goes on
+working, as the rest of the extension in that frame does. An extension that should
+pause meanwhile, such as one that follows a log, observes `status.active` of the
+cluster of the frame, which is `true` only while the cluster is shown:
+
+```tsx
+useEffect(() => {
+  let stop: (() => void) | undefined;
+  const dispose = reaction(
+    () => Renderer.Catalog.activeCluster.get()?.status.active ?? false,
+    (isShown) => {
+      stop?.();
+      stop = isShown ? followLogs(tabId) : undefined;
+    },
+    { fireImmediately: true },
+  );
+
+  return () => {
+    dispose();
+    stop?.();
+  };
+}, [tabId]);
+```
+
+Neither `document.visibilityState` nor an `IntersectionObserver` tells about it: they
+do not change when the host hides the frame. Work that has to go on after the user
+selects another tab or closes the dock, which unmount `Content`, runs outside the
+component.
+
+Freelens 2.3 adds the field and the methods. An earlier release does not read the
+field and has no such methods, so an extension that declares an older
+`engines.freelens` checks for `openDockTab` before it calls it.
+
 `LensMainExtension` fields: `terminalShellEnvModifier`, a function the host
 calls with the environment of every local shell it opens in a cluster's
 terminal. The
@@ -718,7 +1615,7 @@ is no field for the application menu or the tray: both are the host's own.
 hooks `onActivate()` / `onDeactivate()`. `LensRendererExtension` adds the two
 methods that navigate: `navigate()` to the extension's own pages and
 `navigateToPreferences()` to its preferences tab, both described in
-[C9](#c9-routing).
+[C9](#c9-routing), and the methods of the dock, described with `dockTabs` above.
 
 Two of these matter more than they look:
 
@@ -749,7 +1646,57 @@ and keeps the others, and the rejected resource stays in the Custom Resources
 tree. A `customResources` that is not an array is rejected whole: the host logs
 one error with the extension's name and what the field holds, and registers
 none of it. The field is read once, when the extension is registered, so a
-class assigned to it later is not seen.
+class assigned to it later is not seen. `columnsFor` throws as `detailsFor`
+does, and also when an entry of `columns` has neither `Render` nor
+`hidden: true`, or both. A `customResourceColumns` entry is rejected when it is
+not a registration: not an object, with no `kind`, with an `apiVersions` that is
+empty or not an array of strings, or with a `columns` entry `columnsFor` would
+reject. The host logs the error with the extension's name, the entry's index and
+its `kind`, skips the entry and keeps the others; a `customResourceColumns` that
+is not an array is rejected whole, as `customResources` is.
+A `resourceMaps` entry is rejected when it is not a registration: when `maps` or
+`kinds` is not an array, when `maps` names a section that has no map, when an entry of
+`kinds` has no `kind` or no `apiVersion`, or when one of its other fields is not of its
+type. The host logs the error with the extension's name, the entry's index and what is
+wrong, skips the entry and keeps the others; a `resourceMaps` that is not an array is
+rejected whole, as `customResources` is. What a function of an accepted entry throws
+costs what it says about that object
+([C5](#the-resource-map-shows-objects-and-what-they-are-connected-with)).
+An error that `canClose` throws, or a promise it rejects, closes the tab, so that a
+failed question cannot keep a tab open for good, and an error of `onClose`, or a promise
+it rejects, changes nothing. The host logs both with the extension's name.
+
+### Two extensions can present the same resource
+
+No extension owns a resource. When two enabled extensions present the same one,
+such as a kind of the Gateway API that a service mesh implements too, the host
+keeps the registrations of both: each has its pages and its sidebar entries,
+and the details of an object show the `kubeObjectDetailItems` of both, the
+higher `priority` first and equal ones in the order of registration. The
+resource leaves the Custom Resources tree when either lists it in
+`customResources`. A link to an object opens its details over the current page,
+whichever extension renders the link.
+
+The API and the store of the resource are shared, one of each per `apiBase`, so
+an extension that follows these rules works next to any other:
+
+- Take the store from the static `getStore()` of the model class, or from
+  `apiManager.getStore()`. Do not call `registerApi()` or `registerStore()` for
+  a resource that has a CRD: the host registers both. `new KubeApi()` registers
+  itself as well, unless it gets `autoRegister: false`.
+- Do not expect the objects of the store to be instances of the extension's
+  model class. Keep the logic of a model in static methods that take the
+  object, and do not test an object with `instanceof`.
+- Give each list a `tableId` that no other extension uses, such as one with the
+  name of the extension in it. The hidden columns and the column widths are
+  saved under it.
+
+**Failure mode.** An API an extension registers replaces the one the host made
+from the CRD, for the host and for every other extension. When two extensions
+register an API and a store for the same `apiBase`, `getApi()` returns the API
+registered last and `getStore()` the store registered first, with no warning,
+so one of them gets objects of the other's class, and a call of an instance
+method of its own throws.
 
 ---
 
@@ -901,10 +1848,10 @@ when it exists, `style.css` otherwise. Looking for a stylesheet the extension
 does not ship leaves no error in the renderer console.
 
 **Surface.** One CSS asset next to the renderer entry. The host's shared
-component classes (`.Tooltip`, `.Button`, `.CapacityCard`, `.StatusCard`, …)
-are global and part of the public API and may be targeted; they must not be
-redefined. So are the classes of the parts of the overview cards, which start
-with the name of the card (`.CapacityCard-title`, `.StatusCard-legendRow`, …). An extension's own styles
+component classes (`.Tooltip`, `.Button`, `.Card`, `.CapacityCard`, `.StatusCard`,
+`.StatusChart`, `.ColorSwatch`, `.OrderableList`, `.VirtualList`, …) are global and part of
+the public API and may be targeted; they must not be redefined. So are the classes of the parts of the overview cards and the status chart, which start
+with the name of the component (`.CapacityCard-title`, `.StatusCard-legendRow`, `.StatusChart-title`, …). An extension's own styles
 belong in CSS Modules.
 
 **Failure mode.** A build that splits CSS per module emits assets the host does
@@ -1102,11 +2049,30 @@ The host's own HTTP, `K8sApi.KubeJsonApi` and `KubeApi`'s `reqInit` among it,
 keeps request and response types of its own, which are **structural**, so
 neither `undici` nor a DOM type is imposed on an extension through them.
 
+A request of `K8sApi.KubeJsonApi` or of a `KubeApi` that is answered with a
+status outside 2xx rejects with one of the shapes that "What a failed request
+rejects with" in
+[Reaching a catalog cluster](./migrating-from-v1.md#reaching-a-catalog-cluster)
+describes. `K8sApi.getStatusCode(error)`, in `Main` and in `Renderer`, gives
+the status code of each of them: the `code` of the error the client rejects
+with, which is the `code` of the Kubernetes `Status` in the body or else the
+HTTP status of the response, and the `code` of the `Status` a GET answered 403
+rejects with. It follows the `cause` chain of an `Error`, which is how a
+`KubeObjectStore` reports a failed load. It gives `undefined` for a value
+without a status code: the text of a 403 body, the error of a request that got
+no answer, an aborted request, and anything else. It is the stable way to tell
+a denied request from a resource that is not served and from a failure.
+
 **Failure mode.** `globalThis.fetch` in main exists but knows nothing about the
 user's proxy or custom CAs, so an extension using it simply fails on corporate
 networks. A bundled library left to its own default `fetch` in main, or given a
 client of the extension's own, fails the same way. `res instanceof Response` is
 not a reliable check on a response of `Main.Util.fetch`.
+
+An extension that reads the status code of a failed request from anything but
+`K8sApi.getStatusCode` or the public `code` and `status` of the error, such as
+a private field of the error or the text of its message, misreads the failure
+when that changes, without a type error.
 
 `Main.Util.fetch` in a renderer entry type-checks and throws, because `Main` is
 `undefined` there ([C2](#c2-the-runtime-global-api)); renderer code uses the
@@ -1214,8 +2180,8 @@ the cluster when called with one:
 
 | Function                               | Without a cluster                                                                                                                                                                                                                               | For a cluster                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getKubectlPath(clusterId?, options?)` | the "Path to kubectl binary" preference (`kubectlBinariesPath`) when downloading kubectl binaries is turned off (`downloadKubectlBinaries`), else the bundled kubectl                                                                           | the same preference when downloading is turned off; otherwise the kubectl matched to the cluster's Kubernetes version in the download directory (`downloadBinariesPath`), downloaded when it is missing, else the bundled kubectl                                                                                                                                                                                               |
-| `getHelmPath(clusterId?)`              | the "Path to helm binary" preference (`helmBinariesPath`), else the bundled helm                                                                                                                                                                | the same: helm does not depend on the cluster's version                                                                                                                                                                                                                                                                                                                                                                         |
+| `getKubectlPath(clusterId?, options?)` | the "Path to kubectl binary" preference (`kubectlBinariesPath`) when downloading kubectl binaries is turned off (`downloadKubectlBinaries`), else the bundled kubectl                                                                           | the "Path to kubectl binary" of the cluster's settings when set; otherwise the same preference when downloading is turned off; otherwise the kubectl matched to the cluster's Kubernetes version in the download directory (`downloadBinariesPath`), downloaded when it is missing, else the bundled kubectl                                                                                                                    |
+| `getHelmPath(clusterId?)`              | the "Path to helm binary" preference (`helmBinariesPath`), else the bundled helm                                                                                                                                                                | the "Path to helm binary" of the cluster's settings when set, else the same: helm does not depend on the cluster's version                                                                                                                                                                                                                                                                                                      |
 | `getEnvironment(clusterId?, options?)` | the user's shell environment, with the bundled binaries directory appended to `PATH`, so that a kubectl or helm the user installed keeps winning; `KUBECONFIG` is the user's own, and the application's proxy setting is `HTTPS_PROXY` when set | the user's shell environment, with the directory of the version-matched kubectl first on `PATH` when downloading is turned on and that kubectl is in place, the bundled binaries directory last, `KUBECONFIG` and `KUBECACHEDIR` that reach the cluster through Freelens in place of every kubeconfig variable of the user's, the cluster's proxy setting as `HTTPS_PROXY`, and `localhost` and `127.0.0.1` added to `NO_PROXY` |
 
 Every path is absolute, and a path a preference names is returned as it is.
@@ -1317,6 +2283,14 @@ directory install is unverified by construction, is shown as development rather
 than unverified, and is enabled at once, because it is the development loop. A
 checksum proves transfer integrity, not authenticity: a host which can rewrite
 the tarball can rewrite its sidecar.
+
+A version installed from the marketplace is checked against the `sha256` of
+the marketplace list instead, whose Sigstore signature Freelens verifies
+before it reads the list. When the list says that the build provenance of the
+version is attested for the repository of the extension, which the CI of the
+marketplace checked before it signed the list, the install is recorded as
+such, and the Extensions page marks it apart from a build with only a
+checksum.
 
 ## The three dependency categories
 

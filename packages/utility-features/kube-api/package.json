@@ -1,6 +1,6 @@
 {
   "name": "@freelensapp/kube-api",
-  "version": "2.1.0-0",
+  "version": "2.3.0-0",
   "private": true,
   "description": "Kube api",
   "homepage": "https://freelens.app",
@@ -20,8 +20,8 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
-    "clean:dist": "pnpm dlx rimraf@6.1.4 dist",
-    "test:unit": "vitest run -c ../../../vitest.config.ts --project @freelensapp/kube-api"
+    "clean:dist": "pnpm dlx rimraf@6.1.5 dist",
+    "test:unit": "vitest run -c ../../../vitest.config.mts --project @freelensapp/kube-api"
   },
   "dependencies": {
     "@freelensapp/json-api": "workspace:^",

@@ -44,38 +44,43 @@ const downloadJsonInjectable: Injectable<DownloadJson, unknown, void> = getInjec
     return async (url, opts) => {
       let result: FetchResponse;
       const fetchOpts = {} as FetchRequestInit;
+      const controller = opts?.timeout ? withTimeout(opts.timeout) : undefined;
 
-      if (opts?.timeout) {
-        const controller = withTimeout(opts.timeout);
+      if (controller) {
         fetchOpts.signal = controller.signal;
       }
 
+      // The timer covers reading the body too, so it is stopped only once the body has been read or the request failed.
       try {
-        result = await proxyFetch(url, fetchOpts);
-      } catch (error) {
-        return {
-          callWasSuccessful: false,
-          error: errorString(error),
-        };
-      }
+        try {
+          result = await proxyFetch(url, fetchOpts);
+        } catch (error) {
+          return {
+            callWasSuccessful: false,
+            error: errorString(error),
+          };
+        }
 
-      if (result.status < 200 || 300 <= result.status) {
-        return {
-          callWasSuccessful: false,
-          error: errorString(result),
-        };
-      }
+        if (result.status < 200 || 300 <= result.status) {
+          return {
+            callWasSuccessful: false,
+            error: errorString(result),
+          };
+        }
 
-      try {
-        return {
-          callWasSuccessful: true,
-          response: await result.json(),
-        };
-      } catch (error) {
-        return {
-          callWasSuccessful: false,
-          error: errorString(error),
-        };
+        try {
+          return {
+            callWasSuccessful: true,
+            response: await result.json(),
+          };
+        } catch (error) {
+          return {
+            callWasSuccessful: false,
+            error: errorString(error),
+          };
+        }
+      } finally {
+        controller?.done();
       }
     };
   },

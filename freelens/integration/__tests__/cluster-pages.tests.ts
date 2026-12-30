@@ -191,6 +191,12 @@ const scenarios = [
   },
 
   {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-workloads",
+    sidebarItemTestId: "link-for-sidebar-item-workloads-map",
+  },
+
+  {
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-workloads",
     sidebarItemTestId: "link-for-sidebar-item-pods",
@@ -269,6 +275,12 @@ const scenarios = [
   },
 
   {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-network",
+    sidebarItemTestId: "link-for-sidebar-item-network-map",
+  },
+
+  {
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-network",
     sidebarItemTestId: "link-for-sidebar-item-services",
@@ -293,6 +305,12 @@ const scenarios = [
   },
 
   {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-storage",
+    sidebarItemTestId: "link-for-sidebar-item-storage-map",
+  },
+
+  {
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-storage",
     sidebarItemTestId: "link-for-sidebar-item-persistent-volume-claims",
@@ -308,6 +326,12 @@ const scenarios = [
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-storage",
     sidebarItemTestId: "link-for-sidebar-item-storage-classes",
+  },
+
+  {
+    expectedSelector: "h5.title",
+    parentSidebarItemTestId: "link-for-sidebar-item-storage",
+    sidebarItemTestId: "link-for-sidebar-item-volume-attachments",
   },
 
   {
@@ -332,6 +356,12 @@ const scenarios = [
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-helm",
     sidebarItemTestId: "link-for-sidebar-item-helm-releases",
+  },
+
+  {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-user-management",
+    sidebarItemTestId: "link-for-sidebar-item-access-control-map",
   },
 
   {
@@ -362,6 +392,12 @@ const scenarios = [
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-user-management",
     sidebarItemTestId: "link-for-sidebar-item-role-bindings",
+  },
+
+  {
+    expectedSelector: "h5.title",
+    parentSidebarItemTestId: "link-for-sidebar-item-user-management",
+    sidebarItemTestId: "link-for-sidebar-item-certificate-signing-requests",
   },
 
   {

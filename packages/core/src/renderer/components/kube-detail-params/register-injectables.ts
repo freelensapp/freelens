@@ -9,6 +9,7 @@
 import getDetailsUrlInjectable from "./get-details-url.injectable";
 import getMaybeDetailsUrlInjectable from "./get-maybe-details-url.injectable";
 import hideDetailsInjectable from "./hide-details.injectable";
+import kubeDetailsStackInjectable from "./kube-details-stack.injectable";
 import kubeDetailsUrlParamInjectable from "./kube-details-url.injectable";
 import kubeSelectedUrlParamInjectable from "./kube-selected-url.injectable";
 import showDetailsInjectable from "./show-details.injectable";
@@ -29,6 +30,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(hideDetailsInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(kubeDetailsStackInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

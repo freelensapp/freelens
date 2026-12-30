@@ -10,6 +10,7 @@ import getElectronAppPathInjectable from "../../main/app-paths/get-electron-app-
 import setElectronAppPathInjectable from "../../main/app-paths/set-electron-app-path/set-electron-app-path.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
 import appPathsInjectable from "./app-paths.injectable";
+import directoryForUserDataInjectable from "./directory-for-user-data/directory-for-user-data.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 
@@ -93,6 +94,10 @@ describe("app-paths", () => {
       });
     });
 
+    it("given in renderer, when injecting directory for user data, returns the user data of main", () => {
+      expect(windowDi.inject(directoryForUserDataInjectable)).toBe("/some-app-data/some-product-name");
+    });
+
     it("given in main, when injecting app paths, returns application specific app paths", () => {
       const actual = mainDi.inject(appPathsInjectable);
 
@@ -147,6 +152,18 @@ describe("app-paths", () => {
         appData: "/some-integration-testing-app-data",
         userData: "/some-integration-testing-app-data/some-product-name",
       });
+    });
+
+    it("given in renderer, when injecting directory for user data, has the user data of main", () => {
+      expect(windowDi.inject(directoryForUserDataInjectable)).toBe(
+        "/some-integration-testing-app-data/some-product-name",
+      );
+    });
+
+    it("given in main, when injecting directory for user data, has integration specific user data", () => {
+      expect(builder.mainDi.inject(directoryForUserDataInjectable)).toBe(
+        "/some-integration-testing-app-data/some-product-name",
+      );
     });
   });
 });

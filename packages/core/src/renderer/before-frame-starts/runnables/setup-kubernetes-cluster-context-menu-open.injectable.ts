@@ -7,7 +7,7 @@
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import catalogCategoryRegistryInjectable from "../../../common/catalog/category-registry.injectable";
-import loadKubeconfigInjectable from "../../../common/cluster/load-kubeconfig.injectable";
+import requestClusterKubeconfigContextsInjectable from "../../../features/cluster/kubeconfig-contexts/renderer/request-cluster-kubeconfig-contexts.injectable";
 import getClusterByIdInjectable from "../../../features/cluster/storage/common/get-by-id.injectable";
 import openDeleteClusterDialogInjectable from "../../components/delete-cluster-dialog/open.injectable";
 import { beforeFrameStartsSecondInjectionToken } from "../tokens";
@@ -20,6 +20,7 @@ const setupKubernetesClusterContextMenuOpenInjectable = getInjectable({
       const openDeleteClusterDialog = di.inject(openDeleteClusterDialogInjectable);
       const getClusterById = di.inject(getClusterByIdInjectable);
       const logger = di.inject(loggerInjectionToken);
+      const requestClusterKubeconfigContexts = di.inject(requestClusterKubeconfigContextsInjectable);
 
       catalogCategoryRegistry
         .getForGroupKind("entity.k8slens.dev", "KubernetesCluster")
@@ -38,14 +39,12 @@ const setupKubernetesClusterContextMenuOpenInjectable = getInjectable({
                   });
                 }
 
-                const loadKubeconfig = di.inject(loadKubeconfigInjectable, cluster);
+                const { error, ...config } = await requestClusterKubeconfigContexts(clusterId);
 
-                const result = await loadKubeconfig(true);
-
-                if (result.error) {
-                  logger.error("[KUBERNETES-CLUSTER]: failed to parse kubeconfig file", result.error);
+                if (error) {
+                  logger.error("[KUBERNETES-CLUSTER]: failed to parse kubeconfig file", { clusterId, error });
                 } else {
-                  openDeleteClusterDialog(result.config, cluster);
+                  openDeleteClusterDialog(config, cluster);
                 }
               },
             });

@@ -8,6 +8,7 @@
 
 import clearClusterAsDeletingChannelListenerInjectable from "./clear-as-deleting-channel-listener.injectable";
 import deleteClusterChannelListenerInjectable from "./delete-channel-listener.injectable";
+import removeClusterContextChannelListenerInjectable from "./remove-context-channel-listener.injectable";
 import setClusterAsDeletingChannelHandlerInjectable from "./set-as-deleteing-channel-listener.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -20,6 +21,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(deleteClusterChannelListenerInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(removeClusterContextChannelListenerInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

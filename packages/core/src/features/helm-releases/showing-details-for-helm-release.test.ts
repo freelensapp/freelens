@@ -6,7 +6,7 @@
 
 import { showCheckedErrorNotificationInjectable, showSuccessNotificationInjectable } from "@freelensapp/notifications";
 import { asyncFn } from "@freelensapp/test-utils";
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { anyObject } from "vitest-mock-extended";
 import navigateToHelmReleasesInjectable from "../../common/front-end-routing/routes/cluster/helm/releases/navigate-to-helm-releases.injectable";
@@ -111,7 +111,7 @@ describe("showing details for helm release", () => {
 
         const navigateToHelmReleases = windowDi.inject(navigateToHelmReleasesInjectable);
 
-        navigateToHelmReleases();
+        act(() => navigateToHelmReleases());
       });
 
       it("renders", () => {

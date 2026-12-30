@@ -4,19 +4,17 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import assert from "node:assert";
-import * as path from "node:path";
 import { getOrInsertWith } from "@freelensapp/utilities";
 import directoryForUserDataInjectable from "../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import createPersistentStorageInjectable, {
-  type PersistentStorage,
-} from "../features/persistent-storage/common/create.injectable";
+import joinPathsInjectable from "../common/path/join-paths.injectable";
+import { createExtensionPersistentStorageInjectionToken } from "../features/persistent-storage/common/extension-storage";
 import { getDiForExtensionApi } from "./extension-api-di";
 import { Disposers } from "./lens-extension";
 
 import type Conf from "conf";
 
 import type { Migrations } from "../features/persistent-storage/common/migrations.injectable";
+import type { PersistentStorage } from "../features/persistent-storage/common/storage";
 import type { PersistentStorageParams } from "./common-api/stores";
 import type { LensExtension } from "./lens-extension";
 
@@ -66,8 +64,9 @@ export abstract class BaseExtensionStore<M extends object = any> {
     const di = getDiForExtensionApi();
 
     return {
-      createPersistentStorage: di.inject(createPersistentStorageInjectable),
+      createPersistentStorage: di.inject(createExtensionPersistentStorageInjectionToken),
       directoryForUserData: di.inject(directoryForUserDataInjectable),
+      joinPaths: di.inject(joinPathsInjectable),
     } as const;
   })();
 
@@ -95,6 +94,7 @@ export abstract class BaseExtensionStore<M extends object = any> {
     const persistentStorage = this.dependencies.createPersistentStorage({
       ...params,
       cwd: this.cwd(),
+      extensionName: extension.name,
       projectVersion,
       migrations: migrations as Migrations,
       fromStore: (data) => this.fromStore(data),
@@ -116,11 +116,13 @@ export abstract class BaseExtensionStore<M extends object = any> {
   }
 
   protected cwd() {
-    assert(this.extension, "cwd can only be called in loadExtension");
+    if (!this.extension) {
+      throw new Error("cwd can only be called in loadExtension");
+    }
 
     return (
       this.rawParams.cwd ??
-      path.join(this.dependencies.directoryForUserData, "extension-store", this.extension.storeName)
+      this.dependencies.joinPaths(this.dependencies.directoryForUserData, "extension-store", this.extension.storeName)
     );
   }
 

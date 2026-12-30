@@ -30,6 +30,7 @@ const namespacesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToNamespacesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: getClusterPageMenuOrder(id, sidebarMenuItemIds[id]),
     };
   },

@@ -7,7 +7,7 @@ import { isDefined } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
 import { action, compareStructural, toJS } from "mobx";
 import storeMigrationVersionInjectable from "../../../../common/vars/store-migration-version.injectable";
-import createPersistentStorageInjectable from "../../../persistent-storage/common/create.injectable";
+import { createCorePersistentStorageInjectionToken } from "../../../persistent-storage/common/core-storage";
 import { installedExtensionEntryModel } from "./installed-extensions";
 import installedExtensionsStateInjectable from "./installed-extensions-state.injectable";
 
@@ -27,7 +27,7 @@ interface InstalledExtensionsStorageModel {
 const installedExtensionsPersistentStorageInjectable = getInjectable({
   id: "installed-extensions-persistent-storage",
   instantiate: (di) => {
-    const createPersistentStorage = di.inject(createPersistentStorageInjectable);
+    const createPersistentStorage = di.inject(createCorePersistentStorageInjectionToken);
     const state = di.inject(installedExtensionsStateInjectable);
 
     return createPersistentStorage<InstalledExtensionsStorageModel>({

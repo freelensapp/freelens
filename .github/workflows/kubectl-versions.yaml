@@ -59,18 +59,15 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GH_TOKEN }}
 
-      # yq and cosign come from mise so that their versions have a single
+      # yq, cosign and pnpm come from mise so that their versions have a single
       # source (mise.toml) and the downloads are verified against mise.lock.
       # cosign is needed to regenerate binaries.lock.json and to pin the
       # kubectl checksums below.
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
-          version: 2026.11.10 # datasource=github-releases depName=jdx/mise
-          install_args: yq cosign
-
-      - name: Setup pnpm
-        run: corepack enable
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
+          install_args: yq cosign pnpm
 
       - name: Setup node
         uses: actions/setup-node@v7

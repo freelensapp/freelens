@@ -5,6 +5,7 @@
  */
 
 import { CustomResourceDefinition, KubeObject } from "@freelensapp/kube-object";
+import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import navigateToCustomResourcesInjectable from "../../common/front-end-routing/routes/cluster/custom-resources/navigate-to-custom-resources.injectable";
 import apiManagerInjectable from "../../common/k8s-api/api-manager/manager.injectable";
@@ -104,10 +105,12 @@ describe("Viewing Custom Resources with extra columns", () => {
     const windowDi = builder.applicationWindow.only.di;
     const navigateToCustomResources = windowDi.inject(navigateToCustomResourcesInjectable);
 
-    navigateToCustomResources({
-      group: "some-group",
-      name: "some-resources",
-    });
+    act(() =>
+      navigateToCustomResources({
+        group: "some-group",
+        name: "some-resources",
+      }),
+    );
   });
 
   it("renders", () => {

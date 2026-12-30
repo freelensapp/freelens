@@ -81,6 +81,16 @@ describe("attemptInstallByInfo, the download of the archive", () => {
     );
   });
 
+  it("checks the archive against the checksum it was given rather than the one of the registry", async () => {
+    baseRegistryUrl = "https://example.com/artifactory/api/npm/all-npm/";
+
+    const checksum = { kind: "sha256", value: "a".repeat(64), provenance: true } as const;
+
+    await attemptInstallByInfo({ name, version: "1.2.3", checksum });
+
+    expect(attemptInstallMock).toHaveBeenCalledWith(expect.objectContaining({ checksum }), expect.anything());
+  });
+
   it("names the URL it asked the configured registry for when the download fails", async () => {
     baseRegistryUrl = "https://example.com/artifactory/api/npm/all-npm/";
     downloadBinaryMock.mockResolvedValue({ callWasSuccessful: false, error: "Not Found" });

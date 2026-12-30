@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import directoryForUserDataInjectable from "../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import createHotbarInjectable from "../../../../features/hotbar/storage/common/create-hotbar.injectable";
 import hotbarsInjectable from "../../../../features/hotbar/storage/common/hotbars.injectable";
@@ -56,9 +56,10 @@ describe("<HotbarRemoveCommand />", () => {
     expect(result.container).toMatchSnapshot();
   });
 
-  it("calls remove if you click on the entry", () => {
+  it("calls remove if you click on the entry", async () => {
     fireEvent.click(result.getByText("1: default"));
-    fireEvent.click(result.getByText("Remove Hotbar"));
+    // The dialog closes once its asynchronous confirmation has finished.
+    await act(async () => fireEvent.click(result.getByText("Remove Hotbar")));
     expect(hotbars.get().length).toBe(1);
   });
 });

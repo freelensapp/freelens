@@ -4,7 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { VirtualList } from "./virtual-list";
 
@@ -17,10 +17,10 @@ const generateListOfIdObjects = (count: number) =>
     },
   }));
 const generateListOfRowHeights = (count: number, size: number) => [...new Array(count)].map(() => size);
-const renderList = (selectedId?: string) => (
+const renderList = (selectedId?: string, count = 100) => (
   <VirtualList
-    items={generateListOfIdObjects(100)}
-    rowHeights={generateListOfRowHeights(100, 15)}
+    items={generateListOfIdObjects(count)}
+    rowHeights={generateListOfRowHeights(count, 15)}
     fixedHeight={45}
     selectedItemId={selectedId}
     getRow={(id) => <div data-testid={id}>{id}</div>}
@@ -79,6 +79,45 @@ describe("VirtualList", () => {
 
     it("shows selected item", () => {
       expect(result.queryByTestId("some-id-2")).toBeInTheDocument();
+    });
+  });
+
+  describe("when the user scrolls away from the selected item", () => {
+    beforeEach(() => {
+      result.rerender(renderList("some-id-30"));
+
+      const list = result.container.querySelector(".list") as HTMLElement;
+
+      list.scrollTop = 0;
+      fireEvent.scroll(list);
+    });
+
+    it("shows the first item", () => {
+      expect(result.queryByTestId("some-id-0")).toBeInTheDocument();
+    });
+
+    it("stays there when the items change", () => {
+      result.rerender(renderList("some-id-30", 101));
+
+      expect(result.queryByTestId("some-id-0")).toBeInTheDocument();
+    });
+
+    it("scrolls to another item that gets selected", () => {
+      result.rerender(renderList("some-id-60"));
+
+      expect(result.queryByTestId("some-id-60")).toBeInTheDocument();
+    });
+  });
+
+  describe("when the selected item has not loaded yet", () => {
+    beforeEach(() => {
+      result.rerender(renderList("some-id-130"));
+    });
+
+    it("scrolls to it once it loads", () => {
+      result.rerender(renderList("some-id-130", 200));
+
+      expect(result.queryByTestId("some-id-130")).toBeInTheDocument();
     });
   });
 });

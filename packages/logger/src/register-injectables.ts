@@ -15,7 +15,6 @@ import {
   logWarningInjectable,
 } from "./logger.injectable";
 import { prefixedLoggerInjectable } from "./prefixed-logger.injectable";
-import { winstonLoggerInjectable } from "./winston-logger.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
@@ -52,11 +51,6 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(prefixedLoggerInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(winstonLoggerInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

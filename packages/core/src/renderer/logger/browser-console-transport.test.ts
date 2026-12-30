@@ -4,15 +4,17 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLogger, format } from "winston";
-import { BrowserConsoleTransport } from "./browser-console-transport";
+import { writeToBrowserConsole } from "./browser-console-transport";
+
+import type { LogLevel } from "@freelensapp/logger";
 
 import type { MockInstance } from "vitest";
-import type { Logger } from "winston";
 
-describe("BrowserConsoleTransport", () => {
-  let logger: Logger;
+describe("writeToBrowserConsole", () => {
   let consoleMethods: Record<"debug" | "error" | "info" | "warn", MockInstance>;
+
+  const write = (level: LogLevel, message: string, ...data: unknown[]) =>
+    writeToBrowserConsole({ time: new Date(), level, message, data });
 
   beforeEach(() => {
     consoleMethods = {
@@ -21,58 +23,52 @@ describe("BrowserConsoleTransport", () => {
       info: vi.spyOn(console, "info").mockImplementation(() => {}),
       warn: vi.spyOn(console, "warn").mockImplementation(() => {}),
     };
-
-    // The same format the application's winston logger is created with, so
-    // that the entries reaching the transport are shaped the same way
-    logger = createLogger({
-      level: "silly",
-      format: format.combine(format.splat(), format.simple(), format.timestamp({ format: "DD/MM/YYYY HH:mm:ss" })),
-      transports: [new BrowserConsoleTransport()],
-    });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("writes a message with no metadata as just the message", () => {
-    logger.info("plain message");
+  it("writes a message with no data as just the message", () => {
+    write("info", "plain message");
 
     expect(consoleMethods.info).toHaveBeenCalledWith("plain message");
   });
 
-  it("passes a single metadata argument through unchanged", () => {
+  it("passes a single argument through unchanged", () => {
     const meta = { filePath: "/tmp/kubeconfig" };
 
-    logger.warn("something happened", meta);
+    write("warn", "something happened", meta);
 
     expect(consoleMethods.warn).toHaveBeenCalledWith("something happened", meta);
+    expect(consoleMethods.warn.mock.calls[0][1]).toBe(meta);
   });
 
-  it("keeps an Error inspectable rather than flattening it", () => {
+  it("keeps an Error inspectable, and does not append its message to the message", () => {
     const error = new Error("boom");
 
-    logger.error("request failed", error);
+    write("error", "request failed", error);
 
-    // winston appends the error's own message to the message string; what
-    // matters here is that the second argument is still the Error itself and
-    // not a plain object built out of its fields
-    expect(consoleMethods.error).toHaveBeenCalledWith("request failed boom", error);
+    expect(consoleMethods.error).toHaveBeenCalledWith("request failed", error);
+    expect(consoleMethods.error.mock.calls[0][1]).toBe(error);
   });
 
-  it("reports the metadata of an entry logged with several arguments", () => {
-    // winston's splat format moves two or more arguments onto the entry itself,
-    // leaving nothing behind under the splat symbol. The previous transport,
-    // winston-transport-browserconsole, printed an empty array here.
-    logger.error("scaling failed", { replicas: 3 }, { namespace: "default" });
+  it("passes several arguments as they are, without merging them", () => {
+    write("error", "scaling failed", { replicas: 3 }, { namespace: "default" }, 42, null);
 
-    expect(consoleMethods.error).toHaveBeenCalledWith("scaling failed", { replicas: 3, namespace: "default" });
+    expect(consoleMethods.error).toHaveBeenCalledWith(
+      "scaling failed",
+      { replicas: 3 },
+      { namespace: "default" },
+      42,
+      null,
+    );
   });
 
-  it("interpolates placeholders into the message", () => {
-    logger.info("connected to %s", "cluster-a");
+  it("leaves the placeholders to the console", () => {
+    write("info", "connected to %s", "cluster-a");
 
-    expect(consoleMethods.info).toHaveBeenCalledWith("connected to cluster-a", "cluster-a");
+    expect(consoleMethods.info).toHaveBeenCalledWith("connected to %s", "cluster-a");
   });
 
   it.each([
@@ -80,10 +76,9 @@ describe("BrowserConsoleTransport", () => {
     ["warn", "warn"],
     ["info", "info"],
     ["debug", "debug"],
-    ["verbose", "debug"],
     ["silly", "debug"],
   ] as const)("maps the %s level onto console.%s", (level, method) => {
-    logger.log(level, "a message");
+    write(level, "a message");
 
     expect(consoleMethods[method]).toHaveBeenCalledWith("a message");
   });

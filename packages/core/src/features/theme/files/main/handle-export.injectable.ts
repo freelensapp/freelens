@@ -4,8 +4,8 @@
  */
 
 import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
-import writeFileInjectable from "../../../../common/fs/write-file.injectable";
 import electronDialogInjectable from "../../../../main/electron-app/features/electron-dialog.injectable";
+import writeFileInjectable from "../../../../main/fs/write-file.injectable";
 import { findBuiltInTheme } from "../common/builtin-theme";
 import { exportThemeChannel } from "../common/channels";
 import { serializeThemeFile } from "../common/parse";

@@ -22,6 +22,7 @@ const mutatingAdmissionPoliciesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToMutatingAdmissionPoliciesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 130,
     };
   },
