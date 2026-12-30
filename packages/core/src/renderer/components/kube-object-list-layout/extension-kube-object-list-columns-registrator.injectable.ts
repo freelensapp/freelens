@@ -72,14 +72,13 @@ const extensionKubeObjectListColumnsRegistratorInjectable = getInjectable({
             header: { title: column.title, id: column.id, sortBy: column.sortBy ? column.id : undefined },
             ...(column.sortBy ? { sortingCallBack: column.sortBy } : {}),
             ...(column.search ? { searchFilter: column.search } : {}),
-            content: (object: KubeObject) => (
-              <KubeObjectListColumnOfExtension
-                object={object}
-                extensionName={extension.name}
-                columnId={column.id}
-                Render={Render}
-              />
-            ),
+            content: (object: KubeObject) =>
+              React.createElement(KubeObjectListColumnOfExtension, {
+                object,
+                extensionName: extension.name,
+                columnId: column.id,
+                Render,
+              }),
           });
         }
       });
