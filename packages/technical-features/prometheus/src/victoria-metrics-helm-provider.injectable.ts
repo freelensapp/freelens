@@ -5,10 +5,13 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import { getHelmLikeQueryFor } from "./helm-provider.injectable";
+import { getOperatorLikeQueryFor } from "./operator-provider.injectable";
 import { createPrometheusProvider, prometheusProviderInjectionToken } from "./provider";
 import { findVictoriaMetricsService, victoriaMetricsHelmProviderKind } from "./victoria-metrics";
 
-const getHelmLikeQuery = getHelmLikeQueryFor({ rateAccuracy: "5m" });
+const rateAccuracy = "5m";
+const getHelmLikeQuery = getHelmLikeQueryFor({ rateAccuracy });
+const getOperatorLikeQuery = getOperatorLikeQueryFor({ rateAccuracy });
 
 const targetLabels = ["namespace", "pod", "container", "node"];
 const ownLabels = targetLabels.map((label) => `"exported_${label}", "${label}"`).join(", ");
@@ -46,6 +49,17 @@ const withOwnLabels = (query: string) =>
   });
 
 /**
+ * The scrape configuration of these charts names the node of a node-exporter in `node`. Another scraper that writes to
+ * their storage may name the pod of the node-exporter instead, as Grafana Alloy does with its chart `k8s-monitoring`,
+ * and the queries of the Prometheus Operator find the node from that pod. For the queries listed here both give the same
+ * labels, so after `or` the second one only adds what the first one does not find.
+ */
+const nodeExporterQueries: Partial<Record<string, string[]>> = {
+  cluster: ["memoryUsage", "cpuUsage"],
+  nodes: ["memoryUsage", "cpuUsage", "fsSize", "fsUsage"],
+};
+
+/**
  * VictoriaMetrics from the charts that do without the operator, `victoria-metrics-single` and
  * `victoria-metrics-cluster`. What scrapes the cluster is the first one, or the chart `victoria-metrics-agent`.
  */
@@ -68,6 +82,10 @@ const victoriaMetricsHelmProviderInjectable = getInjectable({
         }),
       getQuery: (opts, queryName) => {
         const query = getHelmLikeQuery(opts, queryName);
+
+        if (nodeExporterQueries[opts.category]?.includes(queryName)) {
+          return `(${query}) or (${getOperatorLikeQuery(opts, queryName)})`;
+        }
 
         return query && withOwnLabels(query);
       },
