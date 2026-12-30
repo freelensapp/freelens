@@ -6,10 +6,13 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import { getAppliedMimirTenant, getAppliedPrometheusSettings } from "../common/cluster/prometheus-service-source";
 import { withTimeout } from "../common/fetch/timeout-controller";
+import { parseExternalPrometheusUrl } from "../features/cluster/external-prometheus-secret/common/parse-external-url";
+import externalPrometheusSecretsInjectable from "../features/cluster/external-prometheus-secret/main/external-prometheus-secrets.injectable";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import k8sRequestInjectable from "./k8s-request.injectable";
 
 import type { Cluster } from "../common/cluster/cluster";
+import type { ExternalPrometheusAuth } from "../common/cluster-types";
 import type { ProxyFetch } from "./fetch/proxy-fetch.injectable";
 
 export interface PrometheusRequest {
@@ -40,29 +43,6 @@ export type RequestPrometheus = (
   prometheusPath: string,
   request: PrometheusRequest,
 ) => Promise<unknown>;
-
-/**
- * The URL of an endpoint under the external URL that the user typed.
- */
-const getExternalApiUrl = (externalUrl: string, apiPath: string, useHttps: boolean | undefined): string => {
-  let url: URL;
-
-  try {
-    url = new URL(useHttps ? externalUrl.replace(/^http:/i, "https:") : externalUrl);
-  } catch {
-    throw new Error(`Invalid external URL of Prometheus: "${externalUrl}"`);
-  }
-
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error(`Unsupported protocol of the external URL of Prometheus: "${url.protocol}"`);
-  }
-
-  if (url.username || url.password) {
-    throw new Error("The external URL of Prometheus must not contain a user name or a password");
-  }
-
-  return `${url.origin}${url.pathname.replace(/\/+$/, "")}${apiPath}`;
-};
 
 /**
  * Query Prometheus directly at its URL, bypassing the K8s service proxy.
@@ -113,6 +93,33 @@ const requestPrometheusInjectable = getInjectable({
     const k8sRequest = di.inject(k8sRequestInjectable);
     const proxyFetch = di.inject(proxyFetchInjectable);
 
+    const getExternalAuthHeaders = async (
+      cluster: Cluster,
+      externalUrl: string,
+      auth: ExternalPrometheusAuth | undefined,
+    ): Promise<Record<string, string>> => {
+      if (!auth) {
+        return {};
+      }
+
+      const secret = await di.inject(externalPrometheusSecretsInjectable).get(cluster.id, externalUrl);
+
+      if (secret === undefined) {
+        // The status is what Prometheus would answer. An error without one counts as transient, and is retried.
+        throw new Error(
+          `No token or password is stored for the external URL of Prometheus for clusterId=${cluster.id}`,
+          { cause: { status: 401 } },
+        );
+      }
+
+      return {
+        Authorization:
+          auth.type === "basic"
+            ? `Basic ${Buffer.from(`${auth.username}:${secret}`).toString("base64")}`
+            : `Bearer ${secret}`,
+      };
+    };
+
     return async (cluster, prometheusPath, request) => {
       const { endpoint, params, prefix, timeout, signal } = request;
       const requestMethod = cluster.preferences.prometheusRequestMethod === "GET" ? "GET" : "POST";
@@ -134,12 +141,15 @@ const requestPrometheusInjectable = getInjectable({
       const tenantHeaders = tenant ? { "X-Scope-OrgID": tenant } : undefined;
 
       if (settings?.externalUrl) {
+        const { origin, pathname } = parseExternalPrometheusUrl(settings.externalUrl);
+        const authHeaders = await getExternalAuthHeaders(cluster, settings.externalUrl, settings.externalAuth);
+
         return requestDirectUrl(
           proxyFetch,
           cluster,
-          getExternalApiUrl(settings.externalUrl, apiPath, settings.https),
+          `${origin}${pathname.replace(/\/+$/, "")}${apiPath}`,
           requestMethod,
-          tenantHeaders,
+          { ...tenantHeaders, ...authHeaders },
           request,
         );
       }

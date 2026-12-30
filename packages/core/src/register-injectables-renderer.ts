@@ -12,6 +12,7 @@ import { registerInjectables as registerFeaturesFeaturesClusterActivationRendere
 import { registerInjectables as registerFeaturesFeaturesClusterConnectionsRendererInjectables } from "./features/cluster/connections/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterDeleteDialogRendererInjectables } from "./features/cluster/delete-dialog/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterExecuteRendererInjectables } from "./features/cluster/execute/renderer/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesClusterExternalPrometheusSecretRendererInjectables } from "./features/cluster/external-prometheus-secret/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterKubeconfigContextsRendererInjectables } from "./features/cluster/kubeconfig-contexts/renderer/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterInjectables } from "./features/cluster/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterStateSyncRendererInjectables } from "./features/cluster/state-sync/renderer/register-injectables";
@@ -76,6 +77,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
   registerFeaturesFeaturesClusterConnectionsRendererInjectables(di);
   registerFeaturesFeaturesClusterDeleteDialogRendererInjectables(di);
   registerFeaturesFeaturesClusterExecuteRendererInjectables(di);
+  registerFeaturesFeaturesClusterExternalPrometheusSecretRendererInjectables(di);
   registerFeaturesFeaturesClusterKubeconfigContextsRendererInjectables(di);
   registerFeaturesFeaturesClusterStateSyncRendererInjectables(di);
   registerFeaturesFeaturesClusterStorageRendererInjectables(di);

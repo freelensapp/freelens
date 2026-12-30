@@ -5,12 +5,16 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../common/cluster/cluster";
+import { createFakeStore } from "../features/cluster/external-prometheus-secret/main/__tests__/fake-store";
+import { ExternalPrometheusSecrets } from "../features/cluster/external-prometheus-secret/main/external-prometheus-secrets";
+import externalPrometheusSecretsInjectable from "../features/cluster/external-prometheus-secret/main/external-prometheus-secrets.injectable";
 import lensFetchInjectable from "./fetch/lens-fetch.injectable";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import getMetricsInjectable, { metricsQueryTimeoutMs } from "./get-metrics.injectable";
 import { getDiForUnitTesting } from "./getDiForUnitTesting";
 import k8sRequestInjectable from "./k8s-request.injectable";
 
+import type { ExternalPrometheusAuth } from "../common/cluster-types";
 import type { GetMetrics } from "./get-metrics.injectable";
 
 // A request that gets no answer: it ends only when its signal aborts, and rejects with the reason, as undici does.
@@ -359,8 +363,9 @@ describe("a query to an external URL", () => {
   let sent: { url: string; method?: string; headers: Record<string, string>; body?: string }[];
   let getMetrics: GetMetrics;
   let cluster: Cluster;
+  let secrets: ExternalPrometheusSecrets;
 
-  const useUrl = (externalUrl: string, settings: { prefix?: string; https?: boolean } = {}) => {
+  const useUrl = (externalUrl: string, settings: { prefix?: string; externalAuth?: ExternalPrometheusAuth } = {}) => {
     cluster.preferences.prometheus = {
       namespace: "",
       service: "",
@@ -379,6 +384,8 @@ describe("a query to an external URL", () => {
 
     const di = getDiForUnitTesting();
 
+    secrets = new ExternalPrometheusSecrets(createFakeStore());
+    di.override(externalPrometheusSecretsInjectable, () => secrets);
     di.override(k8sRequestInjectable, () => (async () => expect.fail("sent through the Kubernetes API")) as never);
     di.override(
       proxyFetchInjectable,
@@ -414,16 +421,16 @@ describe("a query to an external URL", () => {
     ]);
   });
 
-  it("adds the prefix, and changes http to https when HTTPS is on", async () => {
+  it("adds the prefix", async () => {
     cluster.preferences.prometheusRequestMethod = "GET";
     cluster.preferences.prometheusProvider = { type: "operator" };
-    useUrl("http://prometheus.example.com:9090", { prefix: "/prometheus", https: true });
+    useUrl("http://prometheus.example.com:9090", { prefix: "/prometheus" });
 
     await query();
 
     expect(sent).toEqual([
       {
-        url: "https://prometheus.example.com:9090/prometheus/api/v1/query_range?query=up",
+        url: "http://prometheus.example.com:9090/prometheus/api/v1/query_range?query=up",
         method: "GET",
         headers: {},
         body: undefined,
@@ -432,7 +439,7 @@ describe("a query to an external URL", () => {
   });
 
   it.each([
-    ["mimir.example.com", "Invalid external URL"],
+    ["mimir.example.com", "is not a valid URL"],
     ["ftp://mimir.example.com", "Unsupported protocol"],
     ["https://user:secret@mimir.example.com", "must not contain a user name or a password"],
   ])("is not sent to %s", async (externalUrl, message) => {
@@ -440,5 +447,40 @@ describe("a query to an external URL", () => {
 
     await expect(query()).rejects.toThrow(message);
     expect(sent).toEqual([]);
+  });
+
+  it.each<[ExternalPrometheusAuth, string]>([
+    [{ type: "bearer" }, "Bearer s3cret"],
+    [{ type: "basic", username: "reader" }, `Basic ${Buffer.from("reader:s3cret").toString("base64")}`],
+  ])("logs in with %o and the stored secret", async (externalAuth, authorization) => {
+    cluster.preferences.mimirTenant = "team-a";
+    useUrl("https://mimir.example.com/prometheus", { externalAuth });
+    await secrets.set(cluster.id, "https://mimir.example.com", "s3cret");
+
+    await query();
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0].headers).toMatchObject({ Authorization: authorization, "X-Scope-OrgID": "team-a" });
+  });
+
+  it("is not sent to another host than the secret was stored for", async () => {
+    useUrl("https://other.example.com", { externalAuth: { type: "bearer" } });
+    await secrets.set(cluster.id, "https://mimir.example.com", "s3cret");
+
+    // With the status, the route of the metrics does not retry it.
+    await expect(query()).rejects.toMatchObject({
+      message: expect.stringContaining("No token or password is stored"),
+      cause: { status: 401 },
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it("carries no stored secret without authentication", async () => {
+    useUrl("https://mimir.example.com");
+    await secrets.set(cluster.id, "https://mimir.example.com", "s3cret");
+
+    await query();
+
+    expect(sent[0].headers).not.toHaveProperty("Authorization");
   });
 });

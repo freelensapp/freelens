@@ -27,6 +27,8 @@ import { initialFilesystemMountpoints } from "../../../common/cluster-types";
 import requestMetricsProvidersInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import openLinkInBrowserInjectable from "../../../common/utils/open-link-in-browser.injectable";
 import productNameInjectable from "../../../common/vars/product-name.injectable";
+import { parseExternalPrometheusUrl } from "../../../features/cluster/external-prometheus-secret/common/parse-external-url";
+import requestExternalPrometheusSecretInjectable from "../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import { Checkbox } from "../checkbox";
 import { EditableList } from "../editable-list";
@@ -34,6 +36,7 @@ import { Input } from "../input";
 import { systemNames } from "../input/input_validators";
 import { SubTitle } from "../layout/sub-title";
 import { Select } from "../select";
+import { ExternalPrometheusAuthSetting } from "./external-prometheus-auth";
 
 import type { Cluster } from "../../../common/cluster/cluster";
 import type { ClusterPrometheusPreferences } from "../../../common/cluster-types";
@@ -42,6 +45,7 @@ import type {
   RequestMetricsProviders,
 } from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import type { OpenLinkInBrowser } from "../../../common/utils/open-link-in-browser.injectable";
+import type { RequestExternalPrometheusSecret } from "../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
 import type { UserPreferencesState } from "../../../features/user-preferences/common/state.injectable";
 import type { SelectOption } from "../select";
 
@@ -55,6 +59,7 @@ function buildPrometheusConfig(
   directUrl?: string,
   bearerToken?: string,
   externalUrl?: string,
+  externalAuth?: PrometheusConfig["externalAuth"],
 ): PrometheusConfig {
   return {
     namespace: parsed[0] || "",
@@ -65,6 +70,7 @@ function buildPrometheusConfig(
     directUrl: directUrl || undefined,
     bearerToken: bearerToken || undefined,
     externalUrl: externalUrl || undefined,
+    externalAuth: externalUrl ? externalAuth : undefined,
   };
 }
 
@@ -86,6 +92,7 @@ interface Dependencies {
   requestMetricsProviders: RequestMetricsProviders;
   openLinkInBrowser: OpenLinkInBrowser;
   userPreferences: UserPreferencesState;
+  requestExternalPrometheusSecret: RequestExternalPrometheusSecret;
 }
 
 const requestMethodOptions: SelectOption<PrometheusRequestMethod>[] = [
@@ -160,6 +167,20 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
   @computed get isExternal(): boolean {
     return !this.isOpenShift && this.connectionMode === "external";
+  }
+
+  @computed get externalUrlError(): string | undefined {
+    if (!this.externalUrl.trim()) {
+      return undefined;
+    }
+
+    try {
+      parseExternalPrometheusUrl(this.externalUrl.trim());
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+
+    return undefined;
   }
 
   @computed get isMimir(): boolean {
@@ -267,12 +288,21 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
     // OpenShift does not use the external URL, but keeps it for the other providers.
     const externalUrl = this.isExternal || this.isOpenShift ? this.externalUrl.trim() : "";
+    const { externalAuth } = this.props.cluster.preferences.prometheus ?? {};
 
     // For OpenShift, allow saving with just directUrl (no service path needed)
     if (this.isOpenShift && this.directUrl) {
       const parsed = this.path ? this.path.split(/\/|:/, 3) : [];
 
-      return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken, externalUrl);
+      return buildPrometheusConfig(
+        parsed,
+        prefix,
+        this.useHttps,
+        this.directUrl,
+        this.bearerToken,
+        externalUrl,
+        externalAuth,
+      );
     }
 
     const parsed = this.path.split(/\/|:/, 3);
@@ -289,6 +319,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
       this.directUrl,
       this.bearerToken,
       externalUrl,
+      externalAuth,
     );
   };
 
@@ -298,7 +329,20 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   };
 
   onSaveAll = () => {
-    this.props.cluster.preferences.prometheus = this.parsePrometheusPath();
+    const { cluster, requestExternalPrometheusSecret } = this.props;
+
+    // A URL with a password in it must not reach the settings, which are stored in clear text.
+    if (this.isExternal && this.externalUrlError) {
+      return;
+    }
+
+    const hadExternalUrl = Boolean(cluster.preferences.prometheus?.externalUrl);
+
+    cluster.preferences.prometheus = this.parsePrometheusPath();
+
+    if (hadExternalUrl && !cluster.preferences.prometheus?.externalUrl) {
+      void requestExternalPrometheusSecret({ operation: "delete", clusterId: cluster.id });
+    }
   };
 
   onSaveMountpoints = () => {
@@ -449,11 +493,14 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
             onBlur={this.onSaveAll}
             placeholder="https://prometheus.example.com"
           />
-          <small className="hint">
-            The URL of a Prometheus API that needs no authentication. For one that does, use a proxy in the cluster that
-            adds the credentials.
-          </small>
+          {this.externalUrlError && (
+            <small className="hint" role="alert">
+              {this.externalUrlError}
+            </small>
+          )}
+          <small className="hint">The URL of a Prometheus API, without /api/v1.</small>
         </section>
+        <ExternalPrometheusAuthSetting cluster={this.props.cluster} />
       </>
     );
   }
@@ -476,6 +523,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
             onBlur={this.onSaveMimirFilter}
           />
           <Input
+            className="mt-4"
             theme="round-black"
             placeholder="Cluster label value"
             value={this.mimirFilterValue}
@@ -518,9 +566,9 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               {this.victoriaMetricsInstallation && <small className="hint">{this.victoriaMetricsInstallation}</small>}
               {this.isMimir && (
                 <small className="hint">
-                  Grafana Mimir in the cluster, whose metrics are labeled as the ones of the Prometheus Helm chart. If
-                  they are labeled as the ones of the Prometheus Operator, select Prometheus Operator, with the address
-                  of the gateway of Mimir and the path prefix /prometheus.
+                  Grafana Mimir, whose metrics are labeled as the ones of the Prometheus Helm chart. If they are labeled
+                  as the ones of the Prometheus Operator, select Prometheus Operator, with the address or the URL of
+                  Mimir and the path prefix /prometheus.
                 </small>
               )}
               {this.serviceSource === "none" && (
@@ -559,25 +607,27 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
         {this.renderNamespaces()}
         {this.canEditPrometheusPath && (
           <>
-            <hr />
-            <section>
-              <SubTitle title="Prometheus HTTPS requests" />
-              <Checkbox
-                label={`Use HTTPS for Prometheus requests`}
-                value={this.useHttps}
-                onChange={(checked) => {
-                  this.useHttps = checked;
-                  this.onSaveAll();
-                }}
-              />
-              <small className="hint">
-                {this.isOpenShift
-                  ? "Enable HTTPS for the Kubernetes API service proxy path. Not needed when using a Prometheus ingress/route (the route URL scheme is used instead)."
-                  : this.isExternal
-                    ? "Changes http:// of the external URL to https://."
-                    : "Externally hosted Prometheus might listen using HTTPS. Usually this is not needed."}
-              </small>
-            </section>
+            {!this.isExternal && (
+              <>
+                <hr />
+                <section>
+                  <SubTitle title="Prometheus HTTPS requests" />
+                  <Checkbox
+                    label={`Use HTTPS for Prometheus requests`}
+                    value={this.useHttps}
+                    onChange={(checked) => {
+                      this.useHttps = checked;
+                      this.onSaveAll();
+                    }}
+                  />
+                  <small className="hint">
+                    {this.isOpenShift
+                      ? "Enable HTTPS for the Kubernetes API service proxy path. Not needed when using a Prometheus ingress/route (the route URL scheme is used instead)."
+                      : "Externally hosted Prometheus might listen using HTTPS. Usually this is not needed."}
+                  </small>
+                </section>
+              </>
+            )}
             <hr />
             <section>
               <SubTitle title="Custom path prefix" />
@@ -709,6 +759,7 @@ export const ClusterPrometheusSetting = withInjectables<Dependencies, ClusterPro
       requestMetricsProviders: di.inject(requestMetricsProvidersInjectable),
       openLinkInBrowser: di.inject(openLinkInBrowserInjectable),
       userPreferences: di.inject(userPreferencesStateInjectable),
+      requestExternalPrometheusSecret: di.inject(requestExternalPrometheusSecretInjectable),
     }),
   },
 );

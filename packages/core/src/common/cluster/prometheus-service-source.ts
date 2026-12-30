@@ -57,13 +57,13 @@ export const getAppliedPrometheusSettings = (
     return undefined;
   }
 
-  const { directUrl, bearerToken, externalUrl, ...address } = prometheus;
+  const { directUrl, bearerToken, externalUrl, externalAuth, ...address } = prometheus;
 
   if (prometheusProvider?.type === openShiftProviderKind) {
     return { ...address, directUrl, bearerToken };
   }
 
-  return externalUrl ? { ...address, namespace: "", service: "", port: 0, externalUrl } : address;
+  return externalUrl ? { ...address, namespace: "", service: "", port: 0, externalUrl, externalAuth } : address;
 };
 
 /**

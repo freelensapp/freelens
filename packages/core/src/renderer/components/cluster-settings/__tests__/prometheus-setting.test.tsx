@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
 import requestMetricsProvidersInjectable from "../../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import openLinkInBrowserInjectable from "../../../../common/utils/open-link-in-browser.injectable";
+import requestExternalPrometheusSecretInjectable from "../../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
 import userPreferencesStateInjectable from "../../../../features/user-preferences/common/state.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { renderFor } from "../../test-utils/renderFor";
@@ -26,6 +27,7 @@ import type { DiRender } from "../../test-utils/renderFor";
 describe("ClusterPrometheusSetting", () => {
   let render: DiRender;
   let openLinkInBrowser: Mock;
+  let requestExternalPrometheusSecret: Mock;
   let userPreferences: UserPreferencesState;
 
   const clusterWithProvider = (type?: string, preferences: ClusterPrometheusPreferences = {}) =>
@@ -51,6 +53,9 @@ describe("ClusterPrometheusSetting", () => {
       { id: "lens", name: "Lens", isConfigurable: false },
     ]);
     di.override(openLinkInBrowserInjectable, () => openLinkInBrowser);
+
+    requestExternalPrometheusSecret = vi.fn(async () => ({ status: "fulfilled", isAvailable: true, isStored: true }));
+    di.override(requestExternalPrometheusSecretInjectable, () => requestExternalPrometheusSecret);
 
     userPreferences = di.inject(userPreferencesStateInjectable);
     runInAction(() => {
@@ -141,9 +146,40 @@ describe("ClusterPrometheusSetting", () => {
       },
     );
 
-    it("is removed, and the address used again, on the way back to the service", async () => {
+    it("is not stored with a password in it", async () => {
+      const cluster = clusterWithProvider("mimir", { prometheus: address });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      await selectMode(dom, "External URL");
+
+      const url = await dom.findByPlaceholderText(urlPlaceholder);
+
+      fireEvent.change(url, { target: { value: "https://reader:s3cret@mimir.example.com" } });
+      fireEvent.blur(url);
+
+      expect((await dom.findByRole("alert")).textContent).toContain("must not contain a user name or a password");
+      expect(cluster.preferences.prometheus).toEqual(address);
+    });
+
+    it("keeps its authentication when another setting is saved", async () => {
       const cluster = clusterWithProvider("mimir", {
-        prometheus: { ...address, externalUrl: "https://mimir.example.com" },
+        prometheus: { ...address, externalUrl: "https://mimir.example.com", externalAuth: { type: "bearer" } },
+      });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+      const prefix = await dom.findByDisplayValue("/prometheus");
+
+      fireEvent.change(prefix, { target: { value: "/other" } });
+      fireEvent.blur(prefix);
+
+      expect(cluster.preferences.prometheus).toMatchObject({ prefix: "/other", externalAuth: { type: "bearer" } });
+      expect(requestExternalPrometheusSecret).not.toHaveBeenCalledWith(
+        expect.objectContaining({ operation: "delete" }),
+      );
+    });
+
+    it("is removed with its secret, and the address used again, on the way back to the service", async () => {
+      const cluster = clusterWithProvider("mimir", {
+        prometheus: { ...address, externalUrl: "https://mimir.example.com", externalAuth: { type: "bearer" } },
       });
       const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
 
@@ -152,6 +188,8 @@ describe("ClusterPrometheusSetting", () => {
 
       expect(await dom.findByDisplayValue("mimir/mimir-gateway:80")).toBeDefined();
       expect(cluster.preferences.prometheus?.externalUrl).toBeUndefined();
+      expect(cluster.preferences.prometheus?.externalAuth).toBeUndefined();
+      expect(requestExternalPrometheusSecret).toHaveBeenCalledWith({ operation: "delete", clusterId: cluster.id });
       expect(cluster.preferences.prometheus).toMatchObject(address);
     });
 

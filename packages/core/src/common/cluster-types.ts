@@ -127,6 +127,12 @@ export interface ClusterPreferences extends ClusterPrometheusPreferences {
 }
 
 /**
+ * How to log in to the external URL of a Prometheus. The token or the password is not here, because the settings are
+ * stored in clear text: main keeps it encrypted.
+ */
+export type ExternalPrometheusAuth = { type: "bearer" } | { type: "basic"; username: string };
+
+/**
  * A cluster's prometheus settings (a subset of cluster settings)
  */
 export interface ClusterPrometheusPreferences {
@@ -148,6 +154,7 @@ export interface ClusterPrometheusPreferences {
      * over the address of the service.
      */
     externalUrl?: string;
+    externalAuth?: ExternalPrometheusAuth;
   };
   prometheusProvider?: {
     type: string;
