@@ -411,7 +411,7 @@ describe("pod-details-container", () => {
 });
 
 describe("pod-details-container metrics for init containers", () => {
-  const renderContainer = (containerName: string) => {
+  const renderContainer = (containerName: string, initContainers: Pod["spec"]["initContainers"]) => {
     const di = getDiForUnitTesting();
 
     di.override(portForwardStoreInjectable, () => ({
@@ -442,7 +442,7 @@ describe("pod-details-container metrics for init containers", () => {
       },
       spec: {
         containers: [{ name: "main" }],
-        initContainers: [{ name: "setup" }],
+        initContainers,
       },
       status: {} as PodStatus,
     });
@@ -451,14 +451,20 @@ describe("pod-details-container metrics for init containers", () => {
     return render(<PodDetailsContainer pod={pod} container={container!} />);
   };
 
-  it("renders metrics for an init container", () => {
-    renderContainer("setup");
+  it("renders metrics for an init container with restartPolicy: Always (native sidecar)", () => {
+    renderContainer("sidecar", [{ name: "sidecar", restartPolicy: "Always" }]);
 
     expect(screen.getByTestId("container-metrics")).toBeInTheDocument();
   });
 
+  it("does not render metrics for an init container that ended", () => {
+    renderContainer("setup", [{ name: "setup" }]);
+
+    expect(screen.queryByTestId("container-metrics")).not.toBeInTheDocument();
+  });
+
   it("still renders metrics for a regular container", () => {
-    renderContainer("main");
+    renderContainer("main", [{ name: "setup" }]);
 
     expect(screen.getByTestId("container-metrics")).toBeInTheDocument();
   });

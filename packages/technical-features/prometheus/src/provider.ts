@@ -49,6 +49,16 @@ export interface PrometheusServiceInfo {
  */
 export type GetPrometheusQuery = (opts: Record<string, string>, queryName: string) => string | undefined;
 
+/**
+ * kube-state-metrics keeps the resource requests and limits of init containers (e.g. native sidecars with
+ * restartPolicy: Always) in their own series, so a query for an init container reads those instead of
+ * the kube_pod_container_resource_* series.
+ */
+export const podContainerResourceMetric = (opts: Record<string, string>, kind: "requests" | "limits") =>
+  opts.containerType === "initContainers"
+    ? `kube_pod_init_container_resource_${kind}`
+    : `kube_pod_container_resource_${kind}`;
+
 export interface PrometheusProvider {
   readonly kind: string;
   readonly name: string;

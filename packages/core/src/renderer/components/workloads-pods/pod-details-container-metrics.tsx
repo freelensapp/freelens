@@ -10,13 +10,13 @@ import { TimeRangedResourceMetrics } from "../resource-metrics";
 import { ContainerCharts } from "./container-charts";
 import podContainerMetricsInjectable from "./container-metrics.injectable";
 
-import type { Container, Pod } from "@freelensapp/kube-object";
+import type { Container, ContainerWithType, EphemeralContainerWithType, Pod } from "@freelensapp/kube-object";
 
 import type { PodMetricData } from "../../../common/k8s-api/endpoints/metrics.api/request-pod-metrics.injectable";
 import type { IAsyncComputed } from "../../../common/utils/async-computed";
 
 interface ContainerMetricsProps {
-  container: Container;
+  container: Container | ContainerWithType | EphemeralContainerWithType;
   pod: Pod;
 }
 
