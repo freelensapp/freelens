@@ -12,6 +12,7 @@ import {
 import gkePrometheusProviderInjectable, {
   findGmpFrontendService,
   getGkeQuery,
+  gkeClusterLocationQueryOpt,
   gkeClusterNameQueryOpt,
   sumBy,
 } from "@freelensapp/prometheus/src/gke-provider.injectable";
@@ -235,6 +236,28 @@ describe("the GKE prometheus provider", () => {
         const query = getGkeQuery({ ...podsOpts, category, [gkeClusterNameQueryOpt]: "prod" }, queryName);
 
         expect(query).toContain(',cluster_name="prod"}');
+      });
+
+      it.each([
+        ["cluster", "cpuRequests"],
+        ["nodes", "workloadMemoryUsage"],
+        ["pods", "networkTransmit"],
+        ["pvc", "diskUsage"],
+      ])("filters every series of %s %s on the location too, when it is known", (category, queryName) => {
+        const query = getGkeQuery(
+          {
+            ...podsOpts,
+            category,
+            nodes: "n1",
+            [gkeClusterNameQueryOpt]: "prod",
+            [gkeClusterLocationQueryOpt]: "europe-west1",
+          },
+          queryName,
+        );
+
+        expect(query?.match(/kubernetes_io:/g)?.length).toBe(
+          query?.match(/,cluster_name="prod",location="europe-west1"}/g)?.length,
+        );
       });
 
       it("escapes the name", () => {
@@ -553,6 +576,33 @@ describe("the GKE prometheus provider", () => {
         port: 9090,
         queryOpts: { [gkeClusterNameQueryOpt]: "prod" },
       });
+    });
+
+    it("looks for the cluster of a pod that still runs, not of an evicted one", async () => {
+      const labels = { app: "frontend" };
+      const evicted = pod("gmp-public", labels, frontendImage);
+      const running = pod("gmp-public", labels, frontendImage);
+
+      Object.assign(evicted, { spec: { ...evicted.spec, nodeName: "gone" }, status: { phase: "Failed" } });
+      Object.assign(running, { spec: { ...running.spec, nodeName: "node-1" }, status: { phase: "Running" } });
+
+      const { lookup } = fakeLookup({ services: [service("gmp-public", "frontend")], pods: [evicted, running] });
+      const { findQueryOpts } = await findGmpFrontendService(lookup);
+      const queries: string[] = [];
+
+      await expect(
+        findQueryOpts?.(async (query) => {
+          queries.push(query);
+
+          return {
+            status: "success",
+            data: { resultType: "vector", result: [{ metric: { cluster_name: "prod", location: "europe-west1" } }] },
+          };
+        }),
+      ).resolves.toEqual({ [gkeClusterNameQueryOpt]: "prod", [gkeClusterLocationQueryOpt]: "europe-west1" });
+      expect(queries).toEqual([
+        'count by (cluster_name, location) (kubernetes_io:node_cpu_total_cores{node_name="node-1"})',
+      ]);
     });
 
     it("wraps a failed detection in the error of the provider", async () => {

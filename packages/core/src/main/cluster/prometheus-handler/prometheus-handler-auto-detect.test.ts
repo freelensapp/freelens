@@ -108,6 +108,7 @@ describe("the order of the providers for Auto Detect", () => {
           logger: { info: () => {} } as unknown as Logger,
           getPrometheusProviderByKind: (kind) => providers.find((provider) => provider.kind === kind)!,
           loadProxyKubeconfig,
+          requestPrometheus: async () => ({}),
           isAutoDetectionEnabled: () => true,
         },
         cluster,
