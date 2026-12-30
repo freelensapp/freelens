@@ -46,6 +46,7 @@ describe("the node drain terminal", () => {
       proxyKubeconfigPath: "/proxy/config",
       proxyCacheDirectoryPath: "/proxy/cache",
       logger: { info: vi.fn(), warn: vi.fn() } as unknown as NodeDrainShellSessionDependencies["logger"],
+      getHttpsProxy: () => undefined,
       shellSessionEnvs: new Map(),
       shellSessionProcesses: new Map(),
       computeUserShellEnvironment: vi.fn(async () => ({ shell: "sh", environment: { PATH: "/usr/bin" } })),

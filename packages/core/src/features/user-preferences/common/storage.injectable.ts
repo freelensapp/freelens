@@ -11,6 +11,7 @@ import { toJS } from "../../../common/utils";
 import storeMigrationVersionInjectable from "../../../common/vars/store-migration-version.injectable";
 import { createCorePersistentStorageInjectionToken } from "../../persistent-storage/common/core-storage";
 import persistentStorageMigrationsInjectable from "../../persistent-storage/common/migrations.injectable";
+import { withoutProxyPassword } from "../../proxy-password/common/proxy-url";
 import { migrateLegacyThemePreferences } from "./migrate-legacy-theme-preferences";
 import { userPreferencesMigrationInjectionToken } from "./migrations-token";
 import userPreferenceDescriptorsInjectable from "./preference-descriptors.injectable";
@@ -35,7 +36,12 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
       projectVersion: di.inject(storeMigrationVersionInjectable),
       migrations: di.inject(persistentStorageMigrationsInjectable, userPreferencesMigrationInjectionToken),
       fromStore: action(({ preferences: storedPreferences = {} }) => {
-        logger.debug("fromStore()", { preferences: storedPreferences });
+        // The password of the proxy is still in the settings when it could not be moved to the encrypted storage.
+        const { httpsProxy } = storedPreferences;
+
+        logger.debug("fromStore()", {
+          preferences: { ...storedPreferences, httpsProxy: httpsProxy && withoutProxyPassword(httpsProxy) },
+        });
 
         const preferences = migrateLegacyThemePreferences(storedPreferences);
 

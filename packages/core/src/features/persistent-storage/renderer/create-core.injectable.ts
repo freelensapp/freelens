@@ -113,7 +113,7 @@ const createCorePersistentStorageInjectable = getInjectable({
               return;
             }
 
-            logger.silly(`[${displayName}]: syncing ${configName}`, { model });
+            logger.silly(`[${displayName}]: syncing ${configName}`);
 
             // What main sends is main's state already, so it is not sent
             // back: the reaction is paused while it applies, and starts again
