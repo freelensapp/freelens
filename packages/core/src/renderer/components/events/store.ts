@@ -68,7 +68,19 @@ export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
   /**
    * The Warning event last seen for each object, leaving out the pods without issues.
    */
+  private warningsCache: { items: KubeEvent[]; length: number; result: KubeEvent[] } | undefined;
+
   getWarnings() {
+    // Memoized on the items reference and length: the cluster page calls this on every
+    // render, and with hundreds of thousands of events the regrouping dominated the CPU.
+    if (
+      this.warningsCache &&
+      this.warningsCache.items === this.items &&
+      this.warningsCache.length === this.items.length
+    ) {
+      return this.warningsCache.result;
+    }
+
     const warnings = this.items.filter((event) => event.type == "Warning");
     const groupsByInvolvedObject = groupBy(warnings, getInvolvedObjectKey);
     const eventsWithError = Object.values(groupsByInvolvedObject).map((events) => {
@@ -89,7 +101,11 @@ export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
       return recent;
     });
 
-    return compact(eventsWithError);
+    const result = compact(eventsWithError);
+
+    this.warningsCache = { items: this.items, length: this.items.length, result };
+
+    return result;
   }
 
   getWarningsCount() {

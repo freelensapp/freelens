@@ -187,6 +187,25 @@ describe("EventStore.getWarnings", () => {
 
     expect(warningNames()).toEqual(["node-2", "node-3", "service"]);
   });
+
+  it("caches the warnings until the items change (#3473)", () => {
+    const deployment = { kind: "Deployment", name: "app", namespace: "default", uid: "app-uid" };
+
+    store.items.replace([createWarning("w-1", deployment, "2026-11-24T10:00:00Z")]);
+
+    const first = store.getWarnings();
+
+    expect(store.getWarnings()).toBe(first);
+    expect(store.getWarningsCount()).toBe(1);
+
+    store.items.replace([
+      createWarning("w-1", deployment, "2026-11-24T10:00:00Z"),
+      createWarning("w-2", deployment, "2026-11-24T10:30:00Z"),
+    ]);
+
+    expect(store.getWarnings()).not.toBe(first);
+    expect(warningNames()).toEqual(["w-2"]);
+  });
 });
 
 describe("EventStore.loadAll", () => {
