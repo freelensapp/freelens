@@ -5,6 +5,8 @@
 
 import type { ClusterPrometheusPreferences } from "../cluster-types";
 
+const openShiftProviderKind = "openshift";
+
 /**
  * Where the Prometheus service of a cluster comes from:
  *
@@ -19,7 +21,9 @@ export type PrometheusServiceSource = "address" | "lookup" | "none";
  * URL and an empty address, and they stay there when the user chooses another provider, which has no address then.
  */
 const hasAddress = (prometheus: ClusterPrometheusPreferences["prometheus"], providerKind: string) =>
-  Boolean((prometheus?.namespace && prometheus.service) || (providerKind === "openshift" && prometheus?.directUrl));
+  Boolean(
+    (prometheus?.namespace && prometheus.service) || (providerKind === openShiftProviderKind && prometheus?.directUrl),
+  );
 
 export const getPrometheusServiceSource = (
   { prometheus, prometheusProvider }: ClusterPrometheusPreferences,
@@ -34,11 +38,25 @@ export const getPrometheusServiceSource = (
 
 /**
  * The stored settings of the Prometheus service that apply: the address with its path prefix, HTTPS, direct URL and
- * bearer token. They belong together, so none of them applies to a service that Freelens looks up itself. They stay
+ * bearer token. They belong together, so none of them applies to a service that Freelens looks up itself. The direct
+ * URL and its token apply only to OpenShift, the only provider whose settings show them. What does not apply stays
  * stored, for when the user goes back to the provider.
  */
 export const getAppliedPrometheusSettings = (
   preferences: ClusterPrometheusPreferences,
-): ClusterPrometheusPreferences["prometheus"] =>
+): ClusterPrometheusPreferences["prometheus"] => {
+  const { prometheus, prometheusProvider } = preferences;
+
   // Auto Detect never has an address, turned on or off.
-  getPrometheusServiceSource(preferences, false) === "address" ? preferences.prometheus : undefined;
+  if (!prometheus || getPrometheusServiceSource(preferences, false) !== "address") {
+    return undefined;
+  }
+
+  if (prometheusProvider?.type === openShiftProviderKind) {
+    return prometheus;
+  }
+
+  const { directUrl, bearerToken, ...address } = prometheus;
+
+  return address;
+};

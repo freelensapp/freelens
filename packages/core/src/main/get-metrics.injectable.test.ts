@@ -271,6 +271,18 @@ describe("a query of a cluster with stored settings of Prometheus", () => {
     expect(cluster.preferences.prometheus).toEqual(prometheus);
   });
 
+  it("uses the prefix, but not the direct URL and the token, with another provider and an address", async () => {
+    const prometheus = { ...address, ...stored };
+
+    cluster.preferences.prometheusProvider = { type: "operator" };
+    cluster.preferences.prometheus = prometheus;
+
+    await getMetrics(cluster, "vm/services/vmsingle:8428", { query: "up" }, undefined, "/found");
+
+    expect(sent).toEqual([{ url: `${atService}/stored/api/v1/query_range` }]);
+    expect(cluster.preferences.prometheus).toEqual(prometheus);
+  });
+
   it.each([
     ["an address", address],
     ["only a direct URL", noAddress],

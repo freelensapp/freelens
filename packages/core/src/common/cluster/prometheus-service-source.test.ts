@@ -34,6 +34,13 @@ describe("the source of the Prometheus service", () => {
 
     expect(getPrometheusServiceSource(preferences, true)).toBe(withAutoDetection);
     expect(getPrometheusServiceSource(preferences, false)).toBe(withoutAutoDetection);
-    expect(getAppliedPrometheusSettings(preferences)).toBe(withAutoDetection === "address" ? prometheus : undefined);
+    expect(getAppliedPrometheusSettings(preferences)).toEqual(withAutoDetection === "address" ? prometheus : undefined);
+  });
+
+  it("applies the direct URL and the token stored next to an address only to OpenShift", () => {
+    const prometheus = { ...address, directUrl: "https://prometheus.example.com", bearerToken: "some-token" };
+
+    expect(getAppliedPrometheusSettings({ prometheus, prometheusProvider: { type: "openshift" } })).toEqual(prometheus);
+    expect(getAppliedPrometheusSettings({ prometheus, prometheusProvider: { type: "operator" } })).toEqual(address);
   });
 });
