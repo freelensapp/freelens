@@ -25,7 +25,13 @@ function createStore() {
   const stopped: string[] = [];
   const started: string[] = [];
   const store = new PortForwardStore({
-    storage: { get: () => undefined, set: () => undefined },
+    storage: {
+      isDefaultValue: () => false,
+      get: () => undefined,
+      set: () => undefined,
+      reset: () => undefined,
+      merge: () => undefined,
+    },
     apiBase: {
       del: vi.fn(async (_path: string) => {
         stopped.push(_path);
