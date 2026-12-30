@@ -113,6 +113,7 @@ const NonInjectedProxyFields = ({
         <small className="hint">{children}</small>
       </section>
       <SecretField
+        className="mt-5"
         title="HTTP Proxy password"
         secretName="password"
         subject={`${owner.kind === "cluster" ? owner.clusterId : ""} ${shownUrl} ${pasted}`}

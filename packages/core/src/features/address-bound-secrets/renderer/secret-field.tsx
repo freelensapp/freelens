@@ -29,6 +29,7 @@ export interface SecretFieldProps {
   removeSecret: () => Promise<SecretResponse>;
   /** Whether the spaces around the secret are a part of it. */
   keepsSpaces?: boolean;
+  className?: string;
   children?: ReactNode;
   "data-testid"?: string;
 }
@@ -51,6 +52,7 @@ const NonInjectedSecretField = ({
   storeSecret,
   removeSecret,
   keepsSpaces = false,
+  className,
   children,
   productName,
   "data-testid": testId,
@@ -99,7 +101,7 @@ const NonInjectedSecretField = ({
   const isStored = isInSettings || status?.isStored === true;
 
   return (
-    <section>
+    <section className={className}>
       <SubTitle title={title} />
       <div className="flex gap-2 items-center">
         <Input
@@ -141,11 +143,11 @@ const NonInjectedSecretField = ({
           encrypted storage on each start.
         </small>
       )}
+      {children && <small className="hint">{children}</small>}
       <small className="hint">
         {isUnavailable
           ? `This system has no secret store to encrypt with, so ${productName} does not store a new ${secretName}.`
-          : `${isInSettings ? "A new" : "The"} ${secretName} is stored encrypted, apart from the settings, and sent only to the host of the URL. After a change of the host it has to be typed again.`}{" "}
-        {children}
+          : `${isInSettings ? "A new" : "The"} ${secretName} is stored encrypted, apart from the settings, and sent only to the host of the URL. After a change of the host it has to be typed again.`}
       </small>
     </section>
   );
