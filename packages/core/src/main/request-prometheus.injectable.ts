@@ -4,6 +4,7 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
+import { getAppliedPrometheusSettings } from "../common/cluster/prometheus-service-source";
 import { withTimeout } from "../common/fetch/timeout-controller";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import k8sRequestInjectable from "./k8s-request.injectable";
@@ -18,7 +19,8 @@ export interface PrometheusRequest {
   readonly endpoint: "query" | "query_range";
   readonly params: URLSearchParams;
   /**
-   * The path prefix the provider found with the service. The one in the settings of the cluster wins.
+   * The path prefix the provider found with the service. The one in the settings of the cluster wins
+   * when the settings apply, that is, when the user set the address.
    */
   readonly prefix?: string;
   /**
@@ -30,8 +32,8 @@ export interface PrometheusRequest {
 
 /**
  * Sends a query to the Prometheus of a cluster, with the settings of the cluster for such requests: GET or POST, the
- * path prefix, and the direct URL. `prometheusPath` is the path of the service for the proxy of the API server, which
- * says whether to use HTTPS.
+ * path prefix, and the direct URL. The last two apply only to an address that the user set. `prometheusPath` is the
+ * path of the service for the proxy of the API server, which says whether to use HTTPS.
  */
 export type RequestPrometheus = (
   cluster: Cluster,
@@ -49,11 +51,11 @@ async function requestDirectUrl(
   cluster: Cluster,
   apiUrl: string,
   requestMethod: "GET" | "POST",
+  bearerToken: string | undefined,
   { params, timeout: timeoutMs, signal }: PrometheusRequest,
 ): Promise<unknown> {
   const url = requestMethod === "GET" ? `${apiUrl}?${params.toString()}` : apiUrl;
   const headers: Record<string, string> = {};
-  const bearerToken = cluster.preferences.prometheus?.bearerToken;
 
   if (bearerToken) {
     headers.Authorization = `Bearer ${bearerToken}`;
@@ -95,15 +97,16 @@ const requestPrometheusInjectable = getInjectable({
     return async (cluster, prometheusPath, request) => {
       const { endpoint, params, prefix, timeout, signal } = request;
       const requestMethod = cluster.preferences.prometheusRequestMethod === "GET" ? "GET" : "POST";
-      const apiPath = `${cluster.preferences.prometheus?.prefix || prefix || ""}/api/v1/${endpoint}`;
-      const directUrl = cluster.preferences.prometheus?.directUrl;
+      const settings = getAppliedPrometheusSettings(cluster.preferences);
+      const apiPath = `${settings?.prefix || prefix || ""}/api/v1/${endpoint}`;
 
-      if (directUrl) {
+      if (settings?.directUrl) {
         return requestDirectUrl(
           proxyFetch,
           cluster,
-          `${directUrl.replace(/\/+$/, "")}${apiPath}`,
+          `${settings.directUrl.replace(/\/+$/, "")}${apiPath}`,
           requestMethod,
+          settings.bearerToken,
           request,
         );
       }

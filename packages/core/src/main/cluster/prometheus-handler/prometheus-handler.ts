@@ -6,7 +6,10 @@
 
 import { createPrometheusServiceLookup, getPrometheusNamespaces } from "@freelensapp/prometheus";
 import { CoreV1Api } from "@kubernetes/client-node";
-import { getPrometheusServiceSource } from "../../../common/cluster/prometheus-service-source";
+import {
+  getAppliedPrometheusSettings,
+  getPrometheusServiceSource,
+} from "../../../common/cluster/prometheus-service-source";
 import { createSharedLookup } from "./shared-lookup";
 
 import type { Logger } from "@freelensapp/logger";
@@ -42,7 +45,7 @@ export interface PrometheusDetails {
   prometheusPath: string;
   provider: PrometheusProvider;
   /**
-   * The path prefix the provider found with the service, for when the settings of the cluster have none.
+   * The path prefix the provider found with the service, for when no prefix of the settings of the cluster applies.
    */
   prefix?: string;
   /**
@@ -121,7 +124,7 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
 
   const setupPrometheus: ClusterPrometheusHandler["setupPrometheus"] = (preferences = {}) => {
     prometheusProvider = preferences.prometheusProvider?.type;
-    prometheus = preferences.prometheus;
+    prometheus = getAppliedPrometheusSettings(preferences);
   };
 
   const ensurePrometheusProvider = (service: PrometheusService) => {
@@ -173,9 +176,9 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
       return queryOpts;
     }
 
-    const { prometheus, prometheusRequestMethod } = cluster.preferences;
+    const settings = getAppliedPrometheusSettings(cluster.preferences);
     // With the settings that the request depends on, so that a change of them does not wait for the next retry.
-    const key = JSON.stringify([kind, prometheusPath, prefix, prometheus, prometheusRequestMethod]);
+    const key = JSON.stringify([kind, prometheusPath, prefix, settings, cluster.preferences.prometheusRequestMethod]);
 
     return lookupQueryOpts(key, (signal) =>
       findQueryOpts((query) =>

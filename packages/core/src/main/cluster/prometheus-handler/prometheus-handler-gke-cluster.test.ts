@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import lensFetchInjectable from "../../fetch/lens-fetch.injectable";
+import proxyFetchInjectable from "../../fetch/proxy-fetch.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import addMetricsRouteInjectable from "../../routes/metrics/add-metrics-route.injectable";
 import loadProxyKubeconfigInjectable from "../load-proxy-kubeconfig.injectable";
@@ -119,22 +120,21 @@ describe("the GKE cluster of the metrics of Google Managed Prometheus", () => {
 
     di.override(loggerInjectionToken, () => logger);
     di.override(loadProxyKubeconfigInjectable, () => async () => ({ makeApiClient: () => client }) as never);
-    di.override(
-      lensFetchInjectable,
-      () =>
-        (async (url: string, init: RequestInit = {}) => {
-          const { pathname, searchParams } = new URL(url, "https://127.0.0.1");
-          const params = init.method === "POST" ? new URLSearchParams(String(init.body)) : searchParams;
+    const respond = async (url: string, init: RequestInit = {}) => {
+      const { pathname, searchParams } = new URL(url, "https://127.0.0.1");
+      const params = init.method === "POST" ? new URLSearchParams(String(init.body)) : searchParams;
 
-          sent.push({ method: init.method ?? "", path: pathname, query: params.get("query") ?? "" });
+      sent.push({ method: init.method ?? "", path: pathname, query: params.get("query") ?? "" });
 
-          const answer = pathname.endsWith("/query")
-            ? await answerLookup(init.signal)
-            : { status: "success", data: { resultType: "matrix", result: [] } };
+      const answer = pathname.endsWith("/query")
+        ? await answerLookup(init.signal)
+        : { status: "success", data: { resultType: "matrix", result: [] } };
 
-          return answer instanceof Response ? answer : Response.json(answer);
-        }) as never,
-    );
+      return answer instanceof Response ? answer : Response.json(answer);
+    };
+
+    di.override(lensFetchInjectable, () => respond as never);
+    di.override(proxyFetchInjectable, () => respond as never);
     runInAction(() => {
       di.register(gkePrometheusProviderInjectable);
       di.inject(userPreferencesStateInjectable).autoDetectPrometheus = true;
@@ -285,6 +285,40 @@ describe("the GKE cluster of the metrics of Google Managed Prometheus", () => {
     pods = [pod("gmp-public", "frontend", "node-1")];
 
     await expect(requestQuery()).resolves.toBe(cpuCapacity(detectedFilter));
+  });
+
+  describe("given Auto Detect and the stored settings of another service", () => {
+    const store = (prefix: string) => {
+      cluster.preferences.prometheus = {
+        namespace: "vm",
+        service: "vmselect",
+        port: 8481,
+        prefix,
+        https: true,
+        directUrl: "https://prometheus.example.com",
+        bearerToken: "some-token",
+      };
+    };
+
+    beforeEach(() => {
+      store("/select/0/prometheus");
+    });
+
+    it("sends the lookup and the queries of the metrics without them", async () => {
+      await expect(requestQuery()).resolves.toBe(cpuCapacity(detectedFilter));
+
+      const path = "/some-cluster-id/api/v1/namespaces/gmp-public/services/frontend:9090/proxy/api/v1/query";
+
+      expect(sent.map((request) => request.path)).toEqual([path, `${path}_range`]);
+    });
+
+    it("does not look up the name again when they change", async () => {
+      await requestQuery();
+      store("/select/7/prometheus");
+      await requestQuery();
+
+      expect(lookups()).toHaveLength(1);
+    });
   });
 
   describe("given the address of the service set by the user", () => {
