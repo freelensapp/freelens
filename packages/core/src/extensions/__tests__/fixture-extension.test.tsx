@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // of `@freelensapp/fixture-extension` — an extension written the way a
 // third-party extension is written, against the published
 // `dist/extension-api.d.ts` and with its externals mapped onto
-// `globalThis.FreelensExtensionApi` — and asserts the eight things that break
+// `globalThis.FreelensExtensionApi` — and asserts the nine things that break
 // silently and that a hand-written list of `toHaveProperty` calls cannot see:
 //
 //  1. instance identity of React: a hook in the extension's component only
@@ -38,6 +38,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 //     host's details of the resource
 //  8. `dockTabs`: `openDockTab` of the instance opens a tab in the dock of the
 //     host, which renders the bundle's component with the params of the tab
+//  9. `resourceMaps`: the kinds of the bundle reach the map of the section they
+//     name, and `Renderer.Component.ResourceMap` draws an object with what the
+//     functions of the bundle say about it
 //
 // The bundle is loaded through a file URL rather than a static import for two
 // reasons: it throws while evaluating if the globals are not installed first
@@ -59,12 +62,16 @@ import React from "react";
 import * as ReactJsxRuntime from "react/jsx-runtime";
 import ReactDom from "react-dom";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
+import createCustomResourceStoreInjectable from "../../common/k8s-api/api-manager/create-custom-resource-store.injectable";
+import apiManagerInjectable from "../../common/k8s-api/api-manager/manager.injectable";
 import isFlatpakPackageInjectable from "../../common/vars/is-flatpak-package.injectable";
 import { buildVersionInitializable } from "../../features/vars/build-version/common/token";
+import clusterFrameContextForNamespacedResourcesInjectable from "../../renderer/cluster-frame-context/for-namespaced-resources.injectable";
 import hostedClusterIdInjectable from "../../renderer/cluster-frame-context/hosted-cluster-id.injectable";
 import { extensionCustomResourceInjectionToken } from "../../renderer/components/custom-resource-definitions/extension-custom-resource-injection-token";
 import { CustomResourceDetails } from "../../renderer/components/custom-resources/details";
 import { Dock } from "../../renderer/components/dock/dock";
+import registeredResourceMapKindsInjectable from "../../renderer/components/resource-map/registered-kinds.injectable";
 import statusBarItemsInjectable from "../../renderer/components/status-bar/status-bar-items.injectable";
 import { renderFor } from "../../renderer/components/test-utils/renderFor";
 import extensionShouldBeEnabledForClusterFrameInjectable from "../../renderer/extension-loader/extension-should-be-enabled-for-cluster-frame.injectable";
@@ -76,6 +83,7 @@ import extensionInjectable from "../extension-loader/extension/extension.injecta
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { IObservableValue } from "mobx";
 
+import type { ResourceMapKind } from "../../renderer/components/resource-map";
 import type { StatusBarItems } from "../../renderer/components/status-bar/status-bar-items.injectable";
 import type { InstalledExtension } from "../installed-extension";
 import type { LensRendererExtension } from "../lens-renderer-extension";
@@ -86,6 +94,8 @@ interface FixtureBundle {
   FixtureExampleDetails: React.ComponentType;
   FixtureExampleMenuItem: React.ComponentType;
   FixtureExampleTitleColumn: React.ComponentType;
+  FixtureExampleMap: React.ComponentType<{ object: KubeObject }>;
+  fixtureMapKinds: ResourceMapKind[];
   FixtureExample: new (data: object) => { kind: string; apiVersion: string };
   activationRecord: IObservableValue<{ appVersion: string; probeHost: string } | undefined>;
   setStatusBarItemVisible: (value: boolean) => void;
@@ -332,6 +342,55 @@ describe("extension contract, against the built fixture extension", () => {
       });
 
       expect(result.getByTestId("fixture-dock-tab")).toHaveTextContent("web-1");
+    });
+
+    it("adds its kind to the resource map of the section that it names", () => {
+      const kindsOf = (section: "network" | "workloads") =>
+        di.inject(registeredResourceMapKindsInjectable, section).get();
+
+      expect(kindsOf("network")).toEqual(fixture.fixtureMapKinds);
+      expect(kindsOf("workloads")).toEqual([]);
+    });
+
+    it("renders the resource map of the host, with what the extension says about an object", () => {
+      const object = new KubeObject({
+        apiVersion: "fixture.freelens.app/v1alpha1",
+        kind: "FixtureExample",
+        metadata: {
+          name: "fixture",
+          namespace: "default",
+          selfLink: "/apis/fixture.freelens.app/v1alpha1/namespaces/default/fixtureexamples/fixture",
+          uid: "fixture-uid",
+          resourceVersion: "1",
+        },
+        spec: { title: "web", active: true },
+      } as never);
+      const apis = [
+        { kind: "FixtureExample", apiVersionWithGroup: "fixture.freelens.app/v1alpha1", items: [object] },
+        { kind: "Service", apiVersionWithGroup: "v1", items: [] },
+      ];
+
+      di.override(
+        apiManagerInjectable,
+        () => ({ getApiByKind: (kind: string) => apis.find((api) => api.kind === kind) }) as never,
+      );
+      di.override(
+        createCustomResourceStoreInjectable,
+        () => ((api: (typeof apis)[number]) => ({ api, items: api.items, isLoaded: true, loadErrors: [] })) as never,
+      );
+      di.override(clusterFrameContextForNamespacedResourcesInjectable, () => ({ hasSelectedAll: true }) as never);
+      Element.prototype.scrollTo = vi.fn();
+
+      const result = renderFor(di)(<fixture.FixtureExampleMap object={object} />);
+
+      // The object is of the class of the host, and not of the extension's.
+      expect(result.getByTestId("fixture-example-map")).toHaveClass("ResourceMap");
+      expect(
+        result.getByTestId("resource-map-node-fixture.freelens.app/FixtureExample/default/fixture"),
+      ).toHaveAccessibleName("FixtureExample, fixture, Active");
+      expect(result.getByTestId("resource-map-node-/Service/default/web")).toHaveAccessibleName(
+        "Service, web, Not found",
+      );
     });
 
     it("keeps the kind and apiVersion of a model that narrows them with declare", () => {

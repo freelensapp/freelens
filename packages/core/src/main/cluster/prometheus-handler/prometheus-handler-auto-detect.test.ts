@@ -16,7 +16,7 @@ import type { PrometheusProvider } from "@freelensapp/prometheus";
 import type { CoreV1Api, V1Pod, V1Service } from "@kubernetes/client-node";
 
 import type { Cluster } from "../../../common/cluster/cluster";
-import type { ClusterPreferences } from "../../../common/cluster-types";
+import type { ClusterPrometheusPreferences } from "../../../common/cluster-types";
 import type { LoadProxyKubeconfig } from "../load-proxy-kubeconfig.injectable";
 
 const stubProvider = (kind: string, isFallback?: boolean): PrometheusProvider => ({
@@ -63,7 +63,32 @@ describe("the order of the providers for Auto Detect", () => {
       spec: { containers: [{ name: "frontend", image: `${gmpFrontendImage}:v0.15.3-gke.0` }] },
     };
 
-    const fakeClient = (services: V1Service[], pods: V1Pod[]) => {
+    const vmsingleService: V1Service = {
+      metadata: {
+        namespace: "monitoring",
+        name: "vmsingle-stack",
+        labels: { "app.kubernetes.io/name": "vmsingle", "managed-by": "vm-operator" },
+      },
+      spec: { ports: [{ name: "http", port: 8428 }] },
+    };
+    const vmselectChartService: V1Service = {
+      metadata: {
+        namespace: "observability",
+        name: "vm-cluster-vmselect",
+        labels: { "app.kubernetes.io/name": "victoria-metrics-cluster", "app.kubernetes.io/component": "vmselect" },
+      },
+      spec: { ports: [{ name: "http", port: 8481 }] },
+    };
+    const mimirGatewayService: V1Service = {
+      metadata: {
+        namespace: "mimir",
+        name: "mimir-gateway",
+        labels: { "app.kubernetes.io/name": "mimir", "app.kubernetes.io/component": "gateway" },
+      },
+      spec: { ports: [{ name: "http-metrics", port: 80 }] },
+    };
+
+    const fakeClient = (services: V1Service[], pods: V1Pod[] = []) => {
       const matches = (labels: Record<string, string> | undefined, labelSelector: string) =>
         labelSelector.split(",").every((term) => {
           const [key, value] = term.split("=");
@@ -72,17 +97,8 @@ describe("the order of the providers for Auto Detect", () => {
         });
 
       return {
-        readNamespacedService: async ({ name, namespace }: { name: string; namespace: string }) => {
-          const found = services.find(({ metadata }) => metadata?.name === name && metadata.namespace === namespace);
-
-          if (!found) {
-            throw new Error("not found");
-          }
-
-          return found;
-        },
-        listServiceForAllNamespaces: async ({ labelSelector }: { labelSelector: string }) => ({
-          items: services.filter(({ metadata }) => matches(metadata?.labels, labelSelector)),
+        listNamespacedService: async ({ namespace }: { namespace: string }) => ({
+          items: services.filter(({ metadata }) => metadata?.namespace === namespace),
         }),
         listNamespacedPod: async ({ namespace, labelSelector }: { namespace: string; labelSelector: string }) => ({
           items: pods.filter(
@@ -92,7 +108,7 @@ describe("the order of the providers for Auto Detect", () => {
       } as unknown as CoreV1Api;
     };
 
-    const detect = (client: CoreV1Api, preferences: ClusterPreferences = {}) => {
+    const detect = (client: CoreV1Api, preferences: ClusterPrometheusPreferences = {}) => {
       const cluster = { id: "some-cluster-id", preferences } as unknown as Cluster;
       const loadProxyKubeconfig = (async () => ({ makeApiClient: () => client })) as unknown as LoadProxyKubeconfig;
       const handler = createClusterPrometheusHandler(
@@ -101,6 +117,8 @@ describe("the order of the providers for Auto Detect", () => {
           logger: { info: () => {} } as unknown as Logger,
           getPrometheusProviderByKind: (kind) => providers.find((provider) => provider.kind === kind)!,
           loadProxyKubeconfig,
+          requestPrometheus: async () => ({}),
+          isAutoDetectionEnabled: () => true,
         },
         cluster,
       );
@@ -136,54 +154,64 @@ describe("the order of the providers for Auto Detect", () => {
       expect(details.prometheusPath).toBe("gmp-public/services/frontend:9090");
     });
 
-    it("uses the Mimir query frontend's default prefix when it is discovered", async () => {
-      const service: V1Service = {
-        metadata: {
-          namespace: "monitoring",
-          name: "mimir-query",
-          labels: { "app.kubernetes.io/name": "mimir", "app.kubernetes.io/component": "query-frontend" },
-        },
-        spec: { ports: [{ port: 8080 }] },
-      };
-      const details = await detect(fakeClient([service], []));
+    it("keeps Prometheus when VictoriaMetrics is there too, as its long-term storage", async () => {
+      const details = await detect(fakeClient([vmsingleService, vmselectChartService, operatorService]));
+
+      expect(details.provider.kind).toBe("operator");
+      expect(details.prefix).toBeUndefined();
+    });
+
+    it("keeps Prometheus when Mimir is there too, as its long-term storage", async () => {
+      const details = await detect(fakeClient([mimirGatewayService, operatorService]));
+
+      expect(details.provider.kind).toBe("operator");
+      expect(details.prefix).toBeUndefined();
+    });
+
+    it("picks Mimir when there is nothing else, with the path of its Prometheus API", async () => {
+      const details = await detect(fakeClient([mimirGatewayService]));
 
       expect(details.provider.kind).toBe("mimir");
+      expect(details.prometheusPath).toBe("mimir/services/mimir-gateway:80");
       expect(details.prefix).toBe("/prometheus");
-      expect(details.prometheusPath).toBe("monitoring/services/mimir-query:8080");
-
-      const filtered = await detect(fakeClient([service], []), {
-        prometheusProvider: { type: "mimir" },
-        mimirClusterFilter: { label: "cluster", value: "prod" },
-      });
-      expect(filtered.prefix).toBe("/prometheus");
-      expect(filtered.queryOpts).toMatchObject({ mimirFilterLabel: "cluster", mimirFilterValue: "prod" });
-
-      const withPreferences = await detect(fakeClient([service], []), {
-        prometheusProvider: { type: "mimir" },
-        prometheus: { namespace: "", service: "", port: 0, prefix: "", customHeaders: { "X-Scope-OrgID": "team" } },
-      });
-      expect(withPreferences.prometheusPath).toBe("monitoring/services/mimir-query:8080");
-      expect(withPreferences.prefix).toBe("/prometheus");
     });
 
-    it("passes the configured cluster filter for a direct Mimir endpoint and keeps its explicit prefix", async () => {
-      const details = await detect(fakeClient([], []), {
-        prometheusProvider: { type: "mimir" },
-        prometheus: { namespace: "", service: "", port: 0, prefix: "/custom", directUrl: "https://example.test" },
-        mimirClusterFilter: { label: "cluster_name", value: "prod" },
-      });
+    it.each([
+      ["a service that was looked up", undefined],
+      [
+        "an external URL",
+        { namespace: "", service: "", port: 0, prefix: "", externalUrl: "https://mimir.example.com" },
+      ],
+    ])("adds the label filter to the queries to Mimir at %s", async (_, prometheus) => {
+      const mimirClusterFilter = { label: "cluster", value: "prod" };
+      const client = fakeClient([mimirGatewayService]);
+      const details = await detect(client, { prometheusProvider: { type: "mimir" }, prometheus, mimirClusterFilter });
+      const query = details.provider.getQuery({ ...details.queryOpts, category: "cluster" }, "memoryCapacity");
 
-      expect(details.prefix).toBe("/custom");
-      expect(details.queryOpts).toMatchObject({ mimirFilterLabel: "cluster_name", mimirFilterValue: "prod" });
+      expect(query).toContain('cluster="prod"');
+      expect((await detect(client, { mimirClusterFilter })).queryOpts).toBeUndefined();
     });
 
-    it("keeps an explicitly empty prefix for a manually configured service", async () => {
-      const details = await detect(fakeClient([], []), {
-        prometheusProvider: { type: "mimir" },
-        prometheus: { namespace: "monitoring", service: "mimir", port: 8080, prefix: "" },
-      });
+    it("picks the VictoriaMetrics that its operator manages over the one of a chart", async () => {
+      const details = await detect(fakeClient([vmselectChartService, vmsingleService]));
 
-      expect(details.prefix).toBe("");
+      expect(details.provider.kind).toBe("victoria-metrics-operator");
+      expect(details.prometheusPath).toBe("monitoring/services/vmsingle-stack:8428");
+      expect(details.prefix).toBeUndefined();
+    });
+
+    it("keeps the GKE provider over the VictoriaMetrics of a chart", async () => {
+      const details = await detect(fakeClient([vmselectChartService, frontendService], [frontendPod]));
+
+      expect(details.provider.kind).toBe("gke");
+    });
+
+    it("picks the VictoriaMetrics of a chart when there is nothing else, with the path of its vmselect", async () => {
+      const details = await detect(fakeClient([vmselectChartService]));
+
+      expect(details.provider.kind).toBe("victoria-metrics-helm");
+      expect(details.prometheusPath).toBe("observability/services/vm-cluster-vmselect:8481");
+      expect(details.prefix).toBe("/select/0/prometheus");
     });
   });
 });

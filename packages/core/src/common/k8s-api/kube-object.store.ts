@@ -483,6 +483,13 @@ export class KubeObjectStore<
     if (!item) {
       item = await this.loadItem(params);
       assert(item, "Failed to load item from kube");
+
+      const existingItem = this.getById(item.getId());
+
+      if (existingItem) {
+        return existingItem;
+      }
+
       const newItems = this.sortItems([...this.items, item]);
 
       this.items.replace(newItems);
@@ -518,6 +525,13 @@ export class KubeObjectStore<
     const newItem = await this.createItem(params, data);
 
     assert(newItem, "Failed to create item from kube");
+
+    const existingItem = this.getById(newItem.getId());
+
+    if (existingItem) {
+      return existingItem;
+    }
+
     const items = this.sortItems([...this.items, newItem]);
 
     this.items.replace(items);

@@ -58,11 +58,14 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
         state.marketplaceIndexUrl = descriptors.marketplaceIndexUrl.fromStore(preferences.marketplaceIndexUrl);
         state.helmBinariesPath = descriptors.helmBinariesPath.fromStore(preferences.helmBinariesPath);
         state.helmServerSide = descriptors.helmServerSide.fromStore(preferences.helmServerSide);
+        state.autoDetectPrometheus = descriptors.autoDetectPrometheus.fromStore(preferences.autoDetectPrometheus);
         state.hiddenTableColumns = descriptors.hiddenTableColumns.fromStore(preferences.hiddenTableColumns);
+        state.hiddenResourceMapKinds = descriptors.hiddenResourceMapKinds.fromStore(preferences.hiddenResourceMapKinds);
         state.httpsProxy = descriptors.httpsProxy.fromStore(preferences.httpsProxy);
         state.kubectlBinariesPath = descriptors.kubectlBinariesPath.fromStore(preferences.kubectlBinariesPath);
         state.localeTimezone = descriptors.localeTimezone.fromStore(preferences.localeTimezone);
         state.openAtLogin = descriptors.openAtLogin.fromStore(preferences.openAtLogin);
+        state.showSplashScreen = descriptors.showSplashScreen.fromStore(preferences.showSplashScreen);
         state.showTrayIcon = descriptors.showTrayIcon.fromStore(preferences.showTrayIcon);
         state.hotbarAutoHide = descriptors.hotbarAutoHide.fromStore(preferences.hotbarAutoHide);
         state.persistentSearch = descriptors.persistentSearch.fromStore(preferences.persistentSearch);
@@ -95,11 +98,14 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
             marketplaceIndexUrl: descriptors.marketplaceIndexUrl.toStore(state.marketplaceIndexUrl),
             helmBinariesPath: descriptors.helmBinariesPath.toStore(state.helmBinariesPath),
             helmServerSide: descriptors.helmServerSide.toStore(state.helmServerSide),
+            autoDetectPrometheus: descriptors.autoDetectPrometheus.toStore(state.autoDetectPrometheus),
             hiddenTableColumns: descriptors.hiddenTableColumns.toStore(state.hiddenTableColumns),
+            hiddenResourceMapKinds: descriptors.hiddenResourceMapKinds.toStore(state.hiddenResourceMapKinds),
             httpsProxy: descriptors.httpsProxy.toStore(state.httpsProxy),
             kubectlBinariesPath: descriptors.kubectlBinariesPath.toStore(state.kubectlBinariesPath),
             localeTimezone: descriptors.localeTimezone.toStore(state.localeTimezone),
             openAtLogin: descriptors.openAtLogin.toStore(state.openAtLogin),
+            showSplashScreen: descriptors.showSplashScreen.toStore(state.showSplashScreen),
             showTrayIcon: descriptors.showTrayIcon.toStore(state.showTrayIcon),
             hotbarAutoHide: descriptors.hotbarAutoHide.toStore(state.hotbarAutoHide),
             persistentSearch: descriptors.persistentSearch.toStore(state.persistentSearch),

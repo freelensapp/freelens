@@ -4,26 +4,41 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { isRequestError } from "@freelensapp/utilities";
 import { getInjectionToken } from "@ogre-tools/injectable";
+import { listServicesInOrder } from "./service-lookup";
 
-import type { CoreV1Api } from "@kubernetes/client-node";
+import type { CoreV1Api, V1Service } from "@kubernetes/client-node";
+
+import type { PrometheusServiceLookup } from "./service-lookup";
 
 export interface PrometheusService extends PrometheusServiceInfo {
   kind: string;
 }
 
+/**
+ * Sends an instant query to the service of a provider and gives the answer of the HTTP API of Prometheus as it came.
+ */
+export type QueryPrometheus = (query: string) => Promise<unknown>;
+
 export interface PrometheusServiceInfo {
   namespace: string;
   service: string;
   port: number;
-  /** Default request path prefix discovered with this service. */
+  /**
+   * The path under which the service has the Prometheus API, when it is not the root.
+   */
   prefix?: string;
   /**
    * Options that the provider found with the service and that are added to the options of every query sent to it,
    * such as the name of the cluster to filter on when a metrics backend holds the series of several clusters.
    */
   queryOpts?: Record<string, string>;
+  /**
+   * Finds the `queryOpts` with a query to the service, for a provider that cannot tell them without one. The caller
+   * remembers what it finds for the service, so it does not run for every request of metrics. It rejects when it finds
+   * nothing, and then the queries are sent without these options.
+   */
+  findQueryOpts?: (query: QueryPrometheus) => Promise<Record<string, string>>;
 }
 
 /**
@@ -45,7 +60,12 @@ export interface PrometheusProvider {
   readonly isFallback?: boolean;
 
   getQuery: GetPrometheusQuery;
-  getPrometheusService(client: CoreV1Api): Promise<PrometheusService>;
+  getPrometheusService(lookup: PrometheusServiceLookup): Promise<PrometheusService>;
+  /**
+   * Finds `queryOpts` or `findQueryOpts` for the service at the address that the user set, which is used without
+   * `getPrometheusService`. The namespace of the address need not be one of the namespaces to search.
+   */
+  describeService?(client: CoreV1Api, address: PrometheusServiceInfo): Promise<PrometheusServiceInfo>;
 }
 
 export interface CreatePrometheusProviderOpts {
@@ -55,7 +75,8 @@ export interface CreatePrometheusProviderOpts {
   readonly isFallback?: boolean;
 
   getQuery: GetPrometheusQuery;
-  getService(client: CoreV1Api): Promise<PrometheusServiceInfo>;
+  getService(lookup: PrometheusServiceLookup): Promise<PrometheusServiceInfo>;
+  describeService?(client: CoreV1Api, address: PrometheusServiceInfo): Promise<PrometheusServiceInfo>;
 }
 
 export const createPrometheusProvider = ({
@@ -63,11 +84,11 @@ export const createPrometheusProvider = ({
   ...opts
 }: CreatePrometheusProviderOpts): PrometheusProvider => ({
   ...opts,
-  getPrometheusService: async (client) => {
+  getPrometheusService: async (lookup) => {
     try {
       return {
         kind: opts.kind,
-        ...(await getService(client)),
+        ...(await getService(lookup)),
       };
     } catch (error) {
       throw new Error(`Failed to find Prometheus provider for "${opts.name}"`, { cause: error });
@@ -75,57 +96,57 @@ export const createPrometheusProvider = ({
   },
 });
 
-export async function findFirstNamespacedService(
-  client: CoreV1Api,
-  ...selectors: string[]
-): Promise<PrometheusServiceInfo> {
-  try {
-    for (const labelSelector of selectors) {
-      const {
-        items: [service],
-      } = await client.listServiceForAllNamespaces({ labelSelector });
+const getServiceInfo = ({ metadata, spec }: V1Service): PrometheusServiceInfo | undefined => {
+  const port = spec?.ports?.[0]?.port;
 
-      if (service?.metadata?.namespace && service.metadata.name && service.spec?.ports) {
-        return {
-          namespace: service.metadata.namespace,
-          service: service.metadata.name,
-          port: service.spec.ports[0].port,
-        };
+  return metadata?.namespace && metadata.name && port
+    ? { namespace: metadata.namespace, service: metadata.name, port }
+    : undefined;
+};
+
+/**
+ * Finds the first service that has all the labels of a selector. The selectors are tried in their order, each in every
+ * namespace of the lookup before the next one.
+ */
+export async function findFirstNamespacedService(
+  lookup: PrometheusServiceLookup,
+  ...selectors: Record<string, string>[]
+): Promise<PrometheusServiceInfo> {
+  for (const selector of selectors) {
+    for await (const service of listServicesInOrder(lookup)) {
+      const labels = service.metadata?.labels;
+      const info = getServiceInfo(service);
+
+      if (info && Object.entries(selector).every(([key, value]) => labels?.[key] === value)) {
+        return info;
       }
     }
-  } catch (error) {
-    throw new Error(
-      `Failed to list services in all namespaces: ${isRequestError(error) ? error.response?.body.message : error}`,
-    );
   }
 
-  throw new Error(`No service found from any namespace`);
+  throw new Error(`No service found in the namespaces ${lookup.namespaces.join(", ")}`);
 }
 
+/**
+ * Finds a service by its name in one namespace, which has to be one of the namespaces of the lookup.
+ */
 export async function findNamespacedService(
-  client: CoreV1Api,
+  lookup: PrometheusServiceLookup,
   name: string,
   namespace: string,
 ): Promise<PrometheusServiceInfo> {
-  try {
-    const service = await client.readNamespacedService({ name, namespace });
+  const service = (await lookup.listServices(namespace)).find(({ metadata }) => metadata?.name === name);
 
-    if (!service.metadata?.namespace || !service.metadata.name || !service.spec?.ports) {
-      throw new Error(`Service found in namespace="${namespace}" did not have required information`);
-    }
-
-    return {
-      namespace: service.metadata.namespace,
-      service: service.metadata.name,
-      port: service.spec.ports[0].port,
-    };
-  } catch (error) {
-    throw new Error(
-      `Failed to list services in namespace="${namespace}": ${
-        isRequestError(error) ? error.response?.body.message : error
-      }`,
-    );
+  if (!service) {
+    throw new Error(`No service "${name}" found in namespace="${namespace}"`);
   }
+
+  const info = getServiceInfo(service);
+
+  if (!info) {
+    throw new Error(`Service found in namespace="${namespace}" did not have required information`);
+  }
+
+  return info;
 }
 
 export interface BytesSentArgs {

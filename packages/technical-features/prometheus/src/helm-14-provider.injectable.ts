@@ -16,7 +16,8 @@ const helm14PrometheusProviderInjectable = getInjectable({
       name: "Helm 14.x",
       isConfigurable: true,
       getQuery: getLensLikeQueryFor({ rateAccuracy: "5m" }),
-      getService: (client) => findFirstNamespacedService(client, "app=prometheus,component=server,heritage=Helm"),
+      getService: (lookup) =>
+        findFirstNamespacedService(lookup, { app: "prometheus", component: "server", heritage: "Helm" }),
     }),
   injectionToken: prometheusProviderInjectionToken,
 });

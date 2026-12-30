@@ -7,11 +7,17 @@
 import { Icon } from "@freelensapp/icon";
 import { cssNames } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
+import { observer } from "mobx-react";
+import { getPrometheusServiceSource } from "../../../common/cluster/prometheus-service-source";
 import navigateToEntitySettingsInjectable from "../../../common/front-end-routing/routes/entity-settings/navigate-to-entity-settings.injectable";
+import productNameInjectable from "../../../common/vars/product-name.injectable";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import hostedClusterInjectable from "../../cluster-frame-context/hosted-cluster.injectable";
 import styles from "./cluster-no-metrics.module.scss";
 
+import type { Cluster } from "../../../common/cluster/cluster";
 import type { NavigateToEntitySettings } from "../../../common/front-end-routing/routes/entity-settings/navigate-to-entity-settings.injectable";
+import type { UserPreferencesState } from "../../../features/user-preferences/common/state.injectable";
 
 export interface ClusterNoMetricsProps {
   className: string;
@@ -19,17 +25,18 @@ export interface ClusterNoMetricsProps {
 
 interface Dependencies {
   navigateToEntitySettings: NavigateToEntitySettings;
-  clusterId: string | undefined;
+  cluster: Cluster | undefined;
+  productName: string;
+  userPreferences: UserPreferencesState;
 }
 
-export function NonInjectedClusterNoMetrics({
-  className,
-  navigateToEntitySettings,
-  clusterId,
-}: Dependencies & ClusterNoMetricsProps) {
+const NonInjectedClusterNoMetrics = observer((props: Dependencies & ClusterNoMetricsProps) => {
+  const { className, navigateToEntitySettings, cluster, productName, userPreferences } = props;
+  const source = cluster && getPrometheusServiceSource(cluster.preferences, userPreferences.autoDetectPrometheus);
+
   function openMetricSettingsPage() {
-    if (clusterId) {
-      navigateToEntitySettings(clusterId, "metrics");
+    if (cluster) {
+      navigateToEntitySettings(cluster.id, "metrics");
     }
   }
 
@@ -37,6 +44,14 @@ export function NonInjectedClusterNoMetrics({
     <div className={cssNames(styles.ClusterNoMetrics, className)} data-testid="no-metrics-message">
       <Icon material="info" />
       <p>Metrics are not available due to missing or invalid Prometheus configuration.</p>
+      {source === "lookup" && (
+        <p>
+          {`${productName} looks for Prometheus only in the namespaces listed in the cluster settings. If yours is in another one, add its namespace there or set the address of the service.`}
+        </p>
+      )}
+      {source === "none" && (
+        <p>Auto-detection of Prometheus is turned off in the preferences. Choose a provider in the cluster settings.</p>
+      )}
       <p>
         <span className={styles.link} onClick={openMetricSettingsPage}>
           Open cluster settings
@@ -44,20 +59,18 @@ export function NonInjectedClusterNoMetrics({
       </p>
     </div>
   );
-}
+});
 
 export const ClusterNoMetrics = withInjectables<Dependencies, ClusterNoMetricsProps>(
   NonInjectedClusterNoMetrics,
 
   {
-    getProps: (di, props) => {
-      const cluster = di.inject(hostedClusterInjectable);
-
-      return {
-        navigateToEntitySettings: di.inject(navigateToEntitySettingsInjectable),
-        clusterId: cluster?.id,
-        ...props,
-      };
-    },
+    getProps: (di, props) => ({
+      navigateToEntitySettings: di.inject(navigateToEntitySettingsInjectable),
+      cluster: di.inject(hostedClusterInjectable),
+      productName: di.inject(productNameInjectable),
+      userPreferences: di.inject(userPreferencesStateInjectable),
+      ...props,
+    }),
   },
 );

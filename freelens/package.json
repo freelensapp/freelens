@@ -45,12 +45,15 @@
     "start:default": "exit 1",
     "start:electron": "electron --remote-debugging-port=9223 --inspect .",
     "start:linux": "pnpm start:linux:${npm_config_arch:-$(uname -m)}",
+    "start:linux:aarch64": "./dist/linux-arm64-unpacked/freelens",
     "start:linux:arm64": "./dist/linux-arm64-unpacked/freelens",
     "start:linux:x64": "./dist/linux-unpacked/freelens",
     "start:linux:x86_64": "./dist/linux-unpacked/freelens",
     "start:win32:AMD64": "dist\\win-unpacked\\Freelens.exe",
     "start:win32:ARM64": "dist\\win-arm64-unpacked\\Freelens.exe",
-    "start:win32": "echo pnpm start:linux:${npm_config_arch:-${PROCESSOR_ARCHITECTURE}}",
+    "start:win32:arm64": "dist\\win-arm64-unpacked\\Freelens.exe",
+    "start:win32:x64": "dist\\win-unpacked\\Freelens.exe",
+    "start:win32": "if defined npm_config_arch (pnpm start:win32:%npm_config_arch%) else (pnpm start:win32:%PROCESSOR_ARCHITECTURE%)",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "config": {

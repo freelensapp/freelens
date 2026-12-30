@@ -130,8 +130,6 @@ export interface ClusterPreferences extends ClusterPrometheusPreferences {
  * A cluster's prometheus settings (a subset of cluster settings)
  */
 export interface ClusterPrometheusPreferences {
-  /** Restrict Mimir's generated metric queries to series with this label. */
-  mimirClusterFilter?: { label: string; value: string };
   /** HTTP method for Prometheus query_range requests; defaults to POST */
   prometheusRequestMethod?: "GET" | "POST";
   prometheus?: {
@@ -141,16 +139,31 @@ export interface ClusterPrometheusPreferences {
     prefix: string;
     /** When true, add "https:" prefix to service proxy path */
     https?: boolean;
-    /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift or Mimir) */
+    /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift) */
     directUrl?: string;
     /** Bearer token for authenticating to Prometheus (e.g. OpenShift service account token) */
     bearerToken?: string;
-    /** Additional HTTP headers sent with every metrics request (e.g. X-Scope-OrgID for Mimir) */
-    customHeaders?: Record<string, string>;
+    /**
+     * The URL of a Prometheus API outside the cluster, for every provider but OpenShift, which has `directUrl`. It wins
+     * over the address of the service.
+     */
+    externalUrl?: string;
   };
   prometheusProvider?: {
     type: string;
   };
+  /**
+   * The namespaces where Freelens looks for the Prometheus service, in this order, when the user did not set its
+   * address. Stored only when the user changed the list; otherwise the default list is searched.
+   */
+  prometheusNamespaces?: string[];
+  /**
+   * The tenant whose metrics are read when the provider is Mimir, or several separated by `|`. It is not a part of
+   * `prometheus`, as it applies to a service that Freelens looks up as well.
+   */
+  mimirTenant?: string;
+  /** The label that the queries to Mimir filter on, for when it holds the metrics of several clusters. */
+  mimirClusterFilter?: { label: string; value: string };
   filesystemMountpoints?: string;
 }
 

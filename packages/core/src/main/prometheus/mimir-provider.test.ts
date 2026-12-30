@@ -3,104 +3,83 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import {
-  filterMimirQuery,
-  getMimirQuery,
-  mimirFilterLabelOpt,
-  mimirFilterValueOpt,
-} from "@freelensapp/prometheus/src/mimir-provider.injectable";
-import { describe, expect, it } from "vitest";
+import { createPrometheusServiceLookup } from "@freelensapp/prometheus";
+import mimirPrometheusProviderInjectable from "@freelensapp/prometheus/src/mimir-provider.injectable";
+import { createContainer } from "@ogre-tools/injectable";
+import { beforeEach, describe, expect, it } from "vitest";
 
-const opts = {
-  mountpoints: "/",
-  namespace: "shop",
-  pods: "web-.*",
-  selector: "pod, namespace",
-  pvc: "data",
-  ingress: "web",
-};
-const filter = { [mimirFilterLabelOpt]: "cluster_name", [mimirFilterValueOpt]: 'prod"\\east\n' };
+import type { PrometheusProvider } from "@freelensapp/prometheus";
 
-describe("Mimir query filtering", () => {
-  const queries = {
-    cluster: [
-      "memoryUsage",
-      "workloadMemoryUsage",
-      "memoryRequests",
-      "memoryLimits",
-      "memoryCapacity",
-      "memoryAllocatableCapacity",
-      "cpuUsage",
-      "cpuRequests",
-      "cpuLimits",
-      "cpuCapacity",
-      "cpuAllocatableCapacity",
-      "podUsage",
-      "podCapacity",
-      "podAllocatableCapacity",
-      "fsSize",
-      "fsUsage",
-    ],
-    nodes: [
-      "memoryUsage",
-      "workloadMemoryUsage",
-      "memoryCapacity",
-      "memoryAllocatableCapacity",
-      "cpuUsage",
-      "cpuCapacity",
-      "cpuAllocatableCapacity",
-      "fsSize",
-      "fsUsage",
-    ],
-    pods: [
-      "cpuUsage",
-      "cpuRequests",
-      "cpuLimits",
-      "memoryUsage",
-      "memoryRequests",
-      "memoryLimits",
-      "fsUsage",
-      "fsWrites",
-      "fsReads",
-      "networkReceive",
-      "networkTransmit",
-    ],
-    pvc: ["diskUsage", "diskCapacity"],
-    ingress: ["bytesSentSuccess", "bytesSentFailure", "requestDurationSeconds", "responseDurationSeconds"],
-  };
+import type { CoreV1Api, V1Service } from "@kubernetes/client-node";
 
-  for (const [category, names] of Object.entries(queries)) {
-    it.each(names)(`filters every selector for ${category}/%s`, (name) => {
-      const raw = getMimirQuery({ ...opts, category }, name)!;
-      const scoped = getMimirQuery({ ...opts, ...filter, category }, name)!;
-      const count = (text: string) => (text.match(/cluster_name="prod/g) ?? []).length;
-      const code = raw.replace(/"(?:\\.|[^"\\])*"/g, '""');
-      const expectedSelectors =
-        (code.match(/\b(?:node|container|kube|kubelet|nginx)_[a-zA-Z0-9_]+/g) ?? []).length +
-        (code.match(/\{\s*__name__\s*[!=~]/g) ?? []).length;
+// The labels and the ports are the ones of the chart mimir-distributed.
+const service = (component: string, ports: number[], namespace = "mimir"): V1Service => ({
+  metadata: {
+    namespace,
+    name: `mimir-${component}`,
+    labels: { "app.kubernetes.io/name": "mimir", "app.kubernetes.io/component": component },
+  },
+  spec: { ports: ports.map((port) => ({ port })) },
+});
 
-      expect(count(scoped)).toBe(expectedSelectors);
-      expect(expectedSelectors).toBeGreaterThan(0);
-      expect(
-        scoped
-          .replaceAll(`cluster_name=${JSON.stringify(filter[mimirFilterValueOpt])},`, "")
-          .replaceAll(`{cluster_name=${JSON.stringify(filter[mimirFilterValueOpt])}}`, ""),
-      ).toBe(raw);
-    });
-  }
+const gateway = service("gateway", [80, 8080]);
+const nginx = service("nginx", [80]);
+const queryFrontend = service("query-frontend", [8080, 9095]);
+const others = ["alertmanager", "compactor", "distributor", "ingester", "querier", "store-gateway"].map((component) =>
+  service(component, [8080, 9095]),
+);
 
-  it("filters both sides of a join and the name-only selector", () => {
-    expect(
-      getMimirQuery({ ...opts, ...filter, category: "cluster" }, "cpuRequests")!.match(/cluster_name=/g),
-    ).toHaveLength(2);
-    expect(getMimirQuery({ ...opts, ...filter, category: "cluster" }, "podUsage")).toContain('{cluster_name="prod');
+describe("the Mimir provider", () => {
+  let provider: PrometheusProvider;
+
+  const find = (services: V1Service[]) =>
+    provider.getPrometheusService(
+      createPrometheusServiceLookup(
+        {
+          listNamespacedService: async ({ namespace }: { namespace: string }) => ({
+            items: services.filter(({ metadata }) => metadata?.namespace === namespace),
+          }),
+        } as unknown as CoreV1Api,
+        ["monitoring", "mimir"],
+      ),
+    );
+
+  beforeEach(() => {
+    const di = createContainer("mimir-provider-test");
+
+    di.register(mimirPrometheusProviderInjectable);
+    provider = di.inject(mimirPrometheusProviderInjectable);
   });
 
-  it("rejects invalid labels and unexpected new metric names", () => {
-    expect(() => filterMimirQuery("sum(node_cpu_seconds_total)", 'cluster"}', "prod")).toThrow();
-    expect(() => filterMimirQuery("sum(node_new_metric)", "cluster", "prod")).toThrow();
-    expect(() => filterMimirQuery("sum(custom_metric)", "cluster", "prod")).toThrow();
-    expect(() => filterMimirQuery('sum({job="test"})', "cluster", "prod")).toThrow();
-    expect(() => filterMimirQuery("sum(node_cpu_seconds_total)", "__name__", "prod")).toThrow();
+  it("finds the gateway, which needs no tenant, before the query-frontend", async () => {
+    await expect(find([...others, queryFrontend, gateway])).resolves.toEqual({
+      kind: "mimir",
+      namespace: "mimir",
+      service: "mimir-gateway",
+      port: 80,
+      prefix: "/prometheus",
+    });
+  });
+
+  it("finds the gateway of an older chart", async () => {
+    await expect(find([...others, queryFrontend, nginx])).resolves.toMatchObject({ service: "mimir-nginx", port: 80 });
+  });
+
+  it("takes a gateway in a later namespace over a query-frontend in an earlier one", async () => {
+    const services = [service("query-frontend", [8080], "monitoring"), gateway];
+
+    await expect(find(services)).resolves.toMatchObject({ namespace: "mimir", service: "mimir-gateway" });
+  });
+
+  it("finds the query-frontend when there is no gateway", async () => {
+    await expect(find([...others, queryFrontend])).resolves.toMatchObject({
+      service: "mimir-query-frontend",
+      port: 8080,
+      prefix: "/prometheus",
+    });
+  });
+
+  it("does not take a component that answers no queries", async () => {
+    await expect(find(others)).rejects.toThrow('Failed to find Prometheus provider for "Mimir"');
   });
 });

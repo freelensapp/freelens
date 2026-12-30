@@ -9,6 +9,7 @@ import lensFetchInjectable from "./fetch/lens-fetch.injectable";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import getMetricsInjectable, { metricsQueryTimeoutMs } from "./get-metrics.injectable";
 import { getDiForUnitTesting } from "./getDiForUnitTesting";
+import k8sRequestInjectable from "./k8s-request.injectable";
 
 import type { GetMetrics } from "./get-metrics.injectable";
 
@@ -45,6 +46,7 @@ describe("getMetrics", () => {
     [
       "from a direct URL",
       () => {
+        cluster.preferences.prometheusProvider = { type: "openshift" };
         cluster.preferences.prometheus = {
           namespace: "monitoring",
           service: "prometheus",
@@ -82,6 +84,7 @@ describe("getMetrics", () => {
   });
 
   it("still cancels a query from a direct URL when the caller drops it", async () => {
+    cluster.preferences.prometheusProvider = { type: "openshift" };
     cluster.preferences.prometheus = {
       namespace: "monitoring",
       service: "prometheus",
@@ -138,6 +141,7 @@ describe("getMetrics, once a query is over", () => {
     [
       "from a direct URL",
       () => {
+        cluster.preferences.prometheusProvider = { type: "openshift" };
         cluster.preferences.prometheus = {
           namespace: "monitoring",
           service: "prometheus",
@@ -169,5 +173,272 @@ describe("getMetrics, once a query is over", () => {
 
       expect(vi.getTimerCount()).toBe(0);
     });
+  });
+});
+
+describe("the path of a query through the proxy of the service", () => {
+  let paths: string[];
+  let getMetrics: GetMetrics;
+  let cluster: Cluster;
+
+  const send = async (foundPrefix?: string, typedPrefix?: string) => {
+    if (typedPrefix !== undefined) {
+      cluster.preferences.prometheusProvider = { type: "victoria-metrics-operator" };
+      cluster.preferences.prometheus = { namespace: "vm", service: "vmselect", port: 8481, prefix: typedPrefix };
+    }
+
+    await getMetrics(cluster, "vm/services/vmselect:8481", { query: "up" }, undefined, foundPrefix);
+
+    return paths;
+  };
+
+  beforeEach(() => {
+    paths = [];
+
+    const di = getDiForUnitTesting();
+
+    di.override(
+      k8sRequestInjectable,
+      () => (async (_cluster: Cluster, path: string) => void paths.push(path)) as never,
+    );
+
+    getMetrics = di.inject(getMetricsInjectable);
+    cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
+  });
+
+  it.each([
+    ["is at the root without a prefix", undefined, undefined, ""],
+    ["has the prefix the provider found with the service", "/select/0/prometheus", undefined, "/select/0/prometheus"],
+    ["has the one the provider found when the settings have none", "/select/0/prometheus", "", "/select/0/prometheus"],
+    ["has the one of the settings over it", "/select/0/prometheus", "/select/7/prometheus", "/select/7/prometheus"],
+  ])("%s", async (_, foundPrefix, typedPrefix, expected) => {
+    await expect(send(foundPrefix, typedPrefix)).resolves.toEqual([
+      `/api/v1/namespaces/vm/services/vmselect:8481/proxy${expected}/api/v1/query_range`,
+    ]);
+  });
+});
+
+describe("a query of a cluster with stored settings of Prometheus", () => {
+  const address = { namespace: "openshift-monitoring", service: "prometheus-k8s", port: 9091 };
+  const noAddress = { namespace: "", service: "", port: 0 };
+  const stored = { prefix: "/stored", directUrl: "https://prometheus.example.com/", bearerToken: "some-token" };
+  const atService = "/api/v1/namespaces/vm/services/vmsingle:8428/proxy";
+
+  let sent: { url: string; authorization?: string }[];
+  let getMetrics: GetMetrics;
+  let cluster: Cluster;
+
+  beforeEach(() => {
+    sent = [];
+
+    const di = getDiForUnitTesting();
+
+    di.override(
+      k8sRequestInjectable,
+      () => (async (_cluster: Cluster, url: string) => void sent.push({ url })) as never,
+    );
+    di.override(
+      proxyFetchInjectable,
+      () =>
+        (async (url: string, { headers }: { headers: Record<string, string> }) => {
+          sent.push({ url, authorization: headers.Authorization });
+
+          return Response.json({});
+        }) as never,
+    );
+
+    getMetrics = di.inject(getMetricsInjectable);
+    cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
+  });
+
+  it.each([
+    ["Auto Detect and a stored address", undefined, address],
+    ["Auto Detect and a stored direct URL without an address", undefined, noAddress],
+    ["a chosen provider without an address", "operator", noAddress],
+  ])("ignores the prefix, the direct URL and the token with %s", async (_, type, storedAddress) => {
+    const prometheus = { ...storedAddress, ...stored };
+
+    cluster.preferences.prometheusProvider = type ? { type } : undefined;
+    cluster.preferences.prometheus = prometheus;
+
+    await getMetrics(cluster, "vm/services/vmsingle:8428", { query: "up" });
+    await getMetrics(cluster, "vm/services/vmsingle:8428", { query: "up" }, undefined, "/found");
+
+    expect(sent).toEqual([
+      { url: `${atService}/api/v1/query_range` },
+      { url: `${atService}/found/api/v1/query_range` },
+    ]);
+    expect(cluster.preferences.prometheus).toEqual(prometheus);
+  });
+
+  it("uses the prefix, but not the direct URL and the token, with another provider and an address", async () => {
+    const prometheus = { ...address, ...stored };
+
+    cluster.preferences.prometheusProvider = { type: "operator" };
+    cluster.preferences.prometheus = prometheus;
+
+    await getMetrics(cluster, "vm/services/vmsingle:8428", { query: "up" }, undefined, "/found");
+
+    expect(sent).toEqual([{ url: `${atService}/stored/api/v1/query_range` }]);
+    expect(cluster.preferences.prometheus).toEqual(prometheus);
+  });
+
+  it.each([
+    ["an address", address],
+    ["only a direct URL", noAddress],
+  ])("uses the prefix, the direct URL and the token with OpenShift and %s", async (_, storedAddress) => {
+    cluster.preferences.prometheusProvider = { type: "openshift" };
+    cluster.preferences.prometheus = { ...storedAddress, ...stored };
+
+    await getMetrics(cluster, "vm/services/vmsingle:8428", { query: "up" }, undefined, "/found");
+
+    expect(sent).toEqual([
+      { url: "https://prometheus.example.com/stored/api/v1/query_range", authorization: "Bearer some-token" },
+    ]);
+  });
+});
+
+describe("the tenant of a query", () => {
+  const address = { namespace: "mimir", service: "mimir-gateway", port: 80, prefix: "/prometheus" };
+
+  let sent: { method?: string; headers?: Record<string, string> }[];
+  let getMetrics: GetMetrics;
+  let cluster: Cluster;
+
+  beforeEach(() => {
+    sent = [];
+
+    const di = getDiForUnitTesting();
+
+    di.override(
+      k8sRequestInjectable,
+      () =>
+        (async (_cluster: Cluster, _url: string, { method, headers }: (typeof sent)[number]) =>
+          void sent.push({ method, headers })) as never,
+    );
+
+    getMetrics = di.inject(getMetricsInjectable);
+    cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
+    cluster.preferences.mimirTenant = "team-a|team-b";
+  });
+
+  describe.each(["GET", "POST"] as const)("with %s", (method) => {
+    beforeEach(() => {
+      cluster.preferences.prometheusRequestMethod = method;
+    });
+
+    it.each([
+      ["a service that was looked up", undefined],
+      ["an address", address],
+    ])("is named to Mimir at %s", async (_, prometheus) => {
+      cluster.preferences.prometheusProvider = { type: "mimir" };
+      cluster.preferences.prometheus = prometheus;
+
+      await getMetrics(cluster, "mimir/services/mimir-gateway:80", { query: "up" });
+
+      expect(sent).toEqual([{ method, headers: expect.objectContaining({ "X-Scope-OrgID": "team-a|team-b" }) }]);
+    });
+
+    it.each([
+      ["another provider", { type: "operator" }, "team-a"],
+      ["Auto Detect", undefined, "team-a"],
+      ["Mimir without a tenant", { type: "mimir" }, undefined],
+    ])("is not named with %s", async (_, prometheusProvider, mimirTenant) => {
+      cluster.preferences.prometheusProvider = prometheusProvider;
+      cluster.preferences.mimirTenant = mimirTenant;
+
+      await getMetrics(cluster, "monitoring/services/prometheus-operated:9090", { query: "up" });
+
+      expect(sent).toHaveLength(1);
+      expect(Object.keys(sent[0].headers ?? {})).not.toContain("X-Scope-OrgID");
+    });
+  });
+});
+
+describe("a query to an external URL", () => {
+  let sent: { url: string; method?: string; headers: Record<string, string>; body?: string }[];
+  let getMetrics: GetMetrics;
+  let cluster: Cluster;
+
+  const useUrl = (externalUrl: string, settings: { prefix?: string; https?: boolean } = {}) => {
+    cluster.preferences.prometheus = {
+      namespace: "",
+      service: "",
+      port: 0,
+      prefix: "",
+      directUrl: "https://openshift.example.com",
+      bearerToken: "some-token",
+      externalUrl,
+      ...settings,
+    };
+  };
+  const query = () => getMetrics(cluster, "/services/:0", { query: "up" });
+
+  beforeEach(() => {
+    sent = [];
+
+    const di = getDiForUnitTesting();
+
+    di.override(k8sRequestInjectable, () => (async () => expect.fail("sent through the Kubernetes API")) as never);
+    di.override(
+      proxyFetchInjectable,
+      () =>
+        (async (url: string, { method, headers, body }: Omit<(typeof sent)[number], "url">) => {
+          sent.push({ url, method, headers, body });
+
+          return Response.json({});
+        }) as never,
+    );
+
+    getMetrics = di.inject(getMetricsInjectable);
+    cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
+    cluster.preferences.prometheusProvider = { type: "mimir" };
+  });
+
+  it("names the tenant, and sends no token stored for OpenShift", async () => {
+    cluster.preferences.mimirTenant = "team-a";
+    useUrl("https://mimir.example.com/prometheus/");
+
+    await query();
+
+    expect(sent).toEqual([
+      {
+        url: "https://mimir.example.com/prometheus/api/v1/query_range",
+        method: "POST",
+        headers: {
+          "X-Scope-OrgID": "team-a",
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+        },
+        body: "query=up",
+      },
+    ]);
+  });
+
+  it("adds the prefix, and changes http to https when HTTPS is on", async () => {
+    cluster.preferences.prometheusRequestMethod = "GET";
+    cluster.preferences.prometheusProvider = { type: "operator" };
+    useUrl("http://prometheus.example.com:9090", { prefix: "/prometheus", https: true });
+
+    await query();
+
+    expect(sent).toEqual([
+      {
+        url: "https://prometheus.example.com:9090/prometheus/api/v1/query_range?query=up",
+        method: "GET",
+        headers: {},
+        body: undefined,
+      },
+    ]);
+  });
+
+  it.each([
+    ["mimir.example.com", "Invalid external URL"],
+    ["ftp://mimir.example.com", "Unsupported protocol"],
+    ["https://user:secret@mimir.example.com", "must not contain a user name or a password"],
+  ])("is not sent to %s", async (externalUrl, message) => {
+    useUrl(externalUrl);
+
+    await expect(query()).rejects.toThrow(message);
+    expect(sent).toEqual([]);
   });
 });

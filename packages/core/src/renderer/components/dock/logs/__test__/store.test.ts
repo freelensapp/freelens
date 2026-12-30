@@ -3,6 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { JsonApiErrorParsed } from "@freelensapp/json-api";
 import { Pod } from "@freelensapp/kube-object";
 import { computed, observable } from "mobx";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -232,6 +233,80 @@ describe("LogStore request lifecycle", () => {
 
     expect(store.getLogs(tabId)).toEqual([olderLog, initialLog]);
     expect(callForLogs.mock.calls[2][1]?.tailLines).toBe(501);
+  });
+
+  it("shows only the lines that come after a clear, and does not load the cleared ones again", async () => {
+    await store.load(tabId, computedPods, computedTabData);
+    store.clearVisibleLogs(tabId);
+    expect(store.getLogs(tabId)).toEqual([]);
+
+    // The refresh asks again for the second of the last line, so the API sends it back.
+    callForLogs.mockResolvedValue(`${initialLog}\n${nextLog}`);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(store.getLogs(tabId)).toEqual([nextLog]);
+    expect(callForLogs.mock.calls[1][1]?.sinceTime).toBeDefined();
+
+    const callsBeforeScroll = callForLogs.mock.calls.length;
+    await store.load(tabId, computedPods, computedTabData);
+    expect(callForLogs.mock.calls.length).toBe(callsBeforeScroll);
+    expect(store.getLogs(tabId)).toEqual([nextLog]);
+  });
+
+  it("loads all the lines again when a cleared tab is reloaded", async () => {
+    await store.load(tabId, computedPods, computedTabData);
+    store.clearVisibleLogs(tabId);
+
+    await store.reload(tabId, computedPods, computedTabData);
+
+    expect(store.getLogs(tabId)).toEqual([initialLog]);
+  });
+
+  it("keeps a clear made while older lines are loading", async () => {
+    await store.load(tabId, computedPods, computedTabData);
+
+    // Scrolling to the top loads the older lines.
+    const response = deferred<string>();
+    callForLogs.mockReturnValueOnce(response.promise);
+    const loading = store.load(tabId, computedPods, computedTabData);
+    await vi.advanceTimersByTimeAsync(0);
+
+    store.clearVisibleLogs(tabId);
+    response.resolve(initialLog);
+    await loading;
+    expect(store.getLogs(tabId)).toEqual([]);
+
+    callForLogs.mockResolvedValue(`${initialLog}\n${nextLog}`);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(store.getLogs(tabId)).toEqual([nextLog]);
+  });
+
+  it("keeps a clear when the tab is shown again, with the lines that came in the meantime", async () => {
+    const laterLog = "2026-01-01T00:00:20Z later line";
+
+    await store.load(tabId, computedPods, computedTabData);
+    store.clearVisibleLogs(tabId);
+    // Selecting another dock tab stops the tab.
+    store.stopLoadingLogs(tabId);
+
+    callForLogs.mockResolvedValue(`${initialLog}\n${nextLog}`);
+    await store.show(tabId, computedPods, computedTabData);
+    expect(store.getLogs(tabId)).toEqual([nextLog]);
+    expect(callForLogs.mock.calls[1][1]?.sinceTime).toBeDefined();
+
+    callForLogs.mockResolvedValue(`${nextLog}\n${laterLog}`);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(store.getLogs(tabId)).toEqual([nextLog, laterLog]);
+  });
+
+  it("reloads a tab that was not cleared when it is shown again", async () => {
+    await store.load(tabId, computedPods, computedTabData);
+    store.stopLoadingLogs(tabId);
+
+    callForLogs.mockResolvedValue(`${initialLog}\n${nextLog}`);
+    await store.show(tabId, computedPods, computedTabData);
+
+    expect(callForLogs.mock.calls[1][1]?.tailLines).toBeDefined();
+    expect(store.getLogs(tabId)).toEqual([initialLog, nextLog]);
   });
 
   it("keeps polling a tab that loaded without any line, and shows the first ones when they come", async () => {
@@ -505,6 +580,42 @@ describe("LogStore combined logs", () => {
     await store.load(tabId, computedPods, computedTabData);
 
     expect(getLogs()).toEqual(["Failed to load logs: forbidden", "Reason: Forbidden (403)"]);
+  });
+
+  it("shows the message and the reason of the answer of the API", async () => {
+    const status = {
+      kind: "Status",
+      message: 'container "app" in pod "pod-a" is waiting to start: ContainerCreating',
+      reason: "BadRequest",
+      code: 400,
+    };
+
+    callForLogs.mockRejectedValue(new JsonApiErrorParsed(status, [status.message], 400));
+    await store.load(tabId, computedPods, computedTabData);
+
+    expect(getLogs()).toEqual([
+      'Failed to load logs: container "app" in pod "pod-a" is waiting to start: ContainerCreating',
+      "Reason: BadRequest (400)",
+    ]);
+  });
+
+  it("shows the message and the reason of a 403, which rejects with the Status itself", async () => {
+    callForLogs.mockRejectedValue({ kind: "Status", message: "pods is forbidden", reason: "Forbidden", code: 403 });
+    await store.load(tabId, computedPods, computedTabData);
+
+    expect(getLogs()).toEqual(["Failed to load logs: pods is forbidden", "Reason: Forbidden (403)"]);
+  });
+
+  it("shows the text of an answer that has no Status, a line of it in each row", async () => {
+    const text = "Oops, something went wrong.\nError: connect ECONNREFUSED 127.0.0.1:6443\n";
+
+    callForLogs.mockRejectedValue(new JsonApiErrorParsed(text as never, [text], 500));
+    await store.load(tabId, computedPods, computedTabData);
+
+    expect(getLogs()).toEqual([
+      "Failed to load logs: Oops, something went wrong.",
+      "Error: connect ECONNREFUSED 127.0.0.1:6443",
+    ]);
   });
 
   it("asks every pod for its own lines and 500 more when loading older lines", async () => {
