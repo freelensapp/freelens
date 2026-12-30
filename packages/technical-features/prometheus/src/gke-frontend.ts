@@ -37,7 +37,8 @@ export const gmpFrontendAppLabels = ["gmp-frontend", "frontend"];
 export const gmpFrontendImage = "prometheus-engine/frontend";
 
 /**
- * The annotation of the frontend Service that names the GKE cluster. The system metrics are kept per project, so
- * without it the queries see every cluster of the project.
+ * The annotation of the frontend Service that names the GKE cluster. The system metrics are kept per project, so the
+ * queries have to filter on the cluster. The provider finds its name and location in the metrics of the node of the
+ * frontend; the annotation wins over them, and is for when they cannot be found.
  */
 export const gkeClusterNameAnnotation = "freelens.app/gke-cluster-name";

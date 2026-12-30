@@ -117,6 +117,7 @@ describe("the namespaces where the Prometheus service is looked up", () => {
         logger: { info: () => {} } as unknown as Logger,
         getPrometheusProviderByKind: (kind) => providers.find((provider) => provider.kind === kind)!,
         loadProxyKubeconfig,
+        requestPrometheus: async () => ({}),
         isAutoDetectionEnabled: () => isAutoDetectionEnabled,
       },
       { id: "some-cluster-id", preferences } as unknown as Cluster,

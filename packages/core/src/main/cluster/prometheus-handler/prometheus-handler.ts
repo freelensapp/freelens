@@ -7,16 +7,36 @@
 import { createPrometheusServiceLookup, getPrometheusNamespaces } from "@freelensapp/prometheus";
 import { CoreV1Api } from "@kubernetes/client-node";
 import { getPrometheusServiceSource } from "../../../common/cluster/prometheus-service-source";
+import { createSharedLookup } from "./shared-lookup";
 
 import type { Logger } from "@freelensapp/logger";
-import type { PrometheusProvider, PrometheusService } from "@freelensapp/prometheus";
+import type { PrometheusProvider, PrometheusService, PrometheusServiceInfo } from "@freelensapp/prometheus";
 
 import type { IComputedValue } from "mobx";
 
 import type { Cluster } from "../../../common/cluster/cluster";
 import type { ClusterPrometheusPreferences } from "../../../common/cluster-types";
 import type { GetPrometheusProviderByKind } from "../../prometheus/get-by-kind.injectable";
+import type { RequestPrometheus } from "../../request-prometheus.injectable";
 import type { LoadProxyKubeconfig } from "../load-proxy-kubeconfig.injectable";
+
+/**
+ * How long a request of metrics waits for a lookup of the options of its queries. They are sent without the options
+ * after that.
+ */
+export const queryOptsLookupTimeoutMs = 10_000;
+
+/**
+ * How long no lookup is sent after one that failed. The views refresh their metrics every minute, so with a shorter
+ * time a lookup that always runs into its timeout would slow down each refresh.
+ */
+export const queryOptsLookupRetryMs = 5 * 60_000;
+
+/**
+ * How long the description of the service at the address set by the user is kept, so that a change of the service, as
+ * of its annotations, is noticed.
+ */
+export const addressDescriptionKeptMs = 60_000;
 
 export interface PrometheusDetails {
   prometheusPath: string;
@@ -40,6 +60,7 @@ interface Dependencies {
   readonly logger: Logger;
   getPrometheusProviderByKind: GetPrometheusProviderByKind;
   loadProxyKubeconfig: LoadProxyKubeconfig;
+  requestPrometheus: RequestPrometheus;
   /**
    * Whether the preferences of the application allow to guess the provider of a cluster without a chosen one.
    */
@@ -65,11 +86,34 @@ export const sortForAutoDetection = (providers: PrometheusProvider[]): Prometheu
 
 export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster]): ClusterPrometheusHandler => {
   const [deps, cluster] = args;
-  const { getPrometheusProviderByKind, isAutoDetectionEnabled, loadProxyKubeconfig, logger, prometheusProviders } =
-    deps;
+  const {
+    getPrometheusProviderByKind,
+    isAutoDetectionEnabled,
+    loadProxyKubeconfig,
+    logger,
+    prometheusProviders,
+    requestPrometheus,
+  } = deps;
 
   let prometheusProvider: string | undefined = undefined;
   let prometheus: PrometheusServicePreferences | undefined = undefined;
+
+  const logFailedLookup = (error: unknown) =>
+    logger.warn(
+      `[CONTEXT-HANDLER]: failed to look up the options of the metrics queries for clusterId=${cluster.id}: ${error}`,
+    );
+  const lookupAddressDescription = createSharedLookup<PrometheusServiceInfo>({
+    timeoutMs: queryOptsLookupTimeoutMs,
+    keptMs: addressDescriptionKeptMs,
+    retryMs: queryOptsLookupRetryMs,
+    onFailure: logFailedLookup,
+  });
+  const lookupQueryOpts = createSharedLookup<Record<string, string>>({
+    timeoutMs: queryOptsLookupTimeoutMs,
+    keptMs: Number.POSITIVE_INFINITY,
+    retryMs: queryOptsLookupRetryMs,
+    onFailure: logFailedLookup,
+  });
 
   const setupPrometheus: ClusterPrometheusHandler["setupPrometheus"] = (preferences = {}) => {
     prometheusProvider = preferences.prometheusProvider?.type;
@@ -97,16 +141,60 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     return sortForAutoDetection(prometheusProviders.get());
   };
 
+  /**
+   * Adds to the address that the user set what its provider finds out about the service there. The address is used as
+   * it is when that fails.
+   */
+  const describeAddress = async (address: PrometheusService): Promise<PrometheusService> => {
+    const provider = getPrometheusProviderByKind(address.kind);
+
+    if (!provider?.describeService || !address.namespace || !address.service) {
+      return address;
+    }
+
+    const { kind, namespace, service } = address;
+    const description = await lookupAddressDescription(JSON.stringify([kind, namespace, service]), async () => {
+      const proxyConfig = await loadProxyKubeconfig();
+
+      return provider.describeService!(proxyConfig.makeApiClient(CoreV1Api), address);
+    });
+
+    return { ...address, queryOpts: description?.queryOpts, findQueryOpts: description?.findQueryOpts };
+  };
+
+  const getQueryOpts = async (service: PrometheusService, prometheusPath: string) => {
+    const { findQueryOpts, kind, queryOpts } = service;
+
+    if (queryOpts || !findQueryOpts) {
+      return queryOpts;
+    }
+
+    const { prometheus, prometheusRequestMethod } = cluster.preferences;
+    // With the settings that the request depends on, so that a change of them does not wait for the next retry.
+    const key = JSON.stringify([kind, prometheusPath, prometheus, prometheusRequestMethod]);
+
+    return lookupQueryOpts(key, (signal) =>
+      findQueryOpts((query) =>
+        requestPrometheus(cluster, prometheusPath, {
+          endpoint: "query",
+          params: new URLSearchParams({ query }),
+          timeout: queryOptsLookupTimeoutMs,
+          signal,
+        }),
+      ),
+    );
+  };
+
   const getPrometheusService = async (): Promise<PrometheusService> => {
     setupPrometheus(cluster.preferences);
 
     if (prometheus && prometheusProvider) {
-      return {
+      return describeAddress({
         kind: prometheusProvider,
         namespace: prometheus.namespace,
         service: prometheus.service,
         port: prometheus.port,
-      };
+      });
     }
 
     if (getPrometheusServiceSource(cluster.preferences, isAutoDetectionEnabled()) === "none") {
@@ -143,7 +231,7 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     const prometheusPath = ensurePrometheusPath(service, prometheus?.https);
     const provider = ensurePrometheusProvider(service);
 
-    return { prometheusPath, provider, queryOpts: service.queryOpts };
+    return { prometheusPath, provider, queryOpts: await getQueryOpts(service, prometheusPath) };
   };
 
   setupPrometheus(cluster.preferences);

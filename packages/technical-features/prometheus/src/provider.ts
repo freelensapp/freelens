@@ -7,13 +7,18 @@
 import { getInjectionToken } from "@ogre-tools/injectable";
 import { listServicesInOrder } from "./service-lookup";
 
-import type { V1Service } from "@kubernetes/client-node";
+import type { CoreV1Api, V1Service } from "@kubernetes/client-node";
 
 import type { PrometheusServiceLookup } from "./service-lookup";
 
 export interface PrometheusService extends PrometheusServiceInfo {
   kind: string;
 }
+
+/**
+ * Sends an instant query to the service of a provider and gives the answer of the HTTP API of Prometheus as it came.
+ */
+export type QueryPrometheus = (query: string) => Promise<unknown>;
 
 export interface PrometheusServiceInfo {
   namespace: string;
@@ -24,6 +29,12 @@ export interface PrometheusServiceInfo {
    * such as the name of the cluster to filter on when a metrics backend holds the series of several clusters.
    */
   queryOpts?: Record<string, string>;
+  /**
+   * Finds the `queryOpts` with a query to the service, for a provider that cannot tell them without one. The caller
+   * remembers what it finds for the service, so it does not run for every request of metrics. It rejects when it finds
+   * nothing, and then the queries are sent without these options.
+   */
+  findQueryOpts?: (query: QueryPrometheus) => Promise<Record<string, string>>;
 }
 
 /**
@@ -46,6 +57,11 @@ export interface PrometheusProvider {
 
   getQuery: GetPrometheusQuery;
   getPrometheusService(lookup: PrometheusServiceLookup): Promise<PrometheusService>;
+  /**
+   * Finds `queryOpts` or `findQueryOpts` for the service at the address that the user set, which is used without
+   * `getPrometheusService`. The namespace of the address need not be one of the namespaces to search.
+   */
+  describeService?(client: CoreV1Api, address: PrometheusServiceInfo): Promise<PrometheusServiceInfo>;
 }
 
 export interface CreatePrometheusProviderOpts {
@@ -56,6 +72,7 @@ export interface CreatePrometheusProviderOpts {
 
   getQuery: GetPrometheusQuery;
   getService(lookup: PrometheusServiceLookup): Promise<PrometheusServiceInfo>;
+  describeService?(client: CoreV1Api, address: PrometheusServiceInfo): Promise<PrometheusServiceInfo>;
 }
 
 export const createPrometheusProvider = ({
