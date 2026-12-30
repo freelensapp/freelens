@@ -4,7 +4,7 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import { getAppliedPrometheusSettings } from "../common/cluster/prometheus-service-source";
+import { getAppliedMimirTenant, getAppliedPrometheusSettings } from "../common/cluster/prometheus-service-source";
 import { withTimeout } from "../common/fetch/timeout-controller";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import k8sRequestInjectable from "./k8s-request.injectable";
@@ -32,8 +32,8 @@ export interface PrometheusRequest {
 
 /**
  * Sends a query to the Prometheus of a cluster, with the settings of the cluster for such requests: GET or POST, the
- * path prefix, and the direct URL. The last two apply only to an address that the user set. `prometheusPath` is the
- * path of the service for the proxy of the API server, which says whether to use HTTPS.
+ * path prefix, the direct URL, and the tenant of Mimir. The prefix and the URL apply only to an address that the user
+ * set. `prometheusPath` is the path of the service for the proxy of the API server, which says whether to use HTTPS.
  */
 export type RequestPrometheus = (
   cluster: Cluster,
@@ -112,15 +112,23 @@ const requestPrometheusInjectable = getInjectable({
       }
 
       const proxyPath = `/api/v1/namespaces/${prometheusPath}/proxy${apiPath}`;
+      const tenant = getAppliedMimirTenant(cluster.preferences);
+      const tenantHeaders = tenant ? { "X-Scope-OrgID": tenant } : undefined;
 
       if (requestMethod === "GET") {
-        return k8sRequest(cluster, `${proxyPath}?${params.toString()}`, { timeout, method: "GET", signal });
+        return k8sRequest(cluster, `${proxyPath}?${params.toString()}`, {
+          timeout,
+          method: "GET",
+          headers: tenantHeaders,
+          signal,
+        });
       }
 
       return k8sRequest(cluster, proxyPath, {
         timeout,
         method: "POST",
         headers: {
+          ...tenantHeaders,
           "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
         },
         body: params.toString(),

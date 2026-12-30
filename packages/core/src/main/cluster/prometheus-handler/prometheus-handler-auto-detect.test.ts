@@ -78,6 +78,14 @@ describe("the order of the providers for Auto Detect", () => {
       },
       spec: { ports: [{ name: "http", port: 8481 }] },
     };
+    const mimirGatewayService: V1Service = {
+      metadata: {
+        namespace: "mimir",
+        name: "mimir-gateway",
+        labels: { "app.kubernetes.io/name": "mimir", "app.kubernetes.io/component": "gateway" },
+      },
+      spec: { ports: [{ name: "http-metrics", port: 80 }] },
+    };
 
     const fakeClient = (services: V1Service[], pods: V1Pod[] = []) => {
       const matches = (labels: Record<string, string> | undefined, labelSelector: string) =>
@@ -150,6 +158,21 @@ describe("the order of the providers for Auto Detect", () => {
 
       expect(details.provider.kind).toBe("operator");
       expect(details.prefix).toBeUndefined();
+    });
+
+    it("keeps Prometheus when Mimir is there too, as its long-term storage", async () => {
+      const details = await detect(fakeClient([mimirGatewayService, operatorService]));
+
+      expect(details.provider.kind).toBe("operator");
+      expect(details.prefix).toBeUndefined();
+    });
+
+    it("picks Mimir when there is nothing else, with the path of its Prometheus API", async () => {
+      const details = await detect(fakeClient([mimirGatewayService]));
+
+      expect(details.provider.kind).toBe("mimir");
+      expect(details.prometheusPath).toBe("mimir/services/mimir-gateway:80");
+      expect(details.prefix).toBe("/prometheus");
     });
 
     it("picks the VictoriaMetrics that its operator manages over the one of a chart", async () => {

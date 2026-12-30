@@ -297,3 +297,60 @@ describe("a query of a cluster with stored settings of Prometheus", () => {
     ]);
   });
 });
+
+describe("the tenant of a query", () => {
+  const address = { namespace: "mimir", service: "mimir-gateway", port: 80, prefix: "/prometheus" };
+
+  let sent: { method?: string; headers?: Record<string, string> }[];
+  let getMetrics: GetMetrics;
+  let cluster: Cluster;
+
+  beforeEach(() => {
+    sent = [];
+
+    const di = getDiForUnitTesting();
+
+    di.override(
+      k8sRequestInjectable,
+      () =>
+        (async (_cluster: Cluster, _url: string, { method, headers }: (typeof sent)[number]) =>
+          void sent.push({ method, headers })) as never,
+    );
+
+    getMetrics = di.inject(getMetricsInjectable);
+    cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
+    cluster.preferences.mimirTenant = "team-a|team-b";
+  });
+
+  describe.each(["GET", "POST"] as const)("with %s", (method) => {
+    beforeEach(() => {
+      cluster.preferences.prometheusRequestMethod = method;
+    });
+
+    it.each([
+      ["a service that was looked up", undefined],
+      ["an address", address],
+    ])("is named to Mimir at %s", async (_, prometheus) => {
+      cluster.preferences.prometheusProvider = { type: "mimir" };
+      cluster.preferences.prometheus = prometheus;
+
+      await getMetrics(cluster, "mimir/services/mimir-gateway:80", { query: "up" });
+
+      expect(sent).toEqual([{ method, headers: expect.objectContaining({ "X-Scope-OrgID": "team-a|team-b" }) }]);
+    });
+
+    it.each([
+      ["another provider", { type: "operator" }, "team-a"],
+      ["Auto Detect", undefined, "team-a"],
+      ["Mimir without a tenant", { type: "mimir" }, undefined],
+    ])("is not named with %s", async (_, prometheusProvider, mimirTenant) => {
+      cluster.preferences.prometheusProvider = prometheusProvider;
+      cluster.preferences.mimirTenant = mimirTenant;
+
+      await getMetrics(cluster, "monitoring/services/prometheus-operated:9090", { query: "up" });
+
+      expect(sent).toHaveLength(1);
+      expect(Object.keys(sent[0].headers ?? {})).not.toContain("X-Scope-OrgID");
+    });
+  });
+});

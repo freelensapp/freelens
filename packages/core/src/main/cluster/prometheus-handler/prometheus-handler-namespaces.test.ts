@@ -57,6 +57,10 @@ const serviceOfProvider: Record<string, V1Service> = {
   "victoria-metrics-helm": service("monitoring", "vm-victoria-metrics-single-server", {
     "app.kubernetes.io/name": "victoria-metrics-single",
   }),
+  mimir: service("mimir", "mimir-gateway", {
+    "app.kubernetes.io/name": "mimir",
+    "app.kubernetes.io/component": "gateway",
+  }),
 };
 const kinds = Object.keys(serviceOfProvider);
 
@@ -171,6 +175,8 @@ describe("the namespaces where the Prometheus service is looked up", () => {
       "monitoring-system",
       "vm",
       "victoria-metrics",
+      "mimir",
+      "mimir-test",
     ]);
   });
 

@@ -27,6 +27,8 @@ export const defaultPrometheusNamespaces: readonly string[] = [
   "monitoring-system", // a common name in public manifests
   "vm", // the documentation and the manifests of the VictoriaMetrics Operator
   "victoria-metrics", // the 1-Click App of DigitalOcean for VictoriaMetrics
+  "mimir", // a common name for Grafana Mimir
+  "mimir-test", // the guide of Grafana Mimir for its chart
 ];
 
 /**

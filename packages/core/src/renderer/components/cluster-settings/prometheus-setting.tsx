@@ -13,6 +13,7 @@ import {
   gmpFrontendDocumentationUrl,
   gmpFrontendImage,
   gmpFrontendServiceNames,
+  mimirProviderKind,
   victoriaMetricsHelmProviderKind,
   victoriaMetricsOperatorProviderKind,
 } from "@freelensapp/prometheus";
@@ -103,6 +104,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   @observable accessor useHttps = false; // whether to use https scheme for service proxy
   @observable accessor directUrl = ""; // direct URL to Prometheus (bypasses K8s service proxy)
   @observable accessor bearerToken = ""; // bearer token for Prometheus authentication
+  @observable accessor mimirTenant = ""; // the tenant that the requests to Mimir name
   @observable accessor requestMethod: PrometheusRequestMethod = "POST";
   @observable accessor selectedOption: ProviderValue = autoDetectPrometheus;
   @observable accessor loading = true;
@@ -144,6 +146,10 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     return this.selectedOption === gkePrometheusProviderKind;
   }
 
+  @computed get isMimir(): boolean {
+    return this.selectedOption === mimirProviderKind;
+  }
+
   /**
    * What a VictoriaMetrics provider reads, and what the other one is for: both can have been installed with Helm.
    */
@@ -165,7 +171,8 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
     this.disposers.push(
       autorun(() => {
-        const { prometheus, prometheusProvider, filesystemMountpoints, prometheusRequestMethod } = cluster.preferences;
+        const { prometheus, prometheusProvider, filesystemMountpoints, prometheusRequestMethod, mimirTenant } =
+          cluster.preferences;
 
         if (prometheus) {
           const prefix = prometheus.prefix || "";
@@ -187,6 +194,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
         }
 
         this.requestMethod = prometheusRequestMethod === "GET" ? "GET" : "POST";
+        this.mimirTenant = mimirTenant ?? "";
 
         if (prometheusProvider) {
           this.selectedOption =
@@ -258,6 +266,10 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
   onSaveRequestMethod = () => {
     this.props.cluster.preferences.prometheusRequestMethod = this.requestMethod;
+  };
+
+  onSaveMimirTenant = () => {
+    this.props.cluster.preferences.mimirTenant = this.mimirTenant.trim() || undefined;
   };
 
   private get serviceSource() {
@@ -359,6 +371,13 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                 OpenShift/OKD clusters where Prometheus requires bearer token authentication.
               </small>
               {this.victoriaMetricsInstallation && <small className="hint">{this.victoriaMetricsInstallation}</small>}
+              {this.isMimir && (
+                <small className="hint">
+                  Grafana Mimir in the cluster, whose metrics are labeled as the ones of the Prometheus Helm chart. If
+                  they are labeled as the ones of the Prometheus Operator, select Prometheus Operator, with the address
+                  of the gateway of Mimir and the path prefix /prometheus.
+                </small>
+              )}
               {this.serviceSource === "none" && (
                 <small className="hint" data-testid="cluster-prometheus-auto-detect-off">
                   Auto-detection of Prometheus is turned off in the preferences, so this cluster has no metrics until
@@ -425,8 +444,30 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                 to be added to all requests.
                 {this.victoriaMetricsInstallation &&
                   " The address of a vmselect needs /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
+                {this.isMimir && " The address of Mimir needs /prometheus."}
               </small>
             </section>
+            {this.isMimir && (
+              <>
+                <hr />
+                <section>
+                  <SubTitle title="Mimir tenant" />
+                  <Input
+                    theme="round-black"
+                    value={this.mimirTenant}
+                    onChange={(value) => (this.mimirTenant = value)}
+                    onBlur={this.onSaveMimirTenant}
+                    placeholder="anonymous"
+                    data-testid="cluster-prometheus-mimir-tenant"
+                  />
+                  <small className="hint">
+                    The tenant whose metrics are shown, sent in the header X-Scope-OrgID. Can be left empty with the
+                    gateway of the Mimir chart, which uses its default tenant then. Separate several tenants with | when
+                    tenant federation is enabled in Mimir.
+                  </small>
+                </section>
+              </>
+            )}
             {this.isOpenShift && (
               <>
                 <hr />
