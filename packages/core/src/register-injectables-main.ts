@@ -15,6 +15,7 @@ import { registerInjectables as registerFeaturesFeaturesClusterDeleteDialogMainI
 import { registerInjectables as registerFeaturesFeaturesClusterEnumerationMainInjectables } from "./features/cluster/enumeration/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterExecuteMainInjectables } from "./features/cluster/execute/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterKubeconfigContextsMainInjectables } from "./features/cluster/kubeconfig-contexts/main/register-injectables";
+import { registerInjectables as registerFeaturesFeaturesClusterOpenshiftPrometheusTokenMainInjectables } from "./features/cluster/openshift-prometheus-token/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterInjectables } from "./features/cluster/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterStateSyncMainInjectables } from "./features/cluster/state-sync/main/register-injectables";
 import { registerInjectables as registerFeaturesFeaturesClusterStorageMainInjectables } from "./features/cluster/storage/main/register-injectables";
@@ -80,6 +81,7 @@ export function registerInjectables(di: DiContainerForInjection): void {
   registerFeaturesFeaturesClusterEnumerationMainInjectables(di);
   registerFeaturesFeaturesClusterExecuteMainInjectables(di);
   registerFeaturesFeaturesClusterKubeconfigContextsMainInjectables(di);
+  registerFeaturesFeaturesClusterOpenshiftPrometheusTokenMainInjectables(di);
   registerFeaturesFeaturesClusterStateSyncMainInjectables(di);
   registerFeaturesFeaturesClusterStorageMainInjectables(di);
   registerFeaturesFeaturesDebugContainersMainInjectables(di);

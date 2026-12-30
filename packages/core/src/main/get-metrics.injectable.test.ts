@@ -5,11 +5,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../common/cluster/cluster";
+import openShiftPrometheusTokensInjectable from "../features/cluster/openshift-prometheus-token/main/openshift-prometheus-tokens.injectable";
 import lensFetchInjectable from "./fetch/lens-fetch.injectable";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import getMetricsInjectable, { metricsQueryTimeoutMs } from "./get-metrics.injectable";
 import { getDiForUnitTesting } from "./getDiForUnitTesting";
 import k8sRequestInjectable from "./k8s-request.injectable";
+
+import type { Mock } from "vitest";
 
 import type { GetMetrics } from "./get-metrics.injectable";
 
@@ -225,6 +228,7 @@ describe("a query of a cluster with stored settings of Prometheus", () => {
   const atService = "/api/v1/namespaces/vm/services/vmsingle:8428/proxy";
 
   let sent: { url: string; authorization?: string }[];
+  let getStoredToken: Mock<(owner: string, address: string) => Promise<string | undefined>>;
   let getMetrics: GetMetrics;
   let cluster: Cluster;
 
@@ -246,6 +250,8 @@ describe("a query of a cluster with stored settings of Prometheus", () => {
           return Response.json({});
         }) as never,
     );
+    getStoredToken = vi.fn(async () => undefined);
+    di.override(openShiftPrometheusTokensInjectable, () => ({ get: getStoredToken }) as never);
 
     getMetrics = di.inject(getMetricsInjectable);
     cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
@@ -295,6 +301,38 @@ describe("a query of a cluster with stored settings of Prometheus", () => {
     expect(sent).toEqual([
       { url: "https://prometheus.example.com/stored/api/v1/query_range", authorization: "Bearer some-token" },
     ]);
+  });
+
+  describe("without a token in the settings", () => {
+    beforeEach(() => {
+      cluster.preferences.prometheusProvider = { type: "openshift" };
+      cluster.preferences.prometheus = { ...noAddress, ...stored, bearerToken: undefined };
+    });
+
+    it("sends the token of the encrypted storage to the direct URL, and asks for the one of that URL", async () => {
+      getStoredToken.mockResolvedValue("stored-token");
+      await getMetrics(cluster, "", { query: "up" });
+
+      expect(getStoredToken).toHaveBeenCalledWith("some-cluster-id", "https://prometheus.example.com/");
+      expect(sent).toEqual([
+        { url: "https://prometheus.example.com/stored/api/v1/query_range", authorization: "Bearer stored-token" },
+      ]);
+    });
+
+    it("sends the query without a token when none is stored, or when the storage cannot be read", async () => {
+      await getMetrics(cluster, "", { query: "up" });
+      getStoredToken.mockRejectedValue(new Error("No secret store"));
+      await getMetrics(cluster, "", { query: "up" });
+
+      expect(sent.map(({ authorization }) => authorization)).toEqual([undefined, undefined]);
+    });
+
+    it("does not read the storage for another provider", async () => {
+      cluster.preferences.prometheusProvider = { type: "operator" };
+      await getMetrics(cluster, "vm/services/vmsingle:8428", { query: "up" });
+
+      expect(getStoredToken).not.toHaveBeenCalled();
+    });
   });
 });
 

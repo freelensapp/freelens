@@ -4,13 +4,14 @@
  */
 
 import { defaultPrometheusNamespaces, gmpFrontendDocumentationUrl } from "@freelensapp/prometheus";
-import { fireEvent, within } from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
 import requestMetricsProvidersInjectable from "../../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import openLinkInBrowserInjectable from "../../../../common/utils/open-link-in-browser.injectable";
+import requestOpenShiftPrometheusTokenInjectable from "../../../../features/cluster/openshift-prometheus-token/renderer/request-openshift-prometheus-token.injectable";
 import userPreferencesStateInjectable from "../../../../features/user-preferences/common/state.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import { renderFor } from "../../test-utils/renderFor";
@@ -19,6 +20,7 @@ import { ClusterPrometheusSetting } from "../prometheus-setting";
 import type { Mock } from "vitest";
 
 import type { ClusterPrometheusPreferences } from "../../../../common/cluster-types";
+import type { SecretResponse } from "../../../../features/address-bound-secrets/common/secret-status";
 import type { UserPreferencesState } from "../../../../features/user-preferences/common/state.injectable";
 import type { DiRender } from "../../test-utils/renderFor";
 
@@ -26,6 +28,8 @@ describe("ClusterPrometheusSetting", () => {
   let render: DiRender;
   let openLinkInBrowser: Mock;
   let userPreferences: UserPreferencesState;
+  let requestToken: Mock;
+  let tokenResponse: SecretResponse;
 
   const clusterWithProvider = (type?: string, preferences: ClusterPrometheusPreferences = {}) =>
     new Cluster({
@@ -46,9 +50,14 @@ describe("ClusterPrometheusSetting", () => {
       { id: "victoria-metrics-operator", name: "VictoriaMetrics Operator", isConfigurable: true },
       { id: "victoria-metrics-helm", name: "VictoriaMetrics Helm", isConfigurable: true },
       { id: "mimir", name: "Mimir", isConfigurable: true },
+      { id: "openshift", name: "OpenShift", isConfigurable: true },
       { id: "lens", name: "Lens", isConfigurable: false },
     ]);
     di.override(openLinkInBrowserInjectable, () => openLinkInBrowser);
+
+    tokenResponse = { status: "fulfilled", isAvailable: true, isStored: false };
+    requestToken = vi.fn(async () => tokenResponse);
+    di.override(requestOpenShiftPrometheusTokenInjectable, () => requestToken);
 
     userPreferences = di.inject(userPreferencesStateInjectable);
     runInAction(() => {
@@ -141,6 +150,104 @@ describe("ClusterPrometheusSetting", () => {
 
       expect(await dom.findByText(/An optional path prefix/)).toBeDefined();
       expect(dom.queryByTestId(tenantInput)).toBeNull();
+    });
+  });
+
+  describe("the bearer token of OpenShift", () => {
+    const clusterId = "some-cluster-id";
+    const directUrl = "https://prometheus.example.com";
+    const urlPlaceholder = "https://prometheus-k8s-openshift-monitoring.apps.example.com";
+    const tokenInput = "cluster-prometheus-bearer-token";
+    const settings = { namespace: "", service: "", port: 0, prefix: "", directUrl };
+
+    const type = (input: HTMLElement, value: string) => {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+    };
+
+    it("goes to main when it is typed, and not to the settings", async () => {
+      const cluster = clusterWithProvider("openshift", { prometheus: settings });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+      const input = (await dom.findByTestId(tokenInput)) as HTMLInputElement;
+
+      expect(input.type).toBe("password");
+      tokenResponse = { status: "fulfilled", isAvailable: true, isStored: true };
+      type(input, " some-token ");
+
+      await waitFor(() => expect(input.placeholder).toContain("The token is stored"));
+      expect(input.value).toBe("");
+      expect(requestToken).toHaveBeenCalledWith({ operation: "set", clusterId, directUrl, token: "some-token" });
+      expect(JSON.stringify(cluster.preferences)).not.toContain("some-token");
+    });
+
+    it("takes none before the URL is set", async () => {
+      const dom = render(<ClusterPrometheusSetting cluster={clusterWithProvider("openshift")} />);
+
+      expect(((await dom.findByTestId(tokenInput)) as HTMLInputElement).disabled).toBe(true);
+      expect(requestToken).not.toHaveBeenCalled();
+    });
+
+    it("is removed on request, from the settings too", async () => {
+      const cluster = clusterWithProvider("openshift", { prometheus: { ...settings, bearerToken: "some-token" } });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      fireEvent.click(await dom.findByTestId(`${tokenInput}-remove`));
+
+      expect(requestToken).toHaveBeenCalledWith({ operation: "delete", clusterId });
+      expect(cluster.preferences.prometheus).toMatchObject({ directUrl, bearerToken: undefined });
+    });
+
+    it("is removed when the URL is cleared", async () => {
+      const cluster = clusterWithProvider("openshift", { prometheus: settings });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      type(await dom.findByPlaceholderText(urlPlaceholder), "");
+
+      expect(requestToken).toHaveBeenCalledWith({ operation: "delete", clusterId });
+      expect(cluster.preferences.prometheus).toBeUndefined();
+    });
+
+    it("stays stored, with its URL, when the settings of another provider are saved", async () => {
+      const cluster = clusterWithProvider("operator", { prometheus: settings });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      type(await dom.findByPlaceholderText("/prometheus"), "/other");
+
+      expect(cluster.preferences.prometheus).toMatchObject({ directUrl, prefix: "/other" });
+      expect(requestToken).not.toHaveBeenCalledWith(expect.objectContaining({ operation: "delete" }));
+    });
+
+    describe("when it is not encrypted, as the system has no secret store", () => {
+      let cluster: Cluster;
+
+      beforeEach(() => {
+        tokenResponse = { status: "fulfilled", isAvailable: false, isStored: false };
+        cluster = clusterWithProvider("openshift", { prometheus: { ...settings, bearerToken: "some-token" } });
+      });
+
+      it("says so, does not show it, and takes no new one", async () => {
+        const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+        expect(await dom.findByTestId(`${tokenInput}-not-encrypted`)).toBeDefined();
+        expect(await dom.findByText(/This system has no secret store/)).toBeDefined();
+
+        const input = dom.getByTestId(tokenInput) as HTMLInputElement;
+
+        expect(input.disabled).toBe(true);
+        expect(input.value).toBe("");
+        expect(dom.container.innerHTML).not.toContain("some-token");
+      });
+
+      it.each([
+        ["stays with another path of the same host", `${directUrl}/path`, "some-token"],
+        ["is removed with a URL of another host", "https://other.example.com", undefined],
+      ])("%s", async (_, url, expected) => {
+        const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+        type(await dom.findByPlaceholderText(urlPlaceholder), url);
+
+        expect(cluster.preferences.prometheus).toMatchObject({ directUrl: url, bearerToken: expected });
+      });
     });
   });
 
