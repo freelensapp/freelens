@@ -48,6 +48,7 @@ import { registerInjectables as registerInputInjectables } from "./input/registe
 import { registerInjectables as registerItemObjectListInjectables } from "./item-object-list/register-injectables";
 import { registerInjectables as registerKubeDetailParamsInjectables } from "./kube-detail-params/register-injectables";
 import { registerInjectables as registerKubeObjectDetailsInjectables } from "./kube-object-details/register-injectables";
+import { registerInjectables as registerKubeObjectListLayoutInjectables } from "./kube-object-list-layout/register-injectables";
 import { registerInjectables as registerKubeObjectMenuInjectables } from "./kube-object-menu/register-injectables";
 import { registerInjectables as registerKubeconfigDialogInjectables } from "./kubeconfig-dialog/register-injectables";
 import { registerInjectables as registerLayoutInjectables } from "./layout/register-injectables";
@@ -295,6 +296,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerKubeObjectDetailsInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerKubeObjectListLayoutInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }
