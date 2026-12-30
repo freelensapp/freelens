@@ -1022,6 +1022,54 @@ describe("LogStore streaming", () => {
     expect(streams).toHaveLength(0);
   });
 
+  describe("when the pod is running", () => {
+    const runningPodWith = (...containerStatuses: { name: string; state: object }[]) => {
+      const runningPod = createPod("pod-a");
+
+      runningPod.status = { phase: "Running", containerStatuses } as unknown as Pod["status"];
+
+      return runningPod;
+    };
+    const terminated = { terminated: { exitCode: 0, reason: "Completed" } };
+    const running = { running: { startedAt: "2026-01-01T00:00:00Z" } };
+    const container = "docker-exporter";
+
+    it("does not follow a container that has finished, and follows it once it runs again", async () => {
+      pods.set([runningPodWith({ name: container, state: terminated }, { name: "sidecar", state: running })]);
+      await load();
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(getLogs()).toHaveLength(2);
+      expect(callForLogs).toHaveBeenCalledTimes(3);
+      expect(streams).toHaveLength(0);
+
+      pods.set([runningPodWith({ name: container, state: running }, { name: "sidecar", state: running })]);
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(streams).toHaveLength(1);
+    });
+
+    it("follows a running container next to one that has finished", async () => {
+      pods.set([runningPodWith({ name: container, state: running }, { name: "sidecar", state: terminated })]);
+      await load();
+
+      expect(streams).toHaveLength(1);
+    });
+
+    it("lets the open stream of a container that finishes bring its last lines", async () => {
+      pods.set([runningPodWith({ name: container, state: running })]);
+      await load();
+
+      pods.set([runningPodWith({ name: container, state: terminated })]);
+      streams[0].send(textOf("pod-a", [3, 4]));
+      streams[0].end();
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(getLogs()).toEqual([1, 3, 4].map((second) => lineOf("pod-a", second)));
+      expect(streams).toHaveLength(1);
+    });
+  });
+
   it("does not follow the log of the previous container", async () => {
     observableTabData.set({ ...tabData, showPrevious: true });
     await load();

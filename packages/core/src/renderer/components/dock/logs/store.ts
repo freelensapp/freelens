@@ -89,6 +89,21 @@ interface PodLogsStream {
   isActive: boolean;
 }
 
+/**
+ * Whether the container writes no more lines, unless it is restarted: its
+ * stream would end at once, after every poll again. The pod can still run, as
+ * after an init container or next to a sidecar.
+ */
+function hasFinished(pod: Pod, container: string | undefined): boolean {
+  const phase = pod.getStatusPhase();
+
+  return (
+    phase === PodStatusPhase.SUCCEEDED ||
+    phase === PodStatusPhase.FAILED ||
+    pod.getContainerStatuses().some(({ name, state }) => name === container && Boolean(state?.terminated))
+  );
+}
+
 export class LogStore {
   protected podLogs = observable.map<TabId, PodLogLine[]>();
   protected refreshers = new Map<TabId, IntervalFn>();
@@ -284,13 +299,11 @@ export class LogStore {
     }
 
     for (const pod of computedPods.get()) {
-      const phase = pod.getStatusPhase();
-
       if (freeStreams <= 0) {
         return;
       }
 
-      if (!streams.has(pod.getId()) && phase !== PodStatusPhase.SUCCEEDED && phase !== PodStatusPhase.FAILED) {
+      if (!streams.has(pod.getId()) && !hasFinished(pod, tabData.selectedContainer)) {
         const stream = { pod, controller: new AbortController(), received: "", hasShownLines: false, isActive: false };
 
         freeStreams -= 1;
