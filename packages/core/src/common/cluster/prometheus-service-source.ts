@@ -3,6 +3,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { mimirProviderKind } from "@freelensapp/prometheus";
+
 import type { ClusterPrometheusPreferences } from "../cluster-types";
 
 const openShiftProviderKind = "openshift";
@@ -60,3 +62,13 @@ export const getAppliedPrometheusSettings = (
 
   return address;
 };
+
+/**
+ * The tenant to name in the requests of metrics. It applies only when Mimir is chosen, the only provider whose settings
+ * show it, and wherever its service comes from.
+ */
+export const getAppliedMimirTenant = ({
+  mimirTenant,
+  prometheusProvider,
+}: ClusterPrometheusPreferences): string | undefined =>
+  prometheusProvider?.type === mimirProviderKind ? mimirTenant || undefined : undefined;

@@ -152,6 +152,11 @@ export interface ClusterPrometheusPreferences {
    * address. Stored only when the user changed the list; otherwise the default list is searched.
    */
   prometheusNamespaces?: string[];
+  /**
+   * The tenant whose metrics are read when the provider is Mimir, or several separated by `|`. It is not a part of
+   * `prometheus`, as it applies to a service that Freelens looks up as well.
+   */
+  mimirTenant?: string;
   filesystemMountpoints?: string;
 }
 

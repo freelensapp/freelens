@@ -45,6 +45,7 @@ describe("ClusterPrometheusSetting", () => {
       { id: "gke", name: "Google Managed Prometheus", isConfigurable: true },
       { id: "victoria-metrics-operator", name: "VictoriaMetrics Operator", isConfigurable: true },
       { id: "victoria-metrics-helm", name: "VictoriaMetrics Helm", isConfigurable: true },
+      { id: "mimir", name: "Mimir", isConfigurable: true },
       { id: "lens", name: "Lens", isConfigurable: false },
     ]);
     di.override(openLinkInBrowserInjectable, () => openLinkInBrowser);
@@ -103,6 +104,44 @@ describe("ClusterPrometheusSetting", () => {
 
     expect(await dom.findByText(/An optional path prefix/)).toBeDefined();
     expect(dom.queryByText(/vmselect|^VictoriaMetrics (managed|installed)/)).toBeNull();
+  });
+
+  describe("the tenant of Mimir", () => {
+    const tenantInput = "cluster-prometheus-mimir-tenant";
+
+    it("is stored without the spaces around it, and apart from the address", async () => {
+      const cluster = clusterWithProvider("mimir");
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+      const input = await dom.findByTestId(tenantInput);
+
+      fireEvent.change(input, { target: { value: " team-a " } });
+      fireEvent.blur(input);
+
+      expect(cluster.preferences.mimirTenant).toBe("team-a");
+      expect(cluster.preferences.prometheus).toBeUndefined();
+    });
+
+    it("is removed when the field is cleared", async () => {
+      const cluster = clusterWithProvider("mimir", { mimirTenant: "team-a" });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+      const input = (await dom.findByTestId(tenantInput)) as HTMLInputElement;
+
+      expect(input.value).toBe("team-a");
+
+      fireEvent.change(input, { target: { value: "" } });
+      fireEvent.blur(input);
+
+      expect(cluster.preferences.mimirTenant).toBeUndefined();
+    });
+
+    it("is not shown for another provider", async () => {
+      const dom = render(
+        <ClusterPrometheusSetting cluster={clusterWithProvider("operator", { mimirTenant: "team-a" })} />,
+      );
+
+      expect(await dom.findByText(/An optional path prefix/)).toBeDefined();
+      expect(dom.queryByTestId(tenantInput)).toBeNull();
+    });
   });
 
   it("shows no hint for the GMP frontend with Auto Detect", async () => {
