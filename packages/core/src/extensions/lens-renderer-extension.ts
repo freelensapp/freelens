@@ -35,6 +35,7 @@ import type { CatalogEntityDetailRegistration } from "../renderer/components/cat
 import type { CommandRegistration } from "../renderer/components/command-palette/registered-commands/commands";
 import type { CustomResourceRegistration } from "../renderer/components/custom-resource-definitions/custom-resource-registration";
 import type { CustomResourceColumnsRegistration } from "../renderer/components/custom-resources/custom-resource-columns-registration";
+import type { KubeObjectListColumnsRegistration } from "./renderer-api/kube-object-registrations";
 import type { DockTabRegistration } from "../renderer/components/dock/extension-tabs/dock-tab-registration";
 import type {
   DockTabsOfExtension,
@@ -102,6 +103,12 @@ export class LensRendererExtension extends LensExtension {
    * a model class. A column no entry names shows as the host shows it.
    */
   customResourceColumns: CustomResourceColumnsRegistration[] = [];
+
+  /**
+   * Columns this extension adds to the list of a built-in resource, such as
+   * Pods. `Renderer.K8sApi.listColumnsFor` builds an entry from a model class.
+   */
+  kubeObjectListColumns: KubeObjectListColumnsRegistration[] = [];
 
   /**
    * What this extension adds to the resource maps of the Workloads, Network,
