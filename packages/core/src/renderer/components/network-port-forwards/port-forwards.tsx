@@ -6,6 +6,7 @@
 
 import "./port-forwards.scss";
 
+import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { observableRef } from "mobx";
 import { observer } from "mobx-react";
@@ -20,6 +21,7 @@ import { PortForwardDetails } from "./port-forward-details";
 import { PortForwardMenu } from "./port-forward-menu";
 import portForwardsRouteParametersInjectable from "./port-forwards-route-parameters.injectable";
 
+import type { ShowNotification } from "@freelensapp/notifications";
 import type { IComputedValue } from "mobx";
 
 import type { NavigateToPortForwards } from "../../../common/front-end-routing/routes/cluster/network/port-forwards/navigate-to-port-forwards.injectable";
@@ -40,6 +42,7 @@ interface Dependencies {
   portForwardStore: PortForwardStore;
   forwardport: IComputedValue<string>;
   navigateToPortForwards: NavigateToPortForwards;
+  showErrorNotification: ShowNotification;
 }
 
 @observer
@@ -100,6 +103,17 @@ class NonInjectedPortForwards extends React.Component<Dependencies> {
     this.props.navigateToPortForwards();
   };
 
+  restartAll = async () => {
+    const restarted = await this.props.portForwardStore.restartAll();
+    const failed = restarted.filter((item) => item.status === "Disabled");
+
+    if (failed.length > 0) {
+      this.props.showErrorNotification(
+        `Could not restart ${failed.length} port-forward${failed.length === 1 ? "" : "s"}. The others were restarted.`,
+      );
+    }
+  };
+
   renderRemoveDialogMessage(selectedItems: PortForwardItem[]) {
     const forwardPorts = selectedItems.map((item) => item.getForwardPort()).join(", ");
 
@@ -135,6 +149,17 @@ class NonInjectedPortForwards extends React.Component<Dependencies> {
           }}
           searchFilters={[(item) => item.getSearchFields()]}
           renderHeaderTitle="Port Forwarding"
+          customizeHeader={({ info, ...headerPlaceholders }) => ({
+            ...headerPlaceholders,
+            info: (
+              <>
+                {info}
+                <button type="button" className="restart-all" onClick={this.restartAll}>
+                  Restart all
+                </button>
+              </>
+            ),
+          })}
           renderTableHeader={[
             { title: "Name", className: "name", sortBy: columnId.name, id: columnId.name },
             { title: "Namespace", className: "namespace", sortBy: columnId.namespace, id: columnId.namespace },
@@ -177,5 +202,6 @@ export const PortForwards = withInjectables<Dependencies>(NonInjectedPortForward
     portForwardStore: di.inject(portForwardStoreInjectable),
     ...di.inject(portForwardsRouteParametersInjectable),
     navigateToPortForwards: di.inject(navigateToPortForwardsInjectable),
+    showErrorNotification: di.inject(showErrorNotificationInjectable),
   }),
 });

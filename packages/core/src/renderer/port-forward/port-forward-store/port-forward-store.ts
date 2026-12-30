@@ -289,6 +289,38 @@ export class PortForwardStore extends ItemStore<PortForwardItem> {
   });
 
   /**
+   * stop an active port-forward and start it again with the same local port,
+   * address and protocol. A port-forward that is already stopped is left alone.
+   * When it cannot be started again, it stays stopped.
+   */
+  restart = action(async (portForward: ForwardedPort): Promise<ForwardedPort | undefined> => {
+    const pf = this.findPortForward(portForward);
+
+    if (!pf || pf.status !== "Active") {
+      return pf;
+    }
+
+    try {
+      await this.stop(pf);
+    } catch {
+      // The connection may already have ended. Start it again anyway.
+    }
+
+    return this.start(pf);
+  });
+
+  /**
+   * restart every active port-forward. One that cannot be started again stays
+   * stopped, and the others still restart.
+   */
+  restartAll = action(async (): Promise<ForwardedPort[]> => {
+    const active = this.portForwards.filter((pf) => pf.status === "Active");
+    const restarted = await Promise.all(active.map((pf) => this.restart(pf)));
+
+    return restarted.filter((pf): pf is ForwardedPort => pf !== undefined);
+  });
+
+  /**
    * get a port-forward from the store, with up-to-date status
    * @param portForward the port-forward to get.
    *
