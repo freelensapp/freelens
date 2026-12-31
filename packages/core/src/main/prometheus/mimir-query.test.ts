@@ -89,6 +89,12 @@ describe("Mimir query filtering", () => {
     });
   }
 
+  it.each(["cpuRequests", "cpuLimits", "memoryRequests", "memoryLimits"])("filters pods/%s of a sidecar", (name) => {
+    const sidecar = { ...opts, ...filter, category: "pods", containerType: "initContainers" };
+
+    expect(getMimirQuery(sidecar, name)!.match(/cluster_name=/g)).toHaveLength(1);
+  });
+
   it("filters both sides of a join and the name-only selector", () => {
     expect(
       getMimirQuery({ ...opts, ...filter, category: "cluster" }, "cpuRequests")!.match(/cluster_name=/g),

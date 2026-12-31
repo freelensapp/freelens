@@ -24,6 +24,8 @@ const metricNames = new Set([
   "kube_node_status_capacity",
   "kube_pod_container_resource_limits",
   "kube_pod_container_resource_requests",
+  "kube_pod_init_container_resource_limits",
+  "kube_pod_init_container_resource_requests",
   "kube_pod_status_phase",
   "kubelet_volume_stats_capacity_bytes",
   "kubelet_volume_stats_used_bytes",
