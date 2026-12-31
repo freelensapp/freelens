@@ -4,7 +4,7 @@
  */
 
 import { defaultPrometheusNamespaces, gmpFrontendDocumentationUrl } from "@freelensapp/prometheus";
-import { fireEvent, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { runInAction } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,6 +96,22 @@ describe("ClusterPrometheusSetting", () => {
 
     expect(await dom.findByText(/tries to auto-detect address if left empty/)).toBeDefined();
     expect(dom.queryByTestId("cluster-prometheus-gke-hint")).toBeNull();
+  });
+
+  it.each([
+    ["the address", "<namespace>/<service>:<port>", "monitoring/mim"],
+    ["the prefix", "/prometheus", "/prom"],
+    ["the tenant", "anonymous", "team"],
+  ])("keeps %s as it is typed when the settings are synced", async (_, placeholder, text) => {
+    const cluster = clusterWithProvider("mimir");
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+    fireEvent.change(await dom.findByPlaceholderText(placeholder), { target: { value: text } });
+
+    // The same settings in new objects, as they come back from the main process.
+    act(() => cluster.updateModel(cluster.toJSON()));
+
+    expect(dom.queryByDisplayValue(text)).not.toBeNull();
   });
 
   it.each([
