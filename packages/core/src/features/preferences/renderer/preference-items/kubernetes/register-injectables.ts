@@ -8,6 +8,7 @@
 
 import { registerInjectables as registerAutoDetectPrometheusInjectables } from "./auto-detect-prometheus/register-injectables";
 import { registerInjectables as registerCombinedLogsPodsInjectables } from "./combined-logs-pods/register-injectables";
+import { registerInjectables as registerFetchMetricsInjectables } from "./fetch-metrics/register-injectables";
 import { registerInjectables as registerHelmInjectables } from "./helm/register-injectables";
 import { registerInjectables as registerKubeconfigSyncInjectables } from "./kubeconfig-sync/register-injectables";
 import { registerInjectables as registerKubectlInjectables } from "./kubectl/register-injectables";
@@ -34,6 +35,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerCombinedLogsPodsInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerFetchMetricsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

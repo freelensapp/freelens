@@ -66,6 +66,7 @@ export type PreferenceDescriptors = {
   readonly kubectlBinariesPath: PreferenceDescription<string | undefined>;
   readonly helmBinariesPath: PreferenceDescription<string | undefined>;
   readonly helmServerSide: PreferenceDescription<boolean>;
+  readonly fetchMetrics: PreferenceDescription<boolean>;
   readonly autoDetectPrometheus: PreferenceDescription<boolean>;
   readonly openAtLogin: PreferenceDescription<boolean>;
   readonly showSplashScreen: PreferenceDescription<boolean>;
@@ -196,6 +197,10 @@ const userPreferenceDescriptorsInjectable = getInjectable({
         toStore: (val) => val || undefined,
       }),
       helmServerSide: getPreferenceDescriptor<boolean>({
+        fromStore: (val) => val ?? true,
+        toStore: (val) => (val ? undefined : val),
+      }),
+      fetchMetrics: getPreferenceDescriptor<boolean>({
         fromStore: (val) => val ?? true,
         toStore: (val) => (val ? undefined : val),
       }),

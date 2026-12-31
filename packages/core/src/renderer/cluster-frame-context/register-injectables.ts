@@ -11,6 +11,7 @@ import clusterFrameContextForClusterScopedResourcesInjectable from "./for-cluste
 import clusterFrameContextForNamespacedResourcesInjectable from "./for-namespaced-resources.injectable";
 import hostedClusterInjectable from "./hosted-cluster.injectable";
 import hostedClusterIdInjectable from "./hosted-cluster-id.injectable";
+import hostedClusterMetricsFetchingEnabledInjectable from "./hosted-cluster-metrics-fetching-enabled.injectable";
 import shouldShowResourceInjectable from "./should-show-resource.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -38,6 +39,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(hostedClusterInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(hostedClusterMetricsFetchingEnabledInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

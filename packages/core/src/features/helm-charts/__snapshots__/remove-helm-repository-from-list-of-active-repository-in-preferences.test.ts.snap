@@ -757,6 +757,43 @@ exports[`remove helm repository from list of active repositories in preferences 
                   class="HorizontalLine size-xl"
                 />
                 <div
+                  data-preference-item-test="fetch-metrics"
+                >
+                  <section
+                    id="metrics"
+                  >
+                    <h2>
+                      Metrics
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Fetch metrics
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Fetch the metrics of clusters
+                      <input
+                        checked=""
+                        data-testid="fetch-metrics-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      When disabled, no metrics are requested from Prometheus or Metrics Server, and the views show no usage. The Metrics settings of a cluster can override this.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
                   data-preference-item-test="auto-detect-prometheus"
                 >
                   <section
@@ -1759,6 +1796,43 @@ exports[`remove helm repository from list of active repositories in preferences 
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="fetch-metrics"
+                >
+                  <section
+                    id="metrics"
+                  >
+                    <h2>
+                      Metrics
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Fetch metrics
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Fetch the metrics of clusters
+                      <input
+                        checked=""
+                        data-testid="fetch-metrics-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      When disabled, no metrics are requested from Prometheus or Metrics Server, and the views show no usage. The Metrics settings of a cluster can override this.
                     </div>
                   </section>
                 </div>
@@ -2775,6 +2849,43 @@ exports[`remove helm repository from list of active repositories in preferences 
                   class="HorizontalLine size-xl"
                 />
                 <div
+                  data-preference-item-test="fetch-metrics"
+                >
+                  <section
+                    id="metrics"
+                  >
+                    <h2>
+                      Metrics
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Fetch metrics
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Fetch the metrics of clusters
+                      <input
+                        checked=""
+                        data-testid="fetch-metrics-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      When disabled, no metrics are requested from Prometheus or Metrics Server, and the views show no usage. The Metrics settings of a cluster can override this.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
                   data-preference-item-test="auto-detect-prometheus"
                 >
                   <section
@@ -3767,6 +3878,43 @@ exports[`remove helm repository from list of active repositories in preferences 
                       class="hint"
                     >
                       The Logs of a Deployment, DaemonSet, StatefulSet, ReplicaSet or Job read at most this many of its pods, the first ones by name, from 1 to 100. Every refresh of the tab, every 10 seconds, asks each of these pods for its lines, at most 5 at a time.
+                    </div>
+                  </section>
+                </div>
+                <div
+                  class="HorizontalLine size-xl"
+                />
+                <div
+                  data-preference-item-test="fetch-metrics"
+                >
+                  <section
+                    id="metrics"
+                  >
+                    <h2>
+                      Metrics
+                    </h2>
+                    <div
+                      class="SubTitle"
+                    >
+                      Fetch metrics
+                       
+                    </div>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Fetch the metrics of clusters
+                      <input
+                        checked=""
+                        data-testid="fetch-metrics-switch"
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <div
+                      class="hint"
+                    >
+                      When disabled, no metrics are requested from Prometheus or Metrics Server, and the views show no usage. The Metrics settings of a cluster can override this.
                     </div>
                   </section>
                 </div>

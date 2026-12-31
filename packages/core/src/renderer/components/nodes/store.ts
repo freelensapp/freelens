@@ -13,10 +13,13 @@ import { KubeObjectStore } from "../../../common/k8s-api/kube-object.store";
 import type { NodeApi, NodeMetricsApi } from "@freelensapp/kube-api";
 import type { Node, NodeMetrics } from "@freelensapp/kube-object";
 
+import type { IComputedValue } from "mobx";
+
 import type { KubeObjectStoreDependencies, KubeObjectStoreOptions } from "../../../common/k8s-api/kube-object.store";
 
 export interface NodeStoreDependencies extends KubeObjectStoreDependencies {
   readonly nodeMetricsApi: NodeMetricsApi;
+  readonly metricsFetchingEnabled: IComputedValue<boolean>;
 }
 
 export class NodeStore extends KubeObjectStore<Node, NodeApi> {
@@ -33,6 +36,12 @@ export class NodeStore extends KubeObjectStore<Node, NodeApi> {
   readonly kubeMetrics = observable.array<NodeMetrics>([]);
 
   async loadKubeMetrics() {
+    if (!this.dependencies.metricsFetchingEnabled.get()) {
+      this.kubeMetrics.clear();
+
+      return;
+    }
+
     try {
       const metrics = await this.dependencies.nodeMetricsApi.list();
 

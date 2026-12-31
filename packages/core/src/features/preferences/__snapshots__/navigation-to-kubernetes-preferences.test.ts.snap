@@ -1379,6 +1379,43 @@ exports[`preferences - navigation to kubernetes preferences > given in preferenc
                 class="HorizontalLine size-xl"
               />
               <div
+                data-preference-item-test="fetch-metrics"
+              >
+                <section
+                  id="metrics"
+                >
+                  <h2>
+                    Metrics
+                  </h2>
+                  <div
+                    class="SubTitle"
+                  >
+                    Fetch metrics
+                     
+                  </div>
+                  <label
+                    class="Switch"
+                    data-testid="switch"
+                  >
+                    Fetch the metrics of clusters
+                    <input
+                      checked=""
+                      data-testid="fetch-metrics-switch"
+                      role="switch"
+                      type="checkbox"
+                    />
+                  </label>
+                  <div
+                    class="hint"
+                  >
+                    When disabled, no metrics are requested from Prometheus or Metrics Server, and the views show no usage. The Metrics settings of a cluster can override this.
+                  </div>
+                </section>
+              </div>
+              <div
+                class="HorizontalLine size-xl"
+              />
+              <div
                 data-preference-item-test="auto-detect-prometheus"
               >
                 <section

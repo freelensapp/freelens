@@ -79,6 +79,20 @@ describe("preferences - navigation to kubernetes preferences", () => {
         expect(discovered).not.toBeNull();
       });
 
+      it("turns the fetching of metrics off and on again", () => {
+        const toggle = rendered.getByTestId("fetch-metrics-switch") as HTMLInputElement;
+        const state = builder.applicationWindow.only.di.inject(userPreferencesStateInjectable);
+
+        expect(toggle.checked).toBe(true);
+
+        fireEvent.click(toggle);
+        expect(toggle.checked).toBe(false);
+        expect(state.fetchMetrics).toBe(false);
+
+        fireEvent.click(toggle);
+        expect(state.fetchMetrics).toBe(true);
+      });
+
       it("turns the auto-detection of Prometheus off and on again", () => {
         const toggle = rendered.getByTestId("auto-detect-prometheus-switch") as HTMLInputElement;
         const state = builder.applicationWindow.only.di.inject(userPreferencesStateInjectable);

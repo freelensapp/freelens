@@ -8,8 +8,10 @@ import { loggerInjectionToken } from "@freelensapp/logger";
 import { isDefined, isRequestError, object } from "@freelensapp/utilities";
 import { isObject } from "es-toolkit/compat";
 import { runInAction } from "mobx";
+import { isMetricsFetchingEnabled } from "../../../common/cluster/metrics-fetching";
 import { ClusterMetadataKey, initialFilesystemMountpoints } from "../../../common/cluster-types";
 import { apiPrefix } from "../../../common/vars";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import prometheusHandlerInjectable from "../../cluster/prometheus-handler/prometheus-handler.injectable";
 import getMetricsInjectable from "../../get-metrics.injectable";
 import { clusterRoute } from "../../router/route";
@@ -204,6 +206,7 @@ const addMetricsRouteInjectable = getRouteInjectable({
     const getMetrics = di.inject(getMetricsInjectable);
     const loadMetrics = loadMetricsFor(getMetrics);
     const logger = di.inject(loggerInjectionToken);
+    const userPreferences = di.inject(userPreferencesStateInjectable);
 
     const logFailure = (cluster: Cluster, error: unknown) => {
       const description = error instanceof Error && isMetricsErrorDescription(error.cause) ? error.cause : undefined;
@@ -224,6 +227,11 @@ const addMetricsRouteInjectable = getRouteInjectable({
       method: "post",
       path: `${apiPrefix}/metrics`,
     })(async ({ cluster, payload, query, raw }) => {
+      // The Nodes list and extensions ask for metrics whatever the settings are, so the requests stop here.
+      if (!isMetricsFetchingEnabled(cluster.preferences, userPreferences.fetchMetrics)) {
+        return { response: {} };
+      }
+
       // The renderer drops the request of a refresh that a newer one replaced. Cancelling the queries closes their
       // requests to Prometheus, which then stops evaluating them, rather than running them to the end for nobody.
       const controller = new AbortController();
