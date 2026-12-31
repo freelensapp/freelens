@@ -5,14 +5,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../common/cluster/cluster";
-import { createFakeStore } from "../features/cluster/external-prometheus-secret/main/__tests__/fake-store";
-import { ExternalPrometheusSecrets } from "../features/cluster/external-prometheus-secret/main/external-prometheus-secrets";
 import externalPrometheusSecretsInjectable from "../features/cluster/external-prometheus-secret/main/external-prometheus-secrets.injectable";
+import openShiftPrometheusTokensInjectable from "../features/cluster/openshift-prometheus-token/main/openshift-prometheus-tokens.injectable";
 import lensFetchInjectable from "./fetch/lens-fetch.injectable";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import getMetricsInjectable, { metricsQueryTimeoutMs } from "./get-metrics.injectable";
 import { getDiForUnitTesting } from "./getDiForUnitTesting";
 import k8sRequestInjectable from "./k8s-request.injectable";
+
+import type { Mock } from "vitest";
 
 import type { ExternalPrometheusAuth } from "../common/cluster-types";
 import type { GetMetrics } from "./get-metrics.injectable";
@@ -229,6 +230,7 @@ describe("a query of a cluster with stored settings of Prometheus", () => {
   const atService = "/api/v1/namespaces/vm/services/vmsingle:8428/proxy";
 
   let sent: { url: string; authorization?: string }[];
+  let getStoredToken: Mock<(owner: string, address: string) => Promise<string | undefined>>;
   let getMetrics: GetMetrics;
   let cluster: Cluster;
 
@@ -250,6 +252,8 @@ describe("a query of a cluster with stored settings of Prometheus", () => {
           return Response.json({});
         }) as never,
     );
+    getStoredToken = vi.fn(async () => undefined);
+    di.override(openShiftPrometheusTokensInjectable, () => ({ get: getStoredToken }) as never);
 
     getMetrics = di.inject(getMetricsInjectable);
     cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
@@ -299,6 +303,38 @@ describe("a query of a cluster with stored settings of Prometheus", () => {
     expect(sent).toEqual([
       { url: "https://prometheus.example.com/stored/api/v1/query_range", authorization: "Bearer some-token" },
     ]);
+  });
+
+  describe("without a token in the settings", () => {
+    beforeEach(() => {
+      cluster.preferences.prometheusProvider = { type: "openshift" };
+      cluster.preferences.prometheus = { ...noAddress, ...stored, bearerToken: undefined };
+    });
+
+    it("sends the token of the encrypted storage to the direct URL, and asks for the one of that URL", async () => {
+      getStoredToken.mockResolvedValue("stored-token");
+      await getMetrics(cluster, "", { query: "up" });
+
+      expect(getStoredToken).toHaveBeenCalledWith("some-cluster-id", "https://prometheus.example.com/");
+      expect(sent).toEqual([
+        { url: "https://prometheus.example.com/stored/api/v1/query_range", authorization: "Bearer stored-token" },
+      ]);
+    });
+
+    it("sends the query without a token when none is stored, or when the storage cannot be read", async () => {
+      await getMetrics(cluster, "", { query: "up" });
+      getStoredToken.mockRejectedValue(new Error("No secret store"));
+      await getMetrics(cluster, "", { query: "up" });
+
+      expect(sent.map(({ authorization }) => authorization)).toEqual([undefined, undefined]);
+    });
+
+    it("does not read the storage for another provider", async () => {
+      cluster.preferences.prometheusProvider = { type: "operator" };
+      await getMetrics(cluster, "vm/services/vmsingle:8428", { query: "up" });
+
+      expect(getStoredToken).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -363,7 +399,7 @@ describe("a query to an external URL", () => {
   let sent: { url: string; method?: string; headers: Record<string, string>; body?: string }[];
   let getMetrics: GetMetrics;
   let cluster: Cluster;
-  let secrets: ExternalPrometheusSecrets;
+  let getStoredSecret: Mock;
 
   const useUrl = (externalUrl: string, settings: { prefix?: string; externalAuth?: ExternalPrometheusAuth } = {}) => {
     cluster.preferences.prometheus = {
@@ -384,8 +420,8 @@ describe("a query to an external URL", () => {
 
     const di = getDiForUnitTesting();
 
-    secrets = new ExternalPrometheusSecrets(createFakeStore());
-    di.override(externalPrometheusSecretsInjectable, () => secrets);
+    getStoredSecret = vi.fn(async () => "s3cret");
+    di.override(externalPrometheusSecretsInjectable, () => ({ get: getStoredSecret }) as never);
     di.override(k8sRequestInjectable, () => (async () => expect.fail("sent through the Kubernetes API")) as never);
     di.override(
       proxyFetchInjectable,
@@ -455,21 +491,28 @@ describe("a query to an external URL", () => {
   ])("logs in with %o and the stored secret", async (externalAuth, authorization) => {
     cluster.preferences.mimirTenant = "team-a";
     useUrl("https://mimir.example.com/prometheus", { externalAuth });
-    await secrets.set(cluster.id, "https://mimir.example.com", "s3cret");
 
     await query();
 
+    expect(getStoredSecret).toHaveBeenCalledWith(cluster.id, "https://mimir.example.com/prometheus");
     expect(sent).toHaveLength(1);
     expect(sent[0].headers).toMatchObject({ Authorization: authorization, "X-Scope-OrgID": "team-a" });
   });
 
-  it("is not sent to another host than the secret was stored for", async () => {
-    useUrl("https://other.example.com", { externalAuth: { type: "bearer" } });
-    await secrets.set(cluster.id, "https://mimir.example.com", "s3cret");
+  it.each([
+    ["none is stored for the URL", async () => undefined, "No token or password is stored"],
+    [
+      "the storage cannot be read",
+      async () => Promise.reject(new Error("No secret store")),
+      "Could not read the token or password",
+    ],
+  ])("is not sent without its secret, when %s", async (_, get, message) => {
+    getStoredSecret.mockImplementation(get);
+    useUrl("https://mimir.example.com", { externalAuth: { type: "bearer" } });
 
     // With the status, the route of the metrics does not retry it.
     await expect(query()).rejects.toMatchObject({
-      message: expect.stringContaining("No token or password is stored"),
+      message: expect.stringContaining(message),
       cause: { status: 401 },
     });
     expect(sent).toEqual([]);
@@ -477,10 +520,10 @@ describe("a query to an external URL", () => {
 
   it("carries no stored secret without authentication", async () => {
     useUrl("https://mimir.example.com");
-    await secrets.set(cluster.id, "https://mimir.example.com", "s3cret");
 
     await query();
 
+    expect(getStoredSecret).not.toHaveBeenCalled();
     expect(sent[0].headers).not.toHaveProperty("Authorization");
   });
 });

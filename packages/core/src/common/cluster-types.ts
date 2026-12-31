@@ -147,7 +147,10 @@ export interface ClusterPrometheusPreferences {
     https?: boolean;
     /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift) */
     directUrl?: string;
-    /** Bearer token for authenticating to Prometheus (e.g. OpenShift service account token) */
+    /**
+     * The bearer token for `directUrl` in clear text, as earlier versions stored it. Main moves it to its encrypted
+     * storage, so it is here only when that failed, as on a system without a secret store. No new one is stored here.
+     */
     bearerToken?: string;
     /**
      * The URL of a Prometheus API outside the cluster, for every provider but OpenShift, which has `directUrl`. It wins

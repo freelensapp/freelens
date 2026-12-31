@@ -44,8 +44,8 @@ export const getPrometheusServiceSource = (
  * The stored settings of the Prometheus service that apply: the address with its path prefix, HTTPS, direct URL and
  * bearer token. They belong together, so none of them applies to a service that Freelens looks up itself. The direct
  * URL and its token apply only to OpenShift, the only provider whose settings show them, and the external URL to every
- * other one, in the place of the address of the service and its prefix, as the URL holds the whole path. What does not apply stays stored, for when the user goes back to
- * the provider.
+ * other one, in the place of the address of the service and its prefix, as the URL holds the whole path. What does not
+ * apply stays stored, for when the user goes back to the provider.
  */
 export const getAppliedPrometheusSettings = (
   preferences: ClusterPrometheusPreferences,

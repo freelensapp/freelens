@@ -5,8 +5,8 @@
 
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { observer } from "mobx-react";
-import { useEffect, useRef, useState } from "react";
-import productNameInjectable from "../../../common/vars/product-name.injectable";
+import { useEffect, useState } from "react";
+import { SecretField } from "../../../features/address-bound-secrets/renderer/secret-field";
 import requestExternalPrometheusSecretInjectable from "../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
 import { Input } from "../input";
 import { SubTitle } from "../layout/sub-title";
@@ -14,10 +14,6 @@ import { Select } from "../select";
 
 import type { Cluster } from "../../../common/cluster/cluster";
 import type { ExternalPrometheusAuth } from "../../../common/cluster-types";
-import type {
-  ExternalPrometheusSecretRequest,
-  ExternalPrometheusSecretStatus,
-} from "../../../features/cluster/external-prometheus-secret/common/channel";
 import type { RequestExternalPrometheusSecret } from "../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
 
 export interface ExternalPrometheusAuthSettingProps {
@@ -25,7 +21,6 @@ export interface ExternalPrometheusAuthSettingProps {
 }
 
 interface Dependencies {
-  productName: string;
   requestExternalPrometheusSecret: RequestExternalPrometheusSecret;
 }
 
@@ -38,45 +33,14 @@ const authTypes: { value: AuthType; label: string }[] = [
 ];
 
 const NonInjectedExternalPrometheusAuthSetting = observer(
-  ({ cluster, productName, requestExternalPrometheusSecret }: ExternalPrometheusAuthSettingProps & Dependencies) => {
+  ({ cluster, requestExternalPrometheusSecret }: ExternalPrometheusAuthSettingProps & Dependencies) => {
+    const clusterId = cluster.id;
     const { externalAuth, externalUrl } = cluster.preferences.prometheus ?? {};
     const type: AuthType = externalAuth?.type ?? "none";
     const storedUsername = externalAuth?.type === "basic" ? externalAuth.username : "";
-
     const [username, setUsername] = useState(storedUsername);
-    const [secret, setSecret] = useState("");
-    const [status, setStatus] = useState<ExternalPrometheusSecretStatus>();
-    const [error, setError] = useState<string>();
-    const lastRequest = useRef(0);
-
-    const request = async (secretRequest: ExternalPrometheusSecretRequest) => {
-      const id = ++lastRequest.current;
-      const response = await requestExternalPrometheusSecret(secretRequest);
-
-      // Only the latest request says how things are now.
-      if (id !== lastRequest.current) {
-        return false;
-      }
-
-      setStatus(response.status === "fulfilled" ? response : undefined);
-      setError(response.status === "rejected" ? response.message : undefined);
-
-      return response.status === "fulfilled";
-    };
 
     useEffect(() => setUsername(storedUsername), [storedUsername]);
-
-    useEffect(() => {
-      setSecret("");
-
-      if (externalUrl && type !== "none") {
-        void request({ operation: "status", clusterId: cluster.id, externalUrl });
-      }
-
-      return () => {
-        lastRequest.current++;
-      };
-    }, [cluster.id, externalUrl, type]);
 
     // The URL is stored first: a secret belongs to its host.
     if (!externalUrl) {
@@ -94,7 +58,7 @@ const NonInjectedExternalPrometheusAuthSetting = observer(
 
       // A token is not a password, so what was stored for the previous type goes away with it.
       if (type !== "none") {
-        void requestExternalPrometheusSecret({ operation: "delete", clusterId: cluster.id });
+        void requestExternalPrometheusSecret({ operation: "delete", clusterId });
       }
 
       saveAuth(
@@ -102,16 +66,7 @@ const NonInjectedExternalPrometheusAuthSetting = observer(
       );
     };
 
-    const saveSecret = async () => {
-      const trimmed = secret.trim();
-
-      if (trimmed && (await request({ operation: "set", clusterId: cluster.id, externalUrl, secret: trimmed }))) {
-        setSecret("");
-      }
-    };
-
     const secretName = type === "basic" ? "password" : "token";
-    const isUnavailable = status?.isAvailable === false;
 
     return (
       <>
@@ -135,40 +90,28 @@ const NonInjectedExternalPrometheusAuthSetting = observer(
               placeholder="User name"
             />
           )}
-          {type !== "none" && (
-            <>
-              <Input
-                className="mt-4"
-                theme="round-black"
-                type="password"
-                autoComplete="off"
-                value={secret}
-                onChange={setSecret}
-                onBlur={() => void saveSecret()}
-                disabled={isUnavailable}
-                placeholder={
-                  status?.isStored ? `The ${secretName} is stored. Type a new one to replace it.` : secretName
-                }
-                data-testid="cluster-prometheus-external-secret"
-              />
-              {error && (
-                <small className="hint" role="alert">
-                  {error}
-                </small>
-              )}
-              <small className="hint">
-                {isUnavailable
-                  ? `This system has no secret store, so ${productName} does not store the ${secretName}. Use a proxy in the cluster that adds the credentials instead.`
-                  : `The ${secretName} is stored encrypted, apart from the settings of the cluster, and sent only to the host of this URL. After a change of the host it has to be typed again. Use one that can only read metrics.`}
-              </small>
-              {/^http:/i.test(externalUrl) && (
-                <small className="hint">
-                  This URL uses http://, so the {secretName} goes over the network in clear text.
-                </small>
-              )}
-            </>
-          )}
         </section>
+        {type !== "none" && (
+          <SecretField
+            className="mt-5"
+            title={type === "basic" ? "Password" : "Bearer token"}
+            secretName={secretName}
+            subject={`${clusterId} ${externalUrl} ${type}`}
+            hasAddress
+            isInSettings={false}
+            requestStatus={() => requestExternalPrometheusSecret({ operation: "status", clusterId, externalUrl })}
+            storeSecret={(secret) =>
+              requestExternalPrometheusSecret({ operation: "set", clusterId, externalUrl, secret })
+            }
+            removeSecret={() => requestExternalPrometheusSecret({ operation: "delete", clusterId })}
+            data-testid="cluster-prometheus-external-secret"
+          >
+            Use a {secretName} that can only read metrics. A proxy in the cluster that adds the credentials needs none
+            here.
+            {/^http:/i.test(externalUrl) &&
+              ` This URL uses http://, so the ${secretName} goes over the network in clear text.`}
+          </SecretField>
+        )}
       </>
     );
   },
@@ -179,7 +122,6 @@ export const ExternalPrometheusAuthSetting = withInjectables<Dependencies, Exter
   {
     getProps: (di, props) => ({
       ...props,
-      productName: di.inject(productNameInjectable),
       requestExternalPrometheusSecret: di.inject(requestExternalPrometheusSecretInjectable),
     }),
   },

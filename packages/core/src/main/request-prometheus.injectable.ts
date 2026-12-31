@@ -3,11 +3,13 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import { getAppliedMimirTenant, getAppliedPrometheusSettings } from "../common/cluster/prometheus-service-source";
 import { withTimeout } from "../common/fetch/timeout-controller";
 import { parseExternalPrometheusUrl } from "../features/cluster/external-prometheus-secret/common/parse-external-url";
 import externalPrometheusSecretsInjectable from "../features/cluster/external-prometheus-secret/main/external-prometheus-secrets.injectable";
+import openShiftPrometheusTokensInjectable from "../features/cluster/openshift-prometheus-token/main/openshift-prometheus-tokens.injectable";
 import proxyFetchInjectable from "./fetch/proxy-fetch.injectable";
 import k8sRequestInjectable from "./k8s-request.injectable";
 
@@ -92,6 +94,34 @@ const requestPrometheusInjectable = getInjectable({
   instantiate: (di): RequestPrometheus => {
     const k8sRequest = di.inject(k8sRequestInjectable);
     const proxyFetch = di.inject(proxyFetchInjectable);
+    const logger = di.inject(loggerInjectionToken);
+    const clustersWithUnreadableToken = new Set<string>();
+
+    /**
+     * The token for the direct URL: the one that could not be moved out of the settings, otherwise the encrypted one,
+     * which is given only for the origin it was typed for. Without one the query goes out without authentication.
+     */
+    const getBearerToken = async (cluster: Cluster, directUrl: string, tokenInSettings: string | undefined) => {
+      if (tokenInSettings) {
+        return tokenInSettings;
+      }
+
+      try {
+        const token = await di.inject(openShiftPrometheusTokensInjectable).get(cluster.id, directUrl);
+
+        clustersWithUnreadableToken.delete(cluster.id);
+
+        return token;
+      } catch (error) {
+        // Once, as every view of the cluster sends queries. A system without a secret store ends here as well.
+        if (!clustersWithUnreadableToken.has(cluster.id)) {
+          clustersWithUnreadableToken.add(cluster.id);
+          logger.warn(`[REQUEST-PROMETHEUS]: no token for the direct URL of ${cluster.id}: ${error}`);
+        }
+
+        return undefined;
+      }
+    };
 
     const getExternalAuthHeaders = async (
       cluster: Cluster,
@@ -102,13 +132,22 @@ const requestPrometheusInjectable = getInjectable({
         return {};
       }
 
-      const secret = await di.inject(externalPrometheusSecretsInjectable).get(cluster.id, externalUrl);
+      // The status is what Prometheus would answer. An error without one counts as transient, and is retried.
+      const cause = { status: 401 };
+      const secret = await di
+        .inject(externalPrometheusSecretsInjectable)
+        .get(cluster.id, externalUrl)
+        .catch((error) => {
+          throw new Error(
+            `Could not read the token or password for the external URL of Prometheus for clusterId=${cluster.id}: ${error}`,
+            { cause },
+          );
+        });
 
       if (secret === undefined) {
-        // The status is what Prometheus would answer. An error without one counts as transient, and is retried.
         throw new Error(
           `No token or password is stored for the external URL of Prometheus for clusterId=${cluster.id}`,
-          { cause: { status: 401 } },
+          { cause },
         );
       }
 
@@ -128,12 +167,16 @@ const requestPrometheusInjectable = getInjectable({
       const apiPath = `${settings?.prefix || prefix || ""}${endpointPath}`;
 
       if (settings?.directUrl) {
+        const bearerToken = await getBearerToken(cluster, settings.directUrl, settings.bearerToken);
+
+        signal?.throwIfAborted();
+
         return requestDirectUrl(
           proxyFetch,
           cluster,
           `${settings.directUrl.replace(/\/+$/, "")}${apiPath}`,
           requestMethod,
-          settings.bearerToken ? { Authorization: `Bearer ${settings.bearerToken}` } : undefined,
+          bearerToken ? { Authorization: `Bearer ${bearerToken}` } : undefined,
           request,
         );
       }
@@ -144,6 +187,8 @@ const requestPrometheusInjectable = getInjectable({
       if (settings?.externalUrl) {
         const { origin, pathname } = parseExternalPrometheusUrl(settings.externalUrl);
         const authHeaders = await getExternalAuthHeaders(cluster, settings.externalUrl, settings.externalAuth);
+
+        signal?.throwIfAborted();
 
         return requestDirectUrl(
           proxyFetch,

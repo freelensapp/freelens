@@ -6,6 +6,7 @@
 
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import clusterApiUrlInjectable from "../../features/cluster/connections/main/api-url.injectable";
+import getHttpsProxyInjectable from "../../features/proxy-password/main/get-https-proxy.injectable";
 import createFreelensK8sProxyInjectable from "../freelens-k8s-proxy/create-freelens-k8s-proxy.injectable";
 import freelensK8sProxyCertificateInjectable from "../freelens-k8s-proxy/freelens-k8s-proxy-certificate.injectable";
 import freelensK8sProxyManagersInjectable from "./freelens-k8s-proxy-managers.injectable";
@@ -46,6 +47,7 @@ const freelensK8sProxyManagerInjectable = getInjectable({
   id: "freelens-k8s-proxy-manager",
   instantiate: (di, cluster): FreelensK8sProxyManager => {
     const clusterApiUrl = di.inject(clusterApiUrlInjectable, cluster);
+    const getHttpsProxy = di.inject(getHttpsProxyInjectable);
     const createFreelensK8sProxy = di.inject(createFreelensK8sProxyInjectable, cluster);
 
     let freelensK8sProxy: FreelensK8sProxy | undefined = undefined;
@@ -71,8 +73,10 @@ const freelensK8sProxyManagerInjectable = getInjectable({
           ...process.env,
         };
 
-        if (cluster.preferences.httpsProxy) {
-          proxyEnv.HTTPS_PROXY = cluster.preferences.httpsProxy;
+        const httpsProxy = getHttpsProxy(cluster);
+
+        if (httpsProxy) {
+          proxyEnv.HTTPS_PROXY = httpsProxy;
         }
 
         freelensK8sProxy = createFreelensK8sProxy(proxyEnv);

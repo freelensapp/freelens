@@ -6,6 +6,7 @@
 import { getRequestChannel } from "@freelensapp/messaging";
 
 import type { ClusterId } from "../../../../common/cluster-types";
+import type { SecretResponse } from "../../../address-bound-secrets/common/secret-status";
 
 /**
  * What the renderer may ask main about the token or the password for the external URL of the Prometheus of a cluster. No
@@ -16,18 +17,6 @@ export type ExternalPrometheusSecretRequest =
   | { operation: "set"; clusterId: ClusterId; externalUrl: string; secret: string }
   | { operation: "delete"; clusterId: ClusterId };
 
-export interface ExternalPrometheusSecretStatus {
-  /** Whether the system has a secret store to encrypt with. Without one, no secret can be stored. */
-  isAvailable: boolean;
-  /** Whether a secret is stored for the host of the URL. */
-  isStored: boolean;
-}
-
-/** The status after the operation, or why it failed. */
-export type ExternalPrometheusSecretResponse =
-  ({ status: "fulfilled" } & ExternalPrometheusSecretStatus) | { status: "rejected"; message: string };
-
-export const externalPrometheusSecretChannel = getRequestChannel<
-  ExternalPrometheusSecretRequest,
-  ExternalPrometheusSecretResponse
->("external-prometheus-secret");
+export const externalPrometheusSecretChannel = getRequestChannel<ExternalPrometheusSecretRequest, SecretResponse>(
+  "external-prometheus-secret",
+);

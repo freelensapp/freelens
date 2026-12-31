@@ -15,7 +15,7 @@ import { ExternalPrometheusAuthSetting } from "../external-prometheus-auth";
 import type { Mock } from "vitest";
 
 import type { ExternalPrometheusAuth } from "../../../../common/cluster-types";
-import type { ExternalPrometheusSecretResponse } from "../../../../features/cluster/external-prometheus-secret/common/channel";
+import type { SecretResponse } from "../../../../features/address-bound-secrets/common/secret-status";
 import type { DiRender } from "../../test-utils/renderFor";
 
 const clusterId = "some-cluster-id";
@@ -24,7 +24,7 @@ const externalUrl = "https://mimir.example.com";
 describe("ExternalPrometheusAuthSetting", () => {
   let render: DiRender;
   let request: Mock;
-  let response: ExternalPrometheusSecretResponse;
+  let response: SecretResponse;
 
   const clusterWith = (externalAuth?: ExternalPrometheusAuth, url = externalUrl) =>
     new Cluster({

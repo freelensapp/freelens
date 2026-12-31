@@ -19,9 +19,10 @@ import clustersStateInjectable from "../../../storage/common/state.injectable";
 import externalPrometheusSecretListenerInjectable from "../external-prometheus-secret-listener.injectable";
 import externalPrometheusSecretsInjectable from "../external-prometheus-secrets.injectable";
 
+import type { SecretResponse } from "../../../../address-bound-secrets/common/secret-status";
+import type { AddressBoundSecrets } from "../../../../address-bound-secrets/main/address-bound-secrets";
 import type { FakeSafeStorage } from "../../../../extension-credentials/main/__tests__/fake-safe-storage";
-import type { ExternalPrometheusSecretRequest, ExternalPrometheusSecretResponse } from "../../common/channel";
-import type { ExternalPrometheusSecrets } from "../external-prometheus-secrets";
+import type { ExternalPrometheusSecretRequest } from "../../common/channel";
 
 const clusterId = "some-cluster-id";
 const externalUrl = "https://mimir.example.com/prometheus";
@@ -30,12 +31,12 @@ const secret = "s3cret-that-must-not-leak";
 describe("the secret for the external URL of Prometheus", () => {
   let fs: ReturnType<typeof fsInjectable.instantiate>;
   let safeStorage: FakeSafeStorage;
-  let secrets: ExternalPrometheusSecrets;
-  let request: (request: ExternalPrometheusSecretRequest) => Promise<ExternalPrometheusSecretResponse>;
+  let secrets: AddressBoundSecrets;
+  let request: (request: ExternalPrometheusSecretRequest) => Promise<SecretResponse>;
   let deleteCluster: () => Promise<unknown>;
 
   const files = async () => {
-    const directory = "/some-user-data/cluster-credentials";
+    const directory = "/some-user-data/external-prometheus-secrets";
     const names = (await fs.pathExists(directory)) ? await fs.readdir(directory) : [];
 
     return Promise.all(names.map((name) => fs.readFile(`${directory}/${name}`, "utf-8")));

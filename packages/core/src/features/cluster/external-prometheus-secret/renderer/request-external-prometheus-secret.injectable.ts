@@ -7,11 +7,10 @@ import { requestFromChannelInjectionToken } from "@freelensapp/messaging";
 import { getInjectable } from "@ogre-tools/injectable";
 import { externalPrometheusSecretChannel } from "../common/channel";
 
-import type { ExternalPrometheusSecretRequest, ExternalPrometheusSecretResponse } from "../common/channel";
+import type { SecretResponse } from "../../../address-bound-secrets/common/secret-status";
+import type { ExternalPrometheusSecretRequest } from "../common/channel";
 
-export type RequestExternalPrometheusSecret = (
-  request: ExternalPrometheusSecretRequest,
-) => Promise<ExternalPrometheusSecretResponse>;
+export type RequestExternalPrometheusSecret = (request: ExternalPrometheusSecretRequest) => Promise<SecretResponse>;
 
 const requestExternalPrometheusSecretInjectable = getInjectable({
   id: "request-external-prometheus-secret",

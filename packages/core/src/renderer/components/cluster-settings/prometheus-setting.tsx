@@ -27,8 +27,11 @@ import { initialFilesystemMountpoints } from "../../../common/cluster-types";
 import requestMetricsProvidersInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import openLinkInBrowserInjectable from "../../../common/utils/open-link-in-browser.injectable";
 import productNameInjectable from "../../../common/vars/product-name.injectable";
+import { SecretField } from "../../../features/address-bound-secrets/renderer/secret-field";
 import { parseExternalPrometheusUrl } from "../../../features/cluster/external-prometheus-secret/common/parse-external-url";
 import requestExternalPrometheusSecretInjectable from "../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
+import { originOfDirectUrl } from "../../../features/cluster/openshift-prometheus-token/common/origin-of-direct-url";
+import requestOpenShiftPrometheusTokenInjectable from "../../../features/cluster/openshift-prometheus-token/renderer/request-openshift-prometheus-token.injectable";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import { Checkbox } from "../checkbox";
 import { EditableList } from "../editable-list";
@@ -46,6 +49,7 @@ import type {
 } from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import type { OpenLinkInBrowser } from "../../../common/utils/open-link-in-browser.injectable";
 import type { RequestExternalPrometheusSecret } from "../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
+import type { RequestOpenShiftPrometheusToken } from "../../../features/cluster/openshift-prometheus-token/renderer/request-openshift-prometheus-token.injectable";
 import type { UserPreferencesState } from "../../../features/user-preferences/common/state.injectable";
 import type { SelectOption } from "../select";
 
@@ -93,6 +97,7 @@ interface Dependencies {
   openLinkInBrowser: OpenLinkInBrowser;
   userPreferences: UserPreferencesState;
   requestExternalPrometheusSecret: RequestExternalPrometheusSecret;
+  requestOpenShiftPrometheusToken: RequestOpenShiftPrometheusToken;
 }
 
 const requestMethodOptions: SelectOption<PrometheusRequestMethod>[] = [
@@ -118,7 +123,6 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   @observable accessor customPrefix = ""; // e.g. "/prometheus"
   @observable accessor useHttps = false; // whether to use https scheme for service proxy
   @observable accessor directUrl = ""; // direct URL to Prometheus (bypasses K8s service proxy)
-  @observable accessor bearerToken = ""; // bearer token for Prometheus authentication
   @observable accessor externalUrl = ""; // URL of a Prometheus API outside the cluster, for all but OpenShift
   @observable accessor connectionMode: ConnectionMode = "service";
   @observable accessor mimirFilterLabel = "";
@@ -221,14 +225,12 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           this.customPrefix = prefix;
           this.useHttps = Boolean(prometheus.https);
           this.directUrl = prometheus.directUrl || "";
-          this.bearerToken = prometheus.bearerToken || "";
           this.externalUrl = prometheus.externalUrl || "";
         } else {
           this.path = "";
           this.customPrefix = "";
           this.useHttps = false;
           this.directUrl = "";
-          this.bearerToken = "";
           this.externalUrl = "";
         }
 
@@ -288,40 +290,47 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
     // OpenShift does not use the external URL, but keeps it for the other providers.
     const externalUrl = this.isExternal || this.isOpenShift ? this.externalUrl.trim() : "";
-    const { externalAuth } = this.props.cluster.preferences.prometheus ?? {};
-
-    // For OpenShift, allow saving with just directUrl (no service path needed)
-    if (this.isOpenShift && this.directUrl) {
-      const parsed = this.path ? this.path.split(/\/|:/, 3) : [];
-
-      return buildPrometheusConfig(
-        parsed,
-        prefix,
-        this.useHttps,
-        this.directUrl,
-        this.bearerToken,
-        externalUrl,
-        externalAuth,
-      );
-    }
-
     const parsed = this.path.split(/\/|:/, 3);
     const hasServiceAddress = Boolean(parsed[0] && parsed[1] && parsed[2]);
 
-    if (!hasServiceAddress && !externalUrl) {
+    // The direct URL is enough for OpenShift, and the external URL for the other providers. Each keeps the one of the
+    // other for when the user goes back.
+    if (!hasServiceAddress && !externalUrl && !this.directUrl) {
       return undefined;
     }
 
     return buildPrometheusConfig(
-      hasServiceAddress ? parsed : [],
+      hasServiceAddress || (this.isOpenShift && this.directUrl) ? parsed : [],
       prefix,
       this.useHttps,
       this.directUrl,
-      this.bearerToken,
+      this.tokenInSettings,
       externalUrl,
-      externalAuth,
+      this.props.cluster.preferences.prometheus?.externalAuth,
     );
   };
+
+  /**
+   * The token that could not be moved out of the settings, as long as the direct URL has the origin it is stored with:
+   * a token is never sent to another host.
+   */
+  private get tokenInSettings(): string | undefined {
+    const { bearerToken, directUrl } = this.props.cluster.preferences.prometheus ?? {};
+    const isSameHost =
+      this.directUrl === (directUrl ?? "") ||
+      (originOfDirectUrl(directUrl) !== undefined &&
+        originOfDirectUrl(directUrl) === originOfDirectUrl(this.directUrl));
+
+    return isSameHost ? bearerToken : undefined;
+  }
+
+  private removeTokenFromSettings() {
+    const { cluster } = this.props;
+
+    if (cluster.preferences.prometheus?.bearerToken) {
+      cluster.preferences.prometheus = { ...cluster.preferences.prometheus, bearerToken: undefined };
+    }
+  }
 
   onSaveProvider = () => {
     this.props.cluster.preferences.prometheusProvider =
@@ -329,19 +338,25 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   };
 
   onSaveAll = () => {
-    const { cluster, requestExternalPrometheusSecret } = this.props;
+    const { cluster, requestExternalPrometheusSecret, requestOpenShiftPrometheusToken } = this.props;
 
     // A URL with a password in it must not reach the settings, which are stored in clear text.
     if (this.isExternal && this.externalUrlError) {
       return;
     }
 
-    const hadExternalUrl = Boolean(cluster.preferences.prometheus?.externalUrl);
+    const previous = cluster.preferences.prometheus;
+    const current = this.parsePrometheusPath();
 
-    cluster.preferences.prometheus = this.parsePrometheusPath();
+    cluster.preferences.prometheus = current;
 
-    if (hadExternalUrl && !cluster.preferences.prometheus?.externalUrl) {
+    // A secret goes away with the URL it belongs to.
+    if (previous?.externalUrl && !current?.externalUrl) {
       void requestExternalPrometheusSecret({ operation: "delete", clusterId: cluster.id });
+    }
+
+    if (previous?.directUrl && !current?.directUrl) {
+      void requestOpenShiftPrometheusToken({ operation: "delete", clusterId: cluster.id });
     }
   };
 
@@ -545,6 +560,42 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     );
   }
 
+  renderBearerToken() {
+    const { cluster, requestOpenShiftPrometheusToken } = this.props;
+    const clusterId = cluster.id;
+    const { bearerToken, directUrl = "" } = cluster.preferences.prometheus ?? {};
+
+    return (
+      <SecretField
+        title="Bearer token"
+        secretName="token"
+        subject={`${clusterId} ${directUrl}`}
+        hasAddress={originOfDirectUrl(directUrl) !== undefined}
+        isInSettings={Boolean(bearerToken)}
+        requestStatus={() => requestOpenShiftPrometheusToken({ operation: "status", clusterId, directUrl })}
+        storeSecret={async (token) => {
+          const response = await requestOpenShiftPrometheusToken({ operation: "set", clusterId, directUrl, token });
+
+          if (response.status === "fulfilled") {
+            this.removeTokenFromSettings();
+          }
+
+          return response;
+        }}
+        removeSecret={() => {
+          this.removeTokenFromSettings();
+
+          return requestOpenShiftPrometheusToken({ operation: "delete", clusterId });
+        }}
+        data-testid="cluster-prometheus-bearer-token"
+      >
+        Service account bearer token for authenticating to Prometheus. On OpenShift, Prometheus requires authentication
+        via kube-rbac-proxy. Generate a long-lived token with: oc create token &lt;service-account&gt; -n
+        openshift-monitoring --duration=8760h
+      </SecretField>
+    );
+  }
+
   render() {
     return (
       <>
@@ -697,22 +748,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                   </small>
                 </section>
                 <hr />
-                <section>
-                  <SubTitle title="Bearer token" />
-                  <Input
-                    theme="round-black"
-                    type="password"
-                    value={this.bearerToken}
-                    onChange={(value) => (this.bearerToken = value)}
-                    onBlur={this.onSaveAll}
-                    placeholder="eyJhbGciOi..."
-                  />
-                  <small className="hint">
-                    Service account bearer token for authenticating to Prometheus. On OpenShift, Prometheus requires
-                    authentication via kube-rbac-proxy. Generate a long-lived token with: oc create token
-                    &lt;service-account&gt; -n openshift-monitoring --duration=8760h
-                  </small>
-                </section>
+                {this.renderBearerToken()}
               </>
             )}
           </>
@@ -769,6 +805,7 @@ export const ClusterPrometheusSetting = withInjectables<Dependencies, ClusterPro
       openLinkInBrowser: di.inject(openLinkInBrowserInjectable),
       userPreferences: di.inject(userPreferencesStateInjectable),
       requestExternalPrometheusSecret: di.inject(requestExternalPrometheusSecretInjectable),
+      requestOpenShiftPrometheusToken: di.inject(requestOpenShiftPrometheusTokenInjectable),
     }),
   },
 );

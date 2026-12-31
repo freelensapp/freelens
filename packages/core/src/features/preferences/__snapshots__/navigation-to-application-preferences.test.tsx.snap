@@ -1571,6 +1571,7 @@ exports[`preferences - navigation to application preferences > given in some chi
                     >
                       <input
                         class="input grow"
+                        data-testid="http-proxy-url"
                         placeholder="Type proxy url (example: http://proxy.acme.org:8080)"
                         spellcheck="false"
                         value=""
@@ -1583,7 +1584,54 @@ exports[`preferences - navigation to application preferences > given in some chi
                   <small
                     class="hint"
                   >
-                    Proxy for the connections of the application: downloads, update checks, Helm and extensions. Takes an http://, https:// or socks5:// URL. It is also HTTPS_PROXY in the terminal outside clusters: reopen the terminal after changing it. What the window loads itself, such as the icons of the marketplace, goes through it without the user name and password of the URL, which Chromium does not take.
+                    Proxy for the connections of the application: downloads, update checks, Helm and extensions. Takes an http://, https:// or socks5:// URL. It is also HTTPS_PROXY in the terminal outside clusters, with the password: reopen the terminal after changing it. What the window loads itself, such as the icons of the marketplace, goes through it without the user name and password, which Chromium does not take.
+                  </small>
+                </section>
+                <section
+                  class="mt-5"
+                >
+                  <div
+                    class="SubTitle"
+                  >
+                    HTTP Proxy password
+                     
+                  </div>
+                  <div
+                    class="flex gap-2 items-center"
+                  >
+                    <div
+                      class="Input grow theme round black disabled"
+                    >
+                      <label
+                        class="input-area flex items-center gap-2"
+                        id=""
+                      >
+                        <input
+                          aria-label="HTTP Proxy password"
+                          autocomplete="off"
+                          class="input grow"
+                          data-testid="http-proxy-password"
+                          disabled=""
+                          placeholder="Set the URL first"
+                          spellcheck="false"
+                          type="password"
+                          value=""
+                        />
+                      </label>
+                      <div
+                        class="input-info flex gap-2"
+                      />
+                    </div>
+                  </div>
+                  <small
+                    class="hint"
+                  >
+                    The user name goes into the URL, as in http://user@proxy.acme.org:8080. A password in a URL that you type or paste moves here.
+                  </small>
+                  <small
+                    class="hint"
+                  >
+                    The password is stored encrypted, apart from the settings, and sent only to the host of the URL. After a change of the host it has to be typed again.
                   </small>
                 </section>
               </div>
