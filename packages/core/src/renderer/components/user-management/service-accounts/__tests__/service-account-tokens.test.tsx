@@ -8,7 +8,6 @@ import { Secret, SecretType, ServiceAccount } from "@freelensapp/kube-object";
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../../getDiForUnitTesting";
-import secretStoreInjectable from "../../../config-secrets/store.injectable";
 import { renderFor } from "../../../test-utils/renderFor";
 import { ServiceAccountsDetails } from "../details";
 
@@ -16,7 +15,6 @@ import type { SecretApi } from "@freelensapp/kube-api";
 
 import type { RenderResult } from "@testing-library/react";
 
-import type { SecretStore } from "../../../config-secrets/store";
 import type { DiRender } from "../../../test-utils/renderFor";
 
 const makeAccount = (name: string, secrets: { name: string }[] = []) =>
@@ -76,15 +74,9 @@ describe("<ServiceAccountsDetails /> tokens", () => {
 
     listSecrets = vi.fn<SecretApi["list"]>().mockResolvedValue([namedToken, unnamedToken, otherToken]);
 
-    di.override(secretApiInjectable, () => ({ list: listSecrets }) as Partial<SecretApi> as SecretApi);
-    // Holds what the Secrets page has loaded, as after a visit to it.
     di.override(
-      secretStoreInjectable,
-      () =>
-        ({
-          items: [namedToken, unnamedToken, otherToken],
-          load: async () => namedToken,
-        }) as unknown as SecretStore,
+      secretApiInjectable,
+      () => ({ list: listSecrets, get: async () => namedToken }) as Partial<SecretApi> as SecretApi,
     );
 
     render = renderFor(di);
