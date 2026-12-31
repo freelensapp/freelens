@@ -6,6 +6,7 @@
 import { getInjectable, type Injectable } from "@ogre-tools/injectable";
 import { Agent } from "undici";
 import caCertificatesInjectable from "../../common/certificate/ca-certificates.injectable";
+import getHttpsProxyInjectable from "../../features/proxy-password/main/get-https-proxy.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
 import { createHttpsProxyAgent } from "./https-proxy-agent";
 
@@ -17,6 +18,7 @@ const httpsAgentInjectable: Injectable<HttpsAgent, unknown, void> = getInjectabl
   id: "https-agent",
   instantiate: (di) => {
     const ca = di.inject(caCertificatesInjectable);
+    const getHttpsProxy = di.inject(getHttpsProxyInjectable);
 
     // undici keeps a connection pool per dispatcher, so the dispatcher is built
     // once and only rebuilt when the preferences it derives from change. The
@@ -26,7 +28,8 @@ const httpsAgentInjectable: Injectable<HttpsAgent, unknown, void> = getInjectabl
     return () => {
       const userPreferencesState = di.inject(userPreferencesStateInjectable);
 
-      const { httpsProxy, allowUntrustedCAs } = userPreferencesState;
+      const { allowUntrustedCAs } = userPreferencesState;
+      const httpsProxy = getHttpsProxy();
       const key = `${allowUntrustedCAs ? "1" : "0"}:${httpsProxy ?? ""}`;
 
       if (current?.key !== key) {

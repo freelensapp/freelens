@@ -50,6 +50,8 @@ export interface LensApiResult<Response> {
   contentType?: LensApiResultContentType;
   headers?: Partial<Record<string, string>>;
   proxy?: ProxyServer;
+  /** The handler writes the response itself, as one that streams it does, so the router leaves it alone. */
+  isAnswered?: boolean;
 }
 
 export type RouteResponse<Response> = LensApiResult<Response> | void;

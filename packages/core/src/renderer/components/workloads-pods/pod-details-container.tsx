@@ -140,6 +140,10 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
     const stopSignal = this.renderStopSignal(lifecycle?.stopSignal, status);
     const containersType = container.type;
     const isMetricVisible = containerMetricsVisible.get();
+    // Only native sidecars (init containers with restartPolicy: Always) keep running after the pod starts,
+    // so only they have meaningful charts; plain init containers run once and end.
+    const isSidecar = containersType === "initContainers" && restartPolicy === "Always";
+    const showMetrics = isMetricVisible && (containersType === "containers" || isSidecar);
     const isDefaultContainer = findOptimalDefaultContainerOfPod(pod)?.name === name;
 
     return (
@@ -150,7 +154,7 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
           {isDefaultContainer && <span className="text-secondary font-normal">{" (default)"}</span>}
         </div>
         {this.props.children}
-        {isMetricVisible && containersType === "containers" && (
+        {showMetrics && (
           <>
             {containerMetrics.map((ContainerMetrics) => (
               <ContainerMetrics.Component key={ContainerMetrics.id} container={container} pod={pod} />

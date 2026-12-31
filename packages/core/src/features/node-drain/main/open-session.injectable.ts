@@ -26,6 +26,7 @@ import shellSessionEnvsInjectable from "../../../main/shell-session/shell-envs.i
 import spawnPtyInjectable from "../../../main/shell-session/spawn-pty.injectable";
 import { closedDuring, websocketClosedSignal } from "../../../main/shell-session/websocket-closed";
 import { installationIdInitializable } from "../../installation-id/common/token";
+import getHttpsProxyInjectable from "../../proxy-password/main/get-https-proxy.injectable";
 import { buildVersionInitializable } from "../../vars/build-version/common/token";
 import drainAnnotationInjectable from "./drain-annotation.injectable";
 import nodeDrainsInjectable, { nodeDrainKey } from "./node-drains.injectable";
@@ -63,6 +64,7 @@ const openNodeDrainSessionInjectable = getInjectable({
       computeUserShellEnvironment: di.inject(computeUserShellEnvironmentInjectable),
       getUserShell: di.inject(getUserShellInjectable),
       freelensProxyToken: di.inject(freelensProxyTokenInjectable).value,
+      getHttpsProxy: di.inject(getHttpsProxyInjectable),
       spawnPty: di.inject(spawnPtyInjectable),
       emitAppEvent: di.inject(emitAppEventInjectable),
       stat: di.inject(statInjectable),

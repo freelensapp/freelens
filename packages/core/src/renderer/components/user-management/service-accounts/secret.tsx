@@ -7,18 +7,30 @@
 import "./secret.scss";
 
 import { Icon } from "@freelensapp/icon";
+import { secretApiInjectable } from "@freelensapp/kube-api-specifics";
+import { showCheckedErrorNotificationInjectable } from "@freelensapp/notifications";
 import { prevDefault } from "@freelensapp/utilities";
+import { withInjectables } from "@ogre-tools/injectable-react";
 import React from "react";
 
+import type { SecretApi } from "@freelensapp/kube-api";
 import type { Secret } from "@freelensapp/kube-object";
+import type { ShowCheckedErrorNotification } from "@freelensapp/notifications";
 import type { StrictReactNode } from "@freelensapp/utilities";
 
 export interface ServiceAccountsSecretProps {
   secret: Secret | string;
 }
 
+interface Dependencies {
+  secretApi: SecretApi;
+  showCheckedErrorNotification: ShowCheckedErrorNotification;
+}
+
 interface State {
-  showToken: boolean;
+  loading: boolean;
+  /** The secret as it was read to show its token. */
+  revealedSecret?: Secret;
 }
 
 interface RenderRowArgs {
@@ -26,28 +38,50 @@ interface RenderRowArgs {
   value: StrictReactNode;
 }
 
-export class ServiceAccountsSecret extends React.Component<ServiceAccountsSecretProps, State> {
+class NonInjectedServiceAccountsSecret extends React.Component<ServiceAccountsSecretProps & Dependencies, State> {
   public state: State = {
-    showToken: false,
+    loading: false,
   };
 
+  private async revealToken(secret: Secret) {
+    const { secretApi, showCheckedErrorNotification } = this.props;
+
+    this.setState({ loading: true });
+
+    try {
+      // Read again, as the secret may have changed since the details were opened.
+      const revealedSecret = await secretApi.get({ name: secret.getName(), namespace: secret.getNs() });
+
+      if (!revealedSecret) {
+        throw new Error("Secret is not found");
+      }
+
+      this.setState({ revealedSecret });
+    } catch (error) {
+      showCheckedErrorNotification(error, "Unknown error occurred while reading the secret");
+    } finally {
+      this.setState({ loading: false });
+    }
+  }
+
   renderSecretValue(secret: Secret) {
-    const { showToken } = this.state;
+    const { loading, revealedSecret } = this.state;
 
     return (
       <>
-        {!showToken && (
+        {!revealedSecret && (
           <>
             <span className="asterisks">{"•".repeat(16)}</span>
             <Icon
               small
               material="lock_open"
               tooltip="Show value"
-              onClick={prevDefault(() => this.setState({ showToken: true }))}
+              disabled={loading}
+              onClick={prevDefault(() => this.revealToken(secret))}
             />
           </>
         )}
-        {showToken && <span className="raw-value">{secret.getToken()}</span>}
+        {revealedSecret && <span className="raw-value">{revealedSecret.getToken()}</span>}
       </>
     );
   }
@@ -62,7 +96,7 @@ export class ServiceAccountsSecret extends React.Component<ServiceAccountsSecret
   }
 
   render() {
-    const { secret } = this.props;
+    const secret = this.state.revealedSecret ?? this.props.secret;
 
     return (
       <div className="ServiceAccountsSecret grow shrink-0 basis-0">
@@ -91,3 +125,14 @@ export class ServiceAccountsSecret extends React.Component<ServiceAccountsSecret
     );
   }
 }
+
+export const ServiceAccountsSecret = withInjectables<Dependencies, ServiceAccountsSecretProps>(
+  NonInjectedServiceAccountsSecret,
+  {
+    getProps: (di, props) => ({
+      ...props,
+      secretApi: di.inject(secretApiInjectable),
+      showCheckedErrorNotification: di.inject(showCheckedErrorNotificationInjectable),
+    }),
+  },
+);

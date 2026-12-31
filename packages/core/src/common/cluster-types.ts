@@ -141,12 +141,25 @@ export interface ClusterPrometheusPreferences {
     https?: boolean;
     /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift) */
     directUrl?: string;
-    /** Bearer token for authenticating to Prometheus (e.g. OpenShift service account token) */
+    /**
+     * The bearer token for `directUrl` in clear text, as earlier versions stored it. Main moves it to its encrypted
+     * storage, so it is here only when that failed, as on a system without a secret store. No new one is stored here.
+     */
     bearerToken?: string;
   };
   prometheusProvider?: {
     type: string;
   };
+  /**
+   * The namespaces where Freelens looks for the Prometheus service, in this order, when the user did not set its
+   * address. Stored only when the user changed the list; otherwise the default list is searched.
+   */
+  prometheusNamespaces?: string[];
+  /**
+   * The tenant whose metrics are read when the provider is Mimir, or several separated by `|`. It is not a part of
+   * `prometheus`, as it applies to a service that Freelens looks up as well.
+   */
+  mimirTenant?: string;
   filesystemMountpoints?: string;
 }
 

@@ -77,8 +77,8 @@ const createElectronWindowInjectable = getInjectable({
       const { width, height, x, y } = applicationWindowState;
 
       const browserWindow = new BrowserWindow({
-        x,
-        y,
+        // Electron ignores `center` when a position is given
+        ...(configuration.centered ? {} : { x, y }),
         width,
         height,
         title: configuration.title,

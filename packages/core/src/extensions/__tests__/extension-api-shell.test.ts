@@ -11,6 +11,7 @@ import { Cluster } from "../../common/cluster/cluster";
 import baseBundledBinariesDirectoryInjectable from "../../common/vars/base-bundled-binaries-dir.injectable";
 import platformInjectable from "../../common/vars/platform.injectable";
 import getClusterByIdInjectable from "../../features/cluster/storage/common/get-by-id.injectable";
+import getHttpsProxyInjectable from "../../features/proxy-password/main/get-https-proxy.injectable";
 import computeShellEnvironmentInjectable from "../../features/shell-sync/main/compute-shell-environment.injectable";
 import userShellSettingInjectable from "../../features/user-preferences/common/shell-setting.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
@@ -155,6 +156,12 @@ describe("Main.Shell", () => {
       expect((await Main.Shell.getEnvironment()).HTTPS_PROXY).toBe("socks5://some-application-proxy:1080");
     });
 
+    it("exports the password of the application's proxy", async () => {
+      di.override(getHttpsProxyInjectable, () => (forCluster) => (forCluster ? undefined : "http://user:secret@proxy"));
+
+      expect((await Main.Shell.getEnvironment()).HTTPS_PROXY).toBe("http://user:secret@proxy");
+    });
+
     it("never constructs a kubectl nor starts a cluster proxy", async () => {
       await Main.Shell.getKubectlPath();
       await Main.Shell.getEnvironment();
@@ -247,6 +254,14 @@ describe("Main.Shell", () => {
         NO_PROXY: "localhost,127.0.0.1",
       });
       expect(env.kubeconfig).toBeUndefined();
+    });
+
+    it("exports the password of the cluster's proxy", async () => {
+      di.override(getHttpsProxyInjectable, () => (forCluster) => `http://user:secret@proxy-of-${forCluster?.id}`);
+
+      expect((await Main.Shell.getEnvironment(cluster.id)).HTTPS_PROXY).toBe(
+        "http://user:secret@proxy-of-some-cluster-id",
+      );
     });
 
     it("has no terminal-only variables and no extension's modifications", async () => {

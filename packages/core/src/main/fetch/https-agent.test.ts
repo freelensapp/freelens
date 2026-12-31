@@ -8,9 +8,14 @@ import { createServer as createHttpsServer, type Server as HttpsServer } from "n
 import { connect, createServer as createNetServer, type Server as NetServer, type Socket } from "node:net";
 import { fetch as undiciFetch } from "undici";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import caCertificatesInjectable from "../../common/certificate/ca-certificates.injectable";
+import { createFakeSafeStorage } from "../../features/extension-credentials/main/__tests__/fake-safe-storage";
+import safeStorageInjectable from "../../features/extension-credentials/main/safe-storage.injectable";
+import proxyPasswordsInjectable from "../../features/proxy-password/main/proxy-passwords.injectable";
 import userPreferencesStateInjectable from "../../features/user-preferences/common/state.injectable";
 import { testCertificate } from "../../test-utils/test-certificate";
+import electronAppInjectable from "../electron-app/electron-app.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
 import httpsAgentInjectable from "./https-agent.injectable";
 import type { AddressInfo } from "node:net";
@@ -27,6 +32,8 @@ describe("the dispatcher of the requests of the main process, through a proxy", 
   let targetUrl: string;
   // What each proxy was asked to reach, in the order it was asked.
   let reached: string[];
+  // The credentials that the proxies of CONNECT got, in the order they were asked.
+  let authorizations: (string | undefined)[];
   const sockets = new Set<Duplex>();
 
   const portOf = (server: NetServer) => (server.address() as AddressInfo).port;
@@ -48,6 +55,7 @@ describe("the dispatcher of the requests of the main process, through a proxy", 
 
     sockets.add(client);
     reached.push(`${kind} ${host}:${port}`);
+    authorizations.push(request.headers["proxy-authorization"]);
     tunnel(client, host, Number(port), () => {
       client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       client.write(head);
@@ -56,6 +64,7 @@ describe("the dispatcher of the requests of the main process, through a proxy", 
 
   beforeEach(async () => {
     reached = [];
+    authorizations = [];
     target = createHttpsServer({ key: testCertificate.private, cert: testCertificate.cert }, (_request, response) =>
       response.end("behind the proxy"),
     );
@@ -89,9 +98,13 @@ describe("the dispatcher of the requests of the main process, through a proxy", 
     targetUrl = `https://127.0.0.1:${portOf(target)}/`;
     di = getDiForUnitTesting();
     di.override(caCertificatesInjectable, () => [testCertificate.cert]);
+    di.override(directoryForUserDataInjectable, () => "/some-user-data");
+    di.override(safeStorageInjectable, createFakeSafeStorage);
+    di.override(electronAppInjectable, () => ({ whenReady: async () => {} }) as never);
   });
 
   afterEach(async () => {
+    di.inject(userPreferencesStateInjectable).httpsProxy = undefined;
     await di.inject(httpsAgentInjectable)().destroy();
 
     for (const socket of sockets) socket.destroy();
@@ -125,6 +138,26 @@ describe("the dispatcher of the requests of the main process, through a proxy", 
   it("speaks TLS to an https:// proxy, trusting it and the server behind it by the same authorities", async () => {
     expect(await fetchThrough(`https://127.0.0.1:${portOf(httpsProxy)}`)).toBe("behind the proxy");
     expect(reached).toEqual([`https 127.0.0.1:${portOf(target)}`]);
+  });
+
+  it("logs in to the proxy with the stored password, and with a changed one from the next request on", async () => {
+    const proxy = `http://user@127.0.0.1:${portOf(httpProxy)}`;
+    const passwords = di.inject(proxyPasswordsInjectable);
+    const basic = (credentials: string) => `Basic ${Buffer.from(credentials).toString("base64")}`;
+
+    await passwords.set({ kind: "application" }, proxy, "p@ss/1");
+    expect(await fetchThrough(proxy)).toBe("behind the proxy");
+    await passwords.set({ kind: "application" }, proxy, "p@ss/2");
+    expect(await fetchThrough(proxy)).toBe("behind the proxy");
+
+    expect(authorizations).toEqual([basic("user:p@ss/1"), basic("user:p@ss/2")]);
+  });
+
+  it("does not carry a URL that is not valid in the error", async () => {
+    const error = await fetchThrough("http://user:secret@proxy:not-a-port").catch((reason) => reason);
+
+    expect(error).toBeInstanceOf(TypeError);
+    expect(JSON.stringify([String(error), { ...error }])).not.toContain("secret");
   });
 
   describe("when the authority of the server behind the proxy is not one Freelens trusts", () => {

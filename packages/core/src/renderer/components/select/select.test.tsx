@@ -185,4 +185,27 @@ describe("<Select />", () => {
 
     expect(shownOptions).toEqual(["Option two label"]);
   });
+
+  it("keeps an open menu when it renders again, and begins at the first option again for another text", () => {
+    const select = (inputValue: string) => (
+      <Select
+        menuIsOpen
+        menuPortalTarget={null}
+        inputValue={inputValue}
+        onInputChange={vi.fn()}
+        onChange={vi.fn()}
+        options={[{ label: "Option one label", value: "one" }]}
+      />
+    );
+    const { container, rerender } = render(select("o"));
+    const menu = container.querySelector(".Select__menu-list");
+
+    rerender(select("o"));
+    expect(menu).toBeInTheDocument();
+    expect(container.querySelector(".Select__menu-list")).toBe(menu);
+
+    rerender(select("on"));
+    expect(container.querySelector(".Select__menu-list")).toBeInTheDocument();
+    expect(menu).not.toBeInTheDocument();
+  });
 });

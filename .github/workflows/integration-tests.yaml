@@ -72,14 +72,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: brew install bash coreutils
-
-      - name: Add coreutils to PATH (macOS)
-        if: runner.os == 'macOS'
-        run: echo "/usr/local/opt/coreutils/libexec/gnubin" >> $GITHUB_PATH
-
       # yq and pnpm come from mise so that their versions have a single source
       # (mise.toml) and the downloads are verified against mise.lock. It also
       # settles the Windows runners, where winget/choco is not on every image (in
@@ -246,10 +238,14 @@ jobs:
             echo "${node}: docker.io through mirror.gcr.io"
           done
 
+      # The limits of the steps that macOS runs too are in timeout-minutes, as
+      # macOS has no timeout command. A step over its limit has failed, so its
+      # retry runs.
       - name: Install pnpm dependencies
         id: install-pnpm
         shell: bash
-        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        timeout-minutes: 5
+        run: pnpm install --color=always --prefer-offline --frozen-lockfile
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         continue-on-error: true
@@ -257,7 +253,8 @@ jobs:
       - name: Install pnpm dependencies (retry)
         if: steps.install-pnpm.outcome == 'failure'
         shell: bash
-        run: timeout 300 pnpm install --color=always --prefer-offline --frozen-lockfile
+        timeout-minutes: 5
+        run: pnpm install --color=always --prefer-offline --frozen-lockfile
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
 
@@ -523,7 +520,8 @@ jobs:
         id: integration-tests-macos
         if: runner.os == 'macOS' && github.event_name != 'schedule'
         shell: bash
-        run: timeout 600 pnpm --color=always test:integration --reporter=verbose --reporter=github-actions --includeTaskLocation --reporter=junit --outputFile.junit="${RUNNER_TEMP}/junit/integration-tests.xml"
+        timeout-minutes: 10
+        run: pnpm --color=always test:integration --reporter=verbose --reporter=github-actions --includeTaskLocation --reporter=junit --outputFile.junit="${RUNNER_TEMP}/junit/integration-tests.xml"
         env:
           DEBUG: pw:browser
         continue-on-error: true
@@ -531,7 +529,8 @@ jobs:
       - name: Run integration tests (macOS) (retry)
         if: runner.os == 'macOS' && steps.integration-tests-macos.outcome == 'failure'
         shell: bash
-        run: timeout 600 pnpm --color=always test:integration --reporter=verbose --reporter=github-actions --includeTaskLocation --reporter=junit --outputFile.junit="${RUNNER_TEMP}/junit/integration-tests.xml"
+        timeout-minutes: 10
+        run: pnpm --color=always test:integration --reporter=verbose --reporter=github-actions --includeTaskLocation --reporter=junit --outputFile.junit="${RUNNER_TEMP}/junit/integration-tests.xml"
         env:
           DEBUG: pw:browser
 
@@ -579,13 +578,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runs-on: macos-26 # datasource=github-runners
+          # Intel, because GitHub has too few arm64 Macs: it cancels a job that
+          # gets none within about 15 minutes, and the security scan, which
+          # needs this job, is then skipped as well.
+          - runs-on: macos-26-intel # datasource=github-runners
             os: macos
-            arch: arm64
+            arch: x64
 
-          # - runs-on: macos-26-intel
+          # - runs-on: macos-26
           #   os: macos
-          #   arch: x64
+          #   arch: arm64
 
           # - runs-on: windows-11-arm
           #   os: windows

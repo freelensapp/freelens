@@ -11,6 +11,7 @@ import { toJS } from "../../../common/utils";
 import storeMigrationVersionInjectable from "../../../common/vars/store-migration-version.injectable";
 import { createCorePersistentStorageInjectionToken } from "../../persistent-storage/common/core-storage";
 import persistentStorageMigrationsInjectable from "../../persistent-storage/common/migrations.injectable";
+import { withoutProxyPassword } from "../../proxy-password/common/proxy-url";
 import { migrateLegacyThemePreferences } from "./migrate-legacy-theme-preferences";
 import { userPreferencesMigrationInjectionToken } from "./migrations-token";
 import userPreferenceDescriptorsInjectable from "./preference-descriptors.injectable";
@@ -35,7 +36,12 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
       projectVersion: di.inject(storeMigrationVersionInjectable),
       migrations: di.inject(persistentStorageMigrationsInjectable, userPreferencesMigrationInjectionToken),
       fromStore: action(({ preferences: storedPreferences = {} }) => {
-        logger.debug("fromStore()", { preferences: storedPreferences });
+        // The password of the proxy is still in the settings when it could not be moved to the encrypted storage.
+        const { httpsProxy } = storedPreferences;
+
+        logger.debug("fromStore()", {
+          preferences: { ...storedPreferences, httpsProxy: httpsProxy && withoutProxyPassword(httpsProxy) },
+        });
 
         const preferences = migrateLegacyThemePreferences(storedPreferences);
 
@@ -58,11 +64,14 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
         state.marketplaceIndexUrl = descriptors.marketplaceIndexUrl.fromStore(preferences.marketplaceIndexUrl);
         state.helmBinariesPath = descriptors.helmBinariesPath.fromStore(preferences.helmBinariesPath);
         state.helmServerSide = descriptors.helmServerSide.fromStore(preferences.helmServerSide);
+        state.autoDetectPrometheus = descriptors.autoDetectPrometheus.fromStore(preferences.autoDetectPrometheus);
         state.hiddenTableColumns = descriptors.hiddenTableColumns.fromStore(preferences.hiddenTableColumns);
+        state.hiddenResourceMapKinds = descriptors.hiddenResourceMapKinds.fromStore(preferences.hiddenResourceMapKinds);
         state.httpsProxy = descriptors.httpsProxy.fromStore(preferences.httpsProxy);
         state.kubectlBinariesPath = descriptors.kubectlBinariesPath.fromStore(preferences.kubectlBinariesPath);
         state.localeTimezone = descriptors.localeTimezone.fromStore(preferences.localeTimezone);
         state.openAtLogin = descriptors.openAtLogin.fromStore(preferences.openAtLogin);
+        state.showSplashScreen = descriptors.showSplashScreen.fromStore(preferences.showSplashScreen);
         state.showTrayIcon = descriptors.showTrayIcon.fromStore(preferences.showTrayIcon);
         state.hotbarAutoHide = descriptors.hotbarAutoHide.fromStore(preferences.hotbarAutoHide);
         state.persistentSearch = descriptors.persistentSearch.fromStore(preferences.persistentSearch);
@@ -95,11 +104,14 @@ const userPreferencesPersistentStorageInjectable = getInjectable({
             marketplaceIndexUrl: descriptors.marketplaceIndexUrl.toStore(state.marketplaceIndexUrl),
             helmBinariesPath: descriptors.helmBinariesPath.toStore(state.helmBinariesPath),
             helmServerSide: descriptors.helmServerSide.toStore(state.helmServerSide),
+            autoDetectPrometheus: descriptors.autoDetectPrometheus.toStore(state.autoDetectPrometheus),
             hiddenTableColumns: descriptors.hiddenTableColumns.toStore(state.hiddenTableColumns),
+            hiddenResourceMapKinds: descriptors.hiddenResourceMapKinds.toStore(state.hiddenResourceMapKinds),
             httpsProxy: descriptors.httpsProxy.toStore(state.httpsProxy),
             kubectlBinariesPath: descriptors.kubectlBinariesPath.toStore(state.kubectlBinariesPath),
             localeTimezone: descriptors.localeTimezone.toStore(state.localeTimezone),
             openAtLogin: descriptors.openAtLogin.toStore(state.openAtLogin),
+            showSplashScreen: descriptors.showSplashScreen.toStore(state.showSplashScreen),
             showTrayIcon: descriptors.showTrayIcon.toStore(state.showTrayIcon),
             hotbarAutoHide: descriptors.hotbarAutoHide.toStore(state.hotbarAutoHide),
             persistentSearch: descriptors.persistentSearch.toStore(state.persistentSearch),
