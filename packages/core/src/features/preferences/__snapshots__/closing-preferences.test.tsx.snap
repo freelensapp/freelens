@@ -249,16 +249,31 @@ exports[`preferences - closing-preferences > given accessing preferences directl
                     Start-up
                      
                   </div>
-                  <label
-                    class="Switch"
-                    data-testid="switch"
+                  <div
+                    class="flex flex-col gap-2"
                   >
-                    Automatically start Freelens on login
-                    <input
-                      role="switch"
-                      type="checkbox"
-                    />
-                  </label>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Automatically start Freelens on login
+                      <input
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Show splash screen
+                      <input
+                        checked=""
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                  </div>
                 </section>
               </div>
               <div
@@ -1836,16 +1851,31 @@ exports[`preferences - closing-preferences > given already in a page and then na
                     Start-up
                      
                   </div>
-                  <label
-                    class="Switch"
-                    data-testid="switch"
+                  <div
+                    class="flex flex-col gap-2"
                   >
-                    Automatically start Freelens on login
-                    <input
-                      role="switch"
-                      type="checkbox"
-                    />
-                  </label>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Automatically start Freelens on login
+                      <input
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                    <label
+                      class="Switch"
+                      data-testid="switch"
+                    >
+                      Show splash screen
+                      <input
+                        checked=""
+                        role="switch"
+                        type="checkbox"
+                      />
+                    </label>
+                  </div>
                 </section>
               </div>
               <div

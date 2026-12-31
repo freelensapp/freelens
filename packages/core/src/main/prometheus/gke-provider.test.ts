@@ -3,10 +3,16 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { gkeClusterNameAnnotation, gmpFrontendImage } from "@freelensapp/prometheus";
+import {
+  createPrometheusServiceLookup,
+  defaultPrometheusNamespaces,
+  gkeClusterNameAnnotation,
+  gmpFrontendImage,
+} from "@freelensapp/prometheus";
 import gkePrometheusProviderInjectable, {
   findGmpFrontendService,
   getGkeQuery,
+  gkeClusterLocationQueryOpt,
   gkeClusterNameQueryOpt,
   sumBy,
 } from "@freelensapp/prometheus/src/gke-provider.injectable";
@@ -232,6 +238,28 @@ describe("the GKE prometheus provider", () => {
         expect(query).toContain(',cluster_name="prod"}');
       });
 
+      it.each([
+        ["cluster", "cpuRequests"],
+        ["nodes", "workloadMemoryUsage"],
+        ["pods", "networkTransmit"],
+        ["pvc", "diskUsage"],
+      ])("filters every series of %s %s on the location too, when it is known", (category, queryName) => {
+        const query = getGkeQuery(
+          {
+            ...podsOpts,
+            category,
+            nodes: "n1",
+            [gkeClusterNameQueryOpt]: "prod",
+            [gkeClusterLocationQueryOpt]: "europe-west1",
+          },
+          queryName,
+        );
+
+        expect(query?.match(/kubernetes_io:/g)?.length).toBe(
+          query?.match(/,cluster_name="prod",location="europe-west1"}/g)?.length,
+        );
+      });
+
       it("escapes the name", () => {
         expect(getGkeQuery({ ...clusterOpts, [gkeClusterNameQueryOpt]: 'a"b\\c' }, "cpuCapacity")).toContain(
           'cluster_name="a\\"b\\\\c"',
@@ -262,12 +290,12 @@ describe("the GKE prometheus provider", () => {
   });
 
   describe("auto-detection", () => {
-    const notFound = () => Object.assign(new Error("HTTP-Code: 404"), { code: 404 });
+    const forbidden = () => Object.assign(new Error("HTTP-Code: 403"), { code: 403 });
 
     interface FakeCluster {
       services: V1Service[];
       pods: V1Pod[];
-      forbidden?: { listServices?: boolean; listPods?: boolean };
+      forbidden?: { listServices?: string[]; listPods?: boolean };
     }
 
     const service = (
@@ -299,36 +327,23 @@ describe("the GKE prometheus provider", () => {
         return labels?.[key] === value;
       });
 
-    const fakeClient = (cluster: FakeCluster) => {
+    const fakeLookup = (cluster: FakeCluster, namespaces = defaultPrometheusNamespaces) => {
       const calls: string[] = [];
       const client = {
-        readNamespacedService: async ({ name, namespace }: { name: string; namespace: string }) => {
-          calls.push(`read ${namespace}/${name}`);
+        listNamespacedService: async ({ namespace }: { namespace: string }) => {
+          calls.push(`services ${namespace}`);
 
-          const found = cluster.services.find(
-            ({ metadata }) => metadata?.name === name && metadata.namespace === namespace,
-          );
-
-          if (!found) {
-            throw notFound();
+          if (cluster.forbidden?.listServices?.includes(namespace)) {
+            throw forbidden();
           }
 
-          return found;
-        },
-        listServiceForAllNamespaces: async ({ labelSelector }: { labelSelector: string }) => {
-          calls.push(`list ${labelSelector}`);
-
-          if (cluster.forbidden?.listServices) {
-            throw new Error("forbidden");
-          }
-
-          return { items: cluster.services.filter(({ metadata }) => matches(metadata?.labels, labelSelector)) };
+          return { items: cluster.services.filter(({ metadata }) => metadata?.namespace === namespace) };
         },
         listNamespacedPod: async ({ namespace, labelSelector }: { namespace: string; labelSelector: string }) => {
           calls.push(`pods ${namespace} ${labelSelector}`);
 
           if (cluster.forbidden?.listPods) {
-            throw new Error("forbidden");
+            throw forbidden();
           }
 
           return {
@@ -339,121 +354,161 @@ describe("the GKE prometheus provider", () => {
         },
       };
 
-      return { client: client as unknown as CoreV1Api, calls };
+      return { lookup: createPrometheusServiceLookup(client as unknown as CoreV1Api, namespaces), calls };
     };
 
-    const frontendImage = `${gmpFrontendImage}:v0.15.3-gke.0`;
+    const frontendImage = `gke.gcr.io/${gmpFrontendImage}:v0.15.3-gke.0`;
 
     it("finds the frontend by name in a namespace of the list, confirmed by the image of its pods", async () => {
-      const { client } = fakeClient({
+      const { lookup } = fakeLookup({
         services: [service("gmp-public", "frontend")],
         pods: [pod("gmp-public", { app: "frontend" }, frontendImage)],
       });
 
-      await expect(findGmpFrontendService(client)).resolves.toEqual({
+      await expect(findGmpFrontendService(lookup)).resolves.toEqual({
         namespace: "gmp-public",
         service: "frontend",
         port: 9090,
       });
     });
 
+    it.each(["gmp-frontend", "frontend"])("finds a frontend named %s in the namespace gmp-frontend", async (name) => {
+      const { lookup } = fakeLookup({
+        services: [service("gmp-frontend", name)],
+        pods: [pod("gmp-frontend", { app: name }, frontendImage)],
+      });
+
+      await expect(findGmpFrontendService(lookup)).resolves.toEqual({
+        namespace: "gmp-frontend",
+        service: name,
+        port: 9090,
+      });
+    });
+
     it("rejects a service named frontend whose pods run another image", async () => {
-      const { client } = fakeClient({
-        services: [service("default", "frontend")],
-        pods: [pod("default", { app: "frontend" }, "example.com/shop/frontend:1.0")],
-      });
-
-      await expect(findGmpFrontendService(client)).rejects.toThrow();
-    });
-
-    it("rejects an image whose name only starts with the one of the frontend", async () => {
-      const { client } = fakeClient({
-        services: [service("default", "frontend")],
-        pods: [pod("default", { app: "frontend" }, `${gmpFrontendImage}-fork:1.0`)],
-      });
-
-      await expect(findGmpFrontendService(client)).rejects.toThrow();
-    });
-
-    it("accepts the image by digest", async () => {
-      const { client } = fakeClient({
+      const { lookup } = fakeLookup({
         services: [service("monitoring", "frontend")],
-        pods: [pod("monitoring", { app: "frontend" }, `${gmpFrontendImage}@sha256:0123`)],
+        pods: [pod("monitoring", { app: "frontend" }, "example.com/shop/frontend:1.0")],
       });
 
-      await expect(findGmpFrontendService(client)).resolves.toMatchObject({ namespace: "monitoring" });
+      await expect(findGmpFrontendService(lookup)).rejects.toThrow();
+    });
+
+    it.each([
+      "example.com/prometheus-engine/frontend-fork:1.0",
+      "example.com/my-prometheus-engine/frontend:1.0",
+      "example.com/prometheus-engine/frontend/other:1.0",
+    ])("rejects another image with a similar name, %s", async (image) => {
+      const { lookup } = fakeLookup({
+        services: [service("monitoring", "frontend")],
+        pods: [pod("monitoring", { app: "frontend" }, image)],
+      });
+
+      await expect(findGmpFrontendService(lookup)).rejects.toThrow();
+    });
+
+    it.each([
+      "gke.gcr.io/prometheus-engine/frontend",
+      "gke.gcr.io/prometheus-engine/frontend:v0.15.3-gke.0",
+      "gke.gcr.io/prometheus-engine/frontend@sha256:0123",
+      "gke.gcr.io/prometheus-engine/frontend:v0.15.3-gke.0@sha256:0123",
+      "europe-docker.pkg.dev/some-project/some-mirror/prometheus-engine/frontend:v0.15.3-gke.0",
+      "registry.example.com:5000/prometheus-engine/frontend",
+    ])("accepts the image %s", async (image) => {
+      const { lookup } = fakeLookup({
+        services: [service("monitoring", "frontend")],
+        pods: [pod("monitoring", { app: "frontend" }, image)],
+      });
+
+      await expect(findGmpFrontendService(lookup)).resolves.toMatchObject({ namespace: "monitoring" });
     });
 
     it("does not confirm a service without a selector", async () => {
-      const { client, calls } = fakeClient({
+      const { lookup, calls } = fakeLookup({
         services: [service("gmp-public", "frontend", { selector: undefined })],
         pods: [pod("gmp-public", { app: "frontend" }, frontendImage)],
       });
 
-      await expect(findGmpFrontendService(client)).rejects.toThrow();
+      await expect(findGmpFrontendService(lookup)).rejects.toThrow();
       expect(calls.filter((call) => call.startsWith("pods"))).toEqual([]);
     });
 
     it("prefers the name gmp-frontend in any namespace of the list to the name frontend", async () => {
-      const { client } = fakeClient({
-        services: [service("gmp-public", "frontend"), service("default", "gmp-frontend")],
+      const { lookup } = fakeLookup({
+        services: [service("gmp-public", "frontend"), service("monitoring", "gmp-frontend")],
         pods: [
           pod("gmp-public", { app: "frontend" }, frontendImage),
-          pod("default", { app: "gmp-frontend" }, frontendImage),
+          pod("monitoring", { app: "gmp-frontend" }, frontendImage),
         ],
       });
 
-      await expect(findGmpFrontendService(client)).resolves.toMatchObject({
-        namespace: "default",
+      await expect(findGmpFrontendService(lookup)).resolves.toMatchObject({
+        namespace: "monitoring",
         service: "gmp-frontend",
       });
     });
 
     it("tries the namespaces in the order of the list", async () => {
-      const { client, calls } = fakeClient({ services: [], pods: [] });
+      const cluster = {
+        services: [service("gmp-public", "frontend"), service("team", "frontend")],
+        pods: [pod("gmp-public", { app: "frontend" }, frontendImage), pod("team", { app: "frontend" }, frontendImage)],
+      };
 
-      await expect(findGmpFrontendService(client)).rejects.toThrow();
-      expect(calls).toEqual([
-        "read gmp-public/gmp-frontend",
-        "read gmp-system/gmp-frontend",
-        "read monitoring/gmp-frontend",
-        "read default/gmp-frontend",
-        "read gmp-public/frontend",
-        "read gmp-system/frontend",
-        "read monitoring/frontend",
-        "read default/frontend",
-        "list app=gmp-frontend",
-        "list app=frontend",
-      ]);
+      await expect(findGmpFrontendService(fakeLookup(cluster, ["gmp-public", "team"]).lookup)).resolves.toMatchObject({
+        namespace: "gmp-public",
+      });
+      await expect(findGmpFrontendService(fakeLookup(cluster, ["team", "gmp-public"]).lookup)).resolves.toMatchObject({
+        namespace: "team",
+      });
     });
 
-    it("finds the frontend by its label app in any namespace", async () => {
-      const { client } = fakeClient({
+    it("lists the services of each namespace once for all the names and labels", async () => {
+      const { lookup, calls } = fakeLookup({ services: [], pods: [] });
+
+      await expect(findGmpFrontendService(lookup)).rejects.toThrow();
+      expect(calls).toEqual(defaultPrometheusNamespaces.map((namespace) => `services ${namespace}`));
+    });
+
+    it("finds the frontend by its label app in a namespace of the list", async () => {
+      const { lookup } = fakeLookup({
         services: [service("observability", "query", { labels: { app: "frontend" }, selector: { app: "query" } })],
         pods: [pod("observability", { app: "query" }, frontendImage)],
       });
 
-      await expect(findGmpFrontendService(client)).resolves.toEqual({
+      await expect(findGmpFrontendService(lookup)).resolves.toEqual({
         namespace: "observability",
         service: "query",
         port: 9090,
       });
     });
 
-    it("prefers the label app=gmp-frontend to app=frontend", async () => {
-      const { client } = fakeClient({
-        services: [
-          service("a", "one", { labels: { app: "frontend" } }),
-          service("b", "two", { labels: { app: "gmp-frontend" } }),
-        ],
-        pods: [pod("a", { app: "one" }, frontendImage), pod("b", { app: "two" }, frontendImage)],
+    it.each(["frontend", "query"])("does not find a frontend named %s outside the list", async (name) => {
+      const { lookup, calls } = fakeLookup({
+        services: [service("default", name, { labels: { app: "frontend" } })],
+        pods: [pod("default", { app: name }, frontendImage)],
       });
 
-      await expect(findGmpFrontendService(client)).resolves.toMatchObject({ namespace: "b", service: "two" });
+      await expect(findGmpFrontendService(lookup)).rejects.toThrow();
+      expect(calls.filter((call) => call.includes("default"))).toEqual([]);
+    });
+
+    it("prefers the label app=gmp-frontend to app=frontend", async () => {
+      const { lookup } = fakeLookup(
+        {
+          services: [
+            service("a", "one", { labels: { app: "frontend" } }),
+            service("b", "two", { labels: { app: "gmp-frontend" } }),
+          ],
+          pods: [pod("a", { app: "one" }, frontendImage), pod("b", { app: "two" }, frontendImage)],
+        },
+        ["a", "b"],
+      );
+
+      await expect(findGmpFrontendService(lookup)).resolves.toMatchObject({ namespace: "b", service: "two" });
     });
 
     it("takes the port named web over the first port", async () => {
-      const { client } = fakeClient({
+      const { lookup } = fakeLookup({
         services: [
           service("gmp-public", "frontend", {
             ports: [
@@ -465,11 +520,11 @@ describe("the GKE prometheus provider", () => {
         pods: [pod("gmp-public", { app: "frontend" }, frontendImage)],
       });
 
-      await expect(findGmpFrontendService(client)).resolves.toMatchObject({ port: 9090 });
+      await expect(findGmpFrontendService(lookup)).resolves.toMatchObject({ port: 9090 });
     });
 
     it("takes the first port when none is named web", async () => {
-      const { client } = fakeClient({
+      const { lookup } = fakeLookup({
         services: [
           service("gmp-public", "frontend", {
             ports: [
@@ -481,28 +536,41 @@ describe("the GKE prometheus provider", () => {
         pods: [pod("gmp-public", { app: "frontend" }, frontendImage)],
       });
 
-      await expect(findGmpFrontendService(client)).resolves.toMatchObject({ port: 8080 });
+      await expect(findGmpFrontendService(lookup)).resolves.toMatchObject({ port: 8080 });
     });
 
-    it("skips a candidate whose pods cannot be listed and a label lookup that is forbidden", async () => {
-      const { client } = fakeClient({
+    it("skips a candidate whose pods cannot be listed", async () => {
+      const { lookup } = fakeLookup({
         services: [service("gmp-public", "frontend")],
         pods: [pod("gmp-public", { app: "frontend" }, frontendImage)],
-        forbidden: { listPods: true, listServices: true },
+        forbidden: { listPods: true },
       });
 
-      await expect(findGmpFrontendService(client)).rejects.toThrow(
-        `No service found whose pods run ${gmpFrontendImage}`,
+      await expect(findGmpFrontendService(lookup)).rejects.toThrow(
+        `No service found whose pods run the image ${gmpFrontendImage}`,
       );
     });
 
+    it("skips a namespace whose services cannot be listed", async () => {
+      const { lookup } = fakeLookup({
+        services: [service("gmp-public", "frontend"), service("monitoring", "frontend")],
+        pods: [
+          pod("gmp-public", { app: "frontend" }, frontendImage),
+          pod("monitoring", { app: "frontend" }, frontendImage),
+        ],
+        forbidden: { listServices: ["gmp-public"] },
+      });
+
+      await expect(findGmpFrontendService(lookup)).resolves.toMatchObject({ namespace: "monitoring" });
+    });
+
     it("passes the name of the GKE cluster from the annotation of the service to the queries", async () => {
-      const { client } = fakeClient({
+      const { lookup } = fakeLookup({
         services: [service("gmp-public", "frontend", { annotations: { [gkeClusterNameAnnotation]: " prod " } })],
         pods: [pod("gmp-public", { app: "frontend" }, frontendImage)],
       });
 
-      await expect(findGmpFrontendService(client)).resolves.toEqual({
+      await expect(findGmpFrontendService(lookup)).resolves.toEqual({
         namespace: "gmp-public",
         service: "frontend",
         port: 9090,
@@ -510,14 +578,41 @@ describe("the GKE prometheus provider", () => {
       });
     });
 
+    it("looks for the cluster of a pod that still runs, not of an evicted one", async () => {
+      const labels = { app: "frontend" };
+      const evicted = pod("gmp-public", labels, frontendImage);
+      const running = pod("gmp-public", labels, frontendImage);
+
+      Object.assign(evicted, { spec: { ...evicted.spec, nodeName: "gone" }, status: { phase: "Failed" } });
+      Object.assign(running, { spec: { ...running.spec, nodeName: "node-1" }, status: { phase: "Running" } });
+
+      const { lookup } = fakeLookup({ services: [service("gmp-public", "frontend")], pods: [evicted, running] });
+      const { findQueryOpts } = await findGmpFrontendService(lookup);
+      const queries: string[] = [];
+
+      await expect(
+        findQueryOpts?.(async (query) => {
+          queries.push(query);
+
+          return {
+            status: "success",
+            data: { resultType: "vector", result: [{ metric: { cluster_name: "prod", location: "europe-west1" } }] },
+          };
+        }),
+      ).resolves.toEqual({ [gkeClusterNameQueryOpt]: "prod", [gkeClusterLocationQueryOpt]: "europe-west1" });
+      expect(queries).toEqual([
+        'count by (cluster_name, location) (kubernetes_io:node_cpu_total_cores{node_name="node-1"})',
+      ]);
+    });
+
     it("wraps a failed detection in the error of the provider", async () => {
       const di = createContainer("gke-provider-test");
 
       di.register(gkePrometheusProviderInjectable);
 
-      const { client } = fakeClient({ services: [], pods: [] });
+      const { lookup } = fakeLookup({ services: [], pods: [] });
 
-      await expect(di.inject(gkePrometheusProviderInjectable).getPrometheusService(client)).rejects.toThrow(
+      await expect(di.inject(gkePrometheusProviderInjectable).getPrometheusService(lookup)).rejects.toThrow(
         'Failed to find Prometheus provider for "Google Managed Prometheus"',
       );
     });

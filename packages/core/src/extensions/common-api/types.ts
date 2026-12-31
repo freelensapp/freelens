@@ -67,6 +67,7 @@ export type {
   ClusterPageMenuComponents,
   ClusterPageMenuRegistration,
 } from "../../renderer/components/layout/cluster-page-menu";
+export type { ResourceMapRegistration, ResourceMapSection } from "../../renderer/components/resource-map/registration";
 export type { StatusBarRegistration } from "../../renderer/components/status-bar/status-bar-registration";
 export type {
   KubeObjectContextMenuItem,

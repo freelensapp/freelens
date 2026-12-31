@@ -38,6 +38,7 @@ import { registerInjectables as registerNavigateToUrlInjectables } from "./navig
 import { registerInjectables as registerPathInjectables } from "./path/register-injectables";
 import { registerInjectables as registerPrometheusInjectables } from "./prometheus/register-injectables";
 import { registerInjectables as registerProtocolHandlerInjectables } from "./protocol-handler/register-injectables";
+import requestPrometheusInjectable from "./request-prometheus.injectable";
 import { registerInjectables as registerResourceApplierInjectables } from "./resource-applier/register-injectables";
 import { registerInjectables as registerRouterInjectables } from "./router/register-injectables";
 import { registerInjectables as registerRoutesInjectables } from "./routes/register-injectables";
@@ -61,6 +62,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(k8sRequestInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestPrometheusInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

@@ -6,15 +6,15 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import { computed } from "mobx";
-import httpsProxyConfigurationInjectable from "../../../features/user-preferences/common/https-proxy.injectable";
+import getHttpsProxyInjectable from "../../../features/proxy-password/main/get-https-proxy.injectable";
 
 const execHelmEnvInjectable = getInjectable({
   id: "exec-helm-env",
   instantiate: (di) => {
-    const httpsProxyConfiguration = di.inject(httpsProxyConfigurationInjectable);
+    const getHttpsProxy = di.inject(getHttpsProxyInjectable);
 
     return computed(() => {
-      const { HTTPS_PROXY = httpsProxyConfiguration.get(), ...env } = process.env;
+      const { HTTPS_PROXY = getHttpsProxy(), ...env } = process.env;
 
       return { HTTPS_PROXY, ...env } as Partial<Record<string, string>>;
     });

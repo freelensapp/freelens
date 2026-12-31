@@ -14,6 +14,7 @@ import { registerInjectables as registerOverviewInjectables } from "./overview/r
 import { registerInjectables as registerPodsInjectables } from "./pods/register-injectables";
 import { registerInjectables as registerReplicasetsInjectables } from "./replicasets/register-injectables";
 import { registerInjectables as registerReplicationControllersInjectables } from "./replication-controllers/register-injectables";
+import { registerInjectables as registerResourceMapInjectables } from "./resource-map/register-injectables";
 import { registerInjectables as registerStatefulsetsInjectables } from "./statefulsets/register-injectables";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -56,6 +57,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerReplicationControllersInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerResourceMapInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

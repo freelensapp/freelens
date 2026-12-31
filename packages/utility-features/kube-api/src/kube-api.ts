@@ -678,7 +678,7 @@ export class KubeApi<
     const url = this.formatUrlForListing(namespace);
     const res =
       query?.limit !== undefined || query?.continue !== undefined
-        ? await this.request.get(url, { query }, reqInit)
+        ? await this.requestPage(url, query, reqInit)
         : await this.requestAllPages(url, query, reqInit);
     const parsed =
       resourceVersionKey === undefined
@@ -743,7 +743,7 @@ export class KubeApi<
     // The API server rejects a `resourceVersion` together with `continue`: the token already
     // holds the snapshot of the first page.
     const { resourceVersion: _resourceVersion, ...continuedQuery } = query ?? {};
-    let res: unknown = await this.request.get(url, { query: { ...query, limit: listPageSize } }, reqInit);
+    let res = await this.requestPage(url, { ...query, limit: listPageSize }, reqInit);
     const items: unknown[] = [];
 
     for (let token = getContinueToken(res); token; token = getContinueToken(res)) {
@@ -751,11 +751,7 @@ export class KubeApi<
       reqInit?.signal?.throwIfAborted();
 
       try {
-        res = await this.request.get(
-          url,
-          { query: { ...continuedQuery, limit: listPageSize, continue: token } },
-          reqInit,
-        );
+        res = await this.requestPage(url, { ...continuedQuery, limit: listPageSize, continue: token }, reqInit);
       } catch (error) {
         throw error instanceof JsonApiErrorParsed && error.code === 410 ? new ExpiredContinueError(error) : error;
       }
@@ -766,6 +762,18 @@ export class KubeApi<
     }
 
     return { ...(res as object), items: [...items, ...getPageItems(url, res)] };
+  }
+
+  /**
+   * Requests one page of a list. The API server sends `items: null` for an empty list of
+   * metadata, which this returns as `items: []`.
+   */
+  private async requestPage(url: string, query: KubeApiQueryParams, reqInit?: RequestInit): Promise<unknown> {
+    const res: unknown = await this.request.get(url, { query }, reqInit);
+
+    return typeof res === "object" && res !== null && "items" in res && res.items === null
+      ? { ...res, items: [] }
+      : res;
   }
 
   async get(desc: ResourceDescriptor, query?: KubeApiQueryParams): Promise<Object | null> {
@@ -1213,15 +1221,10 @@ function getContinueToken(res: unknown): string | undefined {
 }
 
 /**
- * The items of a page that has a `continue` token. `null` is an empty page, as the API server
- * sends for an empty list of metadata.
+ * The items of a page of a list that takes more than one.
  */
 function getPageItems(url: string, res: unknown): unknown[] {
   const items = typeof res === "object" && res !== null && "items" in res ? res.items : undefined;
-
-  if (items === null) {
-    return [];
-  }
 
   if (!Array.isArray(items)) {
     throw new Error(`GET multiple request to ${url} returned a page without a list of items`);

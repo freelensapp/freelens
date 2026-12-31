@@ -15,6 +15,7 @@ import {
   getApplicationBuilder,
 } from "../../renderer/components/test-utils/get-application-builder";
 import addClusterInjectable from "../cluster/storage/common/add.injectable";
+import requestProxyPasswordInjectable from "../proxy-password/renderer/request-proxy-password.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { RenderResult } from "@testing-library/react";
@@ -29,6 +30,11 @@ describe("Showing correct entity settings", () => {
 
   beforeEach(async () => {
     builder = getApplicationBuilder();
+
+    // The answer of main comes at a moment of its own, and the snapshot must not depend on it.
+    builder.beforeWindowStart(({ windowDi }) => {
+      windowDi.override(requestProxyPasswordInjectable, () => () => new Promise<never>(() => {}));
+    });
 
     builder.afterWindowStart(async ({ windowDi }) => {
       clusterEntity = new KubernetesCluster({

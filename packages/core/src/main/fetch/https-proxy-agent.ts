@@ -25,6 +25,12 @@ export type HttpsProxyTls = Pick<ConnectionOptions, "ca" | "rejectUnauthorized">
  */
 export const createHttpsProxyAgent = (proxy: string, tls: HttpsProxyTls): ProxyAgent => {
   const uri = proxy.replace(/^socks5h:/i, "socks5:");
+
+  if (!URL.canParse(uri)) {
+    // The error of `new URL` carries the whole input, the password of the proxy included.
+    throw new TypeError("The HTTP Proxy preference is not a valid URL");
+  }
+
   const { protocol } = new URL(uri);
 
   switch (protocol) {

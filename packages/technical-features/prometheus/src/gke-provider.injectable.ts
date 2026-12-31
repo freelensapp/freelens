@@ -9,19 +9,26 @@ import {
   gkePrometheusProviderKind,
   gmpFrontendAppLabels,
   gmpFrontendImage,
-  gmpFrontendNamespaces,
   gmpFrontendServiceNames,
 } from "./gke-frontend";
 import { createPrometheusProvider, prometheusProviderInjectionToken } from "./provider";
+import { listServicesInOrder } from "./service-lookup";
 
-import type { CoreV1Api, V1Service } from "@kubernetes/client-node";
+import type { CoreV1Api, V1Pod, V1Service } from "@kubernetes/client-node";
 
-import type { GetPrometheusQuery, PrometheusServiceInfo } from "./provider";
+import type { GetPrometheusQuery, PrometheusServiceInfo, QueryPrometheus } from "./provider";
+import type { PrometheusServiceLookup } from "./service-lookup";
 
 /**
- * The query option that carries the value of `gkeClusterNameAnnotation`.
+ * The query option that carries the name of the GKE cluster, from `gkeClusterNameAnnotation` or from the metrics.
  */
 export const gkeClusterNameQueryOpt = "gkeClusterName";
+
+/**
+ * The query option that carries the location of the GKE cluster, a region or a zone. The name of a cluster is unique
+ * only within a project and a location. It is found in the metrics only, as the annotation has no location.
+ */
+export const gkeClusterLocationQueryOpt = "gkeClusterLocation";
 
 const rateAccuracy = "5m";
 
@@ -43,7 +50,7 @@ const metadataNodeNameLabel = "metadata_system_node_name";
 
 type MonitoredResource = "k8s_container" | "k8s_pod" | "k8s_node";
 
-const quote = (value: string) => `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+const quote = (value: string) => `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("\n", "\\n")}"`;
 
 const metric = (path: string) => `kubernetes_io:${path}`;
 
@@ -55,9 +62,14 @@ const series = (
 ): string => {
   const all = [`monitored_resource="${resource}"`, ...matchers];
   const clusterName = opts[gkeClusterNameQueryOpt];
+  const clusterLocation = opts[gkeClusterLocationQueryOpt];
 
   if (clusterName) {
     all.push(`cluster_name=${quote(clusterName)}`);
+  }
+
+  if (clusterLocation) {
+    all.push(`location=${quote(clusterLocation)}`);
   }
 
   return `${metric(path)}{${all.join(",")}}`;
@@ -263,58 +275,123 @@ export const getGkeQuery: GetPrometheusQuery = (opts, queryName) => {
 };
 
 /**
- * The image with a tag or a digest, or without either. A longer name that only starts the same is another image.
+ * The image from any registry, with a tag or a digest, or without either. A name that only starts or ends the same is
+ * another image.
  */
-const isGmpFrontendImage = (image = "") =>
-  image === gmpFrontendImage || image.startsWith(`${gmpFrontendImage}:`) || image.startsWith(`${gmpFrontendImage}@`);
+const isGmpFrontendImage = (image = "") => {
+  const repository = image.replace(/@.*$/, "").replace(/:[^/:]*$/, "");
+
+  return repository === gmpFrontendImage || repository.endsWith(`/${gmpFrontendImage}`);
+};
 
 /**
- * Whether the pods that the Service selects run the GMP frontend.
+ * The pods that the Service selects.
  */
-async function runsGmpFrontend(client: CoreV1Api, service: V1Service): Promise<boolean> {
+async function listPodsOfService(client: CoreV1Api, service: V1Service): Promise<V1Pod[]> {
   const namespace = service.metadata?.namespace;
   const selector = Object.entries(service.spec?.selector ?? {});
 
   if (!namespace || selector.length === 0) {
-    return false;
+    return [];
   }
 
   const labelSelector = selector.map(([key, value]) => `${key}=${value}`).join(",");
   const { items } = await client.listNamespacedPod({ namespace, labelSelector });
 
-  return items.some((pod) => pod.spec?.containers.some(({ image }) => isGmpFrontendImage(image)));
+  return items;
+}
+
+const runsGmpFrontend = (pod: V1Pod) => pod.spec?.containers.some(({ image }) => isGmpFrontendImage(image)) ?? false;
+
+/**
+ * The node of one of the pods. A pod that ended, such as an evicted one, may name a node that is long gone.
+ */
+const getNodeOfPods = (pods: V1Pod[]): string | undefined =>
+  pods.find(({ spec, status }) => spec?.nodeName && status?.phase !== "Failed" && status?.phase !== "Succeeded")?.spec
+    ?.nodeName;
+
+interface InstantVector {
+  status?: unknown;
+  data?: { resultType?: unknown; result?: { metric?: Partial<Record<string, unknown>> }[] };
 }
 
 /**
- * The candidates for the GMP frontend, in the order they are tried: by name in the namespaces of a fixed list, then
- * by the label `app` in every namespace. A failed lookup only skips its candidates.
+ * Finds the name and the location of the GKE cluster that a node belongs to, in the labels of the metrics of the node.
+ * Anything but one series that carries both rejects, as a guess would show the metrics of another cluster.
  */
-async function* listCandidates(client: CoreV1Api): AsyncGenerator<V1Service> {
-  for (const name of gmpFrontendServiceNames) {
-    for (const namespace of gmpFrontendNamespaces) {
-      try {
-        yield await client.readNamespacedService({ name, namespace });
-      } catch {
-        // A namespace or a service that does not exist, or one the user may not read.
-      }
-    }
+async function findGkeClusterOfNode(query: QueryPrometheus, nodeName: string): Promise<Record<string, string>> {
+  const answer = (await query(
+    `count by (cluster_name, location) (${metric("node_cpu_total_cores")}{node_name=${quote(nodeName)}})`,
+  )) as InstantVector | undefined;
+  const result = answer?.data?.result;
+
+  if (answer?.status !== "success" || answer.data?.resultType !== "vector" || !Array.isArray(result)) {
+    throw new Error(`The query for the GKE cluster of the node "${nodeName}" did not return a vector`);
   }
 
-  for (const app of gmpFrontendAppLabels) {
-    try {
-      const { items } = await client.listServiceForAllNamespaces({ labelSelector: `app=${app}` });
+  if (result.length !== 1) {
+    throw new Error(`Found ${result.length} GKE clusters for the node "${nodeName}" in the metrics, not one`);
+  }
 
-      yield* items;
-    } catch {
-      // Listing the services of every namespace may be forbidden.
+  const { cluster_name: name, location } = result[0]?.metric ?? {};
+
+  if (typeof name !== "string" || !name || typeof location !== "string" || !location) {
+    throw new Error(`The metrics of the node "${nodeName}" do not name both the GKE cluster and its location`);
+  }
+
+  return { [gkeClusterNameQueryOpt]: name, [gkeClusterLocationQueryOpt]: location };
+}
+
+const getClusterNameFromAnnotation = (service: V1Service | undefined): string | undefined =>
+  service?.metadata?.annotations?.[gkeClusterNameAnnotation]?.trim() || undefined;
+
+/**
+ * How the queries sent to the frontend are filtered on the GKE cluster: by the annotation of the Service, or else by
+ * what the metrics of the node of its pods say.
+ */
+const getClusterFilter = (
+  clusterName: string | undefined,
+  pods: V1Pod[],
+): Pick<PrometheusServiceInfo, "queryOpts" | "findQueryOpts"> => {
+  if (clusterName) {
+    return { queryOpts: { [gkeClusterNameQueryOpt]: clusterName } };
+  }
+
+  const nodeName = getNodeOfPods(pods);
+
+  return nodeName ? { findQueryOpts: (query) => findGkeClusterOfNode(query, nodeName) } : {};
+};
+
+/**
+ * The candidates for the GMP frontend, in the order they are tried: by name, then by the label `app`.
+ */
+async function* listCandidates(lookup: PrometheusServiceLookup): AsyncGenerator<V1Service> {
+  const criteria = [
+    ...gmpFrontendServiceNames.map(
+      (name) =>
+        ({ metadata }: V1Service) =>
+          metadata?.name === name,
+    ),
+    ...gmpFrontendAppLabels.map(
+      (app) =>
+        ({ metadata }: V1Service) =>
+          metadata?.labels?.app === app,
+    ),
+  ];
+
+  for (const matches of criteria) {
+    for await (const service of listServicesInOrder(lookup)) {
+      if (matches(service)) {
+        yield service;
+      }
     }
   }
 }
 
-export async function findGmpFrontendService(client: CoreV1Api): Promise<PrometheusServiceInfo> {
+export async function findGmpFrontendService(lookup: PrometheusServiceLookup): Promise<PrometheusServiceInfo> {
   const checked = new Set<string>();
 
-  for await (const service of listCandidates(client)) {
+  for await (const service of listCandidates(lookup)) {
     const namespace = service.metadata?.namespace;
     const name = service.metadata?.name;
     const ports = service.spec?.ports ?? [];
@@ -332,25 +409,66 @@ export async function findGmpFrontendService(client: CoreV1Api): Promise<Prometh
 
     checked.add(key);
 
+    let frontendPods: V1Pod[];
+
     try {
-      if (!(await runsGmpFrontend(client, service))) {
-        continue;
-      }
+      frontendPods = (await listPodsOfService(lookup.client, service)).filter(runsGmpFrontend);
     } catch {
       continue;
     }
 
-    const clusterName = service.metadata?.annotations?.[gkeClusterNameAnnotation]?.trim();
+    if (frontendPods.length === 0) {
+      continue;
+    }
 
     return {
       namespace,
       service: name,
       port: port.port,
-      ...(clusterName ? { queryOpts: { [gkeClusterNameQueryOpt]: clusterName } } : {}),
+      ...getClusterFilter(getClusterNameFromAnnotation(service), frontendPods),
     };
   }
 
-  throw new Error(`No service found whose pods run ${gmpFrontendImage}`);
+  throw new Error(`No service found whose pods run the image ${gmpFrontendImage}`);
+}
+
+/**
+ * The Service at an address, or `undefined` when the user may not read it.
+ */
+async function readServiceIfAllowed(client: CoreV1Api, name: string, namespace: string) {
+  try {
+    return await client.readNamespacedService({ name, namespace });
+  } catch (error) {
+    if ((error as { code?: unknown } | undefined)?.code === 403) {
+      return undefined;
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Finds how to filter on the GKE cluster for a frontend whose address the user set. The image of its pods is not
+ * checked, as the user chose the service.
+ */
+export async function describeGmpFrontendService(
+  client: CoreV1Api,
+  address: PrometheusServiceInfo,
+): Promise<PrometheusServiceInfo> {
+  const { namespace } = address;
+  const service = await readServiceIfAllowed(client, address.service, namespace);
+  const clusterName = getClusterNameFromAnnotation(service);
+
+  if (clusterName) {
+    return { ...address, ...getClusterFilter(clusterName, []) };
+  }
+
+  // Without the Service its pods are not known, but every node of the cluster tells the same name, so any pod will do.
+  const pods = service
+    ? await listPodsOfService(client, service)
+    : (await client.listNamespacedPod({ namespace, limit: 100 })).items;
+
+  return { ...address, ...getClusterFilter(undefined, pods) };
 }
 
 const gkePrometheusProviderInjectable = getInjectable({
@@ -364,6 +482,7 @@ const gkePrometheusProviderInjectable = getInjectable({
       isFallback: true,
       getQuery: getGkeQuery,
       getService: findGmpFrontendService,
+      describeService: describeGmpFrontendService,
     }),
   injectionToken: prometheusProviderInjectionToken,
 });

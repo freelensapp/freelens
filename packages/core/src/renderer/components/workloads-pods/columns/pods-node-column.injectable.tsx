@@ -6,8 +6,8 @@
 
 import { podListLayoutColumnInjectionToken } from "@freelensapp/list-layout";
 import { getInjectable } from "@ogre-tools/injectable";
+import { Badge } from "../../badge";
 import { LinkToNode } from "../../kube-object-link";
-import { WithTooltip } from "../../with-tooltip";
 import { COLUMN_PRIORITY } from "./column-priority";
 
 export const podsNodeColumnInjectable = getInjectable({
@@ -21,9 +21,9 @@ export const podsNodeColumnInjectable = getInjectable({
       apiVersion: "v1",
       priority: COLUMN_PRIORITY.NODE,
       content: (pod) => (
-        <WithTooltip>
+        <Badge flat>
           <LinkToNode name={pod.getNodeName()} />
-        </WithTooltip>
+        </Badge>
       ),
       header: { title: "Node", className: "node", sortBy: columnId, id: columnId },
       sortingCallBack: (pod) => pod.getNodeName(),

@@ -39,6 +39,7 @@ describe("debugger terminal lifecycle", () => {
         proxyKubeconfigPath: "path with spaces/kubeconfig",
         proxyCacheDirectoryPath: "path with spaces/cache",
         logger: { info: vi.fn(), warn: vi.fn() } as unknown as ShellSessionDependencies["logger"],
+        getHttpsProxy: () => undefined,
         shellSessionEnvs: new Map(),
         shellSessionProcesses: new Map(),
         computeUserShellEnvironment: vi.fn(async () => {

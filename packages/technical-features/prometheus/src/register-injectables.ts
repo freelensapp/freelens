@@ -10,9 +10,12 @@ import gkePrometheusProviderInjectable from "./gke-provider.injectable";
 import helm14PrometheusProviderInjectable from "./helm-14-provider.injectable";
 import helmPrometheusProviderInjectable from "./helm-provider.injectable";
 import lensPrometheusProviderInjectable from "./lens-provider.injectable";
+import mimirPrometheusProviderInjectable from "./mimir-provider.injectable";
 import openshiftPrometheusProviderInjectable from "./openshift-provider.injectable";
 import operatorPrometheusProviderInjectable from "./operator-provider.injectable";
 import stacklightPrometheusProviderInjectable from "./stacklight-provider.injectable";
+import victoriaMetricsHelmProviderInjectable from "./victoria-metrics-helm-provider.injectable";
+import victoriaMetricsOperatorProviderInjectable from "./victoria-metrics-operator-provider.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
@@ -38,6 +41,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(mimirPrometheusProviderInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(openshiftPrometheusProviderInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
@@ -49,6 +57,16 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(stacklightPrometheusProviderInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(victoriaMetricsHelmProviderInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(victoriaMetricsOperatorProviderInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

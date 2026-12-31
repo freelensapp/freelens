@@ -196,6 +196,20 @@ describe("technical unit tests for standalone shell sessions", () => {
     expect(spawnedWith().env.HTTPS_PROXY).toBe("socks5://some-proxy:1080");
   });
 
+  it("exports the password of the proxy, and the changed one in the next terminal", async () => {
+    const state = di.inject(userPreferencesStateInjectable);
+
+    state.httpsProxy = "http://user:first@proxy.example.com:8080";
+    await openStandaloneShellSession({ tabId: "my-tab-id", websocket: websocket() });
+    state.httpsProxy = "http://user:second@proxy.example.com:8080";
+    await openStandaloneShellSession({ tabId: "my-other-tab-id", websocket: websocket() });
+
+    expect(spawnPtyMock.mock.calls.map(([, , { env }]) => env?.HTTPS_PROXY)).toEqual([
+      "http://user:first@proxy.example.com:8080",
+      "http://user:second@proxy.example.com:8080",
+    ]);
+  });
+
   it("leaves the user's own HTTPS_PROXY alone when the application has no proxy preference", async () => {
     await openStandaloneShellSession({ tabId: "my-tab-id", websocket: websocket() });
 

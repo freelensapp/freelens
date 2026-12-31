@@ -152,6 +152,7 @@ const loadMetricsFor =
     prometheusPath: string,
     queryParams: Partial<Record<string, string>>,
     signal?: AbortSignal,
+    prefix?: string,
   ): Promise<PromiseSettledResult<any>[]> => {
     const queries = promQueries.map((p) => p.trim());
     const loaders = new Map<string, Promise<any>>();
@@ -166,7 +167,7 @@ const loadMetricsFor =
           const startedAt = Date.now();
 
           try {
-            return await getMetrics(cluster, prometheusPath, { query, ...queryParams }, signal);
+            return await getMetrics(cluster, prometheusPath, { query, ...queryParams }, signal, prefix);
           } catch (error) {
             if (lastAttempt || signal?.aborted || !isTransientFailure(error, Date.now() - startedAt)) {
               const description = await describeError(query, error);
@@ -252,6 +253,7 @@ const addMetricsRouteInjectable = getRouteInjectable({
         const {
           prometheusPath,
           provider,
+          prefix,
           queryOpts: serviceQueryOpts,
         } = await prometheusHandler.getPrometheusDetails();
 
@@ -266,13 +268,13 @@ const addMetricsRouteInjectable = getRouteInjectable({
 
         // return data in same structure as query
         if (typeof payload === "string") {
-          const [data] = allOrNone(await loadMetrics([payload], cluster, prometheusPath, queryParams, signal));
+          const [data] = allOrNone(await loadMetrics([payload], cluster, prometheusPath, queryParams, signal, prefix));
 
           return { response: data };
         }
 
         if (Array.isArray(payload)) {
-          const data = allOrNone(await loadMetrics(payload, cluster, prometheusPath, queryParams, signal));
+          const data = allOrNone(await loadMetrics(payload, cluster, prometheusPath, queryParams, signal, prefix));
 
           return { response: data };
         }
@@ -286,7 +288,7 @@ const addMetricsRouteInjectable = getRouteInjectable({
             );
           const supportedQueries = queries.filter(isDefined);
 
-          const settled = await loadMetrics(supportedQueries, cluster, prometheusPath, queryParams, signal);
+          const settled = await loadMetrics(supportedQueries, cluster, prometheusPath, queryParams, signal, prefix);
 
           if (signal.aborted) {
             return { response: {} };

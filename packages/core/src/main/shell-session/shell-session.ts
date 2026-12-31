@@ -15,12 +15,12 @@ import { closedDuring } from "./websocket-closed";
 
 import type { Logger } from "@freelensapp/logger";
 
-import type { IComputedValue } from "mobx";
 import type * as pty from "node-pty";
 import type WebSocket from "ws";
 
 import type { EmitAppEvent } from "../../common/app-event-bus/emit-event.injectable";
 import type { Cluster } from "../../common/cluster/cluster";
+import type { GetHttpsProxy } from "../../features/proxy-password/main/get-https-proxy.injectable";
 import type { Stat } from "../fs/stat.injectable";
 import type { ComputeUserShellEnvironment } from "../kube-tools/compute-user-shell-environment.injectable";
 import type { GetUserShell } from "../kube-tools/get-user-shell.injectable";
@@ -144,10 +144,10 @@ export interface ShellSessionDependencies {
    */
   readonly freelensProxyToken: string;
   /**
-   * The application's proxy preference, exported as `HTTPS_PROXY` by a session
-   * without a cluster. A session for a cluster exports the cluster's instead.
+   * The proxy that is exported as `HTTPS_PROXY`, with its password: the one of
+   * the cluster of the session, or the application's without a cluster.
    */
-  readonly applicationHttpsProxy?: IComputedValue<string | undefined>;
+  readonly getHttpsProxy: GetHttpsProxy;
   readonly shellSessionEnvs: ShellSessionEnvs;
   readonly shellSessionProcesses: ShellSessionProcesses;
   computeUserShellEnvironment: ComputeUserShellEnvironment;
@@ -445,8 +445,13 @@ export abstract class ShellSession {
     // Keyed by the shell too: the environment carries the shell to start as
     // `PTYSHELL`, and is the one of that shell, so a changed shell setting
     // must not start the next terminal with the environment of the old one.
+    // The same goes for the proxy, whose URL or password may have changed.
     const shell = this.dependencies.getUserShell();
-    const cacheKey = `${this.cluster?.id ?? standaloneSessionId}:${shell}`;
+    const cacheKey = JSON.stringify([
+      this.cluster?.id ?? standaloneSessionId,
+      shell,
+      this.dependencies.getHttpsProxy(this.cluster),
+    ]);
 
     let env = this.dependencies.shellSessionEnvs.get(cacheKey);
 
@@ -483,14 +488,8 @@ export abstract class ShellSession {
       this.status.error(error);
     }
 
-    const {
-      kubeTools,
-      proxyKubeconfigPath,
-      proxyCacheDirectoryPath,
-      freelensProxyToken,
-      applicationHttpsProxy,
-      isWindows,
-    } = this.dependencies;
+    const { kubeTools, proxyKubeconfigPath, proxyCacheDirectoryPath, freelensProxyToken, getHttpsProxy, isWindows } =
+      this.dependencies;
     const env = composeKubeToolsEnvironment({
       baseEnvironment: environment,
       tools: kubeTools,
@@ -502,7 +501,7 @@ export abstract class ShellSession {
               cacheDirectoryPath: proxyCacheDirectoryPath,
               token: freelensProxyToken,
             },
-      httpsProxy: this.cluster ? this.cluster.preferences.httpsProxy : applicationHttpsProxy?.get(),
+      httpsProxy: getHttpsProxy(this.cluster),
       isWindows,
     });
 
