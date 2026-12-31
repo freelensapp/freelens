@@ -225,16 +225,12 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           this.customPrefix = prefix;
           this.useHttps = Boolean(prometheus.https);
           this.directUrl = prometheus.directUrl || "";
-          this.externalUrl = prometheus.externalUrl || "";
         } else {
           this.path = "";
           this.customPrefix = "";
           this.useHttps = false;
           this.directUrl = "";
-          this.externalUrl = "";
         }
-
-        this.connectionMode = prometheus?.externalUrl ? "external" : "service";
 
         this.requestMethod = prometheusRequestMethod === "GET" ? "GET" : "POST";
         this.mimirTenant = mimirTenant ?? "";
@@ -250,6 +246,19 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           this.mountpoints = filesystemMountpoints;
         }
       }),
+    );
+
+    this.disposers.push(
+      reaction(
+        () => cluster.preferences.prometheus?.externalUrl ?? "",
+        (externalUrl) => {
+          // Only when the stored URL changes, and not on every sync of the settings: the external mode is stored with its
+          // URL, so until then it has to stay chosen, with what is typed so far.
+          this.externalUrl = externalUrl;
+          this.connectionMode = externalUrl ? "external" : "service";
+        },
+        { fireImmediately: true },
+      ),
     );
 
     this.disposers.push(

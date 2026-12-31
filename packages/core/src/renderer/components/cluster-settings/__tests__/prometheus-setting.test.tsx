@@ -4,7 +4,7 @@
  */
 
 import { defaultPrometheusNamespaces, gmpFrontendDocumentationUrl } from "@freelensapp/prometheus";
-import { fireEvent, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { runInAction } from "mobx";
 import selectEvent from "react-select-event";
@@ -152,6 +152,33 @@ describe("ClusterPrometheusSetting", () => {
         expect(dom.getByPlaceholderText(urlPlaceholder)).toBeDefined();
       },
     );
+
+    it.each([
+      ["an address", { prometheus: address }],
+      ["no address", {}],
+    ])("stays chosen while it is typed, with %s stored, when the settings are synced", async (_, preferences) => {
+      const cluster = clusterWithProvider("mimir", preferences);
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      await selectMode(dom, "External URL");
+      fireEvent.change(await dom.findByPlaceholderText(urlPlaceholder), { target: { value: "https://mimir.ex" } });
+
+      // The same settings in new objects, as they come back from the main process.
+      act(() => cluster.updateModel(cluster.toJSON()));
+
+      expect(dom.queryByDisplayValue("https://mimir.ex")).not.toBeNull();
+    });
+
+    it("stays chosen when its field is left empty", async () => {
+      const cluster = clusterWithProvider("mimir", { prometheus: address });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      await selectMode(dom, "External URL");
+      fireEvent.blur(await dom.findByPlaceholderText(urlPlaceholder));
+
+      expect(dom.queryByPlaceholderText(urlPlaceholder)).not.toBeNull();
+      expect(cluster.preferences.prometheus).toMatchObject(address);
+    });
 
     it("is not stored with a password in it", async () => {
       const cluster = clusterWithProvider("mimir", { prometheus: address });
