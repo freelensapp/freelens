@@ -187,6 +187,63 @@ describe("EventStore.getWarnings", () => {
 
     expect(warningNames()).toEqual(["node-2", "node-3", "service"]);
   });
+
+  describe("for a Pod", () => {
+    const podReference = { kind: "Pod", name: "app", namespace: "other", uid: "app-pod-uid" };
+
+    function createPod({ phase, priority }: { phase: "Running" | "Failed"; priority?: number }): Pod {
+      return new Pod({
+        apiVersion: "v1",
+        kind: "Pod",
+        metadata: {
+          name: "app",
+          namespace: "other",
+          resourceVersion: "1",
+          uid: "app-pod-uid",
+          selfLink: "/api/v1/namespaces/other/pods/app",
+        },
+        spec: { priority },
+        status: { phase },
+      } as ConstructorParameters<typeof Pod>[0]);
+    }
+
+    function setUp(pod: Pod | undefined) {
+      const getPodById = vi.fn((id: string) => (id === pod?.getId() ? pod : undefined));
+
+      store = new EventStore({ ...dependencies, getPodById }, {
+        objectConstructor: KubeEvent,
+      } as Partial<KubeEventApi> as KubeEventApi);
+      store.items.replace([createWarning("pod-warning", podReference, "2026-11-24T10:00:00Z")]);
+
+      return getPodById;
+    }
+
+    it("keeps the warning when the pod is not loaded, as in a namespace that is not selected", () => {
+      const getPodById = setUp(undefined);
+
+      expect(warningNames()).toEqual(["pod-warning"]);
+      expect(store.getWarningsCount()).toBe(1);
+      expect(getPodById).toHaveBeenCalledWith("app-pod-uid");
+    });
+
+    it("drops the warning when the pod is loaded and has no issues", () => {
+      setUp(createPod({ phase: "Running" }));
+
+      expect(warningNames()).toEqual([]);
+    });
+
+    it("keeps the warning when the pod is loaded and has issues", () => {
+      setUp(createPod({ phase: "Failed" }));
+
+      expect(warningNames()).toEqual(["pod-warning"]);
+    });
+
+    it("keeps the warning of a pod without issues when its priority is high", () => {
+      setUp(createPod({ phase: "Running", priority: 500000 }));
+
+      expect(warningNames()).toEqual(["pod-warning"]);
+    });
+  });
 });
 
 describe("EventStore.loadAll", () => {

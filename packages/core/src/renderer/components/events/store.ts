@@ -66,7 +66,7 @@ export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
   }
 
   /**
-   * The Warning event last seen for each object, leaving out the pods without issues.
+   * The Warning event last seen for each object, leaving out the loaded pods without issues.
    */
   getWarnings() {
     const warnings = this.items.filter((event) => event.type == "Warning");
@@ -78,10 +78,11 @@ export class EventStore extends KubeObjectStore<KubeEvent, KubeEventApi> {
       const { kind, uid } = recent.involvedObject;
 
       if (kind == Pod.kind) {
-        // Wipe out running pods
+        // Wipe out running pods. The pod store holds only the pods of the selected namespaces, so a pod that is not
+        // there may still be failing, and its warning stays.
         const pod = this.dependencies.getPodById(uid);
 
-        if (!pod || (!pod.hasIssues() && (pod.spec?.priority ?? 0) < 500000)) {
+        if (pod && !pod.hasIssues() && (pod.spec?.priority ?? 0) < 500000) {
           return undefined;
         }
       }
