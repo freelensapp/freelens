@@ -6,6 +6,7 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import kubeconfigManagerInjectable from "../../kubeconfig-manager/kubeconfig-manager.injectable";
+import { clusterHelmTarget } from "../exec-helm/exec-helm.injectable";
 import installHelmChartInjectable from "../install-helm-chart.injectable";
 
 import type { Cluster } from "../../../common/cluster/cluster";
@@ -27,11 +28,11 @@ const installClusterHelmChartInjectable = getInjectable({
 
     return async (cluster: Cluster, data: InstallChartArgs) => {
       const proxyKubeconfigManager = di.inject(kubeconfigManagerInjectable, cluster);
-      const proxyKubeconfigPath = await proxyKubeconfigManager.ensurePath();
+      const proxyKubeconfig = clusterHelmTarget(cluster, await proxyKubeconfigManager.ensurePaths());
 
       return installHelmChart({
         ...data,
-        kubeconfigPath: proxyKubeconfigPath,
+        kubeconfig: proxyKubeconfig,
       });
     };
   },

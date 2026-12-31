@@ -21,12 +21,22 @@ const getDetailsUrlInjectable = getInjectable({
     return (selfLink, resetSelected = false, mergeGlobals = true) => {
       const params = new URLSearchParams(mergeGlobals ? observableHistory.searchParams : "");
 
-      params.set(kubeDetailsUrlParam.name, selfLink);
-
-      if (resetSelected) {
-        params.delete(kubeSelectedUrlParam.name);
+      // An empty parameter is dropped by the search params of the history, which then pushes the URL
+      // without it as one more history entry, so closing the details would take two steps back.
+      if (selfLink) {
+        params.set(kubeDetailsUrlParam.name, selfLink);
       } else {
-        params.set(kubeSelectedUrlParam.name, kubeSelectedUrlParam.get());
+        params.delete(kubeDetailsUrlParam.name);
+      }
+
+      // `get()` is undefined while nothing is selected, which URLSearchParams
+      // would write as the string "undefined"
+      const selected = resetSelected ? undefined : kubeSelectedUrlParam.get();
+
+      if (selected) {
+        params.set(kubeSelectedUrlParam.name, selected);
+      } else {
+        params.delete(kubeSelectedUrlParam.name);
       }
 
       return `?${params}`;

@@ -7,12 +7,14 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import { observable } from "mobx";
 
-import type { KubeConfig } from "@kubernetes/client-node";
-
 import type { Cluster } from "../../../common/cluster/cluster";
+import type { ClusterKubeconfigContexts } from "../../../features/cluster/kubeconfig-contexts/common/channel";
 
 export interface DeleteClusterDialogState {
-  config: KubeConfig;
+  /**
+   * The current context and the contexts of the kubeconfig of the cluster.
+   */
+  config: Pick<ClusterKubeconfigContexts, "currentContext" | "contexts">;
   cluster: Cluster;
   showContextSwitch: boolean;
   newCurrentContext: string;

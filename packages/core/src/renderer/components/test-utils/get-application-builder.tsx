@@ -22,12 +22,11 @@ import { act, fireEvent, queryByText } from "@testing-library/react";
 import { action, computed, observable, runInAction } from "mobx";
 import React from "react";
 import { openMenu } from "react-select-event";
+import { vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
 import { navigateToRouteInjectionToken } from "../../../common/front-end-routing/navigate-to-route-injection-token";
 import navigateToHelmChartsInjectable from "../../../common/front-end-routing/routes/cluster/helm/charts/navigate-to-helm-charts.injectable";
-import fsInjectable from "../../../common/fs/fs.injectable";
-import writeJsonSyncInjectable from "../../../common/fs/write-json-sync.injectable";
-import kubeDirectoryPathInjectable from "../../../common/os/kube-directory-path.injectable";
+import userDirectoryPathsStateInjectable from "../../../common/os/user-directory-paths-state.injectable";
 import { formatKubeApiResource } from "../../../common/rbac";
 import { findComposite } from "../../../common/utils/composite/find-composite/find-composite";
 import { getCompositePaths } from "../../../common/utils/composite/get-composite-paths/get-composite-paths";
@@ -39,8 +38,10 @@ import selectedNamespacesStorageInjectable from "../../../features/namespace-fil
 import navigateToPreferencesInjectable from "../../../features/preferences/common/navigate-to-preferences.injectable";
 import { catalogEntityFromCluster } from "../../../main/cluster/manager";
 import shouldStartHiddenInjectable from "../../../main/electron-app/features/should-start-hidden.injectable";
+import freelensProxyPortInjectable from "../../../main/freelens-proxy/freelens-proxy-port.injectable";
+import fsInjectable from "../../../main/fs/fs.injectable";
+import writeJsonSyncInjectable from "../../../main/fs/write-json-sync.injectable";
 import { getDiForUnitTesting as getMainDi } from "../../../main/getDiForUnitTesting";
-import lensProxyPortInjectable from "../../../main/lens-proxy/lens-proxy-port.injectable";
 import { applicationWindowInjectionToken } from "../../../main/start-main-application/lens-window/application-window/application-window-injection-token";
 import createApplicationWindowInjectable from "../../../main/start-main-application/lens-window/application-window/create-application-window.injectable";
 import createElectronWindowInjectable from "../../../main/start-main-application/lens-window/application-window/create-electron-window.injectable";
@@ -211,9 +212,11 @@ export const getApplicationBuilder = () => {
   // Set up ~/.kube as existing as a folder
   {
     const { ensureDirSync } = mainDi.inject(fsInjectable);
-    const kubeDirectoryPath = mainDi.inject(kubeDirectoryPathInjectable);
+    // From the state rather than kube-directory-path, so that main's own injectable is instantiated only
+    // after main has set the state at start, which a test may change by overriding user-info.
+    const { kube } = mainDi.inject(userDirectoryPathsStateInjectable).get();
 
-    ensureDirSync(kubeDirectoryPath);
+    ensureDirSync(kube);
   }
 
   let environment = environments.application;
@@ -245,8 +248,6 @@ export const getApplicationBuilder = () => {
     const windowDi = getRendererDi();
 
     messageBridgeFake.involve(windowDi);
-
-    overrideFsWithFakes(windowDi);
 
     runInAction(() => {
       registerFeature(windowDi, applicationFeature);
@@ -289,6 +290,10 @@ export const getApplicationBuilder = () => {
         const render = renderFor(windowDi);
 
         rendered = render(<environment.RootComponent />);
+
+        // What the render starts asynchronously, such as an asyncComputed whose promise is already
+        // settled, lands inside act(), so its updates render before the test goes on.
+        await act(async () => {});
       },
 
       send: ({ channel: channelId, data }) => {
@@ -313,7 +318,7 @@ export const getApplicationBuilder = () => {
   const startApp = async ({ shouldStartHidden }: { shouldStartHidden: boolean }) => {
     const startApplication = mainDi.inject(startApplicationInjectionToken);
 
-    mainDi.inject(lensProxyPortInjectable).set(42);
+    mainDi.inject(freelensProxyPortInjectable).set(42);
 
     for (const callback of beforeApplicationStartCallbacks) {
       await callback({ mainDi });
@@ -570,6 +575,9 @@ export const getApplicationBuilder = () => {
               get contextNamespaces() {
                 return Array.from(selectedNamespaces);
               },
+              get areAllSelectedImplicitly() {
+                return selectedNamespaces.size === 0;
+              },
               get allowedNamespaces() {
                 return Array.from(namespaceItems, (n) => n.getName());
               },
@@ -699,8 +707,10 @@ export const getApplicationBuilder = () => {
         "For some reason the hosted cluster is not yet available, are you running in an 'afterWindowStart' callback?",
       );
 
-      runInAction(() => {
-        cluster.resourcesToShow.add(formatKubeApiResource(resource));
+      act(() => {
+        runInAction(() => {
+          cluster.resourcesToShow.add(formatKubeApiResource(resource));
+        });
       });
 
       return builder;

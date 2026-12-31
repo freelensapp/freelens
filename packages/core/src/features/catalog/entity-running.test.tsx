@@ -7,6 +7,7 @@
 import asyncFn, { type AsyncFnMock } from "@async-fn/vitest";
 import { flushPromises } from "@freelensapp/test-utils";
 import { act, fireEvent } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import appEventBusInjectable from "../../common/app-event-bus/app-event-bus.injectable";
 import { CatalogCategory, CatalogEntity, categoryVersion } from "../../common/catalog";
 import catalogCategoryRegistryInjectable from "../../common/catalog/category-registry.injectable";
@@ -231,8 +232,11 @@ describe("entity running technical tests", () => {
         });
       });
 
-      it("emits catalog change AppEvent when changing the category", () => {
+      it("emits catalog change AppEvent when changing the category", async () => {
         fireEvent.click(rendered.getByText("Web Links"));
+
+        // The catalog switches the tab after it waits for the category to be registered.
+        await act(async () => {});
 
         expect(appEventListener).toHaveBeenCalledWith({
           action: "change-category",

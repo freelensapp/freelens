@@ -23,6 +23,7 @@ const endpointsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToEndpointsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 21,
     };
   },

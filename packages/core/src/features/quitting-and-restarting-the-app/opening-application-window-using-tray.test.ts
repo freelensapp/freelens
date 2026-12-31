@@ -7,11 +7,13 @@
 import asyncFn from "@async-fn/vitest";
 import { getInjectable2, instantiationDecoratorToken } from "@ogre-tools/injectable";
 import { runInAction } from "mobx";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import staticFilesDirectoryInjectable from "../../common/vars/static-files-directory.injectable";
 import focusApplicationInjectable from "../../main/electron-app/features/focus-application.injectable";
 import createElectronWindowInjectable from "../../main/start-main-application/lens-window/application-window/create-electron-window.injectable";
 import splashWindowInjectable from "../../main/start-main-application/lens-window/splash-window/splash-window.injectable";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
+import userPreferencesStateInjectable from "../user-preferences/common/state.injectable";
 
 import type { AsyncFnMock } from "@async-fn/vitest";
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -118,6 +120,29 @@ describe("opening application window using tray", () => {
 
       it("no windows are open", () => {
         expectWindowsToBeOpen([]);
+      });
+
+      describe("given splash screen is disabled, when an application window is reopened using tray", () => {
+        beforeEach(() => {
+          runInAction(() => {
+            builder.mainDi.inject(userPreferencesStateInjectable).showSplashScreen = false;
+          });
+
+          callForSplashWindowHtmlMock.mockClear();
+          callForApplicationWindowHtmlMock.mockClear();
+
+          builder.tray.click("open-app");
+        });
+
+        it("does not load HTML for splash window", () => {
+          expect(callForSplashWindowHtmlMock).not.toHaveBeenCalled();
+        });
+
+        it("when loading of the application window resolves, shows just the application window", async () => {
+          await callForApplicationWindowHtmlMock.resolve();
+
+          expectWindowsToBeOpen(["first-application-window"]);
+        });
       });
 
       describe("when an application window is reopened using tray", () => {

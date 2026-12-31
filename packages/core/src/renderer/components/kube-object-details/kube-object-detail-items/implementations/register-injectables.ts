@@ -6,6 +6,7 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import certificateSigningRequestDetailItemInjectable from "./certificate-signing-request-detail-item.injectable";
 import clusterRoleBindingDetailItemInjectable from "./cluster-role-binding-detail-item.injectable";
 import clusterRoleDetailItemInjectable from "./cluster-role-detail-item.injectable";
 import configMapDetailItemInjectable from "./config-map-detail-item.injectable";
@@ -23,6 +24,8 @@ import jobDetailItemInjectable from "./job-detail-item.injectable";
 import kubeEventDetailItemInjectable from "./kube-event-detail-item.injectable";
 import leaseDetailItemInjectable from "./lease-detail-item.injectable";
 import limitRangeDetailItemInjectable from "./limit-range-detail-item.injectable";
+import mutatingAdmissionPolicyDetailItemInjectable from "./mutating-admission-policies-details-item.injectable";
+import mutatingAdmissionPolicyBindingDetailItemInjectable from "./mutating-admission-policy-bindings-details-item.injectable";
 import mutatingWebhookConfigurationDetailItemInjectable from "./mutating-webhook-configurations-details-item.injectable";
 import namespacesDetailItemInjectable from "./namespaces-detail-item.injectable";
 import networkPolicyDetailItemInjectable from "./network-policy-detail-item.injectable";
@@ -48,10 +51,16 @@ import validatingAdmissionPolicyDetailItemInjectable from "./validating-admissio
 import validatingAdmissionPolicyBindingDetailItemInjectable from "./validating-admission-policy-bindings-details-item.injectable";
 import validatingWebhookConfigurationDetailItemInjectable from "./validating-webhook-configurations-details-item.injectable";
 import verticalPodAutoscalerDetailItemInjectable from "./vertical-pod-autoscaler-detail-item.injectable";
+import volumeAttachmentDetailItemInjectable from "./volume-attachment-detail-item.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(certificateSigningRequestDetailItemInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(clusterRoleBindingDetailItemInjectable);
   } catch (e) {
@@ -134,6 +143,16 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(limitRangeDetailItemInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(mutatingAdmissionPolicyBindingDetailItemInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(mutatingAdmissionPolicyDetailItemInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
@@ -259,6 +278,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(verticalPodAutoscalerDetailItemInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(volumeAttachmentDetailItemInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

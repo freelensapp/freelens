@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 @use "../mixins";
 @use "../vars" as *;
 
@@ -45,20 +51,12 @@
 
       &::before {
         left: 0;
-        background: linear-gradient(
-          to right,
-          var(--gradientColor) 0px,
-          transparent
-        );
+        background: linear-gradient(to right, var(--gradientColor) 0px, transparent);
       }
 
       &::after {
         right: 0;
-        background: linear-gradient(
-          to left,
-          var(--gradientColor) 0px,
-          transparent
-        );
+        background: linear-gradient(to left, var(--gradientColor) 0px, transparent);
       }
     }
   }

@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 export * from "./src/abort-controller";
 export * from "./src/array";
 export * from "./src/backoff-caller";
@@ -8,6 +14,7 @@ export * from "./src/collection-functions";
 export * from "./src/computed-helpers";
 export * from "./src/convertCpu";
 export * from "./src/convertMemory";
+export * from "./src/create-react-key";
 export * from "./src/cssNames";
 export * from "./src/cssVar";
 export * from "./src/date";
@@ -23,6 +30,7 @@ export * from "./src/isReactNode";
 export * from "./src/iter";
 export * from "./src/json";
 export * from "./src/jsonPath";
+export * from "./src/kustomize-hash";
 export * from "./src/lowerAndPluralize";
 export * from "./src/metricUnitsToNumber";
 export * from "./src/name-parts";
@@ -36,13 +44,11 @@ export * from "./src/prevDefault";
 export * from "./src/readonly";
 export * from "./src/reject-promise";
 export * from "./src/result";
+export * from "./src/sha256";
 export * from "./src/sort-compare";
 export * from "./src/sort-function";
-export * from "./src/tar";
 export * from "./src/tuple";
 export * from "./src/type-narrowing";
 export * from "./src/typed-event-emitter";
 export * from "./src/types";
-export * from "./src/union-env-path";
 export * from "./src/wait";
-export * from "./src/with-concurrency-limit";

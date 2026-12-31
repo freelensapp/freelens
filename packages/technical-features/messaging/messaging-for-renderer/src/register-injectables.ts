@@ -10,8 +10,10 @@ import allowCommunicationToIframeInjectable from "./allow-communication-to-ifram
 import ipcRendererInjectable from "./ipc/ipc-renderer.injectable";
 import enlistMessageChannelListenerInjectable from "./listening-of-messages/enlist-message-channel-listener.injectable";
 import enlistRequestChannelListenerInjectable from "./listening-of-requests/enlist-request-channel-listener.injectable";
+import enlistSyncRequestChannelListenerInjectable from "./listening-of-requests/enlist-sync-request-channel-listener.injectable";
 import invokeIpcInjectable from "./requesting-of-requests/invoke-ipc.injectable";
 import requestFromChannelInjectable from "./requesting-of-requests/request-from-channel.injectable";
+import requestFromChannelSyncInjectable from "./requesting-of-requests/request-from-channel-sync.injectable";
 import messageToChannelInjectable from "./sending-of-messages/message-to-channel.injectable";
 import sendToIpcInjectable from "./sending-of-messages/send-to-ipc.injectable";
 
@@ -34,6 +36,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(enlistSyncRequestChannelListenerInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(invokeIpcInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
@@ -50,6 +57,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(requestFromChannelInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(requestFromChannelSyncInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

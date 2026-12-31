@@ -6,7 +6,8 @@
 
 import { deploymentApiInjectable } from "@freelensapp/kube-api-specifics";
 import { Deployment } from "@freelensapp/kube-object";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
 import storesAndApisCanBeCreatedInjectable from "../../../stores-apis-can-be-created.injectable";
 import { renderFor } from "../../test-utils/renderFor";
@@ -115,7 +116,7 @@ describe("<DeploymentScaleDialog />", () => {
     deploymentApi.getReplicas = vi.fn().mockImplementationOnce(async () => Promise.resolve(initReplicas));
     const { findByTestId } = render(<DeploymentScaleDialog />);
 
-    openDeploymentScaleDialog(dummyDeployment);
+    act(() => openDeploymentScaleDialog(dummyDeployment));
     // we need to wait for the DeploymentScaleDialog to show up
     // because there is an <Animate /> in <Dialog /> which renders null at start.
     await waitFor(async () => {
@@ -135,7 +136,7 @@ describe("<DeploymentScaleDialog />", () => {
     deploymentApi.getReplicas = vi.fn().mockImplementationOnce(async () => Promise.resolve(initReplicas));
     const component = render(<DeploymentScaleDialog />);
 
-    openDeploymentScaleDialog(dummyDeployment);
+    act(() => openDeploymentScaleDialog(dummyDeployment));
     await waitFor(async () => {
       expect(await component.findByTestId("desired-scale")).toHaveTextContent(`${initReplicas}`);
       expect(await component.findByTestId("current-scale")).toHaveTextContent(`${initReplicas}`);

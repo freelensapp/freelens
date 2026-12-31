@@ -4,9 +4,13 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { Namespace } from "@freelensapp/kube-object";
 import { getInjectable } from "@ogre-tools/injectable";
 import { shouldShowResourceInjectionToken } from "../../../../../features/cluster/showing-kube-resources/common/allowed-resources-injection-token";
+import { getKubeApiResourceOf } from "../../../../rbac";
 import { frontEndRouteInjectionToken } from "../../../front-end-route-injection-token";
+
+const resource = getKubeApiResourceOf(Namespace);
 
 const namespacesRouteInjectable = getInjectable({
   id: "namespaces-route",
@@ -14,10 +18,8 @@ const namespacesRouteInjectable = getInjectable({
   instantiate: (di) => ({
     path: "/namespaces",
     clusterFrame: true,
-    isEnabled: di.inject(shouldShowResourceInjectionToken, {
-      apiName: "namespaces",
-      group: "",
-    }),
+    resource,
+    isEnabled: di.inject(shouldShowResourceInjectionToken, resource),
   }),
 
   injectionToken: frontEndRouteInjectionToken,

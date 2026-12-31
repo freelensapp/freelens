@@ -4,17 +4,26 @@
  */
 
 import { Icon } from "@freelensapp/icon";
+import { JsonApiErrorParsed } from "@freelensapp/json-api";
 import { Node } from "@freelensapp/kube-object";
+import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import React from "react";
-import { App } from "../../../extensions/common-api";
+import apiBaseInjectable from "../../../common/k8s-api/api-base.injectable";
+import { getErrorMessage } from "../../../common/utils/get-error-message";
+import { installationIdInitializable } from "../../../features/installation-id/common/token";
+import { drainingInstallation } from "../../../features/node-drain/common/node-drain";
 import openConfirmDialogInjectable, { type OpenConfirmDialog } from "../confirm-dialog/open.injectable";
 import createTerminalTabInjectable from "../dock/terminal/create-terminal-tab.injectable";
-import sendCommandInjectable, { type SendCommand } from "../dock/terminal/send-command.injectable";
 import hideDetailsInjectable, { type HideDetails } from "../kube-detail-params/hide-details.injectable";
 import { MenuItem } from "../menu";
+import nodeStoreInjectable from "../nodes/store.injectable";
 
+import type { ShowNotification } from "@freelensapp/notifications";
+
+import type { NodeDrainTarget } from "../../../features/node-drain/common/node-drain";
 import type { DockTabCreateSpecific } from "../dock/dock/store";
+import type { NodeStore } from "../nodes/store";
 
 export interface NodeMenuProps {
   object: any;
@@ -23,13 +32,26 @@ export interface NodeMenuProps {
 
 interface Dependencies {
   createTerminalTab: (tabParams: DockTabCreateSpecific) => void;
-  sendCommand: SendCommand;
   openConfirmDialog: OpenConfirmDialog;
   hideDetails: HideDetails;
+  nodeStore: NodeStore;
+  showErrorNotification: ShowNotification;
+  stopNodeDrain: (node: string) => Promise<unknown>;
+  installationId: string;
 }
 
 const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
-  const { object, toolbar, createTerminalTab, sendCommand, openConfirmDialog, hideDetails } = props;
+  const {
+    object,
+    toolbar,
+    createTerminalTab,
+    openConfirmDialog,
+    hideDetails,
+    nodeStore,
+    showErrorNotification,
+    stopNodeDrain,
+    installationId,
+  } = props;
 
   if (!object) return null;
   let node: Node;
@@ -41,14 +63,9 @@ const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
   }
 
   const nodeName = node.getName();
-  const kubectlPath = App.Preferences.getKubectlPath() || "kubectl";
-
-  const sendToTerminal = (command: string) => {
-    sendCommand(command, {
-      enter: true,
-      newTab: true,
-    }).then(hideDetails);
-  };
+  // The installation of Freelens that drains the node, if one does.
+  const drainer = drainingInstallation(node);
+  const drainedHere = drainer === installationId;
 
   const shell = () => {
     createTerminalTab({
@@ -58,19 +75,41 @@ const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
     hideDetails();
   };
 
-  const cordon = () => {
-    sendToTerminal(`${kubectlPath} cordon ${nodeName}`);
+  // The control plane adds or removes the node.kubernetes.io/unschedulable
+  // taint itself, as it does after `kubectl cordon`.
+  const setUnschedulable = async (unschedulable: boolean) => {
+    try {
+      await nodeStore.patch(node, { spec: { unschedulable } }, "merge");
+    } catch (error) {
+      // The API has already notified the user of a refused request (403).
+      if (error instanceof JsonApiErrorParsed && error.isUsedForNotification) {
+        return;
+      }
+
+      showErrorNotification(
+        `Failed to ${unschedulable ? "cordon" : "uncordon"} node ${nodeName}: ${getErrorMessage(error)}`,
+      );
+    }
   };
 
+  const cordon = () => {
+    void setUnschedulable(true);
+  };
+
+  // Not while a drain runs: pods could be scheduled back onto the node as kubectl evicts them.
   const unCordon = () => {
-    sendToTerminal(`${kubectlPath} uncordon ${nodeName}`);
+    if (drainer) return;
+    void setUnschedulable(false);
   };
 
   const drain = () => {
-    const command = `${kubectlPath} drain ${nodeName} --delete-emptydir-data --ignore-daemonsets --force`;
+    const nodeDrain: NodeDrainTarget = { node: nodeName, requestedAt: Date.now() };
 
     openConfirmDialog({
-      ok: () => sendToTerminal(command),
+      ok: () => {
+        createTerminalTab({ title: `Drain: ${nodeName}`, nodeDrain });
+        hideDetails();
+      },
       labelOk: `Drain Node`,
       message: (
         <p>
@@ -81,6 +120,18 @@ const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
     });
   };
 
+  // Only the installation that runs the drain can stop it: elsewhere removing the mark would leave
+  // its kubectl running.
+  const stopDrain = async () => {
+    if (!drainedHere) return;
+
+    try {
+      await stopNodeDrain(nodeName);
+    } catch (error) {
+      showErrorNotification(`Failed to stop draining node ${nodeName}: ${getErrorMessage(error)}`);
+    }
+  };
+
   return (
     <>
       <MenuItem onClick={shell}>
@@ -88,7 +139,7 @@ const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
         <span className="title">Shell</span>
       </MenuItem>
       {node.isUnschedulable() ? (
-        <MenuItem onClick={unCordon}>
+        <MenuItem onClick={unCordon} disabled={Boolean(drainer)}>
           <Icon material="play_circle_filled" tooltip={toolbar && "Uncordon"} interactive={toolbar} />
           <span className="title">Uncordon</span>
         </MenuItem>
@@ -98,10 +149,21 @@ const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
           <span className="title">Cordon</span>
         </MenuItem>
       )}
-      <MenuItem onClick={drain}>
-        <Icon material="delete_sweep" tooltip={toolbar && "Drain"} interactive={toolbar} />
-        <span className="title">Drain</span>
-      </MenuItem>
+      {drainer ? (
+        <MenuItem onClick={() => void stopDrain()} disabled={!drainedHere}>
+          <Icon
+            material="stop_circle"
+            tooltip={toolbar && (drainedHere ? "Stop draining" : "Drained by another Freelens")}
+            interactive={toolbar}
+          />
+          <span className="title">Stop draining</span>
+        </MenuItem>
+      ) : (
+        <MenuItem onClick={drain}>
+          <Icon material="delete_sweep" tooltip={toolbar && "Drain"} interactive={toolbar} />
+          <span className="title">Drain</span>
+        </MenuItem>
+      )}
     </>
   );
 };
@@ -110,8 +172,11 @@ export const NodeMenu = withInjectables<Dependencies, NodeMenuProps>(NonInjected
   getProps: (di, props) => ({
     ...props,
     createTerminalTab: di.inject(createTerminalTabInjectable),
-    sendCommand: di.inject(sendCommandInjectable),
     openConfirmDialog: di.inject(openConfirmDialogInjectable),
     hideDetails: di.inject(hideDetailsInjectable),
+    nodeStore: di.inject(nodeStoreInjectable),
+    showErrorNotification: di.inject(showErrorNotificationInjectable),
+    stopNodeDrain: (node) => di.inject(apiBaseInjectable).post("/nodes/drain/stop", { data: { node } }),
+    installationId: di.inject(installationIdInitializable.stateToken),
   }),
 });

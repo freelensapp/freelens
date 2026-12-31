@@ -23,6 +23,7 @@ const runtimeClassesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToRuntimeClassesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 70,
     };
   },

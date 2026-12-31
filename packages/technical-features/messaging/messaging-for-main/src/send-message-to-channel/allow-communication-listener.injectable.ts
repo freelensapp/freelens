@@ -1,5 +1,11 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { getMessageChannel, getMessageChannelListenerInjectable } from "@freelensapp/messaging";
-import frameIdsInjectable from "./frameIds.injectable";
+import frameIdsInjectable, { toFrameIdKey } from "./frameIds.injectable";
 
 const frameCommunicationAdminChannel = getMessageChannel<undefined>("frame-communication-admin-channel");
 
@@ -14,7 +20,7 @@ const allowCommunicationListenerInjectable = getMessageChannelListenerInjectable
       if (data) {
         const { frameId, processId } = data;
 
-        frameIds.add({ frameId, processId });
+        frameIds.set(toFrameIdKey({ frameId, processId }), { frameId, processId });
       }
     };
   },

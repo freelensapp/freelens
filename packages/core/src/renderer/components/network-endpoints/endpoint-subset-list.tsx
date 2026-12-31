@@ -9,17 +9,23 @@ import "./endpoint-subset-list.scss";
 import { Link } from "@freelensapp/routing";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import autoBindReact from "auto-bind/react";
-import { makeObservable, observable } from "mobx";
+import { observableRef } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import getDetailsUrlInjectable from "../kube-detail-params/get-details-url.injectable";
 import { Table, TableCell, TableHead, TableRow } from "../table";
+import { detailsTableRows, detailsTableVirtualHeight } from "../table/details-table-rows";
 
 import type { EndpointAddress, EndpointSubset, Endpoints } from "@freelensapp/kube-object";
 
 import type { ApiManager } from "../../../common/k8s-api/api-manager";
 import type { GetDetailsUrl } from "../kube-detail-params/get-details-url.injectable";
+
+// A virtual table finds the row of an item by its `getId()`, which an address does not have; the
+// rows of the addresses are found by their IP.
+const asTableItems = (addresses: EndpointAddress[]) =>
+  addresses.map((address) => ({ getId: () => address.ip, getName: () => address.hostname ?? address.ip }));
 
 export interface EndpointSubsetListProps {
   subset: Required<EndpointSubset>;
@@ -38,13 +44,12 @@ class NonInjectedEndpointSubsetList extends React.Component<EndpointSubsetListPr
   // other than this component's own render), so they (and renderAddressTableRow they
   // call) read props from this observable snapshot, refreshed on every update, instead
   // of this.props.
-  @observable.ref private observableProps: Readonly<EndpointSubsetListProps & Dependencies>;
+  @observableRef private accessor observableProps: Readonly<EndpointSubsetListProps & Dependencies>;
 
   constructor(props: EndpointSubsetListProps & Dependencies) {
     super(props);
     this.observableProps = props;
     autoBindReact(this);
-    makeObservable(this);
   }
 
   componentDidUpdate() {
@@ -61,29 +66,6 @@ class NonInjectedEndpointSubsetList extends React.Component<EndpointSubsetListPr
     const address = this.observableProps.subset.notReadyAddresses.find((address) => address.ip == ip);
 
     return this.renderAddressTableRow(address);
-  }
-
-  renderAddressTable(addresses: EndpointAddress[], virtual: boolean) {
-    return (
-      <div>
-        <div className="title flex gap-2">Addresses</div>
-        <Table
-          items={addresses}
-          selectable={false}
-          virtual={virtual}
-          scrollable={false}
-          getTableRow={this.getAddressTableRow}
-          className="grow shrink-0 basis-0"
-        >
-          <TableHead>
-            <TableCell className="ip">IP</TableCell>
-            <TableCell className="name">Hostname</TableCell>
-            <TableCell className="target">Target</TableCell>
-          </TableHead>
-          {!virtual && addresses.map((address) => this.getAddressTableRow(address.ip))}
-        </Table>
-      </div>
-    );
   }
 
   renderAddressTableRow(address: EndpointAddress | undefined) {
@@ -112,8 +94,8 @@ class NonInjectedEndpointSubsetList extends React.Component<EndpointSubsetListPr
     const {
       subset: { addresses, ports, notReadyAddresses },
     } = this.props;
-    const addressesVirtual = addresses.length > 100;
-    const notReadyAddressesVirtual = notReadyAddresses.length > 100;
+    const addressesVirtual = addresses.length > detailsTableRows;
+    const notReadyAddressesVirtual = notReadyAddresses.length > detailsTableRows;
 
     return (
       <div className="EndpointSubsetList flex flex-col">
@@ -121,9 +103,10 @@ class NonInjectedEndpointSubsetList extends React.Component<EndpointSubsetListPr
           <div>
             <div className="title flex gap-2">Addresses</div>
             <Table
-              items={addresses}
+              items={asTableItems(addresses)}
               selectable={false}
               virtual={addressesVirtual}
+              virtualHeight={detailsTableVirtualHeight}
               scrollable={false}
               getTableRow={this.getAddressTableRow}
               className="grow shrink-0 basis-0"
@@ -142,9 +125,10 @@ class NonInjectedEndpointSubsetList extends React.Component<EndpointSubsetListPr
           <div>
             <div className="title flex gap-2">Not Ready Addresses</div>
             <Table
-              items={notReadyAddresses}
+              items={asTableItems(notReadyAddresses)}
               selectable
               virtual={notReadyAddressesVirtual}
+              virtualHeight={detailsTableVirtualHeight}
               scrollable={false}
               getTableRow={this.getNotReadyAddressTableRow}
               className="grow shrink-0 basis-0"

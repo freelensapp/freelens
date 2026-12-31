@@ -8,10 +8,12 @@ import { getRequestChannelListenerInjectable } from "@freelensapp/messaging";
 import { noop } from "@freelensapp/utilities";
 import emitAppEventInjectable from "../../../../common/app-event-bus/emit-event.injectable";
 import clusterFramesInjectable from "../../../../common/cluster-frames.injectable";
-import directoryForLensLocalStorageInjectable from "../../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
-import removePathInjectable from "../../../../common/fs/remove.injectable";
-import joinPathsInjectable from "../../../../common/path/join-paths.injectable";
 import clusterConnectionInjectable from "../../../../main/cluster/cluster-connection.injectable";
+import removePathInjectable from "../../../../main/fs/remove.injectable";
+import getFrameLocalStorageFilePathInjectable from "../../../frame-local-storage/main/frame-local-storage-file-path.injectable";
+import withFrameLocalStorageFileLockInjectable from "../../../frame-local-storage/main/lock-frame-local-storage-file.injectable";
+import proxyPasswordsInjectable from "../../../proxy-password/main/proxy-passwords.injectable";
+import openShiftPrometheusTokensInjectable from "../../openshift-prometheus-token/main/openshift-prometheus-tokens.injectable";
 import clustersStateInjectable from "../../storage/common/state.injectable";
 import { deleteClusterChannel } from "../common/delete-channel";
 
@@ -21,8 +23,8 @@ const deleteClusterChannelListenerInjectable = getRequestChannelListenerInjectab
   getHandler: (di) => {
     const emitAppEvent = di.inject(emitAppEventInjectable);
     const clusterFrames = di.inject(clusterFramesInjectable);
-    const joinPaths = di.inject(joinPathsInjectable);
-    const directoryForLensLocalStorage = di.inject(directoryForLensLocalStorageInjectable);
+    const getFrameLocalStorageFilePath = di.inject(getFrameLocalStorageFilePathInjectable);
+    const withFrameLocalStorageFileLock = di.inject(withFrameLocalStorageFileLockInjectable);
     const deleteFile = di.inject(removePathInjectable);
     const clustersState = di.inject(clustersStateInjectable);
 
@@ -41,10 +43,14 @@ const deleteClusterChannelListenerInjectable = getRequestChannelListenerInjectab
       clusterFrames.delete(cluster.id);
       clustersState.delete(cluster.id);
 
-      // remove the local storage file
-      const localStorageFilePath = joinPaths(directoryForLensLocalStorage, `${cluster.id}.json`);
+      await di.inject(openShiftPrometheusTokensInjectable).delete(cluster.id).catch(noop);
+      await di.inject(proxyPasswordsInjectable).delete({ kind: "cluster", clusterId: cluster.id }).catch(noop);
 
-      await deleteFile(localStorageFilePath).catch(noop);
+      // Remove the local storage file once the writes queued for it are done.
+      // Main refuses any later write, as it no longer knows the cluster.
+      const localStorageFilePath = getFrameLocalStorageFilePath({ type: "cluster", clusterId: cluster.id });
+
+      await withFrameLocalStorageFileLock(localStorageFilePath, () => deleteFile(localStorageFilePath)).catch(noop);
     };
   },
 });

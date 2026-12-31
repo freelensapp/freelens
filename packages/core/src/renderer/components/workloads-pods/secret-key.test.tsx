@@ -5,21 +5,22 @@
  */
 
 import asyncFn from "@async-fn/vitest";
+import { secretApiInjectable } from "@freelensapp/kube-api-specifics";
 import { Secret, SecretType } from "@freelensapp/kube-object";
 import { base64 } from "@freelensapp/utilities";
 import { act } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
-import secretStoreInjectable from "../config-secrets/store.injectable";
 import { renderFor } from "../test-utils/renderFor";
 import { SecretKey } from "./secret-key";
+
+import type { SecretApi } from "@freelensapp/kube-api";
 
 import type { AsyncFnMock } from "@async-fn/vitest";
 import type { RenderResult } from "@testing-library/react";
 
-import type { SecretStore } from "../config-secrets/store";
-
 describe("SecretKey technical tests", () => {
-  let loadSecretMock: AsyncFnMock<SecretStore["load"]>;
+  let loadSecretMock: AsyncFnMock<SecretApi["get"]>;
   let result: RenderResult;
 
   beforeEach(() => {
@@ -28,11 +29,11 @@ describe("SecretKey technical tests", () => {
 
     loadSecretMock = asyncFn();
     di.override(
-      secretStoreInjectable,
+      secretApiInjectable,
       () =>
         ({
-          load: loadSecretMock,
-        }) as Partial<SecretStore> as SecretStore,
+          get: loadSecretMock,
+        }) as Partial<SecretApi> as SecretApi,
     );
 
     result = render(

@@ -4,14 +4,19 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { getInjectable } from "@ogre-tools/injectable";
-import { WindowAction } from "../../../../../../../common/ipc/window";
-import { requestWindowAction } from "../../../../../../ipc";
+import { historyTraversalRequestChannel } from "../../../../../../../features/navigation/scoped-history/common/channels";
 
 const goForwardInjectable = getInjectable({
   id: "go-forward",
-  instantiate: () => () => requestWindowAction(WindowAction.GO_FORWARD),
-  causesSideEffects: true,
+
+  instantiate: (di) => {
+    const sendMessageToChannel = di.inject(sendMessageToChannelInjectionToken);
+
+    // Main decides which frame moves: the cluster shown, or the root frame.
+    return () => sendMessageToChannel(historyTraversalRequestChannel, "forward");
+  },
 });
 
 export default goForwardInjectable;

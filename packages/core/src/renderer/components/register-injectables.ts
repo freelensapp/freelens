@@ -18,6 +18,8 @@ import { registerInjectables as registerConfigHorizontalPodAutoscalersInjectable
 import { registerInjectables as registerConfigLeasesInjectables } from "./config-leases/register-injectables";
 import { registerInjectables as registerConfigLimitRangesInjectables } from "./config-limit-ranges/register-injectables";
 import { registerInjectables as registerConfigMapsInjectables } from "./config-maps/register-injectables";
+import { registerInjectables as registerConfigMutatingAdmissionPoliciesInjectables } from "./config-mutating-admission-policies/register-injectables";
+import { registerInjectables as registerConfigMutatingAdmissionPolicyBindingsInjectables } from "./config-mutating-admission-policy-bindings/register-injectables";
 import { registerInjectables as registerConfigMutatingWebhookConfigurationsInjectables } from "./config-mutating-webhook-configurations/register-injectables";
 import { registerInjectables as registerConfigPodDisruptionBudgetsInjectables } from "./config-pod-disruption-budgets/register-injectables";
 import { registerInjectables as registerConfigPriorityClassesInjectables } from "./config-priority-classes/register-injectables";
@@ -62,9 +64,11 @@ import { registerInjectables as registerNodePodMenuInjectables } from "./node-po
 import { registerInjectables as registerNodesInjectables } from "./nodes/register-injectables";
 import { registerInjectables as registerPodSecurityPoliciesInjectables } from "./pod-security-policies/register-injectables";
 import { registerInjectables as registerRenderDelayInjectables } from "./render-delay/register-injectables";
+import { registerInjectables as registerResourceMapInjectables } from "./resource-map/register-injectables";
 import { registerInjectables as registerStatusBarInjectables } from "./status-bar/register-injectables";
 import { registerInjectables as registerStorageInjectables } from "./storage/register-injectables";
 import { registerInjectables as registerStorageClassesInjectables } from "./storage-classes/register-injectables";
+import { registerInjectables as registerStorageVolumeAttachmentsInjectables } from "./storage-volume-attachments/register-injectables";
 import { registerInjectables as registerStorageVolumeClaimsInjectables } from "./storage-volume-claims/register-injectables";
 import { registerInjectables as registerStorageVolumesInjectables } from "./storage-volumes/register-injectables";
 import { registerInjectables as registerTableInjectables } from "./table/register-injectables";
@@ -141,6 +145,16 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerConfigMapsInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerConfigMutatingAdmissionPoliciesInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerConfigMutatingAdmissionPolicyBindingsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }
@@ -365,6 +379,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    registerResourceMapInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     registerStatusBarInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
@@ -376,6 +395,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerStorageClassesInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerStorageVolumeAttachmentsInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

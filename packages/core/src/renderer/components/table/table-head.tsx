@@ -8,6 +8,7 @@ import "./table-head.scss";
 
 import { cssNames } from "@freelensapp/utilities";
 import React from "react";
+import { TableHeadContext } from "./table-head-context";
 
 export type TableHeadElem = React.ReactElement<TableHeadProps>;
 
@@ -35,7 +36,7 @@ export class TableHead extends React.Component<TableHeadProps> {
 
     return (
       <div className={classNames} {...headProps}>
-        {children}
+        <TableHeadContext.Provider value={true}>{children}</TableHeadContext.Provider>
       </div>
     );
   }

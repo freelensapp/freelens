@@ -22,7 +22,7 @@ jobs:
   check:
     name: Check checksums.json
 
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     # A pull request verifies only what it added, which is six artifacts per
     # minor that moved. A manual run re-verifies all of them, which is a few
     # gigabytes, hence the headroom.
@@ -74,20 +74,16 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # yq and cosign come from mise so that their versions have a single
+      # yq, cosign and pnpm come from mise so that their versions have a single
       # source (mise.toml) and the downloads are verified against mise.lock.
       # cosign is what checks the signature Kubernetes publishes next to
       # kubectl; yq flattens the pin table for the comparison below.
       - name: Set up mise
         if: steps.decide.outputs.needed == 'true'
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
-          version: 2026.8.0 # datasource=github-releases depName=jdx/mise
-          install_args: yq cosign
-
-      - name: Setup pnpm
-        if: steps.decide.outputs.needed == 'true'
-        run: corepack enable
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
+          install_args: yq cosign pnpm
 
       - name: Install pnpm dependencies
         if: steps.decide.outputs.needed == 'true'

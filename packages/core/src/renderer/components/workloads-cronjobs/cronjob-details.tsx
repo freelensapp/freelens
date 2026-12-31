@@ -20,6 +20,7 @@ import { Badge } from "../badge/badge";
 import { DrawerItem, DrawerTitle } from "../drawer";
 import { DurationAbsoluteTimestamp } from "../events";
 import { LinkToJob } from "../kube-object-link";
+import { formatBackoffLimit } from "../workloads-jobs/jobs";
 import jobStoreInjectable from "../workloads-jobs/store.injectable";
 import cronJobStoreInjectable from "./store.injectable";
 import { getScheduleFullDescription } from "./utils";
@@ -77,7 +78,7 @@ class NonInjectedCronJobDetails extends React.Component<CronJobDetailsProps & De
         <DrawerItem name="Schedule">{getScheduleFullDescription(cronJob)}</DrawerItem>
         <DrawerItem name="Timezone">{cronJob.spec.timeZone}</DrawerItem>
         <DrawerItem name="Starting Deadline Seconds" hidden={!cronJob.spec.startingDeadlineSeconds}>
-          {formatDuration(cronJob.spec.startingDeadlineSeconds || 0)}
+          {formatDuration((cronJob.spec.startingDeadlineSeconds ?? 0) * 1000, false)}
         </DrawerItem>
         <DrawerItem name="Concurrency Policy" hidden={!cronJob.spec.concurrencyPolicy}>
           {cronJob.spec.concurrencyPolicy}
@@ -102,25 +103,29 @@ class NonInjectedCronJobDetails extends React.Component<CronJobDetailsProps & De
         {cronJob.spec.jobTemplate && (
           <>
             <DrawerTitle>Template</DrawerTitle>
-            <DrawerItem name="Parallelism">{cronJob.getJobParallelism()}</DrawerItem>
-            <DrawerItem name="Completions">{cronJob.getJobDesiredCompletions()}</DrawerItem>
+            <DrawerItem name="Parallelism" hidden={cronJob.spec.jobTemplate.spec?.parallelism === undefined}>
+              {cronJob.spec.jobTemplate.spec?.parallelism}
+            </DrawerItem>
+            <DrawerItem name="Completions" hidden={cronJob.spec.jobTemplate.spec?.completions === undefined}>
+              {cronJob.spec.jobTemplate.spec?.completions}
+            </DrawerItem>
             <DrawerItem name="Completion Mode" hidden={!cronJob.spec.jobTemplate.spec?.completionMode}>
               {cronJob.spec.jobTemplate.spec?.completionMode}
             </DrawerItem>
             <DrawerItem name="Resumed">
               <BadgeBoolean value={!cronJob.spec.jobTemplate.spec?.suspend} />
             </DrawerItem>
-            <DrawerItem name="Backoff Limit" hidden={cronJob.spec.jobTemplate.spec?.backoffLimit !== undefined}>
-              {cronJob.spec.jobTemplate.spec?.backoffLimit}
+            <DrawerItem name="Backoff Limit" hidden={cronJob.spec.jobTemplate.spec?.backoffLimit === undefined}>
+              {formatBackoffLimit(cronJob.spec.jobTemplate.spec?.backoffLimit ?? 0)}
             </DrawerItem>
             <DrawerItem
               name="TTL Seconds After Finished"
-              hidden={cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished !== undefined}
+              hidden={cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished === undefined}
             >
-              {formatDuration(cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished || 0)}
+              {formatDuration((cronJob.spec.jobTemplate.spec?.ttlSecondsAfterFinished ?? 0) * 1000, false)}
             </DrawerItem>
             <DrawerItem name="Active Deadline Seconds" hidden={!cronJob.spec.jobTemplate.spec?.activeDeadlineSeconds}>
-              {formatDuration(cronJob.spec.jobTemplate.spec?.activeDeadlineSeconds || 0)}
+              {formatDuration((cronJob.spec.jobTemplate.spec?.activeDeadlineSeconds ?? 0) * 1000, false)}
             </DrawerItem>
           </>
         )}

@@ -14,14 +14,7 @@ import { isObject } from "./type-narrowing";
 export type StrictReactFragment = Iterable<StrictReactNode>;
 
 export type StrictReactNode =
-  | React.ReactElement
-  | string
-  | number
-  | StrictReactFragment
-  | React.ReactPortal
-  | boolean
-  | null
-  | undefined;
+  React.ReactElement | string | number | StrictReactFragment | React.ReactPortal | boolean | null | undefined;
 
 export function isReactNode(node: unknown): node is StrictReactNode {
   return (

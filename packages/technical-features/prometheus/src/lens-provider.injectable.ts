@@ -9,6 +9,9 @@ import {
   bytesSent,
   createPrometheusProvider,
   findNamespacedService,
+  nodeFilter,
+  nodeFilterAdditive,
+  podContainerResourceMetric,
   prometheusProviderInjectionToken,
 } from "./provider";
 
@@ -20,41 +23,44 @@ export const getLensLikeQueryFor =
     switch (opts.category) {
       case "cluster":
         switch (queryName) {
-          case "memoryUsage":
-            return `sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) by (kubernetes_name)`.replace(
-              /_bytes/g,
-              `_bytes{kubernetes_node=~"${opts.nodes}"}`,
-            );
+          case "memoryUsage": {
+            const nf = nodeFilter(opts, "kubernetes_node");
+            return `sum(node_memory_MemTotal_bytes${nf} - node_memory_MemAvailable_bytes${nf}) by (kubernetes_name)`;
+          }
           case "workloadMemoryUsage":
-            return `sum(container_memory_working_set_bytes{container!="POD",container!="",image!="",instance=~"${opts.nodes}"}) by (component)`;
+            return `sum(container_memory_working_set_bytes{container!="POD",container!="",image!=""${nodeFilterAdditive(opts, "instance")}}) by (component)`;
           case "memoryRequests":
-            return `sum(kube_pod_container_resource_requests{node=~"${opts.nodes}", resource="memory"}) by (component)`;
+            return `sum(kube_pod_container_resource_requests{resource="memory"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)) by (component)`;
           case "memoryLimits":
-            return `sum(kube_pod_container_resource_limits{node=~"${opts.nodes}", resource="memory"}) by (component)`;
+            return `sum(kube_pod_container_resource_limits{resource="memory"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)) by (component)`;
           case "memoryCapacity":
-            return `sum(kube_node_status_capacity{node=~"${opts.nodes}", resource="memory"}) by (component)`;
+            return `sum(kube_node_status_capacity{resource="memory"${nodeFilterAdditive(opts, "node")}}) by (component)`;
           case "memoryAllocatableCapacity":
-            return `sum(kube_node_status_allocatable{node=~"${opts.nodes}", resource="memory"}) by (component)`;
+            return `sum(kube_node_status_allocatable{resource="memory"${nodeFilterAdditive(opts, "node")}}) by (component)`;
           case "cpuUsage":
-            return `sum(rate(node_cpu_seconds_total{kubernetes_node=~"${opts.nodes}", mode=~"user|system"}[${rateAccuracy}]))`;
+            return `sum(rate(node_cpu_seconds_total{mode=~"user|system"${nodeFilterAdditive(opts, "kubernetes_node")}}[${rateAccuracy}]))`;
           case "cpuRequests":
-            return `sum(kube_pod_container_resource_requests{node=~"${opts.nodes}", resource="cpu"}) by (component)`;
+            return `sum(kube_pod_container_resource_requests{resource="cpu"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)) by (component)`;
           case "cpuLimits":
-            return `sum(kube_pod_container_resource_limits{node=~"${opts.nodes}", resource="cpu"}) by (component)`;
+            return `sum(kube_pod_container_resource_limits{resource="cpu"${nodeFilterAdditive(opts, "node")}} and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1)) by (component)`;
           case "cpuCapacity":
-            return `sum(kube_node_status_capacity{node=~"${opts.nodes}", resource="cpu"}) by (component)`;
+            return `sum(kube_node_status_capacity{resource="cpu"${nodeFilterAdditive(opts, "node")}}) by (component)`;
           case "cpuAllocatableCapacity":
-            return `sum(kube_node_status_allocatable{node=~"${opts.nodes}", resource="cpu"}) by (component)`;
+            return `sum(kube_node_status_allocatable{resource="cpu"${nodeFilterAdditive(opts, "node")}}) by (component)`;
           case "podUsage":
-            return `sum({__name__=~"kubelet_running_pod_count|kubelet_running_pods", instance=~"${opts.nodes}"})`;
+            return `sum({__name__=~"kubelet_running_pod_count|kubelet_running_pods"${nodeFilterAdditive(opts, "instance")}})`;
           case "podCapacity":
-            return `sum(kube_node_status_capacity{node=~"${opts.nodes}", resource="pods"}) by (component)`;
+            return `sum(kube_node_status_capacity{resource="pods"${nodeFilterAdditive(opts, "node")}}) by (component)`;
           case "podAllocatableCapacity":
-            return `sum(kube_node_status_allocatable{node=~"${opts.nodes}", resource="pods"}) by (component)`;
-          case "fsSize":
-            return `sum(node_filesystem_size_bytes{kubernetes_node=~"${opts.nodes}", mountpoint=~"${opts.mountpoints}"}) by (kubernetes_node)`;
-          case "fsUsage":
-            return `sum(node_filesystem_size_bytes{kubernetes_node=~"${opts.nodes}", mountpoint=~"${opts.mountpoints}"} - node_filesystem_avail_bytes{kubernetes_node=~"${opts.nodes}", mountpoint=~"${opts.mountpoints}"}) by (kubernetes_node)`;
+            return `sum(kube_node_status_allocatable{resource="pods"${nodeFilterAdditive(opts, "node")}}) by (component)`;
+          case "fsSize": {
+            const nf = nodeFilterAdditive(opts, "kubernetes_node");
+            return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"${nf}}) by (kubernetes_node)`;
+          }
+          case "fsUsage": {
+            const nf = nodeFilterAdditive(opts, "kubernetes_node");
+            return `sum(node_filesystem_size_bytes{mountpoint=~"${opts.mountpoints}"${nf}} - node_filesystem_avail_bytes{mountpoint=~"${opts.mountpoints}"${nf}}) by (kubernetes_node)`;
+          }
         }
         break;
       case "nodes":
@@ -62,7 +68,7 @@ export const getLensLikeQueryFor =
           case "memoryUsage":
             return `sum(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) by (kubernetes_node)`;
           case "workloadMemoryUsage":
-            return `sum(container_memory_working_set_bytes{container!="POD",container!=""}) by (instance)`;
+            return `sum(container_memory_working_set_bytes{container!="POD",container!="",image!=""}) by (instance)`;
           case "memoryCapacity":
             return `sum(kube_node_status_capacity{resource="memory"}) by (node)`;
           case "memoryAllocatableCapacity":
@@ -83,16 +89,24 @@ export const getLensLikeQueryFor =
         switch (queryName) {
           case "cpuUsage":
             return `sum(rate(container_cpu_usage_seconds_total{container!="POD",container!="",image!="",pod=~"${opts.pods}",namespace="${opts.namespace}"}[${rateAccuracy}])) by (${opts.selector})`;
-          case "cpuRequests":
-            return `sum(kube_pod_container_resource_requests{pod=~"${opts.pods}",resource="cpu",namespace="${opts.namespace}"}) by (${opts.selector})`;
-          case "cpuLimits":
-            return `sum(kube_pod_container_resource_limits{pod=~"${opts.pods}",resource="cpu",namespace="${opts.namespace}"}) by (${opts.selector})`;
+          case "cpuRequests": {
+            const metric = podContainerResourceMetric(opts, "requests");
+            return `sum(${metric}{pod=~"${opts.pods}",resource="cpu",namespace="${opts.namespace}"}) by (${opts.selector})`;
+          }
+          case "cpuLimits": {
+            const metric = podContainerResourceMetric(opts, "limits");
+            return `sum(${metric}{pod=~"${opts.pods}",resource="cpu",namespace="${opts.namespace}"}) by (${opts.selector})`;
+          }
           case "memoryUsage":
             return `sum(container_memory_working_set_bytes{container!="POD",container!="",image!="",pod=~"${opts.pods}",namespace="${opts.namespace}"}) by (${opts.selector})`;
-          case "memoryRequests":
-            return `sum(kube_pod_container_resource_requests{pod=~"${opts.pods}",resource="memory",namespace="${opts.namespace}"}) by (${opts.selector})`;
-          case "memoryLimits":
-            return `sum(kube_pod_container_resource_limits{pod=~"${opts.pods}",resource="memory",namespace="${opts.namespace}"}) by (${opts.selector})`;
+          case "memoryRequests": {
+            const metric = podContainerResourceMetric(opts, "requests");
+            return `sum(${metric}{pod=~"${opts.pods}",resource="memory",namespace="${opts.namespace}"}) by (${opts.selector})`;
+          }
+          case "memoryLimits": {
+            const metric = podContainerResourceMetric(opts, "limits");
+            return `sum(${metric}{pod=~"${opts.pods}",resource="memory",namespace="${opts.namespace}"}) by (${opts.selector})`;
+          }
           case "fsUsage":
             return `sum(container_fs_usage_bytes{container!="POD",container!="",image!="",pod=~"${opts.pods}",namespace="${opts.namespace}"}) by (${opts.selector})`;
           case "fsWrites":
@@ -148,7 +162,7 @@ const lensPrometheusProviderInjectable = getInjectable({
       name: "Lens",
       isConfigurable: false,
       getQuery: getLensLikeQueryFor({ rateAccuracy: "1m" }),
-      getService: (client) => findNamespacedService(client, "prometheus", "lens-metrics"),
+      getService: (lookup) => findNamespacedService(lookup, "prometheus", "lens-metrics"),
     }),
   injectionToken: prometheusProviderInjectionToken,
 });

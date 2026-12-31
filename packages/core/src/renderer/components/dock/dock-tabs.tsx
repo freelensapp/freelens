@@ -3,11 +3,6 @@
  * Copyright (c) OpenLens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
-/**
- * Copyright (c) Freelens Authors. All rights reserved.
- * Copyright (c) OpenLens Authors. All rights reserved.
- * Licensed under MIT License. See LICENSE in root directory for more information.
- */
 
 import { cssVar } from "@freelensapp/utilities";
 import React, { Fragment, useEffect, useRef, useState } from "react";
@@ -16,6 +11,7 @@ import { Tabs } from "../tabs/tabs";
 import { TabKind } from "./dock/store";
 import { DockTab } from "./dock-tab";
 import styles from "./dock-tabs.module.scss";
+import { ExtensionDockTab } from "./extension-tabs/dock-tab";
 import { TerminalTab } from "./terminal/dock-tab";
 
 import type { DockTab as DockTabModel } from "./dock/store";
@@ -52,6 +48,8 @@ export const DockTabs = ({ tabs, autoFocus, selectedTab, onChangeTab }: DockTabs
         return <DockTab value={tab} icon="subject" />;
       case TabKind.TERMINAL:
         return <TerminalTab value={tab} />;
+      case TabKind.EXTENSION:
+        return <ExtensionDockTab value={tab} />;
     }
   };
 

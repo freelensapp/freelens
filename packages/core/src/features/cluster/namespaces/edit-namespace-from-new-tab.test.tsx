@@ -9,9 +9,9 @@ import { Namespace } from "@freelensapp/kube-object";
 import { showErrorNotificationInjectable, showSuccessNotificationInjectable } from "@freelensapp/notifications";
 import { asyncFn } from "@freelensapp/test-utils";
 import { act, fireEvent } from "@testing-library/react";
-import directoryForLensLocalStorageInjectable from "../../../common/directory-for-lens-local-storage/directory-for-lens-local-storage.injectable";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import navigateToNamespacesInjectable from "../../../common/front-end-routing/routes/cluster/namespaces/navigate-to-namespaces.injectable";
-import readJsonFileInjectable from "../../../common/fs/read-json-file.injectable";
+import readJsonFileInjectable from "../../../main/fs/read-json-file.injectable";
 import hostedClusterIdInjectable from "../../../renderer/cluster-frame-context/hosted-cluster-id.injectable";
 import dockStoreInjectable from "../../../renderer/components/dock/dock/store.injectable";
 import createEditResourceTabInjectable from "../../../renderer/components/dock/edit-resource/edit-resource-tab.injectable";
@@ -19,6 +19,7 @@ import getRandomIdForEditResourceTabInjectable from "../../../renderer/component
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
 import apiKubeGetInjectable from "../../../renderer/k8s/api-kube-get.injectable";
 import apiKubePatchInjectable from "../../../renderer/k8s/api-kube-patch.injectable";
+import directoryForLensLocalStorageInjectable from "../../frame-local-storage/main/directory-for-lens-local-storage.injectable";
 
 import type { BaseKubeJsonApiObjectMetadata, KubeJsonApiData, KubeObjectScope } from "@freelensapp/kube-object";
 import type { ShowNotification } from "@freelensapp/notifications";
@@ -44,9 +45,11 @@ describe("cluster/namespaces - edit namespace from new tab", () => {
 
     builder.setEnvironmentToClusterFrame();
 
-    builder.beforeWindowStart(({ windowDi }) => {
-      windowDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    builder.beforeApplicationStart(({ mainDi }) => {
+      mainDi.override(directoryForLensLocalStorageInjectable, () => "/some-directory-for-lens-local-storage");
+    });
 
+    builder.beforeWindowStart(({ windowDi }) => {
       windowDi.override(hostedClusterIdInjectable, () => "some-cluster-id");
 
       showSuccessNotificationMock = vi.fn();
@@ -498,8 +501,8 @@ metadata:
 `);
               });
 
-              it("stores the changed configuration", async () => {
-                const readJsonFile = windowDi.inject(readJsonFileInjectable);
+              it("stores the changed configuration, without the configuration of the cluster", async () => {
+                const readJsonFile = builder.mainDi.inject(readJsonFileInjectable);
 
                 const actual = (await readJsonFile(
                   "/some-directory-for-lens-local-storage/some-cluster-id.json",
@@ -507,16 +510,6 @@ metadata:
 
                 expect(actual.edit_resource_store["some-first-tab-id"]).toEqual({
                   resource: "/api/some-api-version/namespaces/some-uid",
-                  firstDraft: `apiVersion: some-api-version
-kind: Namespace
-metadata:
-  uid: some-uid
-  name: some-name
-  resourceVersion: some-resource-version
-  somePropertyToBeRemoved: some-value
-  somePropertyToBeChanged: some-old-value
-  selfLink: /api/some-api-version/namespaces/some-uid
-`,
                   draft: `apiVersion: some-api-version
 kind: Namespace
 metadata:

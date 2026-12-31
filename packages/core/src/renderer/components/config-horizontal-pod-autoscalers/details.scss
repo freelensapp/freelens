@@ -12,7 +12,8 @@
     @include autoscaler.hpa-status-bgc;
   }
 
-  .metrics .Table {
+  .metrics .Table,
+  .policies .Table {
     margin: 0 (-$margin * 3);
 
     .TableCell {

@@ -10,11 +10,12 @@ import { Spinner } from "@freelensapp/spinner";
 import { cssNames, prevDefault } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { kebabCase } from "es-toolkit";
-import { makeObservable, observable } from "mobx";
+import { observableRef } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import { DrawerTitle } from "../drawer/drawer-title";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
+import { detailsTableRows, detailsTableVirtualHeight } from "../table/details-table-rows";
 import { Table } from "../table/table";
 import { TableCell } from "../table/table-cell";
 import { TableHead } from "../table/table-head";
@@ -47,7 +48,7 @@ class NonInjectedVolumeDetailsList extends React.Component<VolumeDetailsListProp
   // invoked from the Table row renderer (a derivation other than this component's
   // own render), so it reads props from this observable snapshot, refreshed on
   // every update, instead of this.props.
-  @observable.ref private observableProps: Readonly<VolumeDetailsListProps & Dependencies>;
+  @observableRef private accessor observableProps: Readonly<VolumeDetailsListProps & Dependencies>;
 
   private sortingCallbacks = {
     [sortBy.name]: (volume: PersistentVolume) => volume.getName(),
@@ -58,7 +59,6 @@ class NonInjectedVolumeDetailsList extends React.Component<VolumeDetailsListProp
   constructor(props: VolumeDetailsListProps & Dependencies) {
     super(props);
     this.observableProps = props;
-    makeObservable(this);
   }
 
   componentDidUpdate() {
@@ -89,7 +89,7 @@ class NonInjectedVolumeDetailsList extends React.Component<VolumeDetailsListProp
 
   render() {
     const { persistentVolumes, persistentVolumeStore } = this.props;
-    const virtual = persistentVolumes.length > 100;
+    const virtual = persistentVolumes.length > detailsTableRows;
 
     if (!persistentVolumes.length) {
       return !persistentVolumeStore.isLoaded && <Spinner center />;
@@ -102,7 +102,9 @@ class NonInjectedVolumeDetailsList extends React.Component<VolumeDetailsListProp
           tableId="storage_volume_details_list"
           items={persistentVolumes}
           selectable
+          scrollable={false}
           virtual={virtual}
+          virtualHeight={detailsTableVirtualHeight}
           sortable={this.sortingCallbacks}
           sortByDefault={{ sortBy: sortBy.name, orderBy: "desc" }}
           sortSyncWithUrl={false}

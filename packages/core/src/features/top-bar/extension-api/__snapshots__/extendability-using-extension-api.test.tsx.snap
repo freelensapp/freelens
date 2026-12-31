@@ -258,6 +258,35 @@ exports[`extendability-using-extension-api > given an extension with a weakly ty
                       </span>
                     </i>
                   </li>
+                  <li
+                    class="flex grid-12"
+                  >
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="storefront"
+                      >
+                        storefront
+                      </span>
+                    </i>
+                    <a
+                      class="col-10"
+                    >
+                      Extensions Marketplace
+                    </a>
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="navigate_next"
+                      >
+                        navigate_next
+                      </span>
+                    </i>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -375,7 +404,7 @@ exports[`extendability-using-extension-api > given an extension with a weakly ty
             aria-live="assertive"
             id="DndLiveRegion-6"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
         <div
@@ -701,6 +730,35 @@ exports[`extendability-using-extension-api > given an extension with top-bar ite
                       </span>
                     </i>
                   </li>
+                  <li
+                    class="flex grid-12"
+                  >
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="storefront"
+                      >
+                        storefront
+                      </span>
+                    </i>
+                    <a
+                      class="col-10"
+                    >
+                      Extensions Marketplace
+                    </a>
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="navigate_next"
+                      >
+                        navigate_next
+                      </span>
+                    </i>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -818,7 +876,7 @@ exports[`extendability-using-extension-api > given an extension with top-bar ite
             aria-live="assertive"
             id="DndLiveRegion-2"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
         <div
@@ -1135,6 +1193,35 @@ exports[`extendability-using-extension-api > given an extension with top-bar ite
                       </span>
                     </i>
                   </li>
+                  <li
+                    class="flex grid-12"
+                  >
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="storefront"
+                      >
+                        storefront
+                      </span>
+                    </i>
+                    <a
+                      class="col-10"
+                    >
+                      Extensions Marketplace
+                    </a>
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="navigate_next"
+                      >
+                        navigate_next
+                      </span>
+                    </i>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -1252,7 +1339,7 @@ exports[`extendability-using-extension-api > given an extension with top-bar ite
             aria-live="assertive"
             id="DndLiveRegion-4"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
         <div
@@ -1569,6 +1656,35 @@ exports[`extendability-using-extension-api > renders 1`] = `
                       </span>
                     </i>
                   </li>
+                  <li
+                    class="flex grid-12"
+                  >
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="storefront"
+                      >
+                        storefront
+                      </span>
+                    </i>
+                    <a
+                      class="col-10"
+                    >
+                      Extensions Marketplace
+                    </a>
+                    <i
+                      class="Icon col-1 material focusable"
+                    >
+                      <span
+                        class="icon"
+                        data-icon-name="navigate_next"
+                      >
+                        navigate_next
+                      </span>
+                    </i>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -1686,7 +1802,7 @@ exports[`extendability-using-extension-api > renders 1`] = `
             aria-live="assertive"
             id="DndLiveRegion-0"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
         <div

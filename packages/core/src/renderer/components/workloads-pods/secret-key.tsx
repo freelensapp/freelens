@@ -5,16 +5,14 @@
  */
 
 import { Icon } from "@freelensapp/icon";
+import { secretApiInjectable } from "@freelensapp/kube-api-specifics";
 import { base64, cssNames, isObject } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import React, { useState } from "react";
-import secretStoreInjectable from "../config-secrets/store.injectable";
 
+import type { SecretApi } from "@freelensapp/kube-api";
 import type { EnvVarKeySelector } from "@freelensapp/kube-object";
-
-import type { SetRequired } from "type-fest";
-
-import type { SecretStore } from "../config-secrets/store";
+import type { SetRequired } from "@freelensapp/type-fest";
 
 export interface SecretKeyProps {
   reference: SetRequired<EnvVarKeySelector, "name">;
@@ -22,14 +20,14 @@ export interface SecretKeyProps {
 }
 
 interface Dependencies {
-  secretStore: SecretStore;
+  secretApi: SecretApi;
 }
 
 const NonInjectedSecretKey = (props: SecretKeyProps & Dependencies) => {
   const {
     reference: { name, key },
     namespace,
-    secretStore,
+    secretApi,
   } = props;
 
   const [loading, setLoading] = useState(false);
@@ -44,12 +42,15 @@ const NonInjectedSecretKey = (props: SecretKeyProps & Dependencies) => {
     setLoading(true);
 
     try {
-      const secret = await secretStore.load({ name, namespace });
+      // Not from the secret store: it keeps the first secret it loaded by name,
+      // and would reveal the old value of one that changed since.
+      const secret = await secretApi.get({ name, namespace });
+      const value = secret?.data[key];
 
       try {
-        setSecretData(base64.decode(secret.data[key] ?? ""));
+        setSecretData(base64.decode(value ?? ""));
       } catch {
-        setSecretData(secret.data[key]);
+        setSecretData(value);
       }
     } catch (error) {
       if (error instanceof Error) {
@@ -87,6 +88,6 @@ const NonInjectedSecretKey = (props: SecretKeyProps & Dependencies) => {
 export const SecretKey = withInjectables<Dependencies, SecretKeyProps>(NonInjectedSecretKey, {
   getProps: (di, props) => ({
     ...props,
-    secretStore: di.inject(secretStoreInjectable),
+    secretApi: di.inject(secretApiInjectable),
   }),
 });

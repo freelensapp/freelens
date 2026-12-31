@@ -8,7 +8,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import requestMetricsInjectable from "./request-metrics.injectable";
 
 import type { MetricData } from "../metrics.api";
-import type { RequestMetricsParams } from "./request-metrics.injectable";
+import type { RequestMetricsOptions } from "./request-metrics.injectable";
 
 export interface ClusterMetricData {
   memoryUsage: MetricData;
@@ -29,7 +29,7 @@ export interface ClusterMetricData {
   fsUsage: MetricData;
 }
 
-type ClusterMetricKey = keyof ClusterMetricData;
+export type ClusterMetricKey = keyof ClusterMetricData;
 
 const defaultClusterMetricKeys: ClusterMetricKey[] = [
   "memoryUsage",
@@ -49,7 +49,7 @@ const defaultClusterMetricKeys: ClusterMetricKey[] = [
 
 export type RequestClusterMetricsByNodeNames = (
   nodeNames: string[],
-  params?: RequestMetricsParams & { metrics?: ClusterMetricKey[] },
+  params?: RequestMetricsOptions & { metrics?: ClusterMetricKey[] },
 ) => Promise<Partial<ClusterMetricData>>;
 
 const requestClusterMetricsByNodeNamesInjectable = getInjectable({
@@ -58,10 +58,16 @@ const requestClusterMetricsByNodeNamesInjectable = getInjectable({
     const requestMetrics = di.inject(requestMetricsInjectable);
 
     return (nodeNames, params = {}) => {
-      const opts = {
+      const opts: Record<string, string> = {
         category: "cluster",
-        nodes: nodeNames.join("|"),
       };
+
+      // Only filter by node names when a specific list is provided.
+      // When empty, cluster-wide metrics aggregate across all nodes,
+      // preserving historical data from replaced nodes (see #2409).
+      if (nodeNames.length > 0) {
+        opts.nodes = nodeNames.join("|");
+      }
       const { metrics = defaultClusterMetricKeys, ...requestParams } = params;
       const query = metrics.reduce(
         (acc, metricName) => {

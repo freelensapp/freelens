@@ -7,22 +7,23 @@
 import requestPodMetricsInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-pod-metrics.injectable";
 import { createTimeRangedMetricsInjectable } from "../resource-metrics/create-time-ranged-metrics";
 
-import type { Container, Pod } from "@freelensapp/kube-object";
+import type { Container, ContainerWithType, EphemeralContainerWithType, Pod } from "@freelensapp/kube-object";
 
 interface PodContainerParams {
   pod: Pod;
-  container: Container;
+  container: Container | ContainerWithType | EphemeralContainerWithType;
 }
 
 const podContainerMetricsInjectable = createTimeRangedMetricsInjectable({
   id: "pod-container-metrics",
   getObject: ({ pod, container }: PodContainerParams) => ({ pod, container }),
   getObjectId: ({ pod, container }) => `${pod.getId()}-${container.name}`,
-  request: ({ di, object: { pod, container }, start, end, range }) =>
+  request: ({ di, object: { pod, container }, start, end, range, signal }) =>
     di.inject(requestPodMetricsInjectable)([pod], pod.getNs(), container, "pod, container, namespace", {
       start,
       end,
       range,
+      signal,
       metrics: [
         "cpuUsage",
         "cpuRequests",

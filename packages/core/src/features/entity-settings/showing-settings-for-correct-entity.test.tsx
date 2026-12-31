@@ -5,15 +5,17 @@
  */
 
 import { act } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 import { KubernetesCluster, WebLink } from "../../common/catalog-entities";
 import navigateToEntitySettingsInjectable from "../../common/front-end-routing/routes/entity-settings/navigate-to-entity-settings.injectable";
-import writeJsonFileInjectable from "../../common/fs/write-json-file.injectable";
+import writeJsonFileInjectable from "../../main/fs/write-json-file.injectable";
 import catalogEntityRegistryInjectable from "../../renderer/api/catalog/entity/registry.injectable";
 import {
   type ApplicationBuilder,
   getApplicationBuilder,
 } from "../../renderer/components/test-utils/get-application-builder";
 import addClusterInjectable from "../cluster/storage/common/add.injectable";
+import requestProxyPasswordInjectable from "../proxy-password/renderer/request-proxy-password.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 import type { RenderResult } from "@testing-library/react";
@@ -28,6 +30,11 @@ describe("Showing correct entity settings", () => {
 
   beforeEach(async () => {
     builder = getApplicationBuilder();
+
+    // The answer of main comes at a moment of its own, and the snapshot must not depend on it.
+    builder.beforeWindowStart(({ windowDi }) => {
+      windowDi.override(requestProxyPasswordInjectable, () => () => new Promise<never>(() => {}));
+    });
 
     builder.afterWindowStart(async ({ windowDi }) => {
       clusterEntity = new KubernetesCluster({
@@ -73,7 +80,7 @@ describe("Showing correct entity settings", () => {
         },
       });
 
-      const writeJsonFile = windowDi.inject(writeJsonFileInjectable);
+      const writeJsonFile = builder.mainDi.inject(writeJsonFileInjectable);
       const addCluster = windowDi.inject(addClusterInjectable);
 
       await writeJsonFile(clusterEntity.spec.kubeconfigPath, {
@@ -154,6 +161,10 @@ describe("Showing correct entity settings", () => {
       expect(rendered.queryByTestId("terminal-tab")).toBeInTheDocument();
     });
 
+    it("shows Kubernetes setting tab header", () => {
+      expect(rendered.queryByTestId("kubernetes-tab")).toBeInTheDocument();
+    });
+
     it("shows Namespaces setting tab header", () => {
       expect(rendered.queryByTestId("namespace-tab")).toBeInTheDocument();
     });
@@ -167,7 +178,8 @@ describe("Showing correct entity settings", () => {
     });
 
     it("shows the setting tabs in the correct order", () => {
-      expect(rendered.getByTestId("proxy-tab").nextSibling).toHaveAttribute("data-testid", "terminal-tab");
+      expect(rendered.getByTestId("proxy-tab").nextSibling).toHaveAttribute("data-testid", "kubernetes-tab");
+      expect(rendered.getByTestId("kubernetes-tab").nextSibling).toHaveAttribute("data-testid", "terminal-tab");
       expect(rendered.getByTestId("terminal-tab").nextSibling).toHaveAttribute("data-testid", "namespace-tab");
       expect(rendered.getByTestId("namespace-tab").nextSibling).toHaveAttribute("data-testid", "metrics-tab");
       expect(rendered.getByTestId("metrics-tab").nextSibling).toHaveAttribute("data-testid", "node-shell-tab");
@@ -203,6 +215,10 @@ describe("Showing correct entity settings", () => {
       expect(rendered.queryByTestId("terminal-tab")).toBeInTheDocument();
     });
 
+    it("shows Kubernetes setting tab header", () => {
+      expect(rendered.queryByTestId("kubernetes-tab")).toBeInTheDocument();
+    });
+
     it("shows Namespaces setting tab header", () => {
       expect(rendered.queryByTestId("namespace-tab")).toBeInTheDocument();
     });
@@ -217,7 +233,8 @@ describe("Showing correct entity settings", () => {
 
     it("shows the setting tabs in the correct order", () => {
       expect(rendered.getByTestId("general-tab").nextSibling).toHaveAttribute("data-testid", "proxy-tab");
-      expect(rendered.getByTestId("proxy-tab").nextSibling).toHaveAttribute("data-testid", "terminal-tab");
+      expect(rendered.getByTestId("proxy-tab").nextSibling).toHaveAttribute("data-testid", "kubernetes-tab");
+      expect(rendered.getByTestId("kubernetes-tab").nextSibling).toHaveAttribute("data-testid", "terminal-tab");
       expect(rendered.getByTestId("terminal-tab").nextSibling).toHaveAttribute("data-testid", "namespace-tab");
       expect(rendered.getByTestId("namespace-tab").nextSibling).toHaveAttribute("data-testid", "metrics-tab");
       expect(rendered.getByTestId("metrics-tab").nextSibling).toHaveAttribute("data-testid", "node-shell-tab");

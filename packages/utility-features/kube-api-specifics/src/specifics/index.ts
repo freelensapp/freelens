@@ -1,4 +1,11 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 export * from "./can-be-created-token";
+export * from "./certificate-signing-request.api.injectable";
 export * from "./cluster.api.injectable";
 export * from "./cluster-role.api.injectable";
 export * from "./cluster-role-binding.api.injectable";
@@ -18,6 +25,8 @@ export * from "./job.api.injectable";
 export * from "./lease.api.injectable";
 export * from "./limit-range.api.injectable";
 export * from "./maybe-kube-api.injectable";
+export * from "./mutating-admission-policy-api.injectable";
+export * from "./mutating-admission-policy-binding-api.injectable";
 export * from "./mutating-webhook-configuration-api.injectable";
 export * from "./namespace.api.injectable";
 export * from "./network-policy.api.injectable";
@@ -47,3 +56,4 @@ export * from "./validating-admission-policy-api.injectable";
 export * from "./validating-admission-policy-binding-api.injectable";
 export * from "./validating-webhook-configuration-api.injectable";
 export * from "./vertical-pod-autoscaler.api.injectable";
+export * from "./volume-attachment.api.injectable";

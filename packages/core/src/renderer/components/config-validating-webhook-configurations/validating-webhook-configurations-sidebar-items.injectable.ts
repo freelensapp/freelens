@@ -23,6 +23,7 @@ const validatingWebhookConfigurationsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToValidatingWebhookConfigurationsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 100,
     };
   },

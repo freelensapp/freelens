@@ -22,6 +22,7 @@ const ingressesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToIngressesInjectable),
       isActive: di.inject(routeIsActiveInjectable, ingressRoute),
       isVisible: ingressRoute.isEnabled,
+      resource: ingressRoute.resource,
       orderNumber: 30,
     };
   },

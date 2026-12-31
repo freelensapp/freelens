@@ -10,7 +10,7 @@ import { Spinner } from "@freelensapp/spinner";
 import { cssNames, isDefined, isReactNode, noop, prevDefault, stopPropagation } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import autoBindReact from "auto-bind/react";
-import { action, makeObservable, observable } from "mobx";
+import { action, observable, observableRef } from "mobx";
 import { Observer, observer } from "mobx-react";
 import React from "react";
 import isTableColumnHiddenInjectable from "../../../features/user-preferences/common/is-table-column-hidden.injectable";
@@ -106,19 +106,20 @@ export class NonInjectedItemListLayoutContent<
   private tableRef = React.createRef<HTMLDivElement>();
   private resizeGuideRef = React.createRef<HTMLDivElement>();
 
-  @observable private columnFlexGrow = new Map<string, number>();
-  @observable private resizeGuideX: number | null = null;
+  @observable private accessor columnFlexGrow = new Map<string, number>();
+  @observable private accessor resizeGuideX: number | null = null;
 
   // mobx-react 9 forbids reading this.props inside a derivation. getRow/getTableRow
   // (and the showColumn they call) are invoked from foreign derivations — the inner
   // <Observer> render prop and the <Table> row renderer — so they read props from
   // this observable snapshot, refreshed on every update, instead of this.props.
-  @observable.ref private observableProps: Readonly<ItemListLayoutContentProps<Item, PreLoadStores> & Dependencies>;
+  @observableRef private accessor observableProps: Readonly<
+    ItemListLayoutContentProps<Item, PreLoadStores> & Dependencies
+  >;
 
   constructor(props: ItemListLayoutContentProps<Item, PreLoadStores> & Dependencies) {
     super(props);
     this.observableProps = props;
-    makeObservable(this);
     autoBindReact(this);
     this.loadSavedColumnWidths();
   }
@@ -337,8 +338,11 @@ export class NonInjectedItemListLayoutContent<
     const isColumnShown = ({ id: columnId, showWithColumn }: TableCellProps) =>
       !isConfigurable || !tableId || !isTableColumnHidden(tableId, columnId, showWithColumn);
 
+    // The key matters for a non-virtual list, where <Table> renders these rows
+    // as a list; the virtual one wraps each in a keyed <div> (getRow).
     return (
       <TableRow
+        key={item.getId()}
         nowrap
         searchItem={item}
         sortItem={item}
@@ -483,14 +487,15 @@ export class NonInjectedItemListLayoutContent<
     return this.props.getItems().map((item) => this.getRow(item.getId()));
   }
 
-  renderTableHeader() {
-    const { customizeTableRowProps, renderTableHeader, isSelectable, isConfigurable, store, tableId } = this.props;
+  renderTableHeader(hasSelection: boolean) {
+    const { customizeTableRowProps, renderTableHeader, isSelectable, isConfigurable, store, tableId, getItems } =
+      this.props;
 
     if (!renderTableHeader) {
       return null;
     }
 
-    const enabledItems = this.props.getItems().filter((item) => !customizeTableRowProps?.(item).disabled);
+    const enabledItems = () => getItems().filter((item) => !customizeTableRowProps?.(item).disabled);
 
     return (
       <TableHead showTopLine nowrap>
@@ -499,8 +504,8 @@ export class NonInjectedItemListLayoutContent<
             {() => (
               <TableCell
                 checkbox
-                isChecked={store.isSelectedAll(enabledItems)}
-                onClick={prevDefault(() => store.toggleSelectionAll(enabledItems))}
+                isChecked={hasSelection && store.isSelectedAll(enabledItems())}
+                onClick={prevDefault(() => store.toggleSelectionAll(enabledItems()))}
               />
             )}
           </Observer>
@@ -535,6 +540,7 @@ export class NonInjectedItemListLayoutContent<
     const {
       store,
       hasDetailsView,
+      isSelectable,
       addRemoveButtons = {},
       virtual,
       sortingCallbacks,
@@ -543,9 +549,12 @@ export class NonInjectedItemListLayoutContent<
       tableProps = {},
       tableId,
       getItems,
+      getIsReady,
       activeTheme,
     } = this.props;
-    const selectedItemId = detailsItem && detailsItem.getId();
+    // Until the list has loaded, the store may hold the open object alone, and the list scrolls to
+    // the selected item only once, so it would stay at the index the object had in that list.
+    const selectedItemId = getIsReady() ? detailsItem?.getId() : undefined;
     const classNames = cssNames(className, "grow", "shrink-0", "basis-0", activeTheme.get().type);
     const items = getItems();
     const selectedItems = store.pickOnlySelected(items);
@@ -572,7 +581,7 @@ export class NonInjectedItemListLayoutContent<
           className={classNames}
           {...tableProps}
         >
-          {this.renderTableHeader()}
+          {this.renderTableHeader(selectedItems.length > 0)}
           {this.renderItems()}
         </Table>
 
@@ -580,7 +589,9 @@ export class NonInjectedItemListLayoutContent<
           {() => (
             <AddRemoveButtons
               onRemove={
-                (store.removeItems || store.removeSelectedItems) && selectedItems.length > 0
+                // The selection is kept in the store, which other lists of the same kind share, so only a
+                // list that offers a selection offers to remove the selected items.
+                isSelectable && (store.removeItems || store.removeSelectedItems) && selectedItems.length > 0
                   ? () => this.removeItemsDialog(selectedItems)
                   : undefined
               }

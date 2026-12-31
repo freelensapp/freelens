@@ -11,12 +11,33 @@ import { cssNames } from "@freelensapp/utilities";
 import autoBindReact from "auto-bind/react";
 import React from "react";
 import { Checkbox } from "../checkbox";
+import { WithTooltip } from "../with-tooltip";
+import { TableHeadContext } from "./table-head-context";
 
 import type { TableCellProps } from "@freelensapp/list-layout";
 
 export type TableCellElem = React.ReactElement<TableCellProps>;
 
+/**
+ * The text of a title made of plain text only, such as `"Last Seen"`, or
+ * `undefined` for anything else: an icon, a checkbox or a custom element.
+ */
+function getTextTitle(content: React.ReactNode): string | undefined {
+  const parts = React.Children.toArray(content);
+
+  if (!parts.length || !parts.every((part) => typeof part === "string" || typeof part === "number")) {
+    return undefined;
+  }
+
+  const text = parts.join("");
+
+  return text.trim() ? text : undefined;
+}
+
 export class TableCell extends React.Component<TableCellProps> {
+  static contextType = TableHeadContext;
+  declare context: React.ContextType<typeof TableHeadContext>;
+
   private suppressClick = false;
 
   constructor(props: TableCellProps) {
@@ -76,6 +97,25 @@ export class TableCell extends React.Component<TableCellProps> {
     return null;
   }
 
+  /**
+   * A text title of a column gets the full title in a tooltip, as the cells
+   * of the lists do, so that a title cut by a narrow column can still be read.
+   * The tooltip does not expand on a click, which sorts the column instead.
+   */
+  private renderContent(content: React.ReactNode) {
+    if (!this.context) {
+      return content;
+    }
+
+    const textTitle = getTextTitle(content);
+
+    return (
+      <TableHeadContext.Provider value={false}>
+        {textTitle === undefined ? content : <WithTooltip expandable={false}>{textTitle}</WithTooltip>}
+      </TableHeadContext.Provider>
+    );
+  }
+
   render() {
     const {
       className,
@@ -102,7 +142,7 @@ export class TableCell extends React.Component<TableCellProps> {
       nowrap: _nowrap,
       sorting: _sort && typeof sortBy === "string",
     });
-    const content = title || children;
+    const content = this.renderContent(title || children);
 
     return (
       <div {...cellProps} className={classNames} style={style} onClick={this.onClick}>

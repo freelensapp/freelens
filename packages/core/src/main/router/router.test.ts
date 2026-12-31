@@ -8,6 +8,7 @@ import asyncFn from "@async-fn/vitest";
 import { getInjectable } from "@ogre-tools/injectable";
 import { runInAction } from "mobx";
 import { Request } from "mock-http";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import directoryForUserDataInjectable from "../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import normalizedPlatformInjectable from "../../common/vars/normalized-platform.injectable";
 import { getDiForUnitTesting } from "../getDiForUnitTesting";
@@ -17,8 +18,9 @@ import parseRequestInjectable from "./parse-request.injectable";
 import routerInjectable, { routeInjectionToken } from "./router.injectable";
 import { contentTypes } from "./router-content-types";
 
+import type { SetRequired } from "@freelensapp/type-fest";
+
 import type { AsyncFnMock } from "@async-fn/vitest";
-import type { SetRequired } from "type-fest";
 
 import type { Cluster } from "../../common/cluster/cluster";
 import type { Route } from "./route";
@@ -99,12 +101,31 @@ describe("router", () => {
       });
     });
 
-    it("given no content-type is specified, when handler resolves, resolves with JSON", async () => {
-      await routeHandlerMock.resolve({ response: "some-response-from-route-handler" });
+    it("given no content-type is specified, when handler resolves with object, resolves with JSON", async () => {
+      await routeHandlerMock.resolve({ response: { some: "object" } });
 
       await actualPromise;
 
       expect(responseStub.setHeader.mock.calls).toEqual([["Content-Type", "application/json"]]);
+    });
+
+    it("given no content-type is specified, when handler resolves with string, resolves as plain text", async () => {
+      await routeHandlerMock.resolve({ response: "some-response-from-route-handler" });
+
+      await actualPromise;
+
+      expect(responseStub.setHeader.mock.calls).toEqual([["Content-Type", "text/plain"]]);
+      expect(responseStub.end).toHaveBeenCalledWith("some-response-from-route-handler");
+    });
+
+    it("given no content-type is specified, when handler resolves with string error, resolves as plain text", async () => {
+      await routeHandlerMock.resolve({ error: "some-error", statusCode: 404 });
+
+      await actualPromise;
+
+      expect(responseStub.setHeader.mock.calls).toEqual([["Content-Type", "text/plain"]]);
+      expect(responseStub.statusCode).toBe(404);
+      expect(responseStub.end).toHaveBeenCalledWith("some-error");
     });
 
     it("given JSON content-type is specified, when handler resolves with object, resolves with JSON", async () => {
@@ -157,7 +178,8 @@ describe("router", () => {
 
     [
       { contentType: "text/plain", contentTypeObject: contentTypes.txt },
-      { contentType: "application/json", contentTypeObject: contentTypes.json },
+      // A string is not encoded as JSON, so it is not labeled as JSON either
+      { contentType: "application/json", contentTypeObject: contentTypes.json, stringContentType: "text/plain" },
       { contentType: "text/html", contentTypeObject: contentTypes.html },
       { contentType: "text/css", contentTypeObject: contentTypes.css },
       { contentType: "image/gif", contentTypeObject: contentTypes.gif },
@@ -176,7 +198,9 @@ describe("router", () => {
         });
 
         it("has content type specific headers", () => {
-          expect(responseStub.setHeader.mock.calls).toEqual([["Content-Type", scenario.contentType]]);
+          expect(responseStub.setHeader.mock.calls).toEqual([
+            ["Content-Type", scenario.stringContentType ?? scenario.contentType],
+          ]);
         });
 
         it("defaults to successful status code", () => {
@@ -271,7 +295,7 @@ describe("router", () => {
         await actualPromise;
 
         expect(responseStub.setHeader.mock.calls).toEqual([
-          ["Content-Type", scenario.contentType],
+          ["Content-Type", scenario.stringContentType ?? scenario.contentType],
           ["Some-Header", "some-header-value"],
         ]);
       });
@@ -298,6 +322,37 @@ describe("router", () => {
           expect(responseStub.end.mock.calls[0]).toEqual([]);
         });
       });
+    });
+  });
+
+  describe("which routes are served without the token", () => {
+    it.each([
+      ["get", "/version"],
+      ["get", "/some-page.js"],
+      ["get", "/some-page"],
+      ["get", "/"],
+    ])("serves %s %s without it", (method, url) => {
+      expect(router.isServedWithoutToken(method, url)).toBe(true);
+    });
+
+    it.each([
+      ["get", "/some-path"],
+      ["get", "/./some-path"],
+      ["post", "/api/stack"],
+      ["post", "/./api/stack"],
+      ["post", "/some-segment/../api/stack"],
+      ["post", "/%2e/api/stack"],
+      ["post", "//some-host/api/stack"],
+      ["post", "http://some-host/api/stack"],
+      ["get", "/./api/kubeconfig/service-account/default/default"],
+      ["get", "/./api/v2/charts"],
+      ["put", "/some-page"],
+      ["get", "http://["],
+      ["get", "/api/stack"],
+      ["get", "/./api/some-unknown-route"],
+      ["get", "/api-kube/api/v1/pods"],
+    ])("requires it for %s %s", (method, url) => {
+      expect(router.isServedWithoutToken(method, url)).toBe(false);
     });
   });
 });

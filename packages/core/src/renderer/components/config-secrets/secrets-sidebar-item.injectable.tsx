@@ -23,6 +23,7 @@ const secretsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToSecretsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 20,
     };
   },

@@ -3,6 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { describe, expect, it, vi } from "vitest";
 import requestPodMetricsInNamespaceInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-pod-metrics-in-namespace.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import selectedMetricsTimeRangeInjectable from "../cluster/overview/selected-metrics-time-range.injectable";
@@ -21,11 +22,18 @@ describe("namespace-metrics injectable", () => {
     } as unknown as Namespace;
 
     di.override(requestPodMetricsInNamespaceInjectable, () => requestPodMetricsInNamespace);
-    di.override(selectedMetricsTimeRangeInjectable, () => ({
-      timestamps: {
-        get: () => ({ start: 6000, end: 6100, range: 100 }),
-      },
-    }));
+    di.override(
+      selectedMetricsTimeRangeInjectable,
+      () =>
+        ({
+          timestamps: {
+            get: () => ({ start: 6000, end: 6100, range: 100 }),
+          },
+          value: {
+            get: () => ({ duration: 100, customStart: undefined, customEnd: undefined }),
+          },
+        }) as never,
+    );
 
     const metrics = di.inject(namespaceMetricsInjectable, { namespace });
 
@@ -35,6 +43,7 @@ describe("namespace-metrics injectable", () => {
       start: 6000,
       end: 6100,
       range: 100,
+      signal: expect.any(AbortSignal),
     });
   });
 });

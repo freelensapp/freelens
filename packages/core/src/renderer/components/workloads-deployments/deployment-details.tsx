@@ -18,6 +18,7 @@ import { KubeObjectConditionsDrawer } from "../kube-object-conditions";
 import { PodDetailsAffinities } from "../workloads-pods/pod-details-affinities";
 import { PodDetailsList } from "../workloads-pods/pod-details-list";
 import { PodDetailsTolerations } from "../workloads-pods/pod-details-tolerations";
+import { PodDetailsTopologySpreadConstraints } from "../workloads-pods/pod-details-topology-spread-constraints";
 import replicaSetStoreInjectable from "../workloads-replicasets/store.injectable";
 import { DeploymentReplicaSets } from "./deployment-replicasets";
 import deploymentStoreInjectable from "./store.injectable";
@@ -67,6 +68,7 @@ class NonInjectedDeploymentDetails extends React.Component<DeploymentDetailsProp
     const nodeSelector = deployment.getNodeSelectors();
     const selectors = deployment.getSelectors();
     const childPods = deploymentStore.getChildPods(deployment);
+    const terminatingReplicas = deployment.getTerminatingReplicas();
     const replicaSets = replicaSetStore.getReplicaSetsByOwner(deployment);
 
     return (
@@ -75,6 +77,7 @@ class NonInjectedDeploymentDetails extends React.Component<DeploymentDetailsProp
           {`${spec.replicas} desired, ${status?.updatedReplicas ?? 0} updated, `}
           {`${status?.replicas ?? 0} total, ${status?.availableReplicas ?? 0} available, `}
           {`${status?.unavailableReplicas ?? 0} unavailable`}
+          {terminatingReplicas > 0 && `, ${terminatingReplicas} terminating`}
         </DrawerItem>
         {selectors.length > 0 && (
           <DrawerItem name="Selector" labelsOnly>
@@ -94,6 +97,7 @@ class NonInjectedDeploymentDetails extends React.Component<DeploymentDetailsProp
         <KubeObjectConditionsDrawer object={deployment} />
         <PodDetailsTolerations workload={deployment} />
         <PodDetailsAffinities workload={deployment} />
+        <PodDetailsTopologySpreadConstraints workload={deployment} />
         <DeploymentReplicaSets replicaSets={replicaSets} />
         <PodDetailsList pods={childPods} owner={deployment} />
       </div>

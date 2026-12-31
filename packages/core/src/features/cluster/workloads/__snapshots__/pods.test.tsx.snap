@@ -30,13 +30,43 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
-            class="container sidebarNav sidebar-active-status"
+            class="OrderableList sidebarNav sidebar-active-status"
           >
             <div
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -82,6 +112,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -90,6 +121,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -98,6 +130,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -198,6 +231,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -206,6 +240,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -251,6 +286,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -259,6 +295,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -267,6 +304,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -275,6 +313,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -380,6 +419,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -388,6 +428,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-describedby="DndDescribedBy-4"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -407,7 +448,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
               aria-live="assertive"
               id="DndLiveRegion-4"
               role="status"
-              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
             />
           </div>
         </div>
@@ -436,6 +477,19 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div
@@ -629,7 +683,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -674,7 +735,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Namespace
+                        <div
+                          class="badge flat"
+                        >
+                          Namespace
+                        </div>
+                        <div>
+                          Namespace
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -697,7 +765,44 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Containers
+                        <div
+                          class="badge flat"
+                        >
+                          Containers
+                        </div>
+                        <div>
+                          Containers
+                        </div>
+                      </div>
+                      <i
+                        class="Icon sortIcon material focusable"
+                      >
+                        <span
+                          class="icon"
+                          data-icon-name="arrow_drop_down"
+                        >
+                          arrow_drop_down
+                        </span>
+                      </i>
+                      <div
+                        class="resize-handle"
+                      />
+                    </div>
+                    <div
+                      class="TableCell ports nowrap sorting"
+                      id="ports"
+                    >
+                      <div
+                        class="content"
+                      >
+                        <div
+                          class="badge flat"
+                        >
+                          Ports
+                        </div>
+                        <div>
+                          Ports
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -720,7 +825,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        CPU
+                        <div
+                          class="badge flat"
+                        >
+                          CPU
+                        </div>
+                        <div>
+                          CPU
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -743,7 +855,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Memory
+                        <div
+                          class="badge flat"
+                        >
+                          Memory
+                        </div>
+                        <div>
+                          Memory
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -766,7 +885,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Restarts
+                        <div
+                          class="badge flat"
+                        >
+                          Restarts
+                        </div>
+                        <div>
+                          Restarts
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -789,7 +915,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Controlled By
+                        <div
+                          class="badge flat"
+                        >
+                          Controlled By
+                        </div>
+                        <div>
+                          Controlled By
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -812,7 +945,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -835,7 +975,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -897,7 +1044,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                     <div
                       class="list"
                       role="list"
-                      style="position: relative; max-height: 100%; flex-grow: 1; overflow-y: auto; width: 100%; height: 100%;"
+                      style="position: relative; flex-grow: 1; max-height: 100%; overflow-y: auto; width: 100%; height: 100%;"
                     >
                       <div
                         data-react-window-index="0"
@@ -962,6 +1109,15 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                               class="StatusBrick"
                             />
                             <div />
+                          </div>
+                          <div
+                            class="TableCell ports"
+                          >
+                            <span
+                              class="PodPortsCell none"
+                            >
+                              -
+                            </span>
                           </div>
                           <div
                             class="TableCell cpu"
@@ -1044,6 +1200,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given a n
                       </div>
                       <div
                         aria-hidden="true"
+                        data-react-window-sizer=""
                         style="height: 33px; width: 100%; z-index: -1;"
                       />
                     </div>
@@ -1220,13 +1377,43 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
-            class="container sidebarNav sidebar-active-status"
+            class="OrderableList sidebarNav sidebar-active-status"
           >
             <div
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1272,6 +1459,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1280,6 +1468,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1288,6 +1477,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1388,6 +1578,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1396,6 +1587,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1441,6 +1633,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1449,6 +1642,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1457,6 +1651,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1465,6 +1660,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1570,6 +1766,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1578,6 +1775,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1597,7 +1795,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
               aria-live="assertive"
               id="DndLiveRegion-2"
               role="status"
-              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
             />
           </div>
         </div>
@@ -1626,6 +1824,19 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div
@@ -1819,7 +2030,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1864,7 +2082,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Namespace
+                        <div
+                          class="badge flat"
+                        >
+                          Namespace
+                        </div>
+                        <div>
+                          Namespace
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1887,7 +2112,44 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Containers
+                        <div
+                          class="badge flat"
+                        >
+                          Containers
+                        </div>
+                        <div>
+                          Containers
+                        </div>
+                      </div>
+                      <i
+                        class="Icon sortIcon material focusable"
+                      >
+                        <span
+                          class="icon"
+                          data-icon-name="arrow_drop_down"
+                        >
+                          arrow_drop_down
+                        </span>
+                      </i>
+                      <div
+                        class="resize-handle"
+                      />
+                    </div>
+                    <div
+                      class="TableCell ports nowrap sorting"
+                      id="ports"
+                    >
+                      <div
+                        class="content"
+                      >
+                        <div
+                          class="badge flat"
+                        >
+                          Ports
+                        </div>
+                        <div>
+                          Ports
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1910,7 +2172,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        CPU
+                        <div
+                          class="badge flat"
+                        >
+                          CPU
+                        </div>
+                        <div>
+                          CPU
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1933,7 +2202,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Memory
+                        <div
+                          class="badge flat"
+                        >
+                          Memory
+                        </div>
+                        <div>
+                          Memory
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1956,7 +2232,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Restarts
+                        <div
+                          class="badge flat"
+                        >
+                          Restarts
+                        </div>
+                        <div>
+                          Restarts
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -1979,7 +2262,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Controlled By
+                        <div
+                          class="badge flat"
+                        >
+                          Controlled By
+                        </div>
+                        <div>
+                          Controlled By
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2002,7 +2292,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2025,7 +2322,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given no 
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2262,13 +2566,43 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
-            class="container sidebarNav sidebar-active-status"
+            class="OrderableList sidebarNav sidebar-active-status"
           >
             <div
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2314,6 +2648,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2322,6 +2657,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2330,6 +2666,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2430,6 +2767,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2438,6 +2776,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2483,6 +2822,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2491,6 +2831,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2499,6 +2840,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2507,6 +2849,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2612,6 +2955,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2620,6 +2964,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -2639,7 +2984,7 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
               aria-live="assertive"
               id="DndLiveRegion-0"
               role="status"
-              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
             />
           </div>
         </div>
@@ -2668,6 +3013,19 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                 class="label"
               >
                 Overview
+              </div>
+            </div>
+            <div
+              class="Tab flex gap-2 items-center"
+              data-is-active-test="false"
+              data-testid="tab-link-for-sidebar-item-workloads-map"
+              role="tab"
+              tabindex="0"
+            >
+              <div
+                class="label"
+              >
+                Resource Map
               </div>
             </div>
             <div
@@ -2861,7 +3219,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Name
+                        <div
+                          class="badge flat"
+                        >
+                          Name
+                        </div>
+                        <div>
+                          Name
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2906,7 +3271,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Namespace
+                        <div
+                          class="badge flat"
+                        >
+                          Namespace
+                        </div>
+                        <div>
+                          Namespace
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2929,7 +3301,44 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Containers
+                        <div
+                          class="badge flat"
+                        >
+                          Containers
+                        </div>
+                        <div>
+                          Containers
+                        </div>
+                      </div>
+                      <i
+                        class="Icon sortIcon material focusable"
+                      >
+                        <span
+                          class="icon"
+                          data-icon-name="arrow_drop_down"
+                        >
+                          arrow_drop_down
+                        </span>
+                      </i>
+                      <div
+                        class="resize-handle"
+                      />
+                    </div>
+                    <div
+                      class="TableCell ports nowrap sorting"
+                      id="ports"
+                    >
+                      <div
+                        class="content"
+                      >
+                        <div
+                          class="badge flat"
+                        >
+                          Ports
+                        </div>
+                        <div>
+                          Ports
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2952,7 +3361,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        CPU
+                        <div
+                          class="badge flat"
+                        >
+                          CPU
+                        </div>
+                        <div>
+                          CPU
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2975,7 +3391,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Memory
+                        <div
+                          class="badge flat"
+                        >
+                          Memory
+                        </div>
+                        <div>
+                          Memory
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -2998,7 +3421,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Restarts
+                        <div
+                          class="badge flat"
+                        >
+                          Restarts
+                        </div>
+                        <div>
+                          Restarts
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3021,7 +3451,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Controlled By
+                        <div
+                          class="badge flat"
+                        >
+                          Controlled By
+                        </div>
+                        <div>
+                          Controlled By
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3044,7 +3481,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Age
+                        <div
+                          class="badge flat"
+                        >
+                          Age
+                        </div>
+                        <div>
+                          Age
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"
@@ -3067,7 +3511,14 @@ exports[`workloads / pods > when navigating to workloads / pods view > given pod
                       <div
                         class="content"
                       >
-                        Status
+                        <div
+                          class="badge flat"
+                        >
+                          Status
+                        </div>
+                        <div>
+                          Status
+                        </div>
                       </div>
                       <i
                         class="Icon sortIcon material focusable"

@@ -7,6 +7,7 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import { getSecondsFromUnixEpoch } from "../../../utils/date/get-current-date-time";
 import apiBaseInjectable from "../../api-base.injectable";
+import { calculateAdaptiveStep } from "./adaptive-step";
 
 import type { MetricData } from "../metrics.api";
 
@@ -45,7 +46,29 @@ export interface RequestMetricsParams {
   namespace?: string;
 }
 
-export type RequestMetrics = ReturnType<(typeof requestMetricsInjectable)["instantiate"]>;
+/**
+ * The parameters of a request together with the options that are not sent to Prometheus.
+ */
+export interface RequestMetricsOptions extends RequestMetricsParams {
+  /**
+   * Drops the request: the promise rejects, and the metrics route cancels the queries it sent to Prometheus for it.
+   * A request with a signal is not shared with an identical one in flight, which the signal of either would
+   * otherwise drop for both.
+   */
+  signal?: AbortSignal;
+}
+
+// Written out rather than derived from the injectable: it is part of the
+// extension API (`Renderer.K8sApi.RequestMetrics`), and a type derived through
+// `instantiate` would make the published declaration import the DI library.
+export type RequestMetrics = {
+  (query: string, params?: RequestMetricsOptions): Promise<MetricData>;
+  (query: string[], params?: RequestMetricsOptions): Promise<MetricData[]>;
+  <Keys extends string>(
+    query: Record<Keys, Partial<Record<string, string>>>,
+    params?: RequestMetricsOptions,
+  ): Promise<Record<Keys, MetricData>>;
+};
 
 function normalizeTimestampToUnixSeconds(value: number | string | undefined): number | undefined {
   if (typeof value === "number") {
@@ -65,47 +88,26 @@ function normalizeTimestampToUnixSeconds(value: number | string | undefined): nu
   return Math.floor(milliseconds / 1000);
 }
 
-/**
- * Calculate adaptive step based on time range to avoid excessive data points.
- * The policy favors UI responsiveness for large ranges by aggressively downsampling.
- *
- * @param rangeSeconds - Time range in seconds
- * @returns Appropriate step in seconds
- */
-function calculateAdaptiveStep(rangeSeconds: number): number {
-  const HOUR = 3_600;
-  const DAY = 24 * HOUR;
-
-  // Keep point count bounded as time range grows.
-  if (rangeSeconds <= 4 * HOUR) return 60; // 1m  (max ~240 pts)
-  if (rangeSeconds <= DAY) return 10 * 60; // 10m (max ~144 pts)
-  if (rangeSeconds <= 4 * DAY) return HOUR; // 1h
-  if (rangeSeconds <= 14 * DAY) return 3 * HOUR; // 3h
-  if (rangeSeconds <= 30 * DAY) return 6 * HOUR; // 6h
-
-  return 12 * HOUR; // > 30d
-}
-
 const requestMetricsInjectable = getInjectable({
   id: "request-metrics",
-  instantiate: (di) => {
+  instantiate: (di): RequestMetrics => {
     const apiBase = di.inject(apiBaseInjectable);
     const inFlightRequests = new Map<
       string,
       Promise<MetricData | MetricData[] | Partial<Record<string, MetricData>>>
     >();
 
-    function requestMetrics(query: string, params?: RequestMetricsParams): Promise<MetricData>;
-    function requestMetrics(query: string[], params?: RequestMetricsParams): Promise<MetricData[]>;
+    function requestMetrics(query: string, params?: RequestMetricsOptions): Promise<MetricData>;
+    function requestMetrics(query: string[], params?: RequestMetricsOptions): Promise<MetricData[]>;
     function requestMetrics<Keys extends string>(
       query: Record<Keys, Partial<Record<string, string>>>,
-      params?: RequestMetricsParams,
+      params?: RequestMetricsOptions,
     ): Promise<Record<Keys, MetricData>>;
     async function requestMetrics(
       query: string | string[] | Partial<Record<string, Partial<Record<string, string>>>>,
-      params: RequestMetricsParams = {},
+      params: RequestMetricsOptions = {},
     ): Promise<MetricData | MetricData[] | Partial<Record<string, MetricData>>> {
-      const { range = 3600, namespace } = params;
+      const { range = 3600, namespace, signal } = params;
       let { start, end, step } = params;
 
       if (!start && !end) {
@@ -135,6 +137,14 @@ const requestMetricsInjectable = getInjectable({
         step = calculateAdaptiveStep(actualRange);
       }
 
+      // Prometheus evaluates range queries at `start + n * step`. When the range
+      // is not a multiple of the step the last evaluation falls before `end`, and
+      // up to one step of the newest data is missing (or everything, for objects
+      // younger than that). Move `start` back so that `end` is an evaluation point.
+      if (typeof start === "number" && typeof end === "number" && step > 0 && end > start) {
+        start = end - Math.ceil((end - start) / step) * step;
+      }
+
       const requestKey = JSON.stringify({
         query,
         start,
@@ -142,25 +152,29 @@ const requestMetricsInjectable = getInjectable({
         step,
         namespace,
       });
+      const body = {
+        data: query,
+        query: {
+          start,
+          end,
+          step,
+          kubernetes_namespace: namespace,
+        },
+      };
+
+      if (signal) {
+        return apiBase.post("/metrics", body, { signal });
+      }
+
       const existingRequest = inFlightRequests.get(requestKey);
 
       if (existingRequest) {
         return existingRequest;
       }
 
-      const requestPromise = apiBase
-        .post("/metrics", {
-          data: query,
-          query: {
-            start,
-            end,
-            step,
-            kubernetes_namespace: namespace,
-          },
-        })
-        .finally(() => {
-          inFlightRequests.delete(requestKey);
-        });
+      const requestPromise = apiBase.post("/metrics", body).finally(() => {
+        inFlightRequests.delete(requestKey);
+      });
 
       inFlightRequests.set(requestKey, requestPromise);
 

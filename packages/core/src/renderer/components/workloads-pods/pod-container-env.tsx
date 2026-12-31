@@ -6,21 +6,17 @@
 
 import "./pod-container-env.scss";
 
-import { cpuUnitsToNumber, metricUnitsToNumber, object, unitsToBytes } from "@freelensapp/utilities";
+import { configMapApiInjectable, secretApiInjectable } from "@freelensapp/kube-api-specifics";
+import { cpuUnitsToNumber, isDefined, metricUnitsToNumber, object, unitsToBytes } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { ceil, get, last, round, sortBy, toPath } from "es-toolkit/compat";
-import { autorun } from "mobx";
+import { ceil, get, last, round, sortBy, toPath, uniq } from "es-toolkit/compat";
 import { observer } from "mobx-react";
-import React, { useEffect } from "react";
-import configMapStoreInjectable from "../config-maps/store.injectable";
-import secretStoreInjectable from "../config-secrets/store.injectable";
+import React, { useEffect, useState } from "react";
 import { DrawerItem } from "../drawer";
 import { SecretKey } from "./secret-key";
 
-import type { Container, Pod, ResourceRequirements } from "@freelensapp/kube-object";
-
-import type { ConfigMapStore } from "../config-maps/store";
-import type { SecretStore } from "../config-secrets/store";
+import type { ConfigMapApi, SecretApi } from "@freelensapp/kube-api";
+import type { ConfigMap, Container, KubeObject, Pod, ResourceRequirements, Secret } from "@freelensapp/kube-object";
 
 export interface ContainerEnvironmentProps {
   pod: Pod;
@@ -29,8 +25,8 @@ export interface ContainerEnvironmentProps {
 }
 
 interface Dependencies {
-  configMapStore: ConfigMapStore;
-  secretStore: SecretStore;
+  configMapApi: ConfigMapApi;
+  secretApi: SecretApi;
 }
 
 function resolvePodRef(pod: Pod, ref: string) {
@@ -65,36 +61,71 @@ function resolveResourcesRef(requirements: ResourceRequirements, ref: string) {
   return metricUnitsToNumber(String(value));
 }
 
+/**
+ * Reads the named objects each time the environment of a pod is opened. The
+ * stores do not fit: `load` of a store returns the first object it read under a
+ * name for as long as the cluster is connected, and no watch updates it unless
+ * the list of the resource is open.
+ */
+function useCurrentObjects<K extends KubeObject>(
+  api: { get(params: { name: string; namespace: string }): Promise<K | null> },
+  names: string[],
+  namespace: string,
+  podId: string,
+): ReadonlyMap<string, K> {
+  const [objects, setObjects] = useState<ReadonlyMap<string, K>>(new Map());
+  // A watch event replaces the pod, and with it the arrays of its spec: compare the names by value.
+  const joinedNames = uniq(names).join();
+
+  useEffect(() => {
+    let obsolete = false;
+
+    for (const name of joinedNames.split(",").filter(Boolean)) {
+      api.get({ name, namespace }).then(
+        (object) => {
+          if (object && !obsolete) {
+            setObjects((previous) => new Map(previous).set(name, object));
+          }
+        },
+        () => {
+          // The object is gone or may not be read: its variables stay unresolved.
+        },
+      );
+    }
+
+    return () => {
+      obsolete = true;
+      setObjects(new Map());
+    };
+  }, [api, joinedNames, namespace, podId]);
+
+  return objects;
+}
+
 const NonInjectedContainerEnvironment = observer((props: Dependencies & ContainerEnvironmentProps) => {
   const {
     pod,
     container,
     container: { env, envFrom = [] },
     namespace,
-    configMapStore,
-    secretStore,
+    configMapApi,
+    secretApi,
   } = props;
 
-  useEffect(
-    () =>
-      autorun(() => {
-        for (const { valueFrom } of env ?? []) {
-          if (valueFrom?.configMapKeyRef?.name) {
-            configMapStore.load({ name: valueFrom.configMapKeyRef.name, namespace });
-          }
-        }
-
-        for (const { configMapRef, secretRef } of envFrom ?? []) {
-          if (secretRef?.name) {
-            secretStore.load({ name: secretRef.name, namespace });
-          }
-
-          if (configMapRef?.name) {
-            configMapStore.load({ name: configMapRef.name, namespace });
-          }
-        }
-      }),
-    [],
+  const configMaps = useCurrentObjects<ConfigMap>(
+    configMapApi,
+    [
+      ...(env ?? []).map(({ valueFrom }) => valueFrom?.configMapKeyRef?.name),
+      ...envFrom.map(({ configMapRef }) => configMapRef?.name),
+    ].filter(isDefined),
+    namespace,
+    pod.getId(),
+  );
+  const secrets = useCurrentObjects<Secret>(
+    secretApi,
+    envFrom.map(({ secretRef }) => secretRef?.name).filter(isDefined),
+    namespace,
+    pod.getId(),
   );
 
   const renderEnv = () => {
@@ -140,6 +171,8 @@ const NonInjectedContainerEnvironment = observer((props: Dependencies & Containe
         } else if (secretKeyRef?.name) {
           secretValue = (
             <SecretKey
+              // the revealed value belongs to this pod: a new pod gets a fresh, hidden secret
+              key={`${pod.getId()}/${secretKeyRef.name}/${secretKeyRef.key}`}
               reference={{
                 ...secretKeyRef,
                 name: secretKeyRef.name,
@@ -149,7 +182,7 @@ const NonInjectedContainerEnvironment = observer((props: Dependencies & Containe
           );
         } else if (configMapKeyRef?.name) {
           const { name, key } = configMapKeyRef;
-          const configMap = configMapStore.getByName(name, namespace);
+          const configMap = configMaps.get(name);
           if (configMap && configMap.data[key] !== undefined) {
             secretValue = configMap.data[key];
           } else {
@@ -182,7 +215,7 @@ const NonInjectedContainerEnvironment = observer((props: Dependencies & Containe
     });
 
   const renderEnvFromConfigMap = (configMapName: string, prefix: string | undefined) => {
-    const configMap = configMapStore.getByName(configMapName, namespace);
+    const configMap = configMaps.get(configMapName);
 
     if (!configMap) return null;
 
@@ -199,7 +232,7 @@ const NonInjectedContainerEnvironment = observer((props: Dependencies & Containe
   };
 
   const renderEnvFromSecret = (secretName: string, prefix: string | undefined) => {
-    const secret = secretStore.getByName(secretName, namespace);
+    const secret = secrets.get(secretName);
 
     if (!secret) return null;
 
@@ -211,6 +244,7 @@ const NonInjectedContainerEnvironment = observer((props: Dependencies & Containe
         </span>
         {` : `}
         <SecretKey
+          key={`${pod.getId()}/${secret.getName()}/${key}`}
           reference={{
             name: secret.getName(),
             key,
@@ -234,8 +268,8 @@ export const ContainerEnvironment = withInjectables<Dependencies, ContainerEnvir
   {
     getProps: (di, props) => ({
       ...props,
-      configMapStore: di.inject(configMapStoreInjectable),
-      secretStore: di.inject(secretStoreInjectable),
+      configMapApi: di.inject(configMapApiInjectable),
+      secretApi: di.inject(secretApiInjectable),
     }),
   },
 );

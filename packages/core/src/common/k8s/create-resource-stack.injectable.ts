@@ -6,10 +6,8 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
-import readDirectoryInjectable from "../fs/read-directory.injectable";
-import readFileInjectable from "../fs/read-file.injectable";
+import { readFolderFilesInjectionToken } from "../../features/extension-api-files/common/read-folder-files";
 import { kubectlApplyAllInjectionToken, kubectlDeleteAllInjectionToken } from "../kube-helpers/channels";
-import joinPathsInjectable from "../path/join-paths.injectable";
 import { ResourceStack } from "./resource-stack";
 
 import type { KubernetesCluster } from "../catalog-entities";
@@ -21,12 +19,10 @@ const createResourceStackInjectable = getInjectable({
   id: "create-resource-stack",
   instantiate: (di): CreateResourceStack => {
     const deps: ResourceStackDependencies = {
-      joinPaths: di.inject(joinPathsInjectable),
       kubectlApplyAll: di.inject(kubectlApplyAllInjectionToken),
       kubectlDeleteAll: di.inject(kubectlDeleteAllInjectionToken),
       logger: di.inject(loggerInjectionToken),
-      readDirectory: di.inject(readDirectoryInjectable),
-      readFile: di.inject(readFileInjectable),
+      readFolderFiles: di.inject(readFolderFilesInjectionToken),
     };
 
     return (cluster, name) => new ResourceStack(deps, cluster, name);
