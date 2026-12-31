@@ -6,11 +6,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { act, screen } from "@testing-library/react";
-import { computed } from "mobx";
+import { computed, observable, runInAction } from "mobx";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
+import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import activeThemeInjectable from "../../themes/active.injectable";
+import nodeStoreInjectable from "../nodes/store.injectable";
 import { renderFor } from "../test-utils/renderFor";
+import podStoreInjectable from "../workloads-pods/store.injectable";
 import clusterOverviewMetricsInjectable from "./cluster-metrics.injectable";
 import { ClusterPieCharts } from "./cluster-pie-charts";
 import selectedNodeRoleForMetricsInjectable from "./overview/selected-node-role-for-metrics.injectable";
@@ -20,6 +23,9 @@ import type {
   ClusterMetricData,
   ClusterMetricKey,
 } from "../../../common/k8s-api/endpoints/metrics.api/request-cluster-metrics-by-node-names.injectable";
+import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
+import type { NodeStore } from "../nodes/store";
+import type { PodStore } from "../workloads-pods/store";
 import type { ClusterOverviewMetrics } from "./cluster-metrics.injectable";
 
 const pieChartMock = vi.fn();
@@ -169,14 +175,247 @@ describe("ClusterPieCharts", () => {
     expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
   });
 
-  it("shows that there are no metrics when no resource has any", () => {
-    const { render } = setupWith({ visible: () => ({}) });
+  describe("without Prometheus", () => {
+    const setupWithMetricsServer = ({
+      reports,
+      visible = () => ({}),
+      pending,
+      hasSelectedAll = true,
+      pods = {},
+    }: {
+      reports: string[];
+      hasSelectedAll?: boolean;
+      pods?: Partial<Pick<PodStore, "isLoaded" | "isLoading" | "loadErrors">>;
+      visible?: () => Partial<ClusterMetricData>;
+      pending?: () => ClusterMetricKey[];
+    }) => {
+      const di = getDiForUnitTesting();
+      const loadKubeMetrics = vi.fn(async () => reports.length > 0);
+      const quantities = { cpu: "2", memory: "4Gi", pods: "110" };
 
-    render(<ClusterPieCharts />);
+      di.override(activeThemeInjectable, () =>
+        computed(() => ({ colors: { pieChartDefaultColor: "#123456" } }) as never),
+      );
+      di.override(clusterOverviewMetricsInjectable, () => fakeOverviewMetrics({ visible, pending }));
+      di.override(selectedNodeRoleForMetricsInjectable, () => ({
+        value: computed(() => "worker" as const),
+        set: vi.fn(),
+        nodes: computed(
+          () =>
+            ["worker-1", "worker-2"].map((name) => ({
+              getName: () => name,
+              status: { capacity: quantities, allocatable: quantities },
+            })) as never,
+        ),
+        hasMasterNodes: computed(() => false),
+        hasWorkerNodes: computed(() => true),
+      }));
+      di.override(
+        nodeStoreInjectable,
+        () =>
+          ({
+            loadKubeMetrics,
+            getNodeKubeMetrics: (node) =>
+              reports.includes(node.getName()) ? { cpu: 0.25, memory: 1024 ** 3 / 2 } : { cpu: NaN, memory: NaN },
+          }) as Partial<NodeStore> as NodeStore,
+      );
+      di.override(
+        podStoreInjectable,
+        () =>
+          ({
+            isLoaded: true,
+            isLoading: false,
+            loadErrors: [],
+            getPodsByNode: () => [],
+            ...pods,
+          }) as Partial<PodStore> as PodStore,
+      );
+      di.override(
+        clusterFrameContextForNamespacedResourcesInjectable,
+        () => ({ hasSelectedAll }) as Partial<ClusterContext> as ClusterContext,
+      );
 
-    expect(screen.queryByTestId("cluster-pie-chart")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
-    expect(screen.getByTestId("no-metrics-message")).toBeInTheDocument();
+      return {
+        state: di.inject(userPreferencesStateInjectable),
+        render: renderFor(di),
+        loadKubeMetrics,
+      };
+    };
+
+    it("shows that there are no metrics when Metrics Server has none either", async () => {
+      const { render } = setupWithMetricsServer({ reports: [] });
+
+      render(<ClusterPieCharts />);
+
+      expect(screen.getByTestId("spinner")).toBeInTheDocument();
+      expect(await screen.findByTestId("no-metrics-message")).toBeInTheDocument();
+      expect(screen.queryByTestId("cluster-pie-chart")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+    });
+
+    it("draws the usage that Metrics Server reports", async () => {
+      const { render } = setupWithMetricsServer({ reports: ["worker-1", "worker-2"] });
+
+      render(<ClusterPieCharts />);
+
+      expect(await screen.findByText("Current usage reported by Metrics Server.")).toBeInTheDocument();
+      expect(screen.queryByTestId("no-metrics-message")).not.toBeInTheDocument();
+      expect(pieChartMock.mock.calls.map(([{ title, data }]) => [title, data.labels])).toEqual([
+        ["CPU", ["Usage: 0.50", "Requests: 0.00", "Limits: 0.00", "Allocatable Capacity: 4.00", "Capacity: 4.00"]],
+        [
+          "Memory",
+          ["Usage: 1.0GiB", "Requests: N/A", "Limits: N/A", "Allocatable Capacity: 8.0GiB", "Capacity: 8.0GiB"],
+        ],
+        ["Pods", ["Usage: 0", "Capacity: 220"]],
+      ]);
+    });
+
+    it("takes only the nodes that Metrics Server reports, and says so", async () => {
+      const { render } = setupWithMetricsServer({ reports: ["worker-2"] });
+
+      render(<ClusterPieCharts />);
+
+      expect(await screen.findByText("Current usage reported by Metrics Server for 1 of 2 nodes.")).toBeInTheDocument();
+      expect(pieChartMock.mock.calls[0][0].data.labels).toEqual(
+        expect.arrayContaining(["Usage: 0.25", "Allocatable Capacity: 2.00"]),
+      );
+    });
+
+    it("hides the usage of the previous refresh when Metrics Server stops answering", async () => {
+      vi.useFakeTimers();
+
+      try {
+        const { render, loadKubeMetrics } = setupWithMetricsServer({ reports: ["worker-1", "worker-2"] });
+
+        render(<ClusterPieCharts />);
+        await act(() => vi.advanceTimersByTimeAsync(0));
+        expect(screen.getAllByTestId("cluster-pie-chart")).toHaveLength(3);
+
+        loadKubeMetrics.mockResolvedValue(false);
+        await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+        expect(screen.queryByTestId("cluster-pie-chart")).not.toBeInTheDocument();
+        expect(screen.getByTestId("no-metrics-message")).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([
+      ["a part of the namespaces is selected", { hasSelectedAll: false }],
+      ["the pods could not be listed", { pods: { loadErrors: [new Error("Forbidden")] } }],
+    ])("shows nothing of the pods when %s", async (_, options) => {
+      const { render } = setupWithMetricsServer({ reports: ["worker-1", "worker-2"], ...options });
+
+      render(<ClusterPieCharts />);
+      await screen.findByText("Current usage reported by Metrics Server.");
+
+      expect(pieChartMock.mock.calls.map(([{ title }]) => title)).toEqual(["CPU", "Memory"]);
+      expect(pieChartMock.mock.calls[0][0].data.labels).toEqual(
+        expect.arrayContaining(["Requests: N/A", "Limits: N/A"]),
+      );
+      expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+    });
+
+    it("waits with the chart of the pods until they are loaded", async () => {
+      const { render } = setupWithMetricsServer({
+        reports: ["worker-1", "worker-2"],
+        pods: { isLoaded: false, isLoading: true },
+      });
+
+      render(<ClusterPieCharts />);
+      await screen.findByText("Current usage reported by Metrics Server.");
+
+      expect(pieChartMock.mock.calls.map(([{ title }]) => title)).toEqual(["CPU", "Memory"]);
+      expect(screen.getByTestId("spinner")).toBeInTheDocument();
+    });
+
+    it("shows it in the cards with the cards style", async () => {
+      const { state, render } = setupWithMetricsServer({ reports: ["worker-1", "worker-2"] });
+
+      state.overviewStyle = "cards";
+      render(<ClusterPieCharts />);
+
+      expect(await screen.findByTestId("capacity-card-cpu")).toHaveTextContent("0.50");
+      expect(screen.getByTestId("capacity-card-memory")).toBeInTheDocument();
+      expect(screen.getByTestId("capacity-card-pods")).toBeInTheDocument();
+    });
+
+    it("keeps it while Prometheus is asked again, and until it answers", async () => {
+      const visible = observable.box<Partial<ClusterMetricData>>({});
+      const pending = observable.box<ClusterMetricKey[]>([]);
+      const { render } = setupWithMetricsServer({
+        reports: ["worker-1", "worker-2"],
+        visible: () => visible.get(),
+        pending: () => pending.get(),
+      });
+
+      render(<ClusterPieCharts />);
+      await screen.findByText("Current usage reported by Metrics Server.");
+
+      act(() => runInAction(() => pending.set(Object.keys(allMetrics) as ClusterMetricKey[])));
+
+      expect(screen.getByText("Current usage reported by Metrics Server.")).toBeInTheDocument();
+      expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+
+      act(() =>
+        runInAction(() => {
+          pending.set([]);
+          visible.set(allMetrics);
+        }),
+      );
+
+      expect(screen.queryByText("Current usage reported by Metrics Server.")).not.toBeInTheDocument();
+      expect(screen.getAllByTestId("cluster-pie-chart")).toHaveLength(3);
+    });
+
+    it("does not ask Metrics Server when Prometheus has metrics", () => {
+      const { render, loadKubeMetrics } = setupWithMetricsServer({
+        reports: ["worker-1", "worker-2"],
+        visible: () => allMetrics,
+      });
+
+      render(<ClusterPieCharts />);
+
+      expect(loadKubeMetrics).not.toHaveBeenCalled();
+    });
+
+    it("does not ask again while Metrics Server has yet to answer", async () => {
+      vi.useFakeTimers();
+
+      try {
+        const { render, loadKubeMetrics } = setupWithMetricsServer({ reports: ["worker-1", "worker-2"] });
+
+        loadKubeMetrics.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(true), 45_000)));
+        render(<ClusterPieCharts />);
+
+        await act(() => vi.advanceTimersByTimeAsync(45_000));
+        expect(loadKubeMetrics).toHaveBeenCalledTimes(1);
+
+        await act(() => vi.advanceTimersByTimeAsync(15_000));
+        expect(loadKubeMetrics).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("refreshes every 30 seconds until it is closed", async () => {
+      vi.useFakeTimers();
+
+      try {
+        const { render, loadKubeMetrics } = setupWithMetricsServer({ reports: ["worker-1", "worker-2"] });
+        const { unmount } = render(<ClusterPieCharts />);
+
+        await act(() => vi.advanceTimersByTimeAsync(30_000));
+        expect(loadKubeMetrics).toHaveBeenCalledTimes(2);
+
+        unmount();
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(loadKubeMetrics).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("takes the pod capacity from the status of the nodes when the provider has no metric of it", () => {

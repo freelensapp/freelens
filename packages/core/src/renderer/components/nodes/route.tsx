@@ -25,6 +25,7 @@ import { LineProgress } from "../line-progress";
 import { WithTooltip } from "../with-tooltip";
 import loadPodsFromAllNamespacesInjectable from "../workloads-pods/load-pods-from-all-namespaces.injectable";
 import podStoreInjectable from "../workloads-pods/store.injectable";
+import { sumContainerResources } from "../workloads-pods/sum-container-resources";
 import nodeStoreInjectable from "./store.injectable";
 
 import type { Node, Pod } from "@freelensapp/kube-object";
@@ -211,19 +212,7 @@ class NonInjectedNodesRoute extends React.Component<Dependencies> {
   }
 
   getNodeResourceRequests(node: Node): { cpu: number; memory: number } {
-    let cpu = 0;
-    let memory = 0;
-
-    for (const pod of this.getNonTerminatedPods(node)) {
-      for (const container of pod.getContainers()) {
-        const requests = container.resources?.requests;
-
-        cpu += cpuUnitsToNumber(requests?.cpu ?? "") ?? 0;
-        memory += unitsToBytes(requests?.memory ?? "") || 0;
-      }
-    }
-
-    return { cpu, memory };
+    return sumContainerResources(this.getNonTerminatedPods(node), "requests");
   }
 
   getLastMetricValues(node: Node, metricNames: (keyof NodeMetricData)[]): number[] {

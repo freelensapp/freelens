@@ -20,3 +20,9 @@
   display: flex;
   flex-grow: 1;
 }
+
+.source {
+  margin-top: var(--padding);
+  color: var(--textColorSecondary);
+  text-align: center;
+}
