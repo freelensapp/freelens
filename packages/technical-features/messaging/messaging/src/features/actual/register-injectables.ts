@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import listeningOfChannelsInjectable from "./listening-of-channels/listening-of-channels.injectable";
 import startListeningOfChannelsInjectable from "./listening-of-channels/start-listening-of-channels.injectable";
 

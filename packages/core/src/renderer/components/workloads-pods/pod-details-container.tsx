@@ -15,12 +15,15 @@ import { ClusterMetricsResourceType } from "../../../common/cluster-types";
 import enabledMetricsInjectable from "../../api/catalog/entity/metrics-enabled.injectable";
 import portForwardStoreInjectable from "../../port-forward/port-forward-store/port-forward-store.injectable";
 import { Badge } from "../badge";
+import { findOptimalDefaultContainerOfPod } from "../dock/logs/default-container-helper";
 import { DrawerItem } from "../drawer";
 import { DurationAbsoluteTimestamp } from "../events";
+import { ImageReference } from "../image-reference";
 import { StatusBrick } from "../status-brick";
 import { containerStatusClassName } from "./container-status-class-name";
 import { ContainerEnvironment } from "./pod-container-env";
 import { PodContainerPort } from "./pod-container-port";
+import { PodDetailsResources } from "./pod-details-resources";
 
 import type { ContainerWithType, EphemeralContainerWithType, Pod, PodContainerStatus } from "@freelensapp/kube-object";
 import type { PodDetailsContainerMetricsComponent } from "@freelensapp/metrics";
@@ -32,6 +35,7 @@ import type { PortForwardStore } from "../../port-forward";
 export interface PodDetailsContainerProps {
   pod: Pod;
   container: ContainerWithType | EphemeralContainerWithType;
+  children?: React.ReactNode;
 }
 
 interface Dependencies {
@@ -59,7 +63,7 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
     return (
       <span className={cssNames("status", containerStatusClassName(container, status))}>
         {state}
-        {container.type === "initContainers" ? ", init" : ""}
+        {container.type === "initContainers" ? (container.restartPolicy === "Always" ? ", sidecar" : ", init") : ""}
         {container.type === "ephemeralContainers" ? ", ephemeral" : ""}
         {status?.restartCount ? ", restarted" : ""}
         {status?.ready ? ", ready" : ""}
@@ -92,11 +96,37 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
     return null;
   }
 
+  renderStopSignal(specSignal: string | undefined, status: PodContainerStatus | undefined) {
+    const effectiveSignal = status?.stopSignal;
+
+    if (specSignal && effectiveSignal && specSignal !== effectiveSignal) {
+      return `${specSignal} (effective: ${effectiveSignal})`;
+    }
+
+    const signal = specSignal ?? effectiveSignal;
+
+    // The status reports the effective signal of every container, and SIGTERM is what a container
+    // gets without any setting, so showing it says nothing about the container.
+    return signal === "SIGTERM" ? undefined : signal;
+  }
+
   render() {
     const { pod, container, containerMetricsVisible, containerMetrics } = this.props;
 
     if (!pod || !container) return null;
-    const { name, image, imagePullPolicy, ports, volumeMounts, command, args, resources, resizePolicy } = container;
+    const {
+      name,
+      image,
+      imagePullPolicy,
+      ports,
+      volumeMounts,
+      command,
+      args,
+      resources,
+      resizePolicy,
+      restartPolicy,
+      lifecycle,
+    } = container;
     const id = `pod-container-id-${pod}-${name}`;
     const targetContainerName = "targetContainerName" in container ? container.targetContainerName : undefined;
     const status = pod.getContainerStatuses().find((status) => status.name === container.name);
@@ -105,18 +135,26 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
     const liveness = pod.getLivenessProbe(container);
     const readiness = pod.getReadinessProbe(container);
     const startup = pod.getStartupProbe(container);
+    const postStart = pod.getPostStartHook(container);
+    const preStop = pod.getPreStopHook(container);
+    const stopSignal = this.renderStopSignal(lifecycle?.stopSignal, status);
     const containersType = container.type;
     const isMetricVisible = containerMetricsVisible.get();
-    const requests = Object.entries(resources?.requests ?? {});
-    const limits = Object.entries(resources?.limits ?? {});
+    // Only native sidecars (init containers with restartPolicy: Always) keep running after the pod starts,
+    // so only they have meaningful charts; plain init containers run once and end.
+    const isSidecar = containersType === "initContainers" && restartPolicy === "Always";
+    const showMetrics = isMetricVisible && (containersType === "containers" || isSidecar);
+    const isDefaultContainer = findOptimalDefaultContainerOfPod(pod)?.name === name;
 
     return (
       <div className="PodDetailsContainer">
         <div className="pod-container-title" id={id}>
           <StatusBrick className={containerStatusClassName(container, status)} />
           {name}
+          {isDefaultContainer && <span className="text-secondary font-normal">{" (default)"}</span>}
         </div>
-        {isMetricVisible && containersType === "containers" && (
+        {this.props.children}
+        {showMetrics && (
           <>
             {containerMetrics.map((ContainerMetrics) => (
               <ContainerMetrics.Component key={ContainerMetrics.id} container={container} pod={pod} />
@@ -130,11 +168,12 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
         )}
         {status && <DrawerItem name="Status">{this.renderStatus(container, status)}</DrawerItem>}
         {lastState && <DrawerItem name="Last Status">{this.renderLastState(lastState, status)}</DrawerItem>}
-        <DrawerItem name="Image">
-          <Badge label={image} tooltip={imageId} />
-        </DrawerItem>
+        <DrawerItem name="Image">{image && <ImageReference reference={image} digest={imageId} />}</DrawerItem>
         {imagePullPolicy && imagePullPolicy !== "IfNotPresent" && (
           <DrawerItem name="ImagePullPolicy">{imagePullPolicy}</DrawerItem>
+        )}
+        {containersType === "containers" && restartPolicy && (
+          <DrawerItem name="Restart Policy">{restartPolicy}</DrawerItem>
         )}
         {ports && ports.length > 0 && (
           <DrawerItem name="Ports">
@@ -183,25 +222,26 @@ class NonInjectedPodDetailsContainer extends React.Component<PodDetailsContainer
             ))}
           </DrawerItem>
         )}
+        {postStart.length > 0 && (
+          <DrawerItem name="Post Start" labelsOnly>
+            {postStart.map((value, index) => (
+              <Badge key={index} label={value} />
+            ))}
+          </DrawerItem>
+        )}
+        {preStop.length > 0 && (
+          <DrawerItem name="Pre Stop" labelsOnly>
+            {preStop.map((value, index) => (
+              <Badge key={index} label={value} />
+            ))}
+          </DrawerItem>
+        )}
+        {stopSignal && <DrawerItem name="Stop Signal">{stopSignal}</DrawerItem>}
         {command && <DrawerItem name="Command">{command.join(" ")}</DrawerItem>}
 
         {args && <DrawerItem name="Arguments">{args.join(" ")}</DrawerItem>}
 
-        {requests.length > 0 && (
-          <DrawerItem name="Requests" labelsOnly>
-            {requests.map(([key, value], index) => (
-              <Badge key={index} label={`${key}=${value}`} />
-            ))}
-          </DrawerItem>
-        )}
-
-        {limits.length > 0 && (
-          <DrawerItem name="Limits" labelsOnly>
-            {limits.map(([key, value], index) => (
-              <Badge key={index} label={`${key}=${value}`} />
-            ))}
-          </DrawerItem>
-        )}
+        <PodDetailsResources spec={resources} applied={status?.resources} allocated={status?.allocatedResources} />
         {resizePolicy && resizePolicy.length > 0 && (
           <DrawerItem name="Resize Policy" labelsOnly>
             {resizePolicy.map(({ resourceName, restartPolicy }, index) => (

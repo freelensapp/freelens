@@ -6,8 +6,7 @@
 
 import { disposer } from "@freelensapp/utilities";
 import autoBind from "auto-bind";
-import { action, makeObservable, observable, reaction } from "mobx";
-import { waitUntilFree } from "tcp-port-used";
+import { action, observable, reaction } from "mobx";
 import { ItemStore } from "../../../common/item.store";
 import { PortForwardItem } from "../port-forward-item";
 
@@ -27,11 +26,10 @@ interface Dependencies {
 }
 
 export class PortForwardStore extends ItemStore<PortForwardItem> {
-  @observable portForwards: PortForwardItem[] = [];
+  @observable accessor portForwards: PortForwardItem[] = [];
 
   constructor(protected readonly dependencies: Dependencies) {
     super();
-    makeObservable(this);
     autoBind(this);
 
     this.init();
@@ -199,7 +197,8 @@ export class PortForwardStore extends ItemStore<PortForwardItem> {
   };
 
   /**
-   * stop an existing port-forward. Its status is set to "Disabled" after successfully stopped.
+   * stop an existing port-forward. Its status is set to "Disabled" after successfully stopped. Main answers
+   * the request once the local port is free.
    * @param portForward the port-forward to stop.
    *
    * @throws if the port-forward could not be stopped. Its status is unchanged
@@ -223,7 +222,6 @@ export class PortForwardStore extends ItemStore<PortForwardItem> {
         `/pods/port-forward/${portForward.namespace}/${portForward.kind}/${portForward.name}`,
         { query: { port, forwardPort } },
       );
-      await waitUntilFree(+forwardPort, 200, 1000);
     } catch (error) {
       this.dependencies.logger.warn(`[PORT-FORWARD-STORE] Error stopping active port-forward: ${error}`, portForward);
       throw error;

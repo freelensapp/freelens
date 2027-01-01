@@ -22,7 +22,8 @@ exports[`reactively hide kube object detail item > renders 1`] = `
           >
             some-kind: some-name
             <i
-              class="Icon material interactive focusable"
+              aria-label="Copy"
+              class="Icon CopyToClipboardIcon material interactive focusable"
               tabindex="0"
             >
               <span
@@ -43,6 +44,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
           />
           <i
             class="Icon material interactive focusable"
+            data-testid="kube-object-details-close"
             tabindex="0"
           >
             <span
@@ -52,7 +54,9 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               close
             </span>
           </i>
-          <div>
+          <div
+            data-testid="tooltip-content-for-kube-object-details-close"
+          >
             Close
           </div>
         </div>
@@ -60,56 +64,60 @@ exports[`reactively hide kube object detail item > renders 1`] = `
           class="drawer-content flex flex-col grow shrink-0 basis-0"
         >
           <div
-            class="DrawerItem"
+            class="contents"
           >
-            <span
-              class="name"
-            >
-              Name
-            </span>
-            <span
-              class="value"
-            >
-              some-name
-            </span>
-          </div>
-          <div
-            class="DrawerItem"
-          >
-            <span
-              class="name"
-            >
-              Namespace
-            </span>
-            <span
-              class="value"
-            >
-              <a
-                href="/workloads?kube-details=%2Fapi%2Fv1%2Fnamespaces%2Fsome-namespace&kube-selected=%2Fapi%2Fsome-api-version%2Fnamespaces%2Fsome-namespace%2Fsome-kind%2Fsome-name"
-              >
-                <div
-                  class="badge flat"
-                >
-                  some-namespace
-                </div>
-                <div>
-                  some-namespace
-                </div>
-              </a>
-            </span>
-          </div>
-          <div>
             <div
-              class="DrawerTitle title"
+              class="DrawerItem"
             >
-              <span>
-                Events
+              <span
+                class="name"
+              >
+                Name
+              </span>
+              <span
+                class="value"
+              >
+                some-name
               </span>
             </div>
             <div
-              class="empty"
+              class="DrawerItem"
             >
-              No events found
+              <span
+                class="name"
+              >
+                Namespace
+              </span>
+              <span
+                class="value"
+              >
+                <a
+                  href="/workloads?kube-details=%2Fapi%2Fv1%2Fnamespaces%2Fsome-namespace&kube-selected=%2Fapi%2Fsome-api-version%2Fnamespaces%2Fsome-namespace%2Fsome-kind%2Fsome-name"
+                >
+                  <div
+                    class="badge flat"
+                  >
+                    some-namespace
+                  </div>
+                  <div>
+                    some-namespace
+                  </div>
+                </a>
+              </span>
+            </div>
+            <div>
+              <div
+                class="DrawerTitle title"
+              >
+                <span>
+                  Events
+                </span>
+              </div>
+              <div
+                class="empty"
+              >
+                No events found
+              </div>
             </div>
           </div>
         </div>
@@ -142,13 +150,43 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
-            class="container sidebarNav sidebar-active-status"
+            class="OrderableList sidebarNav sidebar-active-status"
           >
             <div
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -194,6 +232,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -202,6 +241,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -210,6 +250,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -310,6 +351,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -318,6 +360,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -363,6 +406,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -371,6 +415,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -379,6 +424,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -387,6 +433,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -492,6 +539,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -500,6 +548,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-describedby="DndDescribedBy-0"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -519,7 +568,7 @@ exports[`reactively hide kube object detail item > renders 1`] = `
               aria-live="assertive"
               id="DndLiveRegion-0"
               role="status"
-              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
             />
           </div>
         </div>
@@ -814,7 +863,8 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
           >
             some-kind: some-name
             <i
-              class="Icon material interactive focusable"
+              aria-label="Copy"
+              class="Icon CopyToClipboardIcon material interactive focusable"
               tabindex="0"
             >
               <span
@@ -835,6 +885,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
           />
           <i
             class="Icon material interactive focusable"
+            data-testid="kube-object-details-close"
             tabindex="0"
           >
             <span
@@ -844,7 +895,9 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               close
             </span>
           </i>
-          <div>
+          <div
+            data-testid="tooltip-content-for-kube-object-details-close"
+          >
             Close
           </div>
         </div>
@@ -852,61 +905,65 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
           class="drawer-content flex flex-col grow shrink-0 basis-0"
         >
           <div
-            class="DrawerItem"
+            class="contents"
           >
-            <span
-              class="name"
-            >
-              Name
-            </span>
-            <span
-              class="value"
-            >
-              some-name
-            </span>
-          </div>
-          <div
-            class="DrawerItem"
-          >
-            <span
-              class="name"
-            >
-              Namespace
-            </span>
-            <span
-              class="value"
-            >
-              <a
-                href="/workloads?kube-details=%2Fapi%2Fv1%2Fnamespaces%2Fsome-namespace&kube-selected=%2Fapi%2Fsome-api-version%2Fnamespaces%2Fsome-namespace%2Fsome-kind%2Fsome-name"
-              >
-                <div
-                  class="badge flat"
-                >
-                  some-namespace
-                </div>
-                <div>
-                  some-namespace
-                </div>
-              </a>
-            </span>
-          </div>
-          <div
-            data-testid="some-kube-object-detail-item"
-          >
-            Some detail
-          </div>
-          <div>
             <div
-              class="DrawerTitle title"
+              class="DrawerItem"
             >
-              <span>
-                Events
+              <span
+                class="name"
+              >
+                Name
+              </span>
+              <span
+                class="value"
+              >
+                some-name
               </span>
             </div>
             <div
-              class="empty"
+              class="DrawerItem"
             >
-              No events found
+              <span
+                class="name"
+              >
+                Namespace
+              </span>
+              <span
+                class="value"
+              >
+                <a
+                  href="/workloads?kube-details=%2Fapi%2Fv1%2Fnamespaces%2Fsome-namespace&kube-selected=%2Fapi%2Fsome-api-version%2Fnamespaces%2Fsome-namespace%2Fsome-kind%2Fsome-name"
+                >
+                  <div
+                    class="badge flat"
+                  >
+                    some-namespace
+                  </div>
+                  <div>
+                    some-namespace
+                  </div>
+                </a>
+              </span>
+            </div>
+            <div
+              data-testid="some-kube-object-detail-item"
+            >
+              Some detail
+            </div>
+            <div>
+              <div
+                class="DrawerTitle title"
+              >
+                <span>
+                  Events
+                </span>
+              </div>
+              <div
+                class="empty"
+              >
+                No events found
+              </div>
             </div>
           </div>
         </div>
@@ -939,13 +996,43 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               class="loadingClusterName"
             />
           </div>
+          <button
+            aria-keyshortcuts="Shift+Meta+P"
+            aria-label="Search"
+            class="sidebarSearch"
+            data-testid="sidebar-search"
+            title="Open the command palette"
+            type="button"
+          >
+            <i
+              class="Icon material focusable small"
+            >
+              <span
+                class="icon"
+                data-icon-name="search"
+              >
+                search
+              </span>
+            </i>
+            <span
+              class="label"
+            >
+              Search
+            </span>
+            <kbd
+              class="shortcut"
+            >
+              Shift+Cmd+P
+            </kbd>
+          </button>
           <div
-            class="container sidebarNav sidebar-active-status"
+            class="OrderableList sidebarNav sidebar-active-status"
           >
             <div
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -991,6 +1078,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -999,6 +1087,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1007,6 +1096,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1107,6 +1197,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1115,6 +1206,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1160,6 +1252,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1168,6 +1261,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1176,6 +1270,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1184,6 +1279,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1289,6 +1385,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1297,6 +1394,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-describedby="DndDescribedBy-2"
               aria-disabled="false"
               aria-roledescription="sortable"
+              class="OrderableItem"
               role="button"
               style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
               tabindex="0"
@@ -1316,7 +1414,7 @@ exports[`reactively hide kube object detail item > when the item is shown > rend
               aria-live="assertive"
               id="DndLiveRegion-2"
               role="status"
-              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+              style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
             />
           </div>
         </div>

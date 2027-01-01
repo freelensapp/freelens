@@ -12,7 +12,6 @@ import { getInjectable } from "@ogre-tools/injectable";
 import { apiBaseServerAddressInjectionToken } from "../../common/k8s-api/api-base-configs";
 import createKubeJsonApiInjectable from "../../common/k8s-api/create-kube-json-api.injectable";
 import { apiKubePrefix } from "../../common/vars";
-import isDevelopmentInjectable from "../../common/vars/is-development.injectable";
 
 const apiKubeInjectable = getInjectable({
   id: "api-kube",
@@ -20,15 +19,13 @@ const apiKubeInjectable = getInjectable({
     assert(di.inject(storesAndApisCanBeCreatedInjectionToken), "apiKube is only available in certain environments");
     const createKubeJsonApi = di.inject(createKubeJsonApiInjectable);
     const apiBaseServerAddress = di.inject(apiBaseServerAddressInjectionToken);
-    const isDevelopment = di.inject(isDevelopmentInjectable);
     const showErrorNotification = di.inject(showErrorNotificationInjectable);
 
     // No `Host` header: `apiBaseServerAddress` is the frame's own origin, which
-    // already is the host lens-proxy routes on, so Chromium sends it.
+    // already is the host freelens-proxy routes on, so Chromium sends it.
     const apiKube = createKubeJsonApi({
       serverAddress: apiBaseServerAddress,
       apiBase: apiKubePrefix,
-      debug: isDevelopment,
     });
 
     apiKube.onError.addListener((error, res) => {

@@ -6,7 +6,6 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import { apiKubePrefix } from "../vars";
-import isDebuggingInjectable from "../vars/is-debugging.injectable";
 import { clusterApiAddressInjectionToken } from "./cluster-api-address-injection-token";
 import createKubeJsonApiInjectable from "./create-kube-json-api.injectable";
 
@@ -18,7 +17,6 @@ const createKubeJsonApiForClusterInjectable = getInjectable({
   id: "create-kube-json-api-for-cluster",
   instantiate: (di): CreateKubeJsonApiForCluster => {
     const createKubeJsonApi = di.inject(createKubeJsonApiInjectable);
-    const isDebugging = di.inject(isDebuggingInjectable);
     const clusterApiAddress = di.inject(clusterApiAddressInjectionToken);
 
     return (clusterId) => {
@@ -28,7 +26,6 @@ const createKubeJsonApiForClusterInjectable = getInjectable({
         {
           serverAddress,
           apiBase: apiKubePrefix,
-          debug: isDebugging,
         },
         hostHeader ? { headers: { Host: hostHeader } } : {},
       );

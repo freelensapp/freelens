@@ -1,7 +1,14 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import asyncFn, { AsyncFnMock } from "@async-fn/vitest";
 import { registerFeature } from "@freelensapp/feature-core";
 import { getPromiseStatus } from "@freelensapp/test-utils";
 import { createContainer, DiContainer, getInjectable } from "@ogre-tools/injectable";
+import { beforeEach, describe, expect, it } from "vitest";
 import { applicationFeature } from "../feature";
 import { startApplicationInjectionToken } from "./start-application.injectable";
 import * as timeSlots from "./time-slots";

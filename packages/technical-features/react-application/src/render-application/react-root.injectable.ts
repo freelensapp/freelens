@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { getInjectable, getInjectionToken } from "@ogre-tools/injectable";
 import { createElement, StrictMode } from "react";
 import { createRoot } from "react-dom/client";

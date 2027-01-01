@@ -3,6 +3,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { describe, expect, it, vi } from "vitest";
 import requestPodMetricsInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-pod-metrics.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import selectedMetricsTimeRangeInjectable from "../cluster/overview/selected-metrics-time-range.injectable";
@@ -27,11 +28,18 @@ describe("pod-container-metrics injectable", () => {
     } as Container;
 
     di.override(requestPodMetricsInjectable, () => requestPodMetrics);
-    di.override(selectedMetricsTimeRangeInjectable, () => ({
-      timestamps: {
-        get: () => ({ start: 100, end: 200, range: 100 }),
-      },
-    }));
+    di.override(
+      selectedMetricsTimeRangeInjectable,
+      () =>
+        ({
+          timestamps: {
+            get: () => ({ start: 100, end: 200, range: 100 }),
+          },
+          value: {
+            get: () => ({ duration: 100, customStart: undefined, customEnd: undefined }),
+          },
+        }) as never,
+    );
 
     const metricsForFirstContainer = di.inject(podContainerMetricsInjectable, {
       pod,
@@ -48,6 +56,7 @@ describe("pod-container-metrics injectable", () => {
       start: 100,
       end: 200,
       range: 100,
+      signal: expect.any(AbortSignal),
       metrics: [
         "cpuUsage",
         "cpuRequests",

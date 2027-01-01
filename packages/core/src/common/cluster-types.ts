@@ -6,6 +6,8 @@
 
 import Joi from "joi";
 
+import type { KubeApiResource } from "./rbac";
+
 /**
  * JSON serializable metadata type
  */
@@ -99,12 +101,29 @@ export interface ClusterPreferences extends ClusterPrometheusPreferences {
    * cleared by preferences.
    */
   icon?: string | null;
+  iconShortName?: string | null;
+  /**
+   * The accent color of the cluster, a hex color, which overrides the accent color of the
+   * preferences in both theme types while the cluster is shown. Unset keeps the accent of the
+   * preferences.
+   */
+  accentColor?: string;
   httpsProxy?: string;
   hiddenMetrics?: string[];
   nodeShellImage?: string;
   nodeShellWindowsImage?: string;
   imagePullSecret?: string;
+  debugContainerImage?: string;
   defaultNamespace?: string;
+  skipNamespaceAuthorizationCheck?: boolean;
+  /**
+   * The kubectl to run for this cluster. Wins over the "Path to kubectl
+   * binary" preference and the kubectl matched to the cluster's version, and
+   * nothing is downloaded for the cluster while it is set.
+   */
+  kubectlPath?: string;
+  /** The helm to run for this cluster. Wins over the "Path to helm binary" preference. */
+  helmPath?: string;
 }
 
 /**
@@ -122,12 +141,25 @@ export interface ClusterPrometheusPreferences {
     https?: boolean;
     /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift) */
     directUrl?: string;
-    /** Bearer token for authenticating to Prometheus (e.g. OpenShift service account token) */
+    /**
+     * The bearer token for `directUrl` in clear text, as earlier versions stored it. Main moves it to its encrypted
+     * storage, so it is here only when that failed, as on a system without a secret store. No new one is stored here.
+     */
     bearerToken?: string;
   };
   prometheusProvider?: {
     type: string;
   };
+  /**
+   * The namespaces where Freelens looks for the Prometheus service, in this order, when the user did not set its
+   * address. Stored only when the user changed the list; otherwise the default list is searched.
+   */
+  prometheusNamespaces?: string[];
+  /**
+   * The tenant whose metrics are read when the provider is Mimir, or several separated by `|`. It is not a part of
+   * `prometheus`, as it applies to a service that Freelens looks up as well.
+   */
+  mimirTenant?: string;
   filesystemMountpoints?: string;
 }
 
@@ -194,6 +226,11 @@ export const initialNodeShellImage = "docker.io/library/alpine";
 export const initialNodeShellWindowsImage = "mcr.microsoft.com/powershell";
 
 /**
+ * The default image of a debug container
+ */
+export const initialDebugContainerImage = "docker.io/library/alpine";
+
+/**
  * The data representing a cluster's state, for passing between main and renderer
  */
 export interface ClusterState {
@@ -204,5 +241,6 @@ export interface ClusterState {
   isAdmin: boolean;
   allowedNamespaces: string[];
   resourcesToShow: string[];
+  knownResources: KubeApiResource[];
   isGlobalWatchEnabled: boolean;
 }

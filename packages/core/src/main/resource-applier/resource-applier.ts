@@ -6,21 +6,21 @@
 
 import * as yaml from "js-yaml";
 import { temporaryDirectory, temporaryFile } from "tempy";
-import { defaultYamlDumpOptions } from "../../common/kube-helpers";
+import { defaultYamlDumpOptions } from "../../common/yaml-dump-options";
 
 import type { Logger } from "@freelensapp/logger";
 import type { AsyncResult } from "@freelensapp/utilities";
 
 import type { KubernetesObject } from "@kubernetes/client-node";
-import type { Patch } from "rfc6902";
 
 import type { EmitAppEvent } from "../../common/app-event-bus/emit-event.injectable";
 import type { Cluster } from "../../common/cluster/cluster";
-import type { ExecFile } from "../../common/fs/exec-file.injectable";
-import type { RemovePath } from "../../common/fs/remove.injectable";
-import type { WriteFile } from "../../common/fs/write-file.injectable";
 import type { JoinPaths } from "../../common/path/join-paths.injectable";
-import type { KubeconfigManager } from "../kubeconfig-manager/kubeconfig-manager";
+import type { WithFreelensProxyCredentialEnv } from "../freelens-proxy/with-freelens-proxy-credential-env.injectable";
+import type { ExecFile } from "../fs/exec-file.injectable";
+import type { RemovePath } from "../fs/remove.injectable";
+import type { WriteFile } from "../fs/write-file.injectable";
+import type { KubeconfigManager, ProxyKubeconfigPaths } from "../kubeconfig-manager/kubeconfig-manager";
 import type { CreateKubectl } from "../kubectl/create-kubectl.injectable";
 
 export interface ResourceApplierDependencies {
@@ -30,6 +30,7 @@ export interface ResourceApplierDependencies {
   execFile: ExecFile;
   joinPaths: JoinPaths;
   createKubectl: CreateKubectl;
+  withFreelensProxyCredentialEnv: WithFreelensProxyCredentialEnv;
   readonly proxyKubeconfigManager: KubeconfigManager;
   readonly logger: Logger;
 }
@@ -41,7 +42,9 @@ export class ResourceApplier {
   ) {}
 
   private async getKubectlPath() {
-    const kubectl = this.dependencies.createKubectl(this.cluster.version.get());
+    const kubectl = this.dependencies.createKubectl(this.cluster.version.get(), {
+      clusterKubectlPath: this.cluster.preferences.kubectlPath,
+    });
 
     await kubectl.ensureKubectl();
 
@@ -49,32 +52,15 @@ export class ResourceApplier {
   }
 
   /**
-   * Patch a kube resource's manifest, throwing any error that occurs.
-   * @param name The name of the kube resource
-   * @param kind The kind of the kube resource
-   * @param patch The list of JSON operations
-   * @param ns The optional namespace of the kube resource
+   * `--cache-dir` as well as `KUBECACHEDIR`: the downloaded kubectl may be
+   * older than the environment variable.
    */
-  async patch(name: string, kind: string, patch: Patch, ns?: string): Promise<string> {
-    this.dependencies.emitAppEvent({ name: "resource", action: "patch" });
+  private getKubeconfigArgs({ kubeconfigPath, cacheDirectoryPath }: ProxyKubeconfigPaths): string[] {
+    return ["--kubeconfig", kubeconfigPath, "--cache-dir", cacheDirectoryPath];
+  }
 
-    const kubectlPath = await this.getKubectlPath();
-    const proxyKubeconfigPath = await this.dependencies.proxyKubeconfigManager.ensurePath();
-    const args = ["--kubeconfig", proxyKubeconfigPath, "patch", kind, name];
-
-    if (ns) {
-      args.push("--namespace", ns);
-    }
-
-    args.push("--type", "json", "--patch", JSON.stringify(patch), "-o", "json");
-
-    const result = await this.dependencies.execFile(kubectlPath, args);
-
-    if (result.callWasSuccessful) {
-      return result.response;
-    }
-
-    throw result.error.stderr || result.error.message;
+  private getExecEnv({ cacheDirectoryPath }: ProxyKubeconfigPaths): NodeJS.ProcessEnv {
+    return this.dependencies.withFreelensProxyCredentialEnv({ ...process.env, KUBECACHEDIR: cacheDirectoryPath });
   }
 
   async create(resource: string): AsyncResult<string, string> {
@@ -85,23 +71,16 @@ export class ResourceApplier {
 
   protected async kubectlApply(content: string): AsyncResult<string, string> {
     const kubectlPath = await this.getKubectlPath();
-    const proxyKubeconfigPath = await this.dependencies.proxyKubeconfigManager.ensurePath();
+    const proxyKubeconfig = await this.dependencies.proxyKubeconfigManager.ensurePaths();
     const fileName = temporaryFile({ name: "resource.yaml" });
-    const args = ["apply", "--kubeconfig", proxyKubeconfigPath, "-o", "json", "-f", fileName];
+    const args = ["apply", ...this.getKubeconfigArgs(proxyKubeconfig), "-o", "json", "-f", fileName];
 
     this.dependencies.logger.debug(`shooting manifests with ${kubectlPath}`, { args });
-
-    const execEnv = { ...process.env };
-    const httpsProxy = this.cluster.preferences?.httpsProxy;
-
-    if (httpsProxy) {
-      execEnv.HTTPS_PROXY = httpsProxy;
-    }
 
     try {
       await this.dependencies.writeFile(fileName, content);
 
-      const result = await this.dependencies.execFile(kubectlPath, args);
+      const result = await this.dependencies.execFile(kubectlPath, args, { env: this.getExecEnv(proxyKubeconfig) });
 
       if (result.callWasSuccessful) {
         return result;
@@ -130,7 +109,7 @@ export class ResourceApplier {
     parentArgs: string[] = [],
   ): AsyncResult<string, string> {
     const kubectlPath = await this.getKubectlPath();
-    const proxyKubeconfigPath = await this.dependencies.proxyKubeconfigManager.ensurePath();
+    const proxyKubeconfig = await this.dependencies.proxyKubeconfigManager.ensurePaths();
     const tmpDir = temporaryDirectory();
 
     await Promise.all(
@@ -139,10 +118,10 @@ export class ResourceApplier {
       ),
     );
 
-    const args = [subCmd, "--kubeconfig", proxyKubeconfigPath, ...parentArgs, "-f", tmpDir];
+    const args = [subCmd, ...this.getKubeconfigArgs(proxyKubeconfig), ...parentArgs, "-f", tmpDir];
 
     this.dependencies.logger.info(`[RESOURCE-APPLIER] running kubectl`, { args });
-    const result = await this.dependencies.execFile(kubectlPath, args);
+    const result = await this.dependencies.execFile(kubectlPath, args, { env: this.getExecEnv(proxyKubeconfig) });
 
     if (result.callWasSuccessful) {
       return result;

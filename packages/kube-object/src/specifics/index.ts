@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+export * from "./certificate-signing-request";
 export * from "./cluster";
 export * from "./cluster-role";
 export * from "./cluster-role-binding";
@@ -22,6 +23,8 @@ export * from "./ingress-class";
 export * from "./job";
 export * from "./lease";
 export * from "./limit-range";
+export * from "./mutating-admission-policy";
+export * from "./mutating-admission-policy-binding";
 export * from "./mutating-webhook-configuration";
 export * from "./namespace";
 export * from "./network-policy";
@@ -50,3 +53,4 @@ export * from "./validating-admission-policy";
 export * from "./validating-admission-policy-binding";
 export * from "./validating-webhook-configuration";
 export * from "./vertical-pod-autoscaler";
+export * from "./volume-attachment";

@@ -22,6 +22,7 @@ const validatingAdmissionPoliciesSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToValidatingAdmissionPoliciesInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 110,
     };
   },

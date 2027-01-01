@@ -7,8 +7,6 @@
  */
 
 import loadEnabledExtensionsStorageInjectable from "./load-storage.injectable";
-import enabledExtensionsPersistentStorageVersionStateInjectable from "./storage-version.injectable";
-import enabledExtensionsPersistentStorageVersionChannelHandler from "./storage-version-handler.injectable";
 import enabledExtensionsMigrationV650Injectable from "./v0.1.0-migration.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -16,16 +14,6 @@ import type { DiContainerForInjection } from "@ogre-tools/injectable";
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
     di.register(enabledExtensionsMigrationV650Injectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(enabledExtensionsPersistentStorageVersionChannelHandler);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(enabledExtensionsPersistentStorageVersionStateInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

@@ -25,6 +25,8 @@ export const PodDisruptionBudgetDetails = observer((props: PodDisruptionBudgetDe
   }
 
   const selectors = pdb.getSelectors();
+  const isUnhealthyPodEvictionPolicySet =
+    "unhealthyPodEvictionPolicy" in pdb.spec && !!pdb.spec.unhealthyPodEvictionPolicy;
 
   return (
     <div className="PdbDetails">
@@ -40,6 +42,10 @@ export const PodDisruptionBudgetDetails = observer((props: PodDisruptionBudgetDe
       <DrawerItem name="Max Unavailable">{pdb.getMaxUnavailable()}</DrawerItem>
       <DrawerItem name="Current Healthy">{pdb.getCurrentHealthy()}</DrawerItem>
       <DrawerItem name="Desired Healthy">{pdb.getDesiredHealthy()}</DrawerItem>
+      <DrawerItem name="Unhealthy Pod Eviction Policy">
+        {pdb.getUnhealthyPodEvictionPolicy()}
+        {!isUnhealthyPodEvictionPolicySet && " (default)"}
+      </DrawerItem>
       <KubeObjectConditionsDrawer object={pdb} />
     </div>
   );

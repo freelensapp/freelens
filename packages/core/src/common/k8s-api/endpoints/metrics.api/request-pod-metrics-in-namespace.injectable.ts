@@ -8,7 +8,7 @@ import { getInjectable } from "@ogre-tools/injectable";
 import requestMetricsInjectable from "./request-metrics.injectable";
 
 import type { MetricData } from "../metrics.api";
-import type { RequestMetricsParams } from "./request-metrics.injectable";
+import type { RequestMetricsOptions } from "./request-metrics.injectable";
 
 export interface PodMetricInNamespaceData {
   cpuUsage: MetricData;
@@ -23,7 +23,7 @@ export interface PodMetricInNamespaceData {
 export type RequestPodMetricsInNamespace = (
   namespace: string,
   selector?: string,
-  params?: RequestMetricsParams,
+  params?: RequestMetricsOptions,
 ) => Promise<PodMetricInNamespaceData>;
 
 const requestPodMetricsInNamespaceInjectable = getInjectable({

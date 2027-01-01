@@ -4,6 +4,8 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { parseKubeApi } from "@freelensapp/kube-api";
+
 export type KubeResource =
   | "namespaces"
   | "nodes"
@@ -20,6 +22,7 @@ export type KubeResource =
   | "persistentvolumeclaims"
   | "persistentvolumes"
   | "storageclasses"
+  | "volumeattachments"
   | "pods"
   | "daemonsets"
   | "deployments"
@@ -42,6 +45,9 @@ export type KubeResource =
   | "rolebindings"
   | "clusterrolebindings"
   | "serviceaccounts"
+  | "certificatesigningrequests"
+  | "mutatingadmissionpolicies"
+  | "mutatingadmissionpolicybindings"
   | "mutatingwebhookconfigurations"
   | "validatingadmissionpolicies"
   | "validatingadmissionpolicybindings"
@@ -50,8 +56,11 @@ export type KubeResource =
 export interface KubeApiResource {
   kind: string;
   group: string; // api-group, if empty then "core"
+  version: string; // the version of the group that serves it
   apiName: string;
   namespaced: boolean;
+  /** The short names that discovery reports for the resource, such as `deploy`; absent when it reports none. */
+  shortNames?: string[];
 }
 
 export interface KubeApiResourceDescriptor {
@@ -62,6 +71,19 @@ export interface KubeApiResourceDescriptor {
 export const formatKubeApiResource = (desc: KubeApiResourceDescriptor) =>
   desc.group ? `${desc.group}/${desc.apiName}` : desc.apiName;
 
+/**
+ * The resource that a class of kube objects is served as, read from its `apiBase`.
+ */
+export const getKubeApiResourceOf = ({ apiBase }: { readonly apiBase: string }): KubeApiResourceDescriptor => {
+  const parsed = parseKubeApi(apiBase);
+
+  if (!parsed) {
+    throw new Error(`"${apiBase}" is not the API base of a resource`);
+  }
+
+  return { apiName: parsed.resource, group: parsed.apiGroup };
+};
+
 export interface KubeApiResourceData {
   kind: string; // resource type (e.g. "Namespace")
   group: string; // api-group, if empty then "core"
@@ -69,6 +91,11 @@ export interface KubeApiResourceData {
 }
 
 export const apiResourceRecord: Record<KubeResource, KubeApiResourceData> = {
+  certificatesigningrequests: {
+    kind: "CertificateSigningRequest",
+    group: "certificates.k8s.io",
+    namespaced: false,
+  },
   clusterroles: {
     kind: "ClusterRole",
     group: "rbac.authorization.k8s.io",
@@ -154,24 +181,34 @@ export const apiResourceRecord: Record<KubeResource, KubeApiResourceData> = {
     group: "",
     namespaced: true,
   },
+  mutatingadmissionpolicies: {
+    kind: "MutatingAdmissionPolicy",
+    group: "admissionregistration.k8s.io",
+    namespaced: false,
+  },
+  mutatingadmissionpolicybindings: {
+    kind: "MutatingAdmissionPolicyBinding",
+    group: "admissionregistration.k8s.io",
+    namespaced: false,
+  },
   mutatingwebhookconfigurations: {
     kind: "MutatingWebhookConfiguration",
-    group: "admissionregistration.k8s.io/v1",
+    group: "admissionregistration.k8s.io",
     namespaced: false,
   },
   validatingadmissionpolicies: {
     kind: "ValidatingAdmissionPolicy",
-    group: "admissionregistration.k8s.io/v1",
+    group: "admissionregistration.k8s.io",
     namespaced: false,
   },
   validatingadmissionpolicybindings: {
     kind: "ValidatingAdmissionPolicyBinding",
-    group: "admissionregistration.k8s.io/v1",
+    group: "admissionregistration.k8s.io",
     namespaced: false,
   },
   validatingwebhookconfigurations: {
     kind: "ValidatingWebhookConfiguration",
-    group: "admissionregistration.k8s.io/v1",
+    group: "admissionregistration.k8s.io",
     namespaced: false,
   },
   networkpolicies: {
@@ -266,6 +303,11 @@ export const apiResourceRecord: Record<KubeResource, KubeApiResourceData> = {
   },
   storageclasses: {
     kind: "StorageClass",
+    group: "storage.k8s.io",
+    namespaced: false,
+  },
+  volumeattachments: {
+    kind: "VolumeAttachment",
     group: "storage.k8s.io",
     namespaced: false,
   },

@@ -23,6 +23,7 @@ const mutatingWebhookConfigurationsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToMutatingWebhookConfigurationsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 100,
     };
   },

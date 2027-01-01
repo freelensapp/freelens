@@ -17,13 +17,19 @@ export interface DownloadJsonOptions {
 export type DownloadJson = (url: string, opts?: DownloadJsonOptions) => AsyncResult<unknown, string>;
 
 function errorString(error: unknown): string {
+  // `withTimeout` aborts with a string reason, which fetch rejects with as is.
+  if (typeof error === "string") {
+    return error;
+  }
   if (typeof error === "object" && error !== null) {
     const obj = error as any;
     if (obj?.status || obj?.statusText) {
       return [obj?.status, obj?.statusText].filter((a) => !!a).join(": ");
     }
     if (obj?.message) {
-      return obj?.message;
+      // undici's fetch rejects with a bare "fetch failed" and the reason, a
+      // refused connection, a proxy or TLS failure, in `cause`.
+      return obj?.cause?.message ? `${obj.message}: ${obj.cause.message}` : obj.message;
     }
     return String(obj);
   }
@@ -38,38 +44,43 @@ const downloadJsonInjectable: Injectable<DownloadJson, unknown, void> = getInjec
     return async (url, opts) => {
       let result: FetchResponse;
       const fetchOpts = {} as FetchRequestInit;
+      const controller = opts?.timeout ? withTimeout(opts.timeout) : undefined;
 
-      if (opts?.timeout) {
-        const controller = withTimeout(opts.timeout);
+      if (controller) {
         fetchOpts.signal = controller.signal;
       }
 
+      // The timer covers reading the body too, so it is stopped only once the body has been read or the request failed.
       try {
-        result = await proxyFetch(url, fetchOpts);
-      } catch (error) {
-        return {
-          callWasSuccessful: false,
-          error: errorString(error),
-        };
-      }
+        try {
+          result = await proxyFetch(url, fetchOpts);
+        } catch (error) {
+          return {
+            callWasSuccessful: false,
+            error: errorString(error),
+          };
+        }
 
-      if (result.status < 200 || 300 <= result.status) {
-        return {
-          callWasSuccessful: false,
-          error: errorString(result),
-        };
-      }
+        if (result.status < 200 || 300 <= result.status) {
+          return {
+            callWasSuccessful: false,
+            error: errorString(result),
+          };
+        }
 
-      try {
-        return {
-          callWasSuccessful: true,
-          response: await result.json(),
-        };
-      } catch (error) {
-        return {
-          callWasSuccessful: false,
-          error: errorString(error),
-        };
+        try {
+          return {
+            callWasSuccessful: true,
+            response: await result.json(),
+          };
+        } catch (error) {
+          return {
+            callWasSuccessful: false,
+            error: errorString(error),
+          };
+        }
+      } finally {
+        controller?.done();
       }
     };
   },

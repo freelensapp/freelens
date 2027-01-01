@@ -6,8 +6,8 @@
 
 import { URL } from "node:url";
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
-import statInjectable from "../../../../common/fs/stat.injectable";
-import loadValidatedClusterConfigInjectable from "../../../../common/kube-helpers/load-validated-config-from-file.injectable";
+import statInjectable from "../../../../main/fs/stat.injectable";
+import loadValidatedClusterConfigInjectable from "../../../../main/kube-helpers/load-validated-config-from-file.injectable";
 
 import type { Cluster } from "../../../../common/cluster/cluster";
 
@@ -27,7 +27,7 @@ const clusterApiUrlInjectable = getInjectable({
     return async () => {
       const stats = await stat(cluster.kubeConfigPath.get());
 
-      if (!state || state.lastReadMtimeMs >= stats.mtimeMs) {
+      if (!state || stats.mtimeMs > state.lastReadMtimeMs) {
         const result = await loadValidatedClusterConfig(cluster);
 
         if (result.error) {

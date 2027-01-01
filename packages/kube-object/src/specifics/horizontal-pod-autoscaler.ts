@@ -149,12 +149,13 @@ interface HorizontalPodAutoscalerBehavior {
 }
 
 interface HPAScalingRules {
-  stabilizationWindowSecond?: number;
+  stabilizationWindowSeconds?: number;
   selectPolicy?: ScalingPolicySelect;
   policies?: HPAScalingPolicy[];
+  tolerance?: string;
 }
 
-type ScalingPolicySelect = string;
+type ScalingPolicySelect = "Max" | "Min" | "Disabled";
 
 interface HPAScalingPolicy {
   type: HPAScalingPolicyType;
@@ -162,7 +163,7 @@ interface HPAScalingPolicy {
   periodSeconds: number;
 }
 
-type HPAScalingPolicyType = string;
+type HPAScalingPolicyType = "Pods" | "Percent";
 
 export interface V2ContainerResourceMetricStatus {
   container?: string;

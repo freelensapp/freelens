@@ -6,11 +6,11 @@
 
 import { iter } from "@freelensapp/utilities";
 import { getInjectable } from "@ogre-tools/injectable";
-import { action, comparer } from "mobx";
+import { action, compareStructural } from "mobx";
 import catalogCatalogEntityInjectable from "../../../../common/catalog-entities/general-catalog-entities/implementations/catalog-catalog-entity.injectable";
 import welcomeCatalogEntityInjectable from "../../../../common/catalog-entities/general-catalog-entities/implementations/welcome-catalog-entity.injectable";
 import storeMigrationVersionInjectable from "../../../../common/vars/store-migration-version.injectable";
-import createPersistentStorageInjectable from "../../../persistent-storage/common/create.injectable";
+import { createCorePersistentStorageInjectionToken } from "../../../persistent-storage/common/core-storage";
 import persistentStorageMigrationsInjectable from "../../../persistent-storage/common/migrations.injectable";
 import activeHotbarIdInjectable from "./active-id.injectable";
 import createHotbarInjectable from "./create-hotbar.injectable";
@@ -29,7 +29,7 @@ const hotbarsPersistentStorageInjectable = getInjectable({
   id: "hotbars-persistent-storage",
   instantiate: (di) => {
     const state = di.inject(hotbarsStateInjectable);
-    const createPersistentStorage = di.inject(createPersistentStorageInjectable);
+    const createPersistentStorage = di.inject(createCorePersistentStorageInjectionToken);
     const catalogCatalogEntity = di.inject(catalogCatalogEntityInjectable);
     const welcomeCatalogEntity = di.inject(welcomeCatalogEntityInjectable);
     const activeHotbarId = di.inject(activeHotbarIdInjectable);
@@ -39,7 +39,7 @@ const hotbarsPersistentStorageInjectable = getInjectable({
       configName: "lens-hotbar-store",
       accessPropertiesByDotNotation: false, // To make dots safe in cluster context names
       syncOptions: {
-        equals: comparer.structural,
+        equals: compareStructural,
       },
       projectVersion: di.inject(storeMigrationVersionInjectable),
       migrations: di.inject(persistentStorageMigrationsInjectable, hotbarStoreMigrationInjectionToken),

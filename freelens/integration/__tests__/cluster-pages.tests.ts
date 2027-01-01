@@ -5,6 +5,7 @@
  */
 
 import { describeIf } from "@freelensapp/test-utils";
+import { afterEach, beforeEach, it } from "vitest";
 import { kindReady } from "../helpers/kind";
 /*
   Cluster tests are run if there is a pre-existing kind cluster. Before running cluster tests the TEST_NAMESPACE
@@ -190,6 +191,12 @@ const scenarios = [
   },
 
   {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-workloads",
+    sidebarItemTestId: "link-for-sidebar-item-workloads-map",
+  },
+
+  {
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-workloads",
     sidebarItemTestId: "link-for-sidebar-item-pods",
@@ -268,6 +275,12 @@ const scenarios = [
   },
 
   {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-network",
+    sidebarItemTestId: "link-for-sidebar-item-network-map",
+  },
+
+  {
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-network",
     sidebarItemTestId: "link-for-sidebar-item-services",
@@ -292,6 +305,12 @@ const scenarios = [
   },
 
   {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-storage",
+    sidebarItemTestId: "link-for-sidebar-item-storage-map",
+  },
+
+  {
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-storage",
     sidebarItemTestId: "link-for-sidebar-item-persistent-volume-claims",
@@ -307,6 +326,12 @@ const scenarios = [
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-storage",
     sidebarItemTestId: "link-for-sidebar-item-storage-classes",
+  },
+
+  {
+    expectedSelector: "h5.title",
+    parentSidebarItemTestId: "link-for-sidebar-item-storage",
+    sidebarItemTestId: "link-for-sidebar-item-volume-attachments",
   },
 
   {
@@ -331,6 +356,12 @@ const scenarios = [
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-helm",
     sidebarItemTestId: "link-for-sidebar-item-helm-releases",
+  },
+
+  {
+    expectedSelector: 'h5 >> text="Resource Map"',
+    parentSidebarItemTestId: "link-for-sidebar-item-user-management",
+    sidebarItemTestId: "link-for-sidebar-item-access-control-map",
   },
 
   {
@@ -365,6 +396,12 @@ const scenarios = [
 
   {
     expectedSelector: "h5.title",
+    parentSidebarItemTestId: "link-for-sidebar-item-user-management",
+    sidebarItemTestId: "link-for-sidebar-item-certificate-signing-requests",
+  },
+
+  {
+    expectedSelector: "h5.title",
     parentSidebarItemTestId: null,
     sidebarItemTestId: "link-for-sidebar-item-custom-resources",
   },
@@ -391,6 +428,18 @@ const scenarios = [
     expectedSelector: "h5.title",
     parentSidebarItemTestId: "link-for-sidebar-item-config",
     sidebarItemTestId: "link-for-sidebar-item-validating-admission-policy-bindings",
+  },
+
+  {
+    expectedSelector: "h5.title",
+    parentSidebarItemTestId: "link-for-sidebar-item-config",
+    sidebarItemTestId: "link-for-sidebar-item-mutating-admission-policies",
+  },
+
+  {
+    expectedSelector: "h5.title",
+    parentSidebarItemTestId: "link-for-sidebar-item-config",
+    sidebarItemTestId: "link-for-sidebar-item-mutating-admission-policy-bindings",
   },
 ];
 

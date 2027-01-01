@@ -12,7 +12,7 @@ import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import * as yaml from "js-yaml";
 import { action, computed, observable, runInAction } from "mobx";
 import { createPatch, type Operation } from "rfc6902";
-import { defaultYamlDumpOptions } from "../../../../../common/kube-helpers";
+import { defaultYamlDumpOptions } from "../../../../../common/yaml-dump-options";
 import editResourceTabStoreInjectable from "../store.injectable";
 import requestKubeResourceInjectable from "./request-kube-resource.injectable";
 import requestPatchKubeResourceInjectable from "./request-patch-kube-resource.injectable";
@@ -193,10 +193,10 @@ export class EditResourceModel {
   constructor(protected readonly dependencies: Dependencies) {}
 
   // Store the managed fields when they're removed so we can restore them
-  @observable private savedManagedFields: any = null;
+  @observable private accessor savedManagedFields: any = null;
 
   // Store the unsorted YAML when sort is enabled so we can restore it
-  @observable private savedUnsortedYaml: string | null = null;
+  @observable private accessor savedUnsortedYaml: string | null = null;
 
   readonly managedFields = {
     value: observable.box(false),
@@ -233,7 +233,7 @@ export class EditResourceModel {
     },
   };
 
-  @observable private _resource: KubeObject | undefined;
+  @observable private accessor _resource: KubeObject | undefined;
 
   @computed get shouldShowErrorAboutNoResource() {
     // Also treat a missing store entry as "no resource": when the dock tab is

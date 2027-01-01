@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+import { beforeEach, describe, expect, it } from "vitest";
+
 // import { ClusterRoleApi, ClusterRoleBindingApi, ConfigMapApi } from "@freelensapp/kube-api";
 // import {
 //   clusterRoleApiInjectable,
@@ -164,6 +171,15 @@ describe("Extensions API", () => {
       expect(extensions.Renderer.K8sApi).toHaveProperty("forCluster");
       expect(extensions.Renderer.K8sApi).toHaveProperty("getPodsByOwnerId");
       expect(extensions.Renderer.K8sApi).toHaveProperty("requestMetrics");
+    });
+
+    it("should export getStatusCode to main and to the renderer", () => {
+      const status = { kind: "Status", message: "pods is forbidden", reason: "Forbidden", code: 403 };
+      const error = new Error("Failed to load /api/v1/pods", { cause: status });
+
+      expect(extensions.Renderer.K8sApi.getStatusCode).toBe(extensions.Main.K8sApi.getStatusCode);
+      expect(extensions.Renderer.K8sApi.getStatusCode(error)).toBe(403);
+      expect(extensions.Renderer.K8sApi.getStatusCode("Forbidden")).toBeUndefined();
     });
 
     it("should export stores and apis for Kubernetes resources", () => {

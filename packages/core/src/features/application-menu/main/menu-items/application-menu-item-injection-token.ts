@@ -6,6 +6,7 @@
 
 import { getInjectionToken } from "@ogre-tools/injectable";
 
+import type { SetOptional } from "@freelensapp/type-fest";
 import type { Orderable } from "@freelensapp/utilities";
 
 import type {
@@ -15,7 +16,7 @@ import type {
   KeyboardEvent,
   MenuItemConstructorOptions,
 } from "electron";
-import type { SetOptional } from "type-fest";
+import type { IComputedValue } from "mobx";
 
 import type { Discriminable } from "../../../../common/utils/composable-responsibilities/discriminable/discriminable";
 import type { MaybeShowable } from "../../../../common/utils/composable-responsibilities/showable/showable";
@@ -23,6 +24,18 @@ import type { ChildOfParentComposite, ParentOfChildComposite } from "../../../..
 
 export interface MayHaveKeyboardShortcut {
   keyboardShortcut?: string;
+}
+
+export interface MayBeHiddenFromMenu {
+  // Note: a menu item which is hidden is still part of the menu, so its keyboard
+  // shortcut keeps working. This allows registering alternative shortcuts for an
+  // action without showing duplicate items in the menu.
+  visible?: boolean;
+}
+
+export interface MayBeDisabled {
+  // A disabled menu item is greyed out, and its keyboard shortcut does nothing.
+  isEnabled?: IComputedValue<boolean>;
 }
 
 export interface ElectronClickable {
@@ -56,14 +69,18 @@ type ElectronRoles = Exclude<MenuItemConstructorOptions["role"], undefined>;
 
 export type SubMenu = ApplicationMenuItemType<"sub-menu"> & Labeled & ChildOfParentComposite;
 
-export type ClickableMenuItem = ApplicationMenuItemType<"clickable-menu-item"> & MenuItem & Labeled & ElectronClickable;
+export type ClickableMenuItem = ApplicationMenuItemType<"clickable-menu-item"> &
+  MenuItem &
+  Labeled &
+  ElectronClickable &
+  MayBeDisabled;
 
 export type OsActionMenuItem = ApplicationMenuItemType<"os-action-menu-item"> &
   MenuItem &
   MaybeLabeled &
   TriggersElectronAction;
 
-type MenuItem = ChildOfParentComposite & MayHaveKeyboardShortcut;
+type MenuItem = ChildOfParentComposite & MayHaveKeyboardShortcut & MayBeHiddenFromMenu;
 
 interface TriggersElectronAction {
   actionName: ElectronRoles;

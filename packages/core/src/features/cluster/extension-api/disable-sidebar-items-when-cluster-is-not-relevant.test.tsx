@@ -5,7 +5,8 @@
  */
 
 import asyncFn from "@async-fn/vitest";
-import { act } from "react-dom/test-utils";
+import { act } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 import { getApplicationBuilder } from "../../../renderer/components/test-utils/get-application-builder";
 
 import type { AsyncFnMock } from "@async-fn/vitest";

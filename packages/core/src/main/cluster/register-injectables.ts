@@ -7,11 +7,19 @@
  */
 
 import clustersThatAreBeingDeletedInjectable from "./are-being-deleted.injectable";
-import kubeAuthProxyUrlInjectable from "./auth-proxy-url.injectable";
 import broadcastConnectionUpdateInjectable from "./broadcast-connection-update.injectable";
 import clusterConnectionInjectable from "./cluster-connection.injectable";
+import createAuthorizationApiInjectable from "./create-authorization-api.injectable";
+import createCanIInjectable from "./create-can-i.injectable";
+import createCoreApiInjectable from "./create-core-api.injectable";
+import createRequestNamespaceListPermissionsInjectable from "./create-request-namespace-list-permissions.injectable";
+import disconnectClustersRemovedFromCatalogInjectable from "./disconnect-clusters-removed-from-catalog.injectable";
+import freelensK8sProxyManagerInjectable from "./freelens-k8s-proxy-manager.injectable";
+import freelensK8sProxyManagersInjectable from "./freelens-k8s-proxy-managers.injectable";
+import freelensProxyClusterUrlInjectable from "./freelens-proxy-cluster-url.injectable";
 import initializeClusterManagerInjectable from "./initialize-manager.injectable";
-import kubeAuthProxyServerInjectable from "./kube-auth-proxy-server.injectable";
+import createListNamespacesInjectable from "./list-namespaces.injectable";
+import loadKubeconfigInjectable from "./load-kubeconfig.injectable";
 import loadProxyKubeconfigInjectable from "./load-proxy-kubeconfig.injectable";
 import clusterManagerInjectable from "./manager.injectable";
 import { registerInjectables as registerPrometheusHandlerInjectables } from "./prometheus-handler/register-injectables";
@@ -20,7 +28,10 @@ import requestApiResourcesInjectable from "./request-api-resources.injectable";
 import requestCoreApiVersionsInjectable from "./request-core-api-versions.injectable";
 import requestKubeApiResourcesForInjectable from "./request-kube-api-resources-for.injectable";
 import requestNonCoreApiVersionsInjectable from "./request-non-core-api-versions.injectable";
+import startDisconnectingClustersRemovedFromCatalogInjectable from "./start-disconnecting-clusters-removed-from-catalog.injectable";
 import stopAllClusterConnectionsOnQuitInjectable from "./stop-cluster-connections-on-quit.injectable";
+import stopDisconnectingClustersRemovedFromCatalogInjectable from "./stop-disconnecting-clusters-removed-from-catalog.injectable";
+import stopFreelensK8sProxiesOnQuitInjectable from "./stop-freelens-k8s-proxies-on-quit.injectable";
 import updateEntityMetadataInjectable from "./update-entity-metadata.injectable";
 import updateEntitySpecInjectable from "./update-entity-spec.injectable";
 import clusterVisibilityHandlerInjectable from "./visibility-handler.injectable";
@@ -55,17 +66,57 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(createAuthorizationApiInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(createCanIInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(createCoreApiInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(createListNamespacesInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(createRequestNamespaceListPermissionsInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(disconnectClustersRemovedFromCatalogInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(freelensK8sProxyManagerInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(freelensK8sProxyManagersInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(freelensProxyClusterUrlInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(initializeClusterManagerInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
   try {
-    di.register(kubeAuthProxyServerInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(kubeAuthProxyUrlInjectable);
+    di.register(loadKubeconfigInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
@@ -100,7 +151,22 @@ export function registerInjectables(di: DiContainerForInjection): void {
     /* Ignore duplicate registration */
   }
   try {
+    di.register(startDisconnectingClustersRemovedFromCatalogInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
     di.register(stopAllClusterConnectionsOnQuitInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(stopDisconnectingClustersRemovedFromCatalogInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(stopFreelensK8sProxiesOnQuitInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

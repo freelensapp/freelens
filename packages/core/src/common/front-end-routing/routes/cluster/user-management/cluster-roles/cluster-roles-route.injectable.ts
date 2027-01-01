@@ -4,9 +4,13 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { ClusterRole } from "@freelensapp/kube-object";
 import { getInjectable } from "@ogre-tools/injectable";
 import { shouldShowResourceInjectionToken } from "../../../../../../features/cluster/showing-kube-resources/common/allowed-resources-injection-token";
+import { getKubeApiResourceOf } from "../../../../../rbac";
 import { frontEndRouteInjectionToken } from "../../../../front-end-route-injection-token";
+
+const resource = getKubeApiResourceOf(ClusterRole);
 
 const clusterRolesRouteInjectable = getInjectable({
   id: "cluster-roles-route",
@@ -14,10 +18,8 @@ const clusterRolesRouteInjectable = getInjectable({
   instantiate: (di) => ({
     path: "/cluster-roles",
     clusterFrame: true,
-    isEnabled: di.inject(shouldShowResourceInjectionToken, {
-      apiName: "clusterroles",
-      group: "rbac.authorization.k8s.io",
-    }),
+    resource,
+    isEnabled: di.inject(shouldShowResourceInjectionToken, resource),
   }),
 
   injectionToken: frontEndRouteInjectionToken,

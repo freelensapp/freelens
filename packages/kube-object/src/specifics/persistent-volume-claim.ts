@@ -7,7 +7,12 @@
 import { object } from "@freelensapp/utilities";
 import { KubeObject } from "../kube-object";
 
-import type { LabelSelector, NamespaceScopedMetadata, TypedLocalObjectReference } from "../api-types";
+import type {
+  BaseKubeObjectCondition,
+  LabelSelector,
+  NamespaceScopedMetadata,
+  TypedLocalObjectReference,
+} from "../api-types";
 import type { ResourceRequirements } from "../types/resource-requirements";
 import type { Pod } from "./pod";
 
@@ -18,12 +23,84 @@ export interface PersistentVolumeClaimSpec {
   resources?: ResourceRequirements;
   selector?: LabelSelector;
   storageClassName?: string;
+  /**
+   * The name of the VolumeAttributesClass the claim requests.
+   */
+  volumeAttributesClassName?: string;
   volumeMode?: string;
   volumeName?: string;
 }
 
+/**
+ * Kubernetes may add values to the lists of known strings below, so each type
+ * also takes any other string.
+ */
+type OpenString = string & {};
+
+export type PersistentVolumeClaimPhase = "Pending" | "Bound" | "Lost" | OpenString;
+
+export type PersistentVolumeClaimConditionType =
+  | "Resizing"
+  | "FileSystemResizePending"
+  | "ControllerResizeError"
+  | "NodeResizeError"
+  | "ModifyVolumeError"
+  | "ModifyingVolume"
+  | "Unused"
+  | OpenString;
+
+export interface PersistentVolumeClaimCondition extends BaseKubeObjectCondition {
+  type: PersistentVolumeClaimConditionType;
+  /**
+   * The last time the condition was probed.
+   */
+  lastProbeTime?: string;
+}
+
+/**
+ * The state of the resize of one resource of a claim.
+ */
+export type PersistentVolumeClaimResourceStatus =
+  | "ControllerResizeInProgress"
+  | "ControllerResizeInfeasible"
+  | "NodeResizePending"
+  | "NodeResizeInProgress"
+  | "NodeResizeInfeasible"
+  | OpenString;
+
+export interface PersistentVolumeClaimModifyVolumeStatus {
+  /**
+   * The name of the VolumeAttributesClass the claim is being modified to.
+   */
+  targetVolumeAttributesClassName?: string;
+  status: "Pending" | "InProgress" | "Infeasible" | OpenString;
+}
+
 export interface PersistentVolumeClaimStatus {
-  phase: string; // Pending
+  phase?: PersistentVolumeClaimPhase;
+  /**
+   * The access modes of the volume bound to the claim.
+   */
+  accessModes?: string[];
+  /**
+   * The resources of the volume bound to the claim.
+   */
+  capacity?: Partial<Record<string, string>>;
+  conditions?: PersistentVolumeClaimCondition[];
+  /**
+   * The resources allocated to the claim, which can be more than it requests
+   * while a resize is in progress.
+   */
+  allocatedResources?: Partial<Record<string, string>>;
+  /**
+   * The state of the resize of each resource of the claim.
+   */
+  allocatedResourceStatuses?: Partial<Record<string, PersistentVolumeClaimResourceStatus>>;
+  /**
+   * The name of the VolumeAttributesClass the volume of the claim uses.
+   */
+  currentVolumeAttributesClassName?: string;
+  modifyVolumeStatus?: PersistentVolumeClaimModifyVolumeStatus;
 }
 
 export class PersistentVolumeClaim extends KubeObject<

@@ -5,7 +5,9 @@
  */
 
 import { discoverFor } from "@freelensapp/react-testing-library-discovery";
+import { beforeEach, describe, expect, it } from "vitest";
 import { getApplicationBuilder } from "../../renderer/components/test-utils/get-application-builder";
+import requestProxyPasswordInjectable from "../proxy-password/renderer/request-proxy-password.injectable";
 
 import type { Discover } from "@freelensapp/react-testing-library-discovery";
 
@@ -18,6 +20,11 @@ describe("preferences - navigation to proxy preferences", () => {
 
   beforeEach(() => {
     applicationBuilder = getApplicationBuilder();
+
+    // The answer of main comes at a moment of its own, and the snapshot must not depend on it.
+    applicationBuilder.beforeWindowStart(({ windowDi }) => {
+      windowDi.override(requestProxyPasswordInjectable, () => () => new Promise<never>(() => {}));
+    });
   });
 
   describe("given in preferences, when rendered", () => {

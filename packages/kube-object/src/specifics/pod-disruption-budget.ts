@@ -15,10 +15,20 @@ export interface V1Beta1PodDisruptionBudgetSpec {
   selector: LabelSelector;
 }
 
+/**
+ * When a Pod that is running but not ready may be evicted: `IfHealthyBudget` only while the budget is healthy,
+ * `AlwaysAllow` always.
+ */
+export type UnhealthyPodEvictionPolicyType = "IfHealthyBudget" | "AlwaysAllow";
+
 export interface V1PodDisruptionBudgetSpec {
   maxUnavailable?: string | number;
   minAvailable?: string | number;
   selector?: LabelSelector;
+  /**
+   * `IfHealthyBudget` when unset.
+   */
+  unhealthyPodEvictionPolicy?: UnhealthyPodEvictionPolicyType;
 }
 
 export type PodDisruptionBudgetSpec = V1Beta1PodDisruptionBudgetSpec | V1PodDisruptionBudgetSpec;
@@ -71,5 +81,12 @@ export class PodDisruptionBudget extends KubeObject<
 
   getDesiredHealthy() {
     return this.status?.desiredHealthy ?? 0;
+  }
+
+  /**
+   * The unhealthy pod eviction policy, `IfHealthyBudget` when unset, as the eviction API treats it.
+   */
+  getUnhealthyPodEvictionPolicy(): UnhealthyPodEvictionPolicyType {
+    return ("unhealthyPodEvictionPolicy" in this.spec && this.spec.unhealthyPodEvictionPolicy) || "IfHealthyBudget";
   }
 }

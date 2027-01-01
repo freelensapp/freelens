@@ -12,13 +12,13 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import { untracked } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
+import { Badge } from "../badge";
 import { DrawerTitle } from "../drawer";
 import showDetailsInjectable from "../kube-detail-params/show-details.injectable";
 import { KubeObjectAge } from "../kube-object/age";
 import { LinkToNamespace, LinkToReplicaSet } from "../kube-object-link";
 import { KubeObjectMenu } from "../kube-object-menu";
 import { Table, TableCell, TableHead, TableRow } from "../table";
-import { WithTooltip } from "../with-tooltip";
 import replicaSetStoreInjectable from "../workloads-replicasets/store.injectable";
 
 import type { ReplicaSet } from "@freelensapp/kube-object";
@@ -110,14 +110,14 @@ class NonInjectedDeploymentReplicaSets extends React.Component<DeploymentReplica
               onClick={prevDefault(() => showDetails(replica.selfLink, false))}
             >
               <TableCell className="name">
-                <WithTooltip>
+                <Badge flat>
                   <LinkToReplicaSet name={replica.getName()} namespace={replica.getNs()} />
-                </WithTooltip>
+                </Badge>
               </TableCell>
               <TableCell className="namespace">
-                <WithTooltip>
+                <Badge flat>
                   <LinkToNamespace namespace={replica.getNs()} />
-                </WithTooltip>
+                </Badge>
               </TableCell>
               <TableCell className="pods">{this.getPodsLength(replica)}</TableCell>
               <TableCell className="age">

@@ -6,17 +6,26 @@
 
 import { formatDuration } from "@freelensapp/utilities";
 
+export interface TimeoutController extends AbortController {
+  /**
+   * Stops the timer; call once the operation is finished, after its response body has been read or it has failed.
+   * Without it the timer stays armed until it fires, and keeps the controller alive until then.
+   */
+  done(): void;
+}
+
 /**
  * Creates an AbortController with an associated timeout
  * @param timeout The number of milliseconds before this controller will auto abort
  */
-export function withTimeout(timeout: number): AbortController {
+export function withTimeout(timeout: number): TimeoutController {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(`Operation timed out: timeout ${formatDuration(timeout)}`), timeout);
+  const done = () => clearTimeout(id);
 
-  controller.signal.addEventListener("abort", () => clearTimeout(id));
+  controller.signal.addEventListener("abort", done);
 
-  return controller;
+  return Object.assign(controller, { done });
 }
 
 export interface StallTimeoutController {

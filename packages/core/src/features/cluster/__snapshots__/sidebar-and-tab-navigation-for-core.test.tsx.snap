@@ -29,13 +29,43 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -81,6 +111,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -89,6 +120,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -97,6 +129,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -197,6 +230,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -205,6 +239,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -243,6 +278,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -288,6 +324,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -296,6 +333,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -304,6 +342,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -312,6 +351,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -417,6 +457,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -425,6 +466,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-9"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -444,7 +486,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-live="assertive"
             id="DndLiveRegion-9"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -745,13 +787,43 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -797,6 +869,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -805,6 +878,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -813,6 +887,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -913,6 +988,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -921,6 +997,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -959,6 +1036,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1004,6 +1082,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1012,6 +1091,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1020,6 +1100,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1028,6 +1109,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1133,6 +1215,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1141,6 +1224,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-11"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1160,7 +1244,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-live="assertive"
             id="DndLiveRegion-11"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -1461,13 +1545,43 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1513,6 +1627,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1521,6 +1636,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1529,6 +1645,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1629,6 +1746,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1637,6 +1755,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1721,6 +1840,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1766,6 +1886,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1774,6 +1895,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1782,6 +1904,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1790,6 +1913,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1895,6 +2019,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1903,6 +2028,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-14"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1922,7 +2048,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-live="assertive"
             id="DndLiveRegion-14"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -2223,13 +2349,43 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2275,6 +2431,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2283,6 +2440,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2291,6 +2449,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2390,6 +2549,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2398,6 +2558,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2484,6 +2645,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2529,6 +2691,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2537,6 +2700,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2545,6 +2709,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2553,6 +2718,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2658,6 +2824,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2666,6 +2833,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-17"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2685,7 +2853,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-live="assertive"
             id="DndLiveRegion-17"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -2861,13 +3029,43 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2913,6 +3111,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2921,6 +3120,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2929,6 +3129,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3028,6 +3229,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3036,6 +3238,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3075,6 +3278,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3120,6 +3324,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3128,6 +3333,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3136,6 +3342,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3144,6 +3351,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3249,6 +3457,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3257,6 +3466,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3276,7 +3486,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-live="assertive"
             id="DndLiveRegion-0"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -3452,13 +3662,43 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3504,6 +3744,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3512,6 +3753,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3520,6 +3762,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3620,6 +3863,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3628,6 +3872,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3712,6 +3957,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3757,6 +4003,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3765,6 +4012,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3773,6 +4021,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3781,6 +4030,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3886,6 +4136,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3894,6 +4145,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-4"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3913,7 +4165,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-live="assertive"
             id="DndLiveRegion-4"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -4214,13 +4466,43 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4266,6 +4548,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4274,6 +4557,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4282,6 +4566,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4382,6 +4667,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4390,6 +4676,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4428,6 +4715,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4473,6 +4761,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4481,6 +4770,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4489,6 +4779,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4497,6 +4788,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4602,6 +4894,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4610,6 +4903,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-describedby="DndDescribedBy-7"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4629,7 +4923,7 @@ exports[`cluster - sidebar and tab navigation for core > given core registration
             aria-live="assertive"
             id="DndLiveRegion-7"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>

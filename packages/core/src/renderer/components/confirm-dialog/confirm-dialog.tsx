@@ -11,7 +11,7 @@ import { Icon } from "@freelensapp/icon";
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { cssNames, noop, prevDefault } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { makeObservable, observable } from "mobx";
+import { observable } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import { Dialog } from "../dialog";
@@ -56,11 +56,10 @@ const defaultParams = {
 
 @observer
 class NonInjectedConfirmDialog extends React.Component<ConfirmDialogProps & Dependencies> {
-  @observable isSaving = false;
+  @observable accessor isSaving = false;
 
   constructor(props: ConfirmDialogProps & Dependencies) {
     super(props);
-    makeObservable(this);
   }
 
   // Plain getter (not @computed): reads this.props, which mobx-react 9 forbids
@@ -71,6 +70,8 @@ class NonInjectedConfirmDialog extends React.Component<ConfirmDialogProps & Depe
   }
 
   ok = async () => {
+    const answered = this.props.state.get();
+
     try {
       this.isSaving = true;
       await (async () => this.params.ok())();
@@ -89,15 +90,25 @@ class NonInjectedConfirmDialog extends React.Component<ConfirmDialogProps & Depe
       );
     } finally {
       this.isSaving = false;
-      this.props.state.set(undefined);
+      this.dismiss(answered);
     }
   };
+
+  private dismiss(answered: ConfirmDialogParams | undefined) {
+    // The answer may have opened another question, which is not to be closed with this one.
+    if (this.props.state.get() === answered) {
+      this.props.state.set(undefined);
+    }
+  }
 
   onClose = () => {
     this.isSaving = false;
   };
 
+  // The Dialog calls this again once the question is gone, when the next one may be here already.
   close = async () => {
+    const answered = this.props.state.get();
+
     try {
       await Promise.resolve(this.params.cancel());
     } catch (error) {
@@ -115,7 +126,7 @@ class NonInjectedConfirmDialog extends React.Component<ConfirmDialogProps & Depe
       );
     } finally {
       this.isSaving = false;
-      this.props.state.set(undefined);
+      this.dismiss(answered);
     }
   };
 

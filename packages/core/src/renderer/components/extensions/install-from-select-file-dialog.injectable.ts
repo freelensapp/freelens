@@ -6,9 +6,9 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import directoryForDownloadsInjectable from "../../../common/app-paths/directory-for-downloads/directory-for-downloads.injectable";
+import { supportedExtensionFormats } from "../../../features/extensions/installer/common/supported-extension-formats";
 import openPathPickingDialogInjectable from "../../../features/path-picking-dialog/renderer/pick-paths.injectable";
 import attemptInstallsInjectable from "./attempt-installs.injectable";
-import { supportedExtensionFormats } from "./supported-extension-formats";
 
 export type InstallFromSelectFileDialog = () => Promise<void>;
 

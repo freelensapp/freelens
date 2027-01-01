@@ -13,11 +13,10 @@
 // electron values imported anywhere in the workspace are enumerated here.
 // TypeScript still type-checks against the real electron types; this module is
 // only substituted at runtime through the `resolve.alias` entry in
-// vitest.config.ts.
+// vitest.config.mts.
 
 export const app: any = "app";
 export const BrowserWindow: any = "BrowserWindow";
-export const clipboard: any = "clipboard";
 export const dialog: any = "dialog";
 export const ipcMain: any = "ipcMain";
 export const ipcRenderer: any = "ipcRenderer";

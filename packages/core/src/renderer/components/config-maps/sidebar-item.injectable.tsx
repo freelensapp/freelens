@@ -23,6 +23,7 @@ const configMapsSidebarItemInjectable = getInjectable({
       onClick: di.inject(navigateToConfigMapsInjectable),
       isActive: di.inject(routeIsActiveInjectable, route),
       isVisible: route.isEnabled,
+      resource: route.resource,
       orderNumber: 10,
     };
   },

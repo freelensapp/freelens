@@ -8,15 +8,17 @@ import { Icon } from "@freelensapp/icon";
 import { Spinner } from "@freelensapp/spinner";
 import { cssNames, prevDefault } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { makeObservable, observable } from "mobx";
+import { computed, observableRef } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import activeThemeInjectable from "../../themes/active.injectable";
+import { ReactiveDuration } from "../duration/reactive-duration";
+import { getEventCount, getEventLastSeen, getEventLastSeenTime } from "../events/event-occurrence";
+import { getInvolvedObjectKey } from "../events/store";
 import eventStoreInjectable from "../events/store.injectable";
 import kubeSelectedUrlParamInjectable from "../kube-detail-params/kube-selected-url.injectable";
 import toggleKubeDetailsPaneInjectable from "../kube-detail-params/toggle-details.injectable";
-import { KubeObjectAge } from "../kube-object/age";
 import { SubHeader } from "../layout/sub-header";
 import namespaceStoreInjectable from "../namespaces/store.injectable";
 import nodeStoreInjectable from "../nodes/store.injectable";
@@ -42,16 +44,25 @@ interface Warning {
   getId: () => string;
   getName: () => string;
   kind: string;
+  reason: string;
   message: string | undefined;
+  count?: number;
+  lastSeen?: string;
+  lastSeenMs: number;
   selfLink: string;
-  renderAge: () => React.ReactElement;
-  ageMs: number;
 }
 
 enum sortBy {
-  type = "type",
+  reason = "reason",
   object = "object",
-  age = "age",
+  count = "count",
+  lastSeen = "last-seen",
+}
+
+function toTimeMs(time: string | undefined): number {
+  const ms = time ? Date.parse(time) : Number.NaN;
+
+  return Number.isNaN(ms) ? 0 : ms;
 }
 
 interface Dependencies {
@@ -70,12 +81,11 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
   // invoked from the Table/virtual-list row renderer — a derivation other than this
   // component's own render — so it (and the warnings getter it calls) reads props
   // from this observable snapshot, refreshed on every update, instead of this.props.
-  @observable.ref private observableProps: Readonly<ClusterIssuesProps & Dependencies>;
+  @observableRef private accessor observableProps: Readonly<ClusterIssuesProps & Dependencies>;
 
   constructor(props: ClusterIssuesProps & Dependencies) {
     super(props);
     this.observableProps = props;
-    makeObservable(this);
   }
 
   async componentDidMount() {
@@ -90,28 +100,32 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
     this.observableProps = this.props;
   }
 
-  get warnings(): Warning[] {
+  // Goes through every event of the cluster. Each row reads it, so it is computed once per change.
+  @computed get warnings(): Warning[] {
     const { nodeStore, eventStore, apiManager } = this.observableProps;
 
     return [
       ...nodeStore.items.flatMap((node) =>
-        node.getWarningConditions().map(({ message }) => ({
+        node.getWarningConditions().map(({ type, reason, message, lastTransitionTime }) => ({
           selfLink: node.selfLink,
-          getId: () => node.getId(),
+          getId: () => `${node.getId()}/${type}`,
           getName: () => node.getName(),
           kind: node.kind,
+          reason: reason || type,
           message,
-          renderAge: () => <KubeObjectAge key="age" object={node} />,
-          ageMs: -node.getCreationTimestamp(),
+          lastSeen: lastTransitionTime,
+          lastSeenMs: toTimeMs(lastTransitionTime),
         })),
       ),
       ...eventStore.getWarnings().map((warning) => ({
-        getId: () => warning.involvedObject.uid,
+        getId: () => getInvolvedObjectKey(warning),
         getName: () => warning.involvedObject.name,
-        renderAge: () => <KubeObjectAge key="age" object={warning} />,
-        ageMs: -warning.getCreationTimestamp(),
+        kind: warning.involvedObject.kind,
+        reason: warning.reason ?? "",
         message: warning.message,
-        kind: warning.kind,
+        count: getEventCount(warning),
+        lastSeen: getEventLastSeen(warning),
+        lastSeenMs: getEventLastSeenTime(warning),
         selfLink: apiManager.lookupApiLink(warning.involvedObject, warning),
       })),
     ];
@@ -128,7 +142,7 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
       return undefined;
     }
 
-    const { getId, getName, message, kind, selfLink, renderAge } = warning;
+    const { getId, getName, reason, message, kind, count, lastSeen, selfLink } = warning;
 
     return (
       <TableRow
@@ -137,16 +151,21 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
         selected={selfLink === kubeSelectedUrlParam.get()}
         onClick={prevDefault(() => toggleDetails(selfLink))}
       >
+        <TableCell className={cssNames(styles.TableCell, styles.reason)}>
+          <WithTooltip>{reason}</WithTooltip>
+        </TableCell>
         <TableCell className={cssNames(styles.TableCell, styles.message)}>
           <WithTooltip>{message ?? "<unknown>"}</WithTooltip>
         </TableCell>
         <TableCell className={cssNames(styles.TableCell, styles.object)}>
-          <WithTooltip>{getName()}</WithTooltip>
+          <WithTooltip>{`${kind}: ${getName()}`}</WithTooltip>
         </TableCell>
-        <TableCell className={cssNames(styles.TableCell, styles.kind)}>
-          <WithTooltip>{kind}</WithTooltip>
+        <TableCell className={cssNames(styles.TableCell, styles.count)}>{count}</TableCell>
+        <TableCell className={cssNames(styles.TableCell, styles.lastSeen)}>
+          <WithTooltip tooltip={lastSeen ? new Date(lastSeen) : undefined}>
+            <ReactiveDuration timestamp={lastSeen} />
+          </WithTooltip>
         </TableCell>
-        <TableCell className={cssNames(styles.TableCell, styles.age)}>{renderAge()}</TableCell>
       </TableRow>
     );
   };
@@ -161,7 +180,7 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
     if (!warnings.length) {
       return (
         <div
-          className={cssNames(styles.noIssues, "flex flex-col grow shrink-0 basis-0 gap-2 items-center justify-center")}
+          className={cssNames(styles.noIssues, "flex flex-col grow shrink-0 basis-0 gap-2 items-center justify-start")}
         >
           <Icon className={styles.Icon} material="check" big sticker />
           <p className={styles.title}>No issues found</p>
@@ -182,25 +201,29 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
           virtual
           selectable
           sortable={{
-            [sortBy.type]: (warning) => warning.kind,
-            [sortBy.object]: (warning) => warning.getName(),
-            [sortBy.age]: (warning) => warning.ageMs,
+            [sortBy.reason]: (warning) => warning.reason,
+            [sortBy.object]: (warning) => `${warning.kind}: ${warning.getName()}`,
+            [sortBy.count]: (warning) => warning.count ?? 0,
+            [sortBy.lastSeen]: (warning) => -warning.lastSeenMs,
           }}
-          sortByDefault={{ sortBy: sortBy.object, orderBy: "asc" }}
+          sortByDefault={{ sortBy: sortBy.lastSeen, orderBy: "asc" }}
           sortSyncWithUrl={false}
           getTableRow={this.getTableRow}
           className={cssNames("grow shrink-0 basis-0", this.props.activeTheme.get().type)}
         >
           <TableHead nowrap>
+            <TableCell className={cssNames(styles.TableCell, styles.reason)} sortBy={sortBy.reason}>
+              Reason
+            </TableCell>
             <TableCell className={cssNames(styles.TableCell, styles.message)}>Message</TableCell>
             <TableCell className={cssNames(styles.TableCell, styles.object)} sortBy={sortBy.object}>
-              Object
+              Involved Object
             </TableCell>
-            <TableCell className={cssNames(styles.TableCell, styles.kind)} sortBy={sortBy.type}>
-              Type
+            <TableCell className={cssNames(styles.TableCell, styles.count)} sortBy={sortBy.count}>
+              Count
             </TableCell>
-            <TableCell className={cssNames(styles.TableCell, styles.age)} sortBy={sortBy.age}>
-              Age
+            <TableCell className={cssNames(styles.TableCell, styles.lastSeen)} sortBy={sortBy.lastSeen}>
+              Last Seen
             </TableCell>
           </TableHead>
         </Table>

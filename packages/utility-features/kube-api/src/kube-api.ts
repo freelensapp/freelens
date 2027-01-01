@@ -7,7 +7,7 @@
 // Base class for building all kubernetes apis
 
 import assert from "node:assert";
-import { stringify } from "node:querystring";
+import { JsonApiErrorParsed, stringifyQuery } from "@freelensapp/json-api";
 import {
   isJsonApiData,
   isJsonApiDataList,
@@ -17,10 +17,11 @@ import {
 } from "@freelensapp/kube-object";
 import { isDefined, noop, WrappedAbortController } from "@freelensapp/utilities";
 import { matches, merge } from "es-toolkit/compat";
-import { makeObservable, observable } from "mobx";
+import { observable } from "mobx";
 import { createKubeApiURL, parseKubeApi } from "./kube-api-parse";
+import { getWatchFailures } from "./watch-failures";
 
-import type { FetchRequestInit as RequestInit, FetchResponse as Response } from "@freelensapp/json-api";
+import type { QueryParams, FetchRequestInit as RequestInit, FetchResponse as Response } from "@freelensapp/json-api";
 import type {
   KubeJsonApiData,
   KubeJsonApiDataFor,
@@ -32,10 +33,10 @@ import type {
   ScaleCreateOptions,
 } from "@freelensapp/kube-object";
 import type { LogFunction } from "@freelensapp/logger";
+import type { PartialDeep } from "@freelensapp/type-fest";
 import type { Disposer } from "@freelensapp/utilities";
 
 import type { Patch } from "rfc6902";
-import type { PartialDeep } from "type-fest";
 
 import type { KubeJsonApi } from "./kube-json-api";
 import type { IKubeWatchEvent } from "./kube-watch-event";
@@ -122,9 +123,23 @@ export interface KubeApiQueryParams {
   fieldSelector?: string | string[]; // restrict list of objects by their fields, e.g. fieldSelector: "field=name"
 }
 
+/**
+ * The number of items `KubeApi.list()` asks for per request when the caller gives no `limit`
+ * of its own, as `kubectl` does.
+ */
+export const listPageSize = 500;
+
 export interface KubeApiListOptions {
   namespace?: string;
   reqInit?: RequestInit;
+
+  /**
+   * The key the list records its resourceVersion under, instead of the
+   * namespace and of all namespaces, which are the positions of the watches
+   * of the list. A read for a watch of its own, such as one object by field
+   * selector, keeps them apart with the same key as its watch.
+   */
+  resourceVersionKey?: string;
 }
 
 export interface IKubePreferredVersion {
@@ -270,6 +285,27 @@ export interface KubeApiWatchOptions<Object extends KubeObject, Data extends Kub
    * timeout in seconds
    */
   timeout?: number;
+
+  /**
+   * Additional query parameters of the watch request, such as a field selector.
+   * They are kept when the watch restarts its own request.
+   */
+  query?: KubeApiQueryParams;
+
+  /**
+   * The key the watch keeps the resourceVersion it resumes from under, instead
+   * of the namespace. A resourceVersion is the position of one watch stream;
+   * streams independent of the list of the resource need keys of their own,
+   * or one stream rewinds another or skips events it has not seen.
+   */
+  resourceVersionKey?: string;
+
+  /**
+   * Called each time the watch request is accepted, including the requests
+   * that restart it: the connection works, even before the first event, which
+   * a resource that seldom changes may not send for a long time.
+   */
+  onConnect?: () => void;
 }
 
 export type KubeApiPatchType = "merge" | "json" | "strategic";
@@ -349,7 +385,7 @@ export class KubeApi<
 
   readonly apiVersion: string;
 
-  @observable apiBase: string;
+  @observable accessor apiBase: string;
 
   apiPrefix: string;
 
@@ -422,7 +458,6 @@ export class KubeApi<
     this.apiResource = resource;
     this.request = request;
     this.objectConstructor = objectConstructor;
-    makeObservable(this);
   }
 
   get apiVersionWithGroup() {
@@ -523,7 +558,9 @@ export class KubeApi<
       namespace: this.isNamespaced ? (namespace ?? "default") : undefined,
     });
 
-    return resourcePath + (query ? `?${stringify(this.normalizeQuery(query))}` : "");
+    const queryString = query ? stringifyQuery(this.normalizeQuery(query) as QueryParams) : "";
+
+    return resourcePath + (queryString ? `?${queryString}` : "");
   }
 
   /**
@@ -625,25 +662,118 @@ export class KubeApi<
     });
   }
 
+  /**
+   * Lists the objects of the resource, in a namespace or in all of them.
+   *
+   * Without a `limit` of the caller the list is requested in pages of {@link listPageSize},
+   * following the `continue` token of each page, and resolves with the items of all of them.
+   * A `limit` or a `continue` of the caller makes one request, which returns that page only.
+   */
   async list(
-    { namespace = "", reqInit }: KubeApiListOptions = {},
+    { namespace = "", reqInit, resourceVersionKey }: KubeApiListOptions = {},
     query?: KubeApiQueryParams,
   ): Promise<Object[] | null> {
     await this.checkPreferredVersion();
 
     const url = this.formatUrlForListing(namespace);
-    const res = await this.request.get(url, { query }, reqInit);
-    const parsed = this.parseResponse(res, namespace);
+    const res =
+      query?.limit !== undefined || query?.continue !== undefined
+        ? await this.requestPage(url, query, reqInit)
+        : await this.requestAllPages(url, query, reqInit);
+    const parsed =
+      resourceVersionKey === undefined
+        ? this.parseResponse(res, namespace)
+        : this.parseResponseUnderKey(res, namespace, resourceVersionKey);
 
     if (Array.isArray(parsed)) {
       return parsed;
     }
 
-    if (!parsed) {
-      return null;
+    throw new Error(`GET multiple request to ${url} returned not an array: ${JSON.stringify(parsed)}`);
+  }
+
+  private parseResponseUnderKey(res: unknown, namespace: string, resourceVersionKey: string) {
+    // parseResponse, which subclasses override, records the resourceVersion of
+    // a list under the namespace and all namespaces. Put those back: nothing
+    // runs between reading them and restoring them, so no watch event is lost.
+    const kept = [namespace, ""].map((key) => [key, this.resourceVersions.get(key)] as const);
+    const parsed = this.parseResponse(res, namespace);
+
+    for (const [key, version] of kept) {
+      if (version === undefined) {
+        this.resourceVersions.delete(key);
+      } else {
+        this.resourceVersions.set(key, version);
+      }
     }
 
-    throw new Error(`GET multiple request to ${url} returned not an array: ${JSON.stringify(parsed)}`);
+    if (isJsonApiDataList(res, isPartialJsonApiData)) {
+      this.setResourceVersion(resourceVersionKey, res.metadata.resourceVersion);
+    }
+
+    return parsed;
+  }
+
+  /**
+   * Requests a list page by page and returns it as one response, with the items of every page
+   * in order and the metadata of the last one. The pages share the snapshot of the first, so
+   * the `resourceVersion` of the last page is the one of the whole list, and it is recorded only
+   * once, when `parseResponse` reads the response this returns.
+   *
+   * A `continue` token that has expired, which the API server answers with 410 Gone, starts the
+   * list again from the first page, once. Any other error, or a second 410, rejects.
+   */
+  private async requestAllPages(url: string, query: KubeApiQueryParams | undefined, reqInit?: RequestInit) {
+    try {
+      return await this.requestPages(url, query, reqInit);
+    } catch (error) {
+      if (!(error instanceof ExpiredContinueError)) {
+        throw error;
+      }
+
+      try {
+        return await this.requestPages(url, query, reqInit);
+      } catch (error) {
+        throw error instanceof ExpiredContinueError ? error.gone : error;
+      }
+    }
+  }
+
+  private async requestPages(url: string, query: KubeApiQueryParams | undefined, reqInit?: RequestInit) {
+    // The API server rejects a `resourceVersion` together with `continue`: the token already
+    // holds the snapshot of the first page.
+    const { resourceVersion: _resourceVersion, ...continuedQuery } = query ?? {};
+    let res = await this.requestPage(url, { ...query, limit: listPageSize }, reqInit);
+    const items: unknown[] = [];
+
+    for (let token = getContinueToken(res); token; token = getContinueToken(res)) {
+      items.push(...getPageItems(url, res));
+      reqInit?.signal?.throwIfAborted();
+
+      try {
+        res = await this.requestPage(url, { ...continuedQuery, limit: listPageSize, continue: token }, reqInit);
+      } catch (error) {
+        throw error instanceof JsonApiErrorParsed && error.code === 410 ? new ExpiredContinueError(error) : error;
+      }
+    }
+
+    if (items.length === 0) {
+      return res;
+    }
+
+    return { ...(res as object), items: [...items, ...getPageItems(url, res)] };
+  }
+
+  /**
+   * Requests one page of a list. The API server sends `items: null` for an empty list of
+   * metadata, which this returns as `items: []`.
+   */
+  private async requestPage(url: string, query: KubeApiQueryParams, reqInit?: RequestInit): Promise<unknown> {
+    const res: unknown = await this.request.get(url, { query }, reqInit);
+
+    return typeof res === "object" && res !== null && "items" in res && res.items === null
+      ? { ...res, items: [] }
+      : res;
   }
 
   async get(desc: ResourceDescriptor, query?: KubeApiQueryParams): Promise<Object | null> {
@@ -801,10 +931,10 @@ export class KubeApi<
     });
   }
 
-  getWatchUrl(namespace?: string, query: KubeApiQueryParams = {}) {
+  getWatchUrl(namespace?: string, query: KubeApiQueryParams = {}, resourceVersionKey?: string) {
     return this.formatUrlForListing(namespace, {
       watch: 1,
-      resourceVersion: this.getResourceVersion(namespace),
+      resourceVersion: this.getResourceVersion(resourceVersionKey ?? namespace),
       ...query,
     });
   }
@@ -818,15 +948,57 @@ export class KubeApi<
       retry = false,
       timeout = 600,
       watchId = `${this.kind.toLowerCase()}-${this.watchId++}`,
+      onConnect,
     } = opts ?? {};
 
     // Create AbortController for this request
     const abortController = new WrappedAbortController(opts?.abortController);
-    const watchUrl = this.getWatchUrl(namespace);
+    const watchUrl = this.getWatchUrl(namespace, opts?.query, opts?.resourceVersionKey);
+
+    // A watch that keeps failing is retried with a new `watchId` by whoever
+    // watches, so its failures are told apart by namespace, not by `watchId`.
+    const failures = getWatchFailures(this);
+    const failuresKey = opts?.resourceVersionKey ?? namespace ?? "";
+    // Set when the watch aborts its own request to start it again, which does
+    // not stop the watch.
+    let restarting = false;
+    let working = false;
+
+    const logFailure = (log: LogFunction, failure: string, message: string, ...data: unknown[]) => {
+      if (failures.failed(failuresKey, failure)) {
+        log(message, ...data);
+      } else {
+        this.dependencies.logDebug(`${message} (repeated)`, ...data);
+      }
+    };
+
+    // The watch works again once it delivers an event or its stream ends
+    // without an error. An accepted request alone does not count: a stream
+    // that breaks right after it would log a recovery and a new failure on
+    // every retry.
+    const logWorking = () => {
+      if (working) {
+        return;
+      }
+
+      working = true;
+
+      const repeats = failures.recovered(failuresKey);
+
+      if (repeats !== undefined) {
+        this.dependencies.logInfo(`watch (${watchId}) recovered ${watchUrl}`, {
+          repeatedFailuresLoggedAtDebug: repeats,
+        });
+      }
+    };
 
     abortController.signal.addEventListener("abort", () => {
       this.dependencies.logDebug(`watch (${watchId}) aborted ${watchUrl}`);
       clearTimeout(timedRetry);
+
+      if (!restarting) {
+        failures.stopped(failuresKey);
+      }
     });
 
     const requestParams = timeout ? { query: { timeoutSeconds: timeout } } : {};
@@ -842,12 +1014,19 @@ export class KubeApi<
         let requestRetried = false;
 
         if (!response.ok) {
-          this.dependencies.logWarn(`watch (${watchId}) error response ${watchUrl}`, {
-            status: response.status,
-          });
+          logFailure(
+            this.dependencies.logWarn,
+            `error response ${response.status}`,
+            `watch (${watchId}) error response ${watchUrl}`,
+            {
+              status: response.status,
+            },
+          );
 
           return callback(null, response);
         }
+
+        onConnect?.();
 
         // Add mechanism to retry in case timeoutSeconds is set but the watch wasn't timed out.
         // This can happen if e.g. network is offline and AWS NLB is used.
@@ -860,6 +1039,7 @@ export class KubeApi<
               }
 
               // Close current request
+              restarting = true;
               abortController.abort();
 
               this.dependencies.logDebug(`Watch timeout set, but not retried, retrying now`);
@@ -878,7 +1058,7 @@ export class KubeApi<
         const body = response.body;
 
         if (!body) {
-          this.dependencies.logWarn(`watch (${watchId}) did not return a body`);
+          logFailure(this.dependencies.logWarn, "no body", `watch (${watchId}) did not return a body`);
           requestRetried = true;
 
           clearTimeout(timedRetry);
@@ -918,7 +1098,8 @@ export class KubeApi<
               return callback(null, new KubeStatus(event.object));
             }
 
-            this.modifyWatchEvent(event);
+            logWorking();
+            this.modifyWatchEvent(event, opts?.resourceVersionKey);
             callback(event, null);
           } catch (ignore) {
             // ignore parse errors
@@ -964,10 +1145,19 @@ export class KubeApi<
               emitLine(buffered);
             }
 
+            if (!abortController.signal.aborted && !errorReceived) {
+              logWorking();
+            }
+
             retryWhenStreamEnds("end");
           } catch (error) {
             if (!abortController.signal.aborted) {
-              this.dependencies.logWarn(`watch (${watchId}) stream error ${watchUrl}`, error);
+              logFailure(
+                this.dependencies.logWarn,
+                "stream error",
+                `watch (${watchId}) stream error ${watchUrl}`,
+                error,
+              );
             }
 
             retryWhenStreamEnds("error");
@@ -976,7 +1166,7 @@ export class KubeApi<
       })
       .catch((error: unknown) => {
         if (!abortController.signal.aborted) {
-          this.dependencies.logError(`watch (${watchId}) threw ${watchUrl}`, error);
+          logFailure(this.dependencies.logError, "threw", `watch (${watchId}) threw ${watchUrl}`, error);
         }
         callback(null, error as Record<string, unknown>);
       });
@@ -986,7 +1176,7 @@ export class KubeApi<
     };
   }
 
-  protected modifyWatchEvent(event: IKubeWatchEvent<KubeJsonApiData<KubeObjectMetadata>>) {
+  protected modifyWatchEvent(event: IKubeWatchEvent<KubeJsonApiData<KubeObjectMetadata>>, resourceVersionKey?: string) {
     if (event.type === "ERROR") {
       return;
     }
@@ -997,7 +1187,48 @@ export class KubeApi<
 
     assert(resourceVersion, "watch events failed to return resourceVersion from kube api");
 
-    this.setResourceVersion(namespace, resourceVersion);
-    this.setResourceVersion("", resourceVersion);
+    if (resourceVersionKey === undefined) {
+      this.setResourceVersion(namespace, resourceVersion);
+      this.setResourceVersion("", resourceVersion);
+    } else {
+      this.setResourceVersion(resourceVersionKey, resourceVersion);
+    }
   }
+}
+
+/**
+ * Marks the 410 Gone of a `continue` token that has expired, so that only that error starts a
+ * list again, not a 410 of the first page.
+ */
+class ExpiredContinueError extends Error {
+  constructor(public readonly gone: JsonApiErrorParsed) {
+    super(String(gone));
+  }
+}
+
+function getContinueToken(res: unknown): string | undefined {
+  if (typeof res !== "object" || res === null || !("metadata" in res)) {
+    return undefined;
+  }
+
+  const { metadata } = res;
+
+  if (typeof metadata !== "object" || metadata === null || !("continue" in metadata)) {
+    return undefined;
+  }
+
+  return typeof metadata.continue === "string" && metadata.continue ? metadata.continue : undefined;
+}
+
+/**
+ * The items of a page of a list that takes more than one.
+ */
+function getPageItems(url: string, res: unknown): unknown[] {
+  const items = typeof res === "object" && res !== null && "items" in res ? res.items : undefined;
+
+  if (!Array.isArray(items)) {
+    throw new Error(`GET multiple request to ${url} returned a page without a list of items`);
+  }
+
+  return items;
 }

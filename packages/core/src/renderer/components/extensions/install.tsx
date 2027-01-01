@@ -3,11 +3,6 @@
  * Copyright (c) OpenLens Authors. All rights reserved.
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
-/**
- * Copyright (c) Freelens Authors. All rights reserved.
- * Copyright (c) OpenLens Authors. All rights reserved.
- * Licensed under MIT License. See LICENSE in root directory for more information.
- */
 
 import { Button } from "@freelensapp/button";
 import { Icon } from "@freelensapp/icon";
@@ -17,13 +12,13 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import { observer } from "mobx-react";
 import { useEffect, useRef, useState } from "react";
 import extensionInstallationStateStoreInjectable from "../../../extensions/extension-installation-state-store/extension-installation-state-store.injectable";
+import { supportedExtensionFormats } from "../../../features/extensions/installer/common/supported-extension-formats";
 import { Input, InputValidators } from "../input";
 import { unionInputValidatorsAsync } from "../input/input_validators";
 import { SubTitle } from "../layout/sub-title";
 import styles from "./install.module.scss";
 import installExtensionFromInputInjectable from "./install-extension-from-input.injectable";
 import installFromSelectFileDialogInjectable from "./install-from-select-file-dialog.injectable";
-import { supportedExtensionFormats } from "./supported-extension-formats";
 
 import type { ExtensionInstallationStateStore } from "../../../extensions/extension-installation-state-store/extension-installation-state-store";
 import type { InstallExtensionFromInput } from "./install-extension-from-input.injectable";
@@ -44,7 +39,7 @@ const installInputValidator = unionInputValidatorsAsync(
   InputValidators.isPath,
 );
 
-const installTitle = `Name or file path or URL to an extension package (${supportedExtensionFormats.join(", ")})`;
+const installTitle = `Name, URL, or path to an extension package (${supportedExtensionFormats.join(", ")}) or to an unpacked extension directory`;
 
 const NonInjectedInstall = observer(
   ({ installExtensionFromInput, installFromSelectFileDialog, installState }: Dependencies) => {
@@ -69,7 +64,7 @@ const NonInjectedInstall = observer(
             <Input
               theme="round-black"
               disabled={installState.anyPreInstallingOrInstalling}
-              placeholder="Name or file path or URL"
+              placeholder="Name, URL, or path to a package or directory"
               showErrorsAsTooltip={{ preferredPositions: TooltipPosition.BOTTOM }}
               validators={installPath ? installInputValidator : undefined}
               value={installPath}
@@ -98,7 +93,7 @@ const NonInjectedInstall = observer(
           </div>
         </div>
         <small className={styles.proTip}>
-          <b>Pro-Tip</b>: you can drag and drop a tarball file to this area
+          <b>Pro-Tip</b>: you can drag and drop a tarball file, or an unpacked extension directory, to this area
         </small>
       </section>
     );

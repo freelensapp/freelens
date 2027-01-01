@@ -7,62 +7,70 @@ import { beforeApplicationIsLoadingInjectionToken } from "@freelensapp/applicati
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
 import { session } from "electron";
+import { reaction } from "mobx";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
+import loadUserPreferencesStorageInjectable from "../../../features/user-preferences/main/load-storage.injectable";
+import { chromiumProxyServerOf, proxyRulesOfPacResult, sessionProxyConfigOf } from "./session-proxy-config";
 
+/**
+ * The proxy of the session of Electron, through which the renderer loads what
+ * it takes from the network itself, such as the icons of the marketplace: the
+ * HTTP Proxy preference when it is set, as main uses for its own requests,
+ * otherwise the system proxy. Either way the local addresses, the frames of
+ * the application among them, are reached directly. A change of the
+ * preference applies at once.
+ */
 const setupSessionProxyBypassInjectable = getInjectable({
   id: "setup-session-proxy-bypass",
 
   instantiate: (di) => ({
-    run: async () => {
+    run: () => {
       const logger = di.inject(loggerInjectionToken);
+      const userPreferencesState = di.inject(userPreferencesStateInjectable);
 
-      try {
-        logger.info("[PROXY-BYPASS] Configuring session proxy bypass for localhost connections");
+      // Read once, before the session is given a proxy of its own: afterwards
+      // `resolveProxy` answers with that one.
+      let systemProxyRules: Promise<string> | undefined;
 
-        // `resolveProxy` returns a PAC-format string (e.g. "DIRECT" or "PROXY host:port; DIRECT").
-        // It cannot be fed directly into `setProxy` with `mode: "fixed_servers"`, whose `proxyRules`
-        // expects server specs like "host:port" or "https=host:port". Passing "DIRECT" there makes
-        // Chromium route all non-local traffic through a phantom proxy named "DIRECT", which breaks
-        // every external request with ERR_PROXY_CONNECTION_FAILED.
-        const pacResult = await session.defaultSession.resolveProxy("https://example.com");
+      const apply = async (httpsProxy: string | undefined) => {
+        try {
+          systemProxyRules ??= session.defaultSession.resolveProxy("https://example.com").then(proxyRulesOfPacResult);
 
-        const proxyRules = pacResult
-          .split(";")
-          .map((entry) => entry.trim())
-          .filter((entry) => entry && entry.toUpperCase() !== "DIRECT")
-          .map((entry) =>
-            entry
-              .replace(/^PROXY\s+/i, "")
-              .replace(/^HTTPS\s+/i, "https://")
-              .replace(/^SOCKS5\s+/i, "socks5://")
-              .replace(/^SOCKS4\s+/i, "socks4://")
-              .replace(/^SOCKS\s+/i, "socks://"),
-          )
-          .join(",");
+          const config = sessionProxyConfigOf(httpsProxy, await systemProxyRules);
 
-        if (proxyRules === "") {
-          // No system proxy — connect directly so external requests are not routed through a proxy.
-          await session.defaultSession.setProxy({ mode: "direct" });
+          await session.defaultSession.setProxy(config);
 
-          logger.info("[PROXY-BYPASS] No system proxy detected; using direct connection");
-        } else {
-          await session.defaultSession.setProxy({
-            mode: "fixed_servers",
-            proxyRules,
-            proxyBypassRules: [
-              "<local>",
-              "renderer.freelens.app",
-              ".renderer.freelens.app",
-              "127.0.0.1/8",
-              "[::1]",
-            ].join(","),
-          });
-
-          logger.info("[PROXY-BYPASS] Proxy bypass configured for local addresses while preserving system proxy");
+          if (httpsProxy && chromiumProxyServerOf(httpsProxy)) {
+            logger.info(`[PROXY-BYPASS] Using the proxy of the preferences, ${config.proxyRules}, for the session`);
+          } else if (httpsProxy) {
+            logger.warn(
+              "[PROXY-BYPASS] The proxy of the preferences is not a URL Chromium can use; the session keeps the system proxy",
+            );
+          } else if (config.mode === "direct") {
+            logger.info("[PROXY-BYPASS] No system proxy detected; using direct connection");
+          } else {
+            logger.info("[PROXY-BYPASS] Proxy bypass configured for local addresses while preserving system proxy");
+          }
+        } catch (error) {
+          logger.error("[PROXY-BYPASS] Failed to configure the proxy of the session", { error });
         }
-      } catch (error) {
-        logger.error("[PROXY-BYPASS] Failed to configure session proxy bypass", { error });
-      }
+      };
+
+      // One application at a time, in the order of the changes.
+      let applying = Promise.resolve();
+
+      reaction(
+        () => userPreferencesState.httpsProxy,
+        (httpsProxy) => {
+          applying = applying.then(() => apply(httpsProxy));
+        },
+        { fireImmediately: true },
+      );
+
+      return applying;
     },
+
+    runAfter: loadUserPreferencesStorageInjectable,
   }),
 
   causesSideEffects: true,

@@ -21,13 +21,20 @@ import { TabKind } from "./dock/store";
 import dockStoreInjectable from "./dock/store.injectable";
 import { DockTabs } from "./dock-tabs";
 import { EditResource } from "./edit-resource/view";
+import dockTabsOfExtensionInjectable from "./extension-tabs/dock-tabs-of-extension.injectable";
+import extensionDockTabKindsInjectable from "./extension-tabs/extension-dock-tab-kinds.injectable";
+import { ExtensionTab } from "./extension-tabs/view";
 import { InstallChart } from "./install-chart/view";
 import { LogsDockTab } from "./logs/view";
 import createTerminalTabInjectable from "./terminal/create-terminal-tab.injectable";
 import { TerminalWindow } from "./terminal/view";
 import { UpgradeChart } from "./upgrade-chart/view";
 
+import type { IComputedValue } from "mobx";
+
 import type { DockStore, DockTab } from "./dock/store";
+import type { DockTabsOfExtension } from "./extension-tabs/dock-tabs-of-extension.injectable";
+import type { ExtensionDockTabKind } from "./extension-tabs/extension-dock-tab-kind-injection-token";
 
 export interface DockProps {
   className?: string;
@@ -37,6 +44,8 @@ interface Dependencies {
   createResourceTab: () => void;
   createTerminalTab: () => void;
   dockStore: DockStore;
+  extensionDockTabKinds: IComputedValue<ExtensionDockTabKind[]>;
+  dockTabsOfExtension: (extensionId: string) => DockTabsOfExtension;
 }
 
 enum Direction {
@@ -57,7 +66,7 @@ class NonInjectedDock extends React.Component<DockProps & Dependencies> {
   }
 
   onKeyDown = (evt: KeyboardEvent) => {
-    const { close, selectedTab, closeTab } = this.props.dockStore;
+    const { close, selectedTab, requestCloseTab } = this.props.dockStore;
     const { code, ctrlKey, metaKey, shiftKey } = evt;
 
     // Determine if user working inside <Dock/> or using any other areas in app
@@ -70,7 +79,7 @@ class NonInjectedDock extends React.Component<DockProps & Dependencies> {
     }
 
     if ((ctrlKey && code === "KeyW") || (metaKey && code === "KeyW")) {
-      closeTab(selectedTab.id);
+      requestCloseTab(selectedTab.id);
       this.element.current?.focus(); // Avoid loosing focus when closing tab
     }
 
@@ -119,10 +128,15 @@ class NonInjectedDock extends React.Component<DockProps & Dependencies> {
         return <InstallChart key={tab.id} tabId={tab.id} />;
       case TabKind.UPGRADE_CHART:
         return <UpgradeChart key={tab.id} tab={tab} />;
+      // The log list wires its reactions to the model of its tab when it
+      // mounts: fed the model of another tab, it would keep following the
+      // first one, and never scroll the new tab to its last lines.
       case TabKind.POD_LOGS:
-        return <LogsDockTab tab={tab} />;
+        return <LogsDockTab key={tab.id} tab={tab} />;
       case TabKind.TERMINAL:
         return <TerminalWindow tab={tab} />;
+      case TabKind.EXTENSION:
+        return <ExtensionTab key={tab.id} tab={tab} />;
     }
   }
 
@@ -179,6 +193,21 @@ class NonInjectedDock extends React.Component<DockProps & Dependencies> {
                   <Icon small material="create" />
                   Create resource
                 </MenuItem>
+                {this.props.extensionDockTabKinds.get().map((kind) => {
+                  const { extensionId, id, menuItem, components } = kind;
+
+                  return (
+                    menuItem && (
+                      <MenuItem
+                        key={`${extensionId}-${id}`}
+                        onClick={() => this.props.dockTabsOfExtension(extensionId).open(kind)}
+                      >
+                        {components.Icon && <components.Icon />}
+                        {menuItem.title}
+                      </MenuItem>
+                    )
+                  );
+                })}
               </MenuActions>
             </div>
             {hasTabs() && (
@@ -211,6 +240,8 @@ export const Dock = withInjectables<Dependencies, DockProps>(
       createResourceTab: di.inject(createResourceTabInjectable),
       dockStore: di.inject(dockStoreInjectable),
       createTerminalTab: di.inject(createTerminalTabInjectable),
+      extensionDockTabKinds: di.inject(extensionDockTabKindsInjectable),
+      dockTabsOfExtension: di.inject(dockTabsOfExtensionInjectable),
       ...props,
     }),
   },

@@ -6,7 +6,7 @@
 
 import autoBind from "auto-bind";
 import { throttle } from "es-toolkit/compat";
-import { action, comparer, computed, makeObservable, observable, reaction, runInAction } from "mobx";
+import { action, compareStructural, computed, observable, reaction, runInAction } from "mobx";
 import * as uuid from "uuid";
 
 import type { StorageLayer } from "../../../utils/storage-helper";
@@ -20,6 +20,7 @@ export enum TabKind {
   INSTALL_CHART = "install-chart",
   UPGRADE_CHART = "upgrade-chart",
   POD_LOGS = "pod-logs",
+  EXTENSION = "extension",
 }
 
 /**
@@ -102,13 +103,16 @@ export interface DockTabCloseEvent {
 
 interface Dependencies {
   readonly storage: StorageLayer<DockStorageState>;
-  readonly tabDataClearers: Record<TabKind, (tabId: TabId) => void>;
+  readonly tabDataClearers: Record<TabKind, (tabId: TabId, tab: DockTab) => void>;
   readonly tabDataValidator: Partial<Record<TabKind, (tabId: TabId) => boolean>>;
+  /**
+   * What to ask before the user closes the tab; nothing for a tab that closes at once.
+   */
+  readonly getCloseGuard: (tab: DockTab) => (() => boolean | Promise<boolean>) | undefined;
 }
 
 export class DockStore implements DockStorageState {
   constructor(private readonly dependencies: Dependencies) {
-    makeObservable(this);
     autoBind(this);
 
     // adjust terminal height if window size changes
@@ -124,7 +128,7 @@ export class DockStore implements DockStorageState {
   }
 
   readonly minHeight = 100;
-  @observable fullSize = false;
+  @observable accessor fullSize = false;
 
   @computed
   get isOpen(): boolean {
@@ -214,7 +218,7 @@ export class DockStore implements DockStorageState {
         }
       },
       {
-        equals: comparer.structural,
+        equals: compareStructural,
         fireImmediately: opts.fireImmediately,
       },
     );
@@ -329,7 +333,7 @@ export class DockStore implements DockStorageState {
     }
 
     this.tabs = this.tabs.filter((tab) => tab.id !== tabId);
-    this.dependencies.tabDataClearers[tab.kind](tab.id);
+    this.dependencies.tabDataClearers[tab.kind](tab.id, tab);
 
     if (this.selectedTabId === tab.id) {
       if (this.tabs.length) {
@@ -343,9 +347,53 @@ export class DockStore implements DockStorageState {
     }
   }
 
+  // The tabs whose guard is asked and has not answered yet, so that a second click does not ask again.
+  private readonly askedTabs = new Set<TabId>();
+
+  /**
+   * Closes the tabs for the user: the ones with a guard only after it agrees, one question at a time.
+   */
   @action
   closeTabs(tabs: DockTab[]) {
-    tabs.forEach((tab) => this.closeTab(tab.id));
+    const guardedIds = new Set(
+      tabs.filter((tab) => !tab.pinned && this.dependencies.getCloseGuard(tab)).map(({ id }) => id),
+    );
+
+    tabs.filter(({ id }) => !guardedIds.has(id)).forEach(({ id }) => this.closeTab(id));
+    void this.askAndCloseTabs([...guardedIds]);
+  }
+
+  private async askAndCloseTabs(tabIds: TabId[]) {
+    for (const tabId of tabIds) {
+      // While the tabs before it were asked about, the tab may have been closed or asked about on its own, and its
+      // guard may be gone with the extension.
+      const tab = this.getTabById(tabId);
+
+      if (!tab || this.askedTabs.has(tabId)) continue;
+
+      const canClose = this.dependencies.getCloseGuard(tab);
+
+      this.askedTabs.add(tabId);
+
+      try {
+        if (!canClose || (await canClose())) {
+          this.closeTab(tabId);
+        }
+      } finally {
+        this.askedTabs.delete(tabId);
+      }
+    }
+  }
+
+  /**
+   * Closes the tab for the user, who may be asked first. `closeTab` never asks.
+   */
+  requestCloseTab(tabId: TabId) {
+    const tab = this.getTabById(tabId);
+
+    if (tab) {
+      this.closeTabs([tab]);
+    }
   }
 
   closeAllTabs() {
@@ -355,6 +403,13 @@ export class DockStore implements DockStorageState {
   closeOtherTabs(tabId: TabId) {
     const index = this.getTabIndex(tabId);
     const tabs = [...this.tabs.slice(0, index), ...this.tabs.slice(index + 1)];
+
+    this.closeTabs(tabs);
+  }
+
+  closeTabsToTheLeft(tabId: TabId) {
+    const index = this.getTabIndex(tabId);
+    const tabs = this.tabs.slice(0, Math.max(index, 0));
 
     this.closeTabs(tabs);
   }

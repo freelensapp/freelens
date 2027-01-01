@@ -5,8 +5,10 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
+import { act } from "@testing-library/react";
 import { computed, runInAction } from "mobx";
 import { observer } from "mobx-react";
+import { beforeEach, describe, expect, it } from "vitest";
 import { frontEndRouteInjectionToken } from "../common/front-end-routing/front-end-route-injection-token";
 import { navigateToRouteInjectionToken } from "../common/front-end-routing/navigate-to-route-injection-token";
 import { getApplicationBuilder } from "../renderer/components/test-utils/get-application-builder";
@@ -54,7 +56,7 @@ describe("navigating between routes", () => {
 
         route = windowDi.inject(testRouteWithoutPathParametersInjectable);
 
-        navigateToRoute(route);
+        act(() => navigateToRoute(route));
       });
 
       it("renders", () => {
@@ -92,12 +94,14 @@ describe("navigating between routes", () => {
 
       const route = windowDi.inject(testRouteWithoutPathParametersInjectable);
 
-      navigateToRoute(route, {
-        query: {
-          someParameter: "some-value",
-          someOtherParameter: "some-other-value",
-        },
-      });
+      act(() =>
+        navigateToRoute(route, {
+          query: {
+            someParameter: "some-value",
+            someOtherParameter: "some-other-value",
+          },
+        }),
+      );
 
       expect(queryParameters.get()).toEqual({
         someParameter: "some-value",
@@ -130,12 +134,14 @@ describe("navigating between routes", () => {
 
         const navigateToRoute = windowDi.inject(navigateToRouteInjectionToken);
 
-        navigateToRoute(route, {
-          parameters: {
-            someParameter: "some-value",
-            someOtherParameter: "some-other-value",
-          },
-        });
+        act(() =>
+          navigateToRoute(route, {
+            parameters: {
+              someParameter: "some-value",
+              someOtherParameter: "some-other-value",
+            },
+          }),
+        );
       });
 
       it("renders", () => {
@@ -172,7 +178,7 @@ describe("navigating between routes", () => {
 
         const navigateToRoute = windowDi.inject(navigateToRouteInjectionToken);
 
-        navigateToRoute(route);
+        act(() => navigateToRoute(route));
       });
 
       it("knows current route", () => {

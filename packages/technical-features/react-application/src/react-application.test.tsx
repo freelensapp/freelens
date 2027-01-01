@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Copyright (c) OpenLens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
 import { startApplicationInjectionToken } from "@freelensapp/application";
 import { registerFeature } from "@freelensapp/feature-core";
 import { Discover, discoverFor } from "@freelensapp/react-testing-library-discovery";
@@ -5,6 +11,7 @@ import { createContainer, DiContainer, getInjectable } from "@ogre-tools/injecta
 import { registerMobX } from "@ogre-tools/injectable-extension-for-mobx";
 import { act, render } from "@testing-library/react";
 import { computed, IObservableValue, observable, runInAction } from "mobx";
+import { beforeEach, describe, expect, it } from "vitest";
 import { clusterFrameChildComponentInjectionToken } from "./cluster-frame/cluster-frame-child-component-injection-token";
 import { reactApplicationFeature } from "./feature";
 import { reactApplicationChildrenInjectionToken } from "./react-application/react-application-children-injection-token";
@@ -69,8 +76,10 @@ describe("react-application", () => {
         injectionToken: reactApplicationChildrenInjectionToken,
       });
 
-      runInAction(() => {
-        di.register(someContentInjectable);
+      act(() => {
+        runInAction(() => {
+          di.register(someContentInjectable);
+        });
       });
     });
 
@@ -98,8 +107,10 @@ describe("react-application", () => {
           injectionToken: reactApplicationHigherOrderComponentInjectionToken,
         });
 
-        runInAction(() => {
-          di.register(someHigherOrderComponentInjectable);
+        act(() => {
+          runInAction(() => {
+            di.register(someHigherOrderComponentInjectable);
+          });
         });
       });
 

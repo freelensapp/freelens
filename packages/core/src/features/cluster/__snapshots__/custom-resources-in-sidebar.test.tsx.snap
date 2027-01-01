@@ -29,13 +29,43 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -81,6 +111,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -89,6 +120,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -97,6 +129,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -197,6 +230,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -205,6 +239,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -250,6 +285,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -258,6 +294,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -266,6 +303,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -274,6 +312,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -379,6 +418,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -387,6 +427,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-describedby="DndDescribedBy-0"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -406,7 +447,7 @@ exports[`cluster - custom resources in sidebar > renders 1`] = `
             aria-live="assertive"
             id="DndLiveRegion-0"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -707,13 +748,43 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -759,6 +830,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -767,6 +839,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -775,6 +848,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -875,6 +949,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -883,6 +958,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -928,6 +1004,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -936,6 +1013,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -944,6 +1022,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -952,6 +1031,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1057,6 +1137,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1065,6 +1146,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-describedby="DndDescribedBy-30"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1121,7 +1203,7 @@ exports[`cluster - custom resources in sidebar > when custom resource definition
             aria-live="assertive"
             id="DndLiveRegion-30"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -1422,13 +1504,43 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1474,6 +1586,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1482,6 +1595,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1490,6 +1604,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1590,6 +1705,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1598,6 +1714,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1643,6 +1760,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1651,6 +1769,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1659,6 +1778,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1667,6 +1787,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1772,6 +1893,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1780,6 +1902,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-describedby="DndDescribedBy-3"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -1799,7 +1922,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > r
             aria-live="assertive"
             id="DndLiveRegion-3"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -2100,13 +2223,43 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2152,6 +2305,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2160,6 +2314,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2168,6 +2323,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2268,6 +2424,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2276,6 +2433,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2321,6 +2479,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2329,6 +2488,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2337,6 +2497,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2345,6 +2506,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2450,6 +2612,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2458,6 +2621,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-20"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2514,7 +2678,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-live="assertive"
             id="DndLiveRegion-20"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -2815,13 +2979,43 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2867,6 +3061,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2875,6 +3070,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2883,6 +3079,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2983,6 +3180,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -2991,6 +3189,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3036,6 +3235,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3044,6 +3244,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3052,6 +3253,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3060,6 +3262,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3165,6 +3368,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3173,6 +3377,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-25"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3275,7 +3480,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-live="assertive"
             id="DndLiveRegion-25"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -3576,13 +3781,43 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3628,6 +3863,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3636,6 +3872,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3644,6 +3881,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3744,6 +3982,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3752,6 +3991,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3797,6 +4037,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3805,6 +4046,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3813,6 +4055,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3821,6 +4064,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3926,6 +4170,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3934,6 +4179,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-5"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -3990,7 +4236,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-live="assertive"
             id="DndLiveRegion-5"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -4291,13 +4537,43 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4343,6 +4619,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4351,6 +4628,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4359,6 +4637,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4459,6 +4738,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4467,6 +4747,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4512,6 +4793,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4520,6 +4802,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4528,6 +4811,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4536,6 +4820,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4641,6 +4926,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4649,6 +4935,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-10"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -4736,7 +5023,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-live="assertive"
             id="DndLiveRegion-10"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
@@ -5037,13 +5324,43 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             class="loadingClusterName"
           />
         </div>
+        <button
+          aria-keyshortcuts="Shift+Meta+P"
+          aria-label="Search"
+          class="sidebarSearch"
+          data-testid="sidebar-search"
+          title="Open the command palette"
+          type="button"
+        >
+          <i
+            class="Icon material focusable small"
+          >
+            <span
+              class="icon"
+              data-icon-name="search"
+            >
+              search
+            </span>
+          </i>
+          <span
+            class="label"
+          >
+            Search
+          </span>
+          <kbd
+            class="shortcut"
+          >
+            Shift+Cmd+P
+          </kbd>
+        </button>
         <div
-          class="container sidebarNav sidebar-active-status"
+          class="OrderableList sidebarNav sidebar-active-status"
         >
           <div
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5089,6 +5406,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5097,6 +5415,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5105,6 +5424,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5205,6 +5525,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5213,6 +5534,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5258,6 +5580,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5266,6 +5589,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5274,6 +5598,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5282,6 +5607,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5387,6 +5713,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5395,6 +5722,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-describedby="DndDescribedBy-15"
             aria-disabled="false"
             aria-roledescription="sortable"
+            class="OrderableItem"
             role="button"
             style="pointer-events: auto; opacity: 1; transition: transform 0ms linear;"
             tabindex="0"
@@ -5528,7 +5856,7 @@ exports[`cluster - custom resources in sidebar > when custom resource exists > w
             aria-live="assertive"
             id="DndLiveRegion-15"
             role="status"
-            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px); clip-path: inset(100%); white-space: nowrap;"
+            style="position: fixed; top: 0px; left: 0px; width: 1px; height: 1px; margin: -1px; border: 0px; padding: 0px; overflow: hidden; clip: rect(0px 0px 0px 0px); clip-path: inset(100%); white-space: nowrap;"
           />
         </div>
       </div>
