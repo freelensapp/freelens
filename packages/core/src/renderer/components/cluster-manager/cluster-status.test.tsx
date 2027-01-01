@@ -5,9 +5,12 @@
 
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { observable, runInAction } from "mobx";
+import { describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
 import { NonInjectedClusterStatus } from "./cluster-status";
 
+import type { CatalogEntity } from "../../../common/catalog";
 import type { CatalogEntityRegistry } from "../../api/catalog/entity/registry";
 
 vi.mock("../../../common/ipc", () => ({
@@ -21,6 +24,8 @@ vi.mock("@freelensapp/icon", () => ({
 describe("ClusterStatus", () => {
   function renderStatus() {
     const navigateToCatalog = vi.fn();
+    const isInCatalog = observable.box(true);
+    const entity = { getName: () => "some-cluster" } as CatalogEntity;
     let component: NonInjectedClusterStatus | null = null;
     const cluster = new Cluster({
       contextName: "some-context",
@@ -39,7 +44,7 @@ describe("ClusterStatus", () => {
         navigateToCatalog={navigateToCatalog}
         navigateToEntitySettings={vi.fn()}
         requestClusterActivation={vi.fn(async () => {})}
-        entityRegistry={{ getById: () => undefined } as unknown as CatalogEntityRegistry}
+        entityRegistry={{ getById: () => (isInCatalog.get() ? entity : undefined) } as unknown as CatalogEntityRegistry}
       />,
     );
 
@@ -48,19 +53,21 @@ describe("ClusterStatus", () => {
     }
 
     return {
-      cluster,
       component: component as NonInjectedClusterStatus,
+      leaveCatalog: () => runInAction(() => isInCatalog.set(false)),
       navigateToCatalog,
     };
   }
 
-  it("allows returning to the catalog after the cluster becomes disconnected", async () => {
-    const { cluster, navigateToCatalog } = renderStatus();
+  it("allows returning to the catalog after the cluster leaves it", async () => {
+    const { leaveCatalog, navigateToCatalog } = renderStatus();
 
     expect(screen.getByText("Connecting…")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Back to Catalog" })).not.toBeInTheDocument();
 
-    act(() => cluster.disconnected.set(true));
+    act(leaveCatalog);
+
+    expect(screen.queryByText("Connecting…")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Back to Catalog" }));
 
@@ -68,10 +75,10 @@ describe("ClusterStatus", () => {
   });
 
   it("keeps the existing recovery actions when connection errors are reported", () => {
-    const { cluster, component } = renderStatus();
+    const { component, leaveCatalog } = renderStatus();
 
     act(() => {
-      cluster.disconnected.set(true);
+      leaveCatalog();
       component.authOutput.push({ level: "error", message: "Unable to reach cluster" });
     });
 

@@ -7,7 +7,7 @@
 import "./cluster-view.scss";
 
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { reaction } from "mobx";
+import { compareStructural, reaction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import navigateToCatalogInjectable from "../../../common/front-end-routing/routes/catalog/navigate-to-catalog.injectable";
@@ -84,19 +84,30 @@ class NonInjectedClusterView extends React.Component<Dependencies> {
     // Capture props before the reaction: mobx-react 9 forbids reading this.props
     // inside a derivation. The reaction's data function reads the captured
     // clusterId observable directly instead of this.props.
-    const { clusterId, clusterFrames, entityRegistry, navigateToCatalog, requestClusterActivation } = this.props;
+    const { clusterId, clusterFrames, entityRegistry, getClusterById, navigateToCatalog, requestClusterActivation } =
+      this.props;
 
     this.disposers.push(
       reaction(
-        () => clusterId.get(),
-        async (id) => {
+        () => {
+          const id = clusterId.get();
+
+          return { id, hasCluster: Boolean(getClusterById(id)), isInCatalog: Boolean(entityRegistry.getById(id)) };
+        },
+        async ({ id, hasCluster, isInCatalog }, previous) => {
           // TODO: replace with better handling
           if (!id) {
             return;
           }
 
-          if (!entityRegistry.getById(id)) {
-            return navigateToCatalog(); // redirect to catalog when the clusterId does not correspond to an entity
+          if (!hasCluster || (!isInCatalog && previous?.id !== id)) {
+            return navigateToCatalog(); // redirect to catalog when the clusterId does not correspond to a cluster or an entity
+          }
+
+          if (!isInCatalog) {
+            // The cluster on screen left the catalog, for example its context was removed from the kubeconfig: the
+            // status page says so, and the cluster connects again here when it comes back.
+            return;
           }
 
           clusterFrames.setVisibleCluster(id);
@@ -106,6 +117,7 @@ class NonInjectedClusterView extends React.Component<Dependencies> {
         },
         {
           fireImmediately: true,
+          equals: compareStructural,
         },
       ),
     );

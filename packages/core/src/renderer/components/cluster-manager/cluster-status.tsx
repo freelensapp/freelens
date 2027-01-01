@@ -119,7 +119,7 @@ export class NonInjectedClusterStatus extends React.Component<ClusterStatusProps
   };
 
   renderCatalogNavigation() {
-    if (!this.cluster.disconnected.get()) {
+    if (this.entity) {
       return undefined;
     }
 
@@ -148,6 +148,15 @@ export class NonInjectedClusterStatus extends React.Component<ClusterStatusProps
   renderStatusIcon() {
     if (this.hasErrorsOrWarnings) {
       return <Icon material="cloud_off" className={styles.icon} />;
+    }
+
+    if (!this.entity) {
+      return (
+        <>
+          <Icon material="cloud_off" className={styles.icon} />
+          <p>This cluster is no longer in the catalog.</p>
+        </>
+      );
     }
 
     return (
