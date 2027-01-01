@@ -455,8 +455,6 @@ last load of the store, observable through the host's mobx
 - A load with `onLoadFailure` holds one for each list that failed, the same
   objects the callback gets. A load without it holds the one error it failed
   with.
-- When a list fails, the objects the store already holds for that namespace
-  stay, unless the response is an HTTP 403.
 - A load replaces them when it starts, so a load that succeeds clears them. A
   store that follows the selected namespaces loads again when they change,
   which replaces them as well.
@@ -465,6 +463,10 @@ last load of the store, observable through the host's mobx
 - The watch of a subscribed store lists again when the API server no longer
   has its place. A list of it that fails adds its error until one succeeds,
   or until the subscription ends.
+- In a load with `onLoadFailure`, when the list of one namespace fails, the
+  objects the store already holds for it stay, unless the API server refuses
+  the list with a 403. In a load without it, or when one list loads
+  everything, a list that fails empties the store.
 
 `Renderer.Component.KubeObjectListLayout` shows the `loadErrors` of the stores
 it subscribes, its `store` and its `dependentStores`, as the warning of its
