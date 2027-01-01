@@ -95,6 +95,7 @@ const NonInjectedIngresses = observer((props: Dependencies) => {
         searchFilters={[
           (ingress) => ingress.getSearchFields(),
           (ingress) => ingress.getPorts(),
+          (ingress) => ingress.getHosts(),
           (ingress) => ingress.getIngressClassName() ?? "",
         ]}
         renderHeaderTitle="Ingresses"
