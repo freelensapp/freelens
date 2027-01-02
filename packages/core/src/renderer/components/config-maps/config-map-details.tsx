@@ -34,7 +34,11 @@ interface Dependencies {
   showErrorNotification: ShowNotification;
 }
 
-const getDecodedSize = (base64: string) => Math.floor((base64.replace(/=+$/, "").length * 3) / 4);
+const formatDecodedSize = (base64: string) => {
+  const size = Math.floor((base64.replace(/=+$/, "").length * 3) / 4);
+
+  return size === 1 ? "1 byte" : `${size} bytes`;
+};
 
 @observer
 class NonInjectedConfigMapDetails extends React.Component<ConfigMapDetailsProps & Dependencies> {
@@ -143,7 +147,7 @@ class NonInjectedConfigMapDetails extends React.Component<ConfigMapDetailsProps 
             <DrawerTitle>Binary Data</DrawerTitle>
             {binaryData.map(([name, value = ""]) => (
               <DrawerItem key={name} name={name} data-testid={`config-map-binary-data-${name}`}>
-                {`${getDecodedSize(value)} bytes`}
+                {formatDecodedSize(value)}
               </DrawerItem>
             ))}
           </>

@@ -16,6 +16,8 @@ import { NamespaceSelectBadge } from "../namespaces/namespace-select-badge";
 import { WithTooltip } from "../with-tooltip";
 import configMapStoreInjectable from "./store.injectable";
 
+import type { ConfigMap } from "@freelensapp/kube-object";
+
 import type { ConfigMapStore } from "./store";
 
 enum columnId {
@@ -28,6 +30,8 @@ enum columnId {
 interface Dependencies {
   configMapStore: ConfigMapStore;
 }
+
+const getAllKeys = (configMap: ConfigMap) => [...configMap.getKeys(), ...Object.keys(configMap.binaryData)];
 
 @observer
 class NonInjectedConfigMaps extends React.Component<Dependencies> {
@@ -42,10 +46,10 @@ class NonInjectedConfigMaps extends React.Component<Dependencies> {
           sortingCallbacks={{
             [columnId.name]: (configMap) => configMap.getName(),
             [columnId.namespace]: (configMap) => configMap.getNs(),
-            [columnId.keys]: (configMap) => configMap.getKeys(),
+            [columnId.keys]: getAllKeys,
             [columnId.age]: (configMap) => -configMap.getCreationTimestamp(),
           }}
-          searchFilters={[(configMap) => configMap.getSearchFields(), (configMap) => configMap.getKeys()]}
+          searchFilters={[(configMap) => configMap.getSearchFields(), getAllKeys]}
           renderHeaderTitle="Config Maps"
           renderTableHeader={[
             { title: "Name", className: "name", sortBy: columnId.name, id: columnId.name },
@@ -56,7 +60,7 @@ class NonInjectedConfigMaps extends React.Component<Dependencies> {
           renderTableContents={(configMap) => [
             <WithTooltip>{configMap.getName()}</WithTooltip>,
             <NamespaceSelectBadge key="namespace" namespace={configMap.getNs()} />,
-            <WithTooltip>{configMap.getKeys().join(", ")}</WithTooltip>,
+            <WithTooltip>{getAllKeys(configMap).join(", ")}</WithTooltip>,
             <KubeObjectAge key="age" object={configMap} />,
           ]}
         />
