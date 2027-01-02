@@ -96,6 +96,13 @@ export interface KubeObjectStoreOptions {
   limit?: number;
   /** The most items kept after a watch event; unlimited when not set. */
   bufferSize?: number;
+  /**
+   * Keep the items that have not changed when the list is read again, as on each visit of a page
+   * or after the watch lost its place, instead of a second copy of all of them until the list ends.
+   * For long lists of objects that never change without a new `resourceVersion`: those of a custom
+   * resource, for example, do when its schema gets a new default.
+   */
+  keepUnchangedItems?: boolean;
 }
 
 export type KubeApiDataFrom<K extends KubeObject, A> =
@@ -146,6 +153,7 @@ export class KubeObjectStore<
 > extends ItemStore<K> {
   public readonly limit: number | undefined;
   public readonly bufferSize: number;
+  private readonly keepUnchangedItems: boolean;
 
   private readonly loadedNamespaces = observable.box<string[]>();
   private readonly watchingController = new AbortController();
@@ -170,6 +178,7 @@ export class KubeObjectStore<
     super();
     this.limit = opts?.limit;
     this.bufferSize = opts?.bufferSize ?? Infinity;
+    this.keepUnchangedItems = opts?.keepUnchangedItems ?? false;
 
     autoBind(this);
     this.bindWatchEventsUpdater();
@@ -298,13 +307,14 @@ export class KubeObjectStore<
 
   protected async loadItems({ namespaces, reqInit, onLoadFailure }: KubeObjectStoreLoadingParams): Promise<K[]> {
     const isLoadingAll = this.dependencies.context.isLoadingAll(namespaces);
+    const findUnchanged = this.keepUnchangedItems ? this.createFindUnchanged() : undefined;
 
     if (!this.api.isNamespaced || isLoadingAll) {
       if (this.api.isNamespaced) {
         this.loadedNamespaces.set([]);
       }
 
-      const res = this.api.list({ reqInit }, this.query);
+      const res = this.api.list({ reqInit, findUnchanged }, this.query);
 
       if (onLoadFailure) {
         try {
@@ -336,7 +346,7 @@ export class KubeObjectStore<
     this.loadedNamespaces.set(namespaces);
 
     const results = await Promise.allSettled(
-      namespaces.map((namespace) => this.api.list({ namespace, reqInit }, this.query)),
+      namespaces.map((namespace) => this.api.list({ namespace, reqInit, findUnchanged }, this.query)),
     );
     const res: K[] = [];
 
@@ -367,6 +377,22 @@ export class KubeObjectStore<
     }
 
     return res;
+  }
+
+  /**
+   * Finds the item of the store for an object of a list, when the object has not changed since the
+   * store got it. Kubernetes versions are opaque: only equality counts, as in
+   * `updateFromEventsBuffer`.
+   */
+  private createFindUnchanged() {
+    const itemsByUid = new Map(this.items.map((item) => [item.getId(), item]));
+
+    return (data: unknown) => {
+      const { uid, resourceVersion } = (data as Partial<KubeJsonApiDataFor<K>>).metadata ?? {};
+      const item = uid && resourceVersion ? itemsByUid.get(uid) : undefined;
+
+      return item && item.metadata.resourceVersion === resourceVersion ? item : undefined;
+    };
   }
 
   protected filterItemsOnLoad(items: K[]) {
