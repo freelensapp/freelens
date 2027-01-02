@@ -18,10 +18,13 @@ import type {
   PodMetrics,
 } from "@freelensapp/kube-object";
 
+import type { IComputedValue } from "mobx";
+
 import type { KubeObjectStoreDependencies, KubeObjectStoreOptions } from "../../../common/k8s-api/kube-object.store";
 
 export interface PodStoreDependencies extends KubeObjectStoreDependencies {
   readonly podMetricsApi: PodMetricsApi;
+  readonly metricsFetchingEnabled: IComputedValue<boolean>;
 }
 
 const kubeMetricsRefreshSeconds = 10;
@@ -136,6 +139,12 @@ export class PodStore extends KubeObjectStore<Pod, PodApi> {
   }
 
   async loadKubeMetrics(namespace?: string) {
+    if (!this.dependencies.metricsFetchingEnabled.get()) {
+      this.kubeMetrics.clear();
+
+      return;
+    }
+
     const { context, podMetricsApi } = this.dependencies;
 
     // One request for the cluster, unless it was refused: more requests only

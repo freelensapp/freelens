@@ -12,6 +12,7 @@ import { mock } from "vitest-mock-extended";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
 import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
 import { Cluster } from "../../../common/cluster/cluster";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import hostedClusterInjectable from "../../cluster-frame-context/hosted-cluster.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
@@ -23,6 +24,7 @@ import type { PodMetricsApi } from "@freelensapp/kube-api";
 import type { MockInstance } from "vitest";
 import type { MockProxy } from "vitest-mock-extended";
 
+import type { UserPreferencesState } from "../../../features/user-preferences/common/state.injectable";
 import type { PodStore } from "../workloads-pods/store";
 
 const runningPod = new Pod({
@@ -150,9 +152,12 @@ describe("Pod Store tests", () => {
   let podMetricsApi: MockProxy<PodMetricsApi>;
   let contextNamespaces: string[];
   let isLoadingAll: boolean;
+  let userPreferences: UserPreferencesState;
 
   beforeEach(() => {
     const di = getDiForUnitTesting();
+
+    userPreferences = di.inject(userPreferencesStateInjectable);
 
     podMetricsApi = mock<PodMetricsApi>();
     contextNamespaces = ["default"];
@@ -209,6 +214,24 @@ describe("Pod Store tests", () => {
       ["Pending", 3],
       ["Failed", 2],
     ]);
+  });
+
+  it("drops the metrics and requests none while fetching them is disabled", async () => {
+    podMetricsApi.list.mockResolvedValue([createPodMetrics("default", "foobar")]);
+
+    await podStore.loadKubeMetrics();
+    expect(podStore.kubeMetrics).toHaveLength(1);
+
+    userPreferences.fetchMetrics = false;
+    await podStore.loadKubeMetrics();
+    await podStore.loadKubeMetrics("default");
+
+    expect(podStore.kubeMetrics).toHaveLength(0);
+    expect(podMetricsApi.list).toHaveBeenCalledOnce();
+
+    userPreferences.fetchMetrics = true;
+    await podStore.loadKubeMetrics();
+    expect(podStore.kubeMetrics).toHaveLength(1);
   });
 
   describe("lookups", () => {

@@ -7,6 +7,8 @@ import { EventEmitter } from "node:events";
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../common/cluster/cluster";
+import { ClusterMetadataKey } from "../../../common/cluster-types";
+import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import prometheusHandlerInjectable from "../../cluster/prometheus-handler/prometheus-handler.injectable";
 import getMetricsInjectable, { metricsQueryTimeoutMs } from "../../get-metrics.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
@@ -83,6 +85,44 @@ describe("the metrics route", () => {
     );
 
     cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
+  });
+
+  describe("when fetching metrics is disabled", () => {
+    beforeEach(() => {
+      getPrometheusDetails = vi.fn(getPrometheusDetails);
+      getMetrics = vi.fn(getMetrics);
+      di.inject(userPreferencesStateInjectable).fetchMetrics = false;
+    });
+
+    it("neither looks for Prometheus nor queries it", async () => {
+      expect(await request()).toEqual({ response: {} });
+
+      expect(getPrometheusDetails).not.toHaveBeenCalled();
+      expect(getMetrics).not.toHaveBeenCalled();
+    });
+
+    it("does not record Prometheus as unavailable", async () => {
+      await request();
+
+      expect(cluster.metadata[ClusterMetadataKey.PROMETHEUS]).toBeUndefined();
+    });
+
+    it("queries Prometheus for a cluster that enables it", async () => {
+      cluster.preferences.fetchMetrics = true;
+
+      await request();
+
+      expect(getMetrics).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("queries nothing for a cluster that disables fetching metrics", async () => {
+    getMetrics = vi.fn(getMetrics);
+    cluster.preferences.fetchMetrics = false;
+
+    await request();
+
+    expect(getMetrics).not.toHaveBeenCalled();
   });
 
   it("logs why the API server refused a query through the proxy of the service", async () => {

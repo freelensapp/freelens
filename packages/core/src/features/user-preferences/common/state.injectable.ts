@@ -25,6 +25,8 @@ const userPreferencesStateInjectable = getInjectable({
       // cannot crash those views; fromStore() reassigns the fields on load.
       hiddenTableColumns: observable.map<string, Set<string>>(),
       hiddenResourceMapKinds: observable.map<string, Set<string>>(),
+      // The lists of pods and nodes ask for their metrics as they mount, which would skip the first load otherwise.
+      fetchMetrics: true,
     } as unknown as UserPreferencesState),
 });
 

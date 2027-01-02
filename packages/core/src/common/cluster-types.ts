@@ -110,6 +110,11 @@ export interface ClusterPreferences extends ClusterPrometheusPreferences {
   accentColor?: string;
   httpsProxy?: string;
   hiddenMetrics?: string[];
+  /**
+   * Whether to fetch the metrics of this cluster, from Prometheus and from Metrics Server. Wins over the "Fetch metrics"
+   * preference, which applies while it is unset.
+   */
+  fetchMetrics?: boolean;
   nodeShellImage?: string;
   nodeShellWindowsImage?: string;
   imagePullSecret?: string;

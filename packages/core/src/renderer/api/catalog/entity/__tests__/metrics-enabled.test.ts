@@ -8,6 +8,7 @@ import { observable } from "mobx";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Cluster } from "../../../../../common/cluster/cluster";
 import { ClusterMetricsResourceType } from "../../../../../common/cluster-types";
+import userPreferencesStateInjectable from "../../../../../features/user-preferences/common/state.injectable";
 import { getDiForUnitTesting } from "../../../../getDiForUnitTesting";
 import activeEntityInternalClusterInjectable from "../get-active-cluster-entity.injectable";
 import enabledMetricsInjectable from "../metrics-enabled.injectable";
@@ -51,4 +52,21 @@ describe("metrics-enabled", () => {
 
     expect(di.inject(enabledMetricsInjectable, ClusterMetricsResourceType.Pod).get()).toBe(false);
   });
+
+  it.each([
+    { global: true, own: undefined, expected: true },
+    { global: false, own: undefined, expected: false },
+    { global: false, own: true, expected: true },
+    { global: true, own: false, expected: false },
+  ])(
+    "given fetching is $global in the preferences and $own in the cluster, should be $expected for all resources",
+    ({ global, own, expected }) => {
+      di.inject(userPreferencesStateInjectable).fetchMetrics = global;
+      cluster.preferences.fetchMetrics = own;
+
+      Object.values(ClusterMetricsResourceType).forEach((resourceType) => {
+        expect(di.inject(enabledMetricsInjectable, resourceType).get()).toBe(expected);
+      });
+    },
+  );
 });
