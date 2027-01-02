@@ -11,6 +11,9 @@ import { COLUMN_PRIORITY } from "./column-priority";
 
 const columnId = "status";
 
+// Init:<completed>/<total> keeps the color of the Pending phase it replaces.
+const statusClassName = (message: string) => (/^Init:\d+\/\d+$/.test(message) ? "pending" : kebabCase(message));
+
 export const podsStatusColumnInjectable = getInjectable({
   id: "pods-status-column",
   instantiate: () => ({
@@ -18,10 +21,18 @@ export const podsStatusColumnInjectable = getInjectable({
     kind: "Pod",
     apiVersion: "v1",
     priority: COLUMN_PRIORITY.STATUS,
-    content: (pod) => ({
-      title: pod.getStatusMessage(),
-      className: kebabCase(pod.getStatusMessage()),
-    }),
+    content: (pod) => {
+      const message = pod.getStatusMessage();
+
+      return {
+        title: (
+          <span className="truncate" title={message}>
+            {message}
+          </span>
+        ),
+        className: statusClassName(message),
+      };
+    },
     header: { title: "Status", className: "status", sortBy: columnId, id: columnId },
     sortingCallBack: (pod) => pod.getStatusMessage(),
     searchFilter: (pod) => pod.getStatusMessage(),
