@@ -70,15 +70,34 @@ class NonInjectedPortForwardMenu<Props extends PortForwardMenuProps & Dependenci
     }
   };
 
+  private restartPortForwarding = async () => {
+    const { portForward, showErrorNotification } = this.props;
+    const pf = await this.portForwardStore.restart(portForward);
+
+    if (pf?.status === "Disabled") {
+      const { name, kind, forwardPort } = portForward;
+
+      showErrorNotification(
+        `Error occurred restarting port-forward, the local port ${forwardPort} may not be available or the ${kind} ${name} may not be reachable`,
+      );
+    }
+  };
+
   renderStartStopMenuItem() {
     const { portForward, toolbar } = this.props;
 
     if (portForward.status === "Active") {
       return (
-        <MenuItem onClick={() => this.portForwardStore.stop(portForward)}>
-          <Icon material="stop" tooltip="Stop port-forward" interactive={toolbar} />
-          <span className="title">Stop</span>
-        </MenuItem>
+        <>
+          <MenuItem onClick={this.restartPortForwarding}>
+            <Icon material="refresh" tooltip="Restart port-forward" interactive={toolbar} />
+            <span className="title">Restart</span>
+          </MenuItem>
+          <MenuItem onClick={() => this.portForwardStore.stop(portForward)}>
+            <Icon material="stop" tooltip="Stop port-forward" interactive={toolbar} />
+            <span className="title">Stop</span>
+          </MenuItem>
+        </>
       );
     }
 
