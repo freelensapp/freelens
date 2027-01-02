@@ -12,7 +12,7 @@ import { registerInjectables } from "@freelensapp/prometheus/src/register-inject
 import { createContainer } from "@ogre-tools/injectable";
 import { computed } from "mobx";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createClusterPrometheusHandler } from "./prometheus-handler";
+import { createClusterPrometheusHandler, PrometheusServiceNotFoundError } from "./prometheus-handler";
 
 import type { Logger } from "@freelensapp/logger";
 import type { PrometheusProvider } from "@freelensapp/prometheus";
@@ -266,6 +266,28 @@ describe("the namespaces where the Prometheus service is looked up", () => {
     preferences.prometheusNamespaces = ["team-a", "team-b"];
 
     await expect(detect()).rejects.toThrow("No Prometheus service found");
+  });
+
+  it("tells which namespaces were searched and forbidden when no service is found", async () => {
+    failures = { "team-a": apiError(403), "team-b": apiError(404) };
+    preferences.prometheusNamespaces = ["team-a", "team-b", "team-c"];
+
+    const error = await detect().catch((reason) => reason);
+
+    expect(error).toBeInstanceOf(PrometheusServiceNotFoundError);
+    expect(error.namespaces).toEqual(["team-a", "team-b", "team-c"]);
+    expect([...error.forbiddenNamespaces]).toEqual(["team-a"]);
+    expect(error.listingFailure).toBeUndefined();
+  });
+
+  it("tells why the services of a namespace could not be listed", async () => {
+    failures = { "team-a": apiError(500) };
+    preferences.prometheusNamespaces = ["team-a"];
+
+    const error = await detect().catch((reason) => reason);
+
+    expect([...error.forbiddenNamespaces]).toEqual([]);
+    expect(error.listingFailure.cause).toBe(failures["team-a"]);
   });
 
   it("takes the service of an earlier namespace when a later one fails", async () => {

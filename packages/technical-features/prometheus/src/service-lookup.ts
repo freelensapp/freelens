@@ -53,22 +53,28 @@ export interface PrometheusServiceLookup {
    * does not exist, or that the user may not read. Another failure rejects.
    */
   listServices(namespace: string): Promise<V1Service[]>;
+
+  /**
+   * The namespaces among the ones listed so far whose services the user may not list.
+   */
+  readonly forbiddenNamespaces: ReadonlySet<string>;
+
+  /**
+   * The first listing that failed for another reason than a namespace that is missing or forbidden.
+   */
+  readonly listingFailure: Error | undefined;
 }
 
-/**
- * Whether the API server answered that the namespace does not exist, or that the user may not read it.
- */
-const isMissingOrForbidden = (error: unknown) => {
-  const code = (error as { code?: unknown } | undefined)?.code;
-
-  return code === 403 || code === 404;
-};
+const forbidden = 403;
+const notFound = 404;
 
 export const createPrometheusServiceLookup = (
   client: CoreV1Api,
   namespaces: readonly string[],
 ): PrometheusServiceLookup => {
   const listings = new Map<string, Promise<V1Service[]>>();
+  const forbiddenNamespaces = new Set<string>();
+  let listingFailure: Error | undefined;
 
   const requestServices = async (namespace: string): Promise<V1Service[]> => {
     try {
@@ -76,17 +82,31 @@ export const createPrometheusServiceLookup = (
 
       return items;
     } catch (error) {
-      if (isMissingOrForbidden(error)) {
+      const code = (error as { code?: unknown } | undefined)?.code;
+
+      if (code === forbidden) {
+        forbiddenNamespaces.add(namespace);
+      }
+
+      if (code === forbidden || code === notFound) {
         return [];
       }
 
-      throw new Error(`Failed to list services in namespace="${namespace}": ${error}`, { cause: error });
+      const failure = new Error(`Failed to list services in namespace="${namespace}": ${error}`, { cause: error });
+
+      listingFailure ??= failure;
+
+      throw failure;
     }
   };
 
   return {
     client,
     namespaces,
+    forbiddenNamespaces,
+    get listingFailure() {
+      return listingFailure;
+    },
     listServices: (namespace) => {
       if (!namespaces.includes(namespace)) {
         return Promise.resolve([]);
