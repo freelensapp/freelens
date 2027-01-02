@@ -221,6 +221,11 @@ export class Terminal {
       return;
     }
 
+    // A program that uses the mouse gets the click. With Shift xterm keeps it from the program, except on macOS.
+    if (this.xterm.modes.mouseTrackingMode !== "none" && (this.dependencies.isMac || !evt.shiftKey)) {
+      return;
+    }
+
     this.dependencies.openCopyPasteMenu({
       position: { x: evt.clientX, y: evt.clientY },
       selection: this.xterm.getSelection(),

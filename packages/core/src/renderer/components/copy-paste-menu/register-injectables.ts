@@ -7,7 +7,6 @@
  */
 
 import copyPasteMenuClusterFrameChildComponentInjectable from "./copy-paste-menu-cluster-frame-child-component.injectable";
-import copyPasteMenuRootFrameChildComponentInjectable from "./copy-paste-menu-root-frame-child-component.injectable";
 import openCopyPasteMenuInjectable from "./open.injectable";
 import copyPasteMenuStateInjectable from "./state.injectable";
 
@@ -16,11 +15,6 @@ import type { DiContainerForInjection } from "@ogre-tools/injectable";
 export function registerInjectables(di: DiContainerForInjection): void {
   try {
     di.register(copyPasteMenuClusterFrameChildComponentInjectable);
-  } catch (e) {
-    /* Ignore duplicate registration */
-  }
-  try {
-    di.register(copyPasteMenuRootFrameChildComponentInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
