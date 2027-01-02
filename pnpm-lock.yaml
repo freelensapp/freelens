@@ -457,8 +457,8 @@ catalogs:
       specifier: 1.2.0-beta.19
       version: 1.2.0-beta.19
     openpgp:
-      specifier: 6.3.3
-      version: 6.3.3
+      specifier: 6.4.0
+      version: 6.4.0
     playwright:
       specifier: 1.66.0
       version: 1.66.0
@@ -1417,7 +1417,7 @@ importers:
         version: 1.4.2
       openpgp:
         specifier: 'catalog:'
-        version: 6.3.3
+        version: 6.4.0
       sigstore:
         specifier: 'catalog:'
         version: 5.0.3(supports-color@8.1.1)
@@ -6204,8 +6204,8 @@ packages:
   openid-client@6.8.4:
     resolution: {integrity: sha512-QSw0BA08piujetEwfZsHoTrDpMEha7GDZDicQqVwX4u0ChCjefvjDB++TZ8BTg76UpwhzIQgdvvfgfl3HpCSAw==}
 
-  openpgp@6.3.3:
-    resolution: {integrity: sha512-W0foQI+Zb7/TCy7Z50gqZejYe3oJkiZJ9OSV4ImuRT8MmoKOJhtAMvRm6w9STlyYluLiuezG7+0Qdqbcmmx7ig==}
+  openpgp@6.4.0:
+    resolution: {integrity: sha512-QbokX1qx+g1ix+pxksSNIXnSQFkADeAA2LsbZ9xvfRn6N3Zryud/GU3G4TUCkaKSzV3sMXgyao+s5qfur3AoNw==}
     engines: {node: '>= 18.0.0', typescript: '>= 5.0.0'}
     peerDependencies:
       '@openpgp/web-stream-tools': ~0.3.0
@@ -10766,7 +10766,7 @@ snapshots:
       jose: 6.2.2
       oauth4webapi: 3.8.5
 
-  openpgp@6.3.3:
+  openpgp@6.4.0:
     dependencies:
       eckey-utils: 0.7.14
 
