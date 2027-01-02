@@ -4,13 +4,15 @@
  */
 
 import { defaultPrometheusNamespaces, gmpFrontendDocumentationUrl } from "@freelensapp/prometheus";
-import { fireEvent, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { runInAction } from "mobx";
+import selectEvent from "react-select-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../../../common/cluster/cluster";
 import requestMetricsProvidersInjectable from "../../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import openLinkInBrowserInjectable from "../../../../common/utils/open-link-in-browser.injectable";
+import requestExternalPrometheusSecretInjectable from "../../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
 import requestOpenShiftPrometheusTokenInjectable from "../../../../features/cluster/openshift-prometheus-token/renderer/request-openshift-prometheus-token.injectable";
 import userPreferencesStateInjectable from "../../../../features/user-preferences/common/state.injectable";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
@@ -27,6 +29,7 @@ import type { DiRender } from "../../test-utils/renderFor";
 describe("ClusterPrometheusSetting", () => {
   let render: DiRender;
   let openLinkInBrowser: Mock;
+  let requestExternalPrometheusSecret: Mock;
   let userPreferences: UserPreferencesState;
   let requestToken: Mock;
   let tokenResponse: SecretResponse;
@@ -55,6 +58,8 @@ describe("ClusterPrometheusSetting", () => {
     ]);
     di.override(openLinkInBrowserInjectable, () => openLinkInBrowser);
 
+    requestExternalPrometheusSecret = vi.fn(async () => ({ status: "fulfilled", isAvailable: true, isStored: true }));
+    di.override(requestExternalPrometheusSecretInjectable, () => requestExternalPrometheusSecret);
     tokenResponse = { status: "fulfilled", isAvailable: true, isStored: false };
     requestToken = vi.fn(async () => tokenResponse);
     di.override(requestOpenShiftPrometheusTokenInjectable, () => requestToken);
@@ -113,6 +118,200 @@ describe("ClusterPrometheusSetting", () => {
 
     expect(await dom.findByText(/An optional path prefix/)).toBeDefined();
     expect(dom.queryByText(/vmselect|^VictoriaMetrics (managed|installed)/)).toBeNull();
+  });
+
+  describe("the external URL", () => {
+    const address = { namespace: "mimir", service: "mimir-gateway", port: 80, prefix: "/prometheus" };
+    const urlPlaceholder = "https://prometheus.example.com";
+    const selectMode = async (dom: ReturnType<typeof render>, mode: string) => {
+      const input = () => dom.container.querySelector<HTMLElement>("#cluster-prometheus-connection-mode-input");
+
+      await waitFor(() => expect(input()).not.toBeNull());
+      // The menu of the select is in a portal on document.body.
+      await selectEvent.select(input()!, mode, { container: document.body });
+    };
+
+    it.each(["mimir", "operator"])(
+      "is stored for the provider %s once it is typed, next to the address",
+      async (type) => {
+        const cluster = clusterWithProvider(type, { prometheus: address });
+        const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+        await selectMode(dom, "External URL");
+        expect(cluster.preferences.prometheus).toEqual(address);
+
+        const url = await dom.findByPlaceholderText(urlPlaceholder);
+
+        expect(dom.queryByPlaceholderText("<namespace>/<service>:<port>")).toBeNull();
+        expect(dom.queryByTestId("cluster-prometheus-namespaces")).toBeNull();
+
+        fireEvent.change(url, { target: { value: " https://mimir.example.com " } });
+        fireEvent.blur(url);
+
+        expect(cluster.preferences.prometheus).toMatchObject({ ...address, externalUrl: "https://mimir.example.com" });
+        expect(dom.getByPlaceholderText(urlPlaceholder)).toBeDefined();
+      },
+    );
+
+    it.each([
+      ["an address", { prometheus: address }],
+      ["no address", {}],
+    ])("stays chosen while it is typed, with %s stored, when the settings are synced", async (_, preferences) => {
+      const cluster = clusterWithProvider("mimir", preferences);
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      await selectMode(dom, "External URL");
+      fireEvent.change(await dom.findByPlaceholderText(urlPlaceholder), { target: { value: "https://mimir.ex" } });
+
+      // The same settings in new objects, as they come back from the main process.
+      act(() => cluster.updateModel(cluster.toJSON()));
+
+      expect(dom.queryByDisplayValue("https://mimir.ex")).not.toBeNull();
+    });
+
+    it("stays chosen when its field is left empty", async () => {
+      const cluster = clusterWithProvider("mimir", { prometheus: address });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      await selectMode(dom, "External URL");
+      fireEvent.blur(await dom.findByPlaceholderText(urlPlaceholder));
+
+      expect(dom.queryByPlaceholderText(urlPlaceholder)).not.toBeNull();
+      expect(cluster.preferences.prometheus).toMatchObject(address);
+    });
+
+    it("is not stored with a password in it", async () => {
+      const cluster = clusterWithProvider("mimir", { prometheus: address });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      await selectMode(dom, "External URL");
+
+      const url = await dom.findByPlaceholderText(urlPlaceholder);
+
+      fireEvent.change(url, { target: { value: "https://reader:s3cret@mimir.example.com" } });
+      fireEvent.blur(url);
+
+      expect((await dom.findByRole("alert")).textContent).toContain("must not contain a user name or a password");
+      expect(cluster.preferences.prometheus).toEqual(address);
+    });
+
+    it("holds the whole path, so the prefix of the service is hidden but stays stored", async () => {
+      const cluster = clusterWithProvider("mimir", { prometheus: address });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      expect(await dom.findByText("Custom path prefix")).toBeDefined();
+
+      await selectMode(dom, "External URL");
+
+      const url = await dom.findByPlaceholderText(urlPlaceholder);
+
+      expect(dom.queryByText("Custom path prefix")).toBeNull();
+      expect(dom.getByText(/The URL of Mimir ends with \/prometheus/)).toBeDefined();
+
+      fireEvent.change(url, { target: { value: "https://mimir.example.com/prometheus" } });
+      fireEvent.blur(url);
+
+      expect(cluster.preferences.prometheus?.prefix).toBe("/prometheus");
+    });
+
+    it("keeps its authentication when the URL is saved again", async () => {
+      const cluster = clusterWithProvider("mimir", {
+        prometheus: { ...address, externalUrl: "https://mimir.example.com", externalAuth: { type: "bearer" } },
+      });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+      const url = await dom.findByDisplayValue("https://mimir.example.com");
+
+      fireEvent.change(url, { target: { value: "https://mimir.example.com/prometheus" } });
+      fireEvent.blur(url);
+
+      expect(cluster.preferences.prometheus).toMatchObject({
+        externalUrl: "https://mimir.example.com/prometheus",
+        externalAuth: { type: "bearer" },
+      });
+      expect(requestExternalPrometheusSecret).not.toHaveBeenCalledWith(
+        expect.objectContaining({ operation: "delete" }),
+      );
+    });
+
+    it("is removed with its secret, and the address used again, on the way back to the service", async () => {
+      const cluster = clusterWithProvider("mimir", {
+        prometheus: { ...address, externalUrl: "https://mimir.example.com", externalAuth: { type: "bearer" } },
+      });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      await dom.findByDisplayValue("https://mimir.example.com");
+      await selectMode(dom, "In-cluster service");
+
+      expect(await dom.findByDisplayValue("mimir/mimir-gateway:80")).toBeDefined();
+      expect(cluster.preferences.prometheus?.externalUrl).toBeUndefined();
+      expect(cluster.preferences.prometheus?.externalAuth).toBeUndefined();
+      expect(requestExternalPrometheusSecret).toHaveBeenCalledWith({ operation: "delete", clusterId: cluster.id });
+      expect(cluster.preferences.prometheus).toMatchObject(address);
+    });
+
+    it("leaves the direct URL of OpenShift and its token stored when it is removed", async () => {
+      const directUrl = "https://prometheus.example.com";
+      const cluster = clusterWithProvider("mimir", {
+        prometheus: { ...address, directUrl, externalUrl: "https://mimir.example.com" },
+      });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+      await dom.findByDisplayValue("https://mimir.example.com");
+      await selectMode(dom, "In-cluster service");
+
+      expect(cluster.preferences.prometheus).toMatchObject({ ...address, directUrl, externalUrl: undefined });
+      expect(requestToken).not.toHaveBeenCalled();
+    });
+
+    it("is not offered for OpenShift, which keeps the stored one", async () => {
+      const cluster = clusterWithProvider("openshift", {
+        prometheus: { ...address, externalUrl: "https://mimir.example.com" },
+      });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+      const prefix = await dom.findByPlaceholderText("/prometheus");
+
+      expect(dom.queryByText("Connection mode")).toBeNull();
+
+      fireEvent.change(prefix, { target: { value: "/other" } });
+      fireEvent.blur(prefix);
+
+      expect(cluster.preferences.prometheus).toMatchObject({
+        prefix: "/other",
+        externalUrl: "https://mimir.example.com",
+      });
+    });
+  });
+
+  describe("the label filter of Mimir", () => {
+    const namePlaceholder = "Cluster label name (e.g. cluster)";
+    const valuePlaceholder = "Cluster label value";
+
+    it("is stored once both of its fields are filled", async () => {
+      const cluster = clusterWithProvider("mimir");
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+      const name = await dom.findByPlaceholderText(namePlaceholder);
+      const value = dom.getByPlaceholderText(valuePlaceholder);
+
+      fireEvent.change(name, { target: { value: "cluster_name" } });
+      fireEvent.blur(name);
+      expect(cluster.preferences.mimirClusterFilter).toBeUndefined();
+
+      fireEvent.change(value, { target: { value: "prod" } });
+      fireEvent.blur(value);
+      expect(cluster.preferences.mimirClusterFilter).toEqual({ label: "cluster_name", value: "prod" });
+    });
+
+    it("is removed when one field is cleared, and the other field stays", async () => {
+      const cluster = clusterWithProvider("mimir", { mimirClusterFilter: { label: "cluster_name", value: "prod" } });
+      const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+      const value = await dom.findByDisplayValue("prod");
+
+      fireEvent.change(value, { target: { value: "" } });
+      fireEvent.blur(value);
+
+      expect(cluster.preferences.mimirClusterFilter).toBeUndefined();
+      expect(dom.getByDisplayValue("cluster_name")).toBeDefined();
+    });
   });
 
   describe("the tenant of Mimir", () => {
