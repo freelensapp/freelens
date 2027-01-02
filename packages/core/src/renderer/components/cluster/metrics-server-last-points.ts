@@ -14,16 +14,14 @@ import type { PodStore } from "../workloads-pods/store";
 import type { ClusterLastPoints } from "./cluster-capacity-cards";
 
 /**
- * What the charts and the cards of the overview show of the nodes, without Prometheus: the usage that Metrics Server
- * reports, on the scale of the capacity in the status of the nodes, with the requests and limits of the pods on them.
- * Without a pod store, which has to hold the pods of every namespace, there is nothing of the pods.
+ * What the charts and the cards of the overview show of the nodes without any metrics: the capacity in the status of the
+ * nodes, with the requests and limits of the pods on them. Without a pod store, which has to hold the pods of every
+ * namespace, there is nothing of the pods.
  */
-export function getMetricsServerLastPoints(
+export function getCapacityLastPoints(
   nodes: Node[],
-  nodeStore: Pick<NodeStore, "getNodeKubeMetrics">,
   podStore: Pick<PodStore, "getPodsByNode"> | undefined,
 ): ClusterLastPoints {
-  const usages = nodes.map((node) => nodeStore.getNodeKubeMetrics(node));
   // A count of pods is a quantity too: the API server writes 1000 of them as `1k`.
   const sumOfNodes = (field: "capacity" | "allocatable") => ({
     cpu: sum(nodes.map((node) => cpuUnitsToNumber(node.status?.[field]?.cpu ?? "") ?? 0)),
@@ -34,10 +32,8 @@ export function getMetricsServerLastPoints(
   const allocatable = sumOfNodes("allocatable");
 
   const lastPoints: ClusterLastPoints = {
-    cpuUsage: sum(usages.map(({ cpu }) => cpu)),
     cpuCapacity: capacity.cpu,
     cpuAllocatableCapacity: allocatable.cpu,
-    memoryUsage: sum(usages.map(({ memory }) => memory)),
     memoryCapacity: capacity.memory,
     memoryAllocatableCapacity: allocatable.memory,
   };
@@ -61,5 +57,23 @@ export function getMetricsServerLastPoints(
     podUsage: pods.filter((pod) => pod.getStatusPhase() === "Running").length,
     podCapacity: capacity.pods,
     podAllocatableCapacity: allocatable.pods,
+  };
+}
+
+/**
+ * What the charts and the cards of the overview show of the nodes, without Prometheus: the usage that Metrics Server
+ * reports, with the capacity of the nodes and what their pods request.
+ */
+export function getMetricsServerLastPoints(
+  nodes: Node[],
+  nodeStore: Pick<NodeStore, "getNodeKubeMetrics">,
+  podStore: Pick<PodStore, "getPodsByNode"> | undefined,
+): ClusterLastPoints {
+  const usages = nodes.map((node) => nodeStore.getNodeKubeMetrics(node));
+
+  return {
+    ...getCapacityLastPoints(nodes, podStore),
+    cpuUsage: sum(usages.map(({ cpu }) => cpu)),
+    memoryUsage: sum(usages.map(({ memory }) => memory)),
   };
 }

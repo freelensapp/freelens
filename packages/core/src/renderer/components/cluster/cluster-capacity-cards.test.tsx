@@ -54,6 +54,24 @@ describe("ClusterCapacityCards", () => {
     expect(screen.getByTestId("capacity-card-pods-percent")).toHaveTextContent("14%");
   });
 
+  it("is about the requests, as a part of what is allocatable, without the usage", () => {
+    const { cpuUsage, memoryUsage, ...points } = fullPoints;
+
+    render(<ClusterCapacityCards lastPoints={points} withUsage={false} />);
+
+    const cpu = screen.getByTestId("capacity-card-cpu");
+    const memory = screen.getByTestId("capacity-card-memory");
+
+    expect(within(cpu).getByText("1.50")).toBeInTheDocument();
+    expect(screen.getByTestId("capacity-card-cpu-percent")).toHaveTextContent("38%");
+    expect(legendRow(cpu, "Requests")).toHaveTextContent("1.50 cores38%");
+    expect(legendRow(cpu, "Limits")).toHaveTextContent("3.00 cores75%");
+    expect(within(cpu).queryByText("Usage")).not.toBeInTheDocument();
+    expect(within(memory).getByText("/ 7.5GiB")).toBeInTheDocument();
+    expect(legendRow(memory, "Requests")).toHaveTextContent("2.0GiB27%");
+    expect(screen.getByTestId("capacity-card-pods-percent")).toHaveTextContent("14%");
+  });
+
   it("takes the usage of CPU and memory as a part of the capacity, and the requests and limits of allocatable", () => {
     render(
       <ClusterCapacityCards

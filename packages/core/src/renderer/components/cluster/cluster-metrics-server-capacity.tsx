@@ -4,9 +4,8 @@
  */
 
 import { Spinner } from "@freelensapp/spinner";
-import { cssNames, interval, noop } from "@freelensapp/utilities";
+import { cssNames, interval } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { when } from "mobx";
 import { observer } from "mobx-react";
 import { useEffect, useState } from "react";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
@@ -16,17 +15,16 @@ import podStoreInjectable from "../workloads-pods/store.injectable";
 import { ClusterNoMetrics } from "./cluster-no-metrics";
 import styles from "./cluster-pie-charts.module.scss";
 import { getMetricsServerLastPoints } from "./metrics-server-last-points";
+import { usePodsOfAllNamespaces } from "./use-pods-of-all-namespaces";
 
 import type { Node } from "@freelensapp/kube-object";
 
 import type { ReactNode } from "react";
 
-import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
-import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
 import type { NodeStore } from "../nodes/store";
-import type { PodStore } from "../workloads-pods/store";
 import type { ClusterLastPoints } from "./cluster-capacity-cards";
 import type { ClusterOverviewResource } from "./cluster-metrics.injectable";
+import type { PodsOfAllNamespacesDependencies } from "./use-pods-of-all-namespaces";
 
 const refreshSeconds = 30;
 
@@ -35,11 +33,8 @@ export interface ClusterMetricsServerCapacityProps {
   children: (lastPoints: ClusterLastPoints, isWaiting: (resource: ClusterOverviewResource) => boolean) => ReactNode;
 }
 
-interface Dependencies {
+interface Dependencies extends PodsOfAllNamespacesDependencies {
   nodeStore: NodeStore;
-  podStore: PodStore;
-  context: ClusterContext;
-  subscribeStores: SubscribeStores;
 }
 
 const NonInjectedClusterMetricsServerCapacity = observer(
@@ -74,36 +69,7 @@ const NonInjectedClusterMetricsServerCapacity = observer(
       return () => refresh.stop();
     }, [nodeStore]);
 
-    // The overview watches the pods of the selected namespaces, and those of a part of them say nothing of the nodes.
-    // With a part selected, as at the first opening of a cluster, the pods of every namespace are followed here.
-    const [followsAllPods, setFollowsAllPods] = useState(false);
-    const needsAllPods =
-      hasAnswered === true &&
-      !context.hasSelectedAll &&
-      context.isLoadingAll(context.allNamespaces) &&
-      context.isGlobalWatchEnabled();
-
-    useEffect(() => {
-      if (!needsAllPods) {
-        return;
-      }
-
-      let unsubscribe = noop;
-      // The end of the load of the selected namespaces would otherwise pass for the end of this one.
-      const stopWaiting = when(
-        () => !podStore.isLoading,
-        () => {
-          unsubscribe = subscribeStores([podStore], { namespaces: context.allNamespaces, onLoadFailure: noop });
-          setFollowsAllPods(true);
-        },
-      );
-
-      return () => {
-        stopWaiting();
-        unsubscribe();
-        setFollowsAllPods(false);
-      };
-    }, [needsAllPods, context, podStore, subscribeStores]);
+    const pods = usePodsOfAllNamespaces(hasAnswered === true, { podStore, context, subscribeStores });
 
     if (hasAnswered === undefined) {
       return (
@@ -123,17 +89,15 @@ const NonInjectedClusterMetricsServerCapacity = observer(
       );
     }
 
-    const arePodsWanted = (context.hasSelectedAll || needsAllPods) && podStore.loadErrors.length === 0;
-    const arePodsLoaded = (context.hasSelectedAll || followsAllPods) && podStore.isLoaded && !podStore.isLoading;
     const lastPoints = getMetricsServerLastPoints(
       reportedNodes,
       nodeStore,
-      arePodsWanted && arePodsLoaded ? podStore : undefined,
+      pods.areAvailable && pods.areLoaded ? podStore : undefined,
     );
 
     return (
       <div className="flex flex-col grow">
-        {children(lastPoints, (resource) => resource === "pods" && arePodsWanted && !arePodsLoaded)}
+        {children(lastPoints, (resource) => resource === "pods" && pods.areAvailable && !pods.areLoaded)}
         <p className={styles.source}>
           Current usage reported by Metrics Server
           {reportedNodes.length < nodes.length && ` for ${reportedNodes.length} of ${nodes.length} nodes`}.

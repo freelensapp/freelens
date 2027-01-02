@@ -1,0 +1,18 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+.MetricsDisabled {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--margin);
+  padding: var(--padding);
+  color: var(--textColorSecondary);
+
+  .link {
+    color: var(--blue);
+    cursor: pointer;
+  }
+}

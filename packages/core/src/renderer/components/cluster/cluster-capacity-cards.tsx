@@ -71,21 +71,43 @@ const getCapacityCards = (points: ClusterLastPoints): ResourceCard[] => [
   },
 ];
 
+/**
+ * The requests take the place of the usage, as the headline of the card, when the usage is not fetched.
+ */
+const withRequestsAsUsage = (points: ClusterLastPoints): ResourceCard[] =>
+  getCapacityCards({ ...points, cpuUsage: points.cpuRequests, memoryUsage: points.memoryRequests }).map(
+    ({ resource, card }) => ({
+      resource,
+      card:
+        card && resource !== "pods"
+          ? { ...card, requests: undefined, usageOf: "allocatable", labels: { usage: "Requests" } }
+          : card,
+    }),
+  );
+
 export interface ClusterCapacityCardsProps {
   lastPoints: ClusterLastPoints;
   /**
    * Whether the metrics of a resource are still to come: its card is a spinner meanwhile.
    */
   isWaiting?: (resource: ClusterOverviewResource) => boolean;
+  /**
+   * Whether the usage of CPU and memory is fetched. Without it, their cards are about the requests.
+   */
+  withUsage?: boolean;
 }
 
 /**
  * One card per resource of the cluster, CPU, memory and pods, with its usage, requests and limits. A resource
  * without metrics has no card.
  */
-export const ClusterCapacityCards = ({ lastPoints, isWaiting = () => false }: ClusterCapacityCardsProps) => (
+export const ClusterCapacityCards = ({
+  lastPoints,
+  isWaiting = () => false,
+  withUsage = true,
+}: ClusterCapacityCardsProps) => (
   <div className={styles.cards} data-testid="cluster-capacity-cards">
-    {getCapacityCards(lastPoints).map(({ resource, card }) => {
+    {(withUsage ? getCapacityCards : withRequestsAsUsage)(lastPoints).map(({ resource, card }) => {
       if (isWaiting(resource)) {
         return (
           <div key={resource} className={styles.waiting} data-testid={`capacity-card-${resource}-waiting`}>

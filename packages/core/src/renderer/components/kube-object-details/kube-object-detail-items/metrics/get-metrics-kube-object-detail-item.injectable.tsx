@@ -7,6 +7,7 @@
 import { getInjectable } from "@ogre-tools/injectable";
 import { computedInjectManyInjectionToken } from "@ogre-tools/injectable-extension-for-mobx";
 import metricsDetailsComponentEnabledInjectable from "../../../../api/catalog/entity/metrics-details-component-enabled.injectable";
+import metricsStateInjectable from "../../../../api/catalog/entity/metrics-state.injectable";
 import { DetailsMetricsContainer } from "./details-metrics-container";
 
 import type { KubeObject } from "@freelensapp/kube-object";
@@ -33,8 +34,9 @@ export const getMetricsKubeObjectDetailItemInjectable = getInjectable({
       metricResourceType: ClusterMetricsResourceType,
     ) => {
       const metrics = computedInjectedMany(token);
+      const metricsState = di.inject(metricsStateInjectable, metricResourceType);
       const Component = (props: KubeObjectDetailsProps<K>) => (
-        <DetailsMetricsContainer<K> metrics={metrics} {...props} />
+        <DetailsMetricsContainer<K> metrics={metrics} metricsState={metricsState} {...props} />
       );
 
       return {
