@@ -183,6 +183,18 @@ describe("cluster metrics node filter in the prometheus providers", () => {
     }
   });
 
+  it.each(["cluster", "nodes"])("tells the capacity of the category %s from what is allocatable", (category) => {
+    for (const provider of providers) {
+      for (const resource of ["cpu", "memory"]) {
+        const capacity = queryOf(provider, { category, mountpoints: "/" }, `${resource}Capacity`);
+        const allocatable = queryOf(provider, { category, mountpoints: "/" }, `${resource}AllocatableCapacity`);
+
+        expect(capacity, `${provider.kind}: ${capacity}`).toContain("kube_node_status_capacity{");
+        expect(allocatable, `${provider.kind}: ${allocatable}`).toContain("kube_node_status_allocatable{");
+      }
+    }
+  });
+
   // A finished pod keeps its request and limit series in kube-state-metrics, while `kubectl describe node` leaves it
   // out of the allocated resources.
   describe.each([

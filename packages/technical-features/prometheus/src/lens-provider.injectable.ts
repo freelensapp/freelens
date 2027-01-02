@@ -76,7 +76,7 @@ export const getLensLikeQueryFor =
           case "cpuUsage":
             return `sum(rate(node_cpu_seconds_total{mode=~"user|system"}[${rateAccuracy}])) by(kubernetes_node)`;
           case "cpuCapacity":
-            return `sum(kube_node_status_allocatable{resource="cpu"}) by (node)`;
+            return `sum(kube_node_status_capacity{resource="cpu"}) by (node)`;
           case "cpuAllocatableCapacity":
             return `sum(kube_node_status_allocatable{resource="cpu"}) by (node)`;
           case "fsSize":

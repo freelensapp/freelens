@@ -108,7 +108,7 @@ export const getOperatorLikeQueryFor =
           case "cpuUsage":
             return `sum(${cpuUsagePerNodeExporter(rateAccuracy)} * on (pod, namespace) group_left(node) ${podNodeInfo()}) by (node)`;
           case "cpuCapacity":
-            return `sum(kube_node_status_allocatable{resource="cpu"}) by (node)`;
+            return `sum(kube_node_status_capacity{resource="cpu"}) by (node)`;
           case "cpuAllocatableCapacity":
             return `sum(kube_node_status_allocatable{resource="cpu"}) by (node)`;
           case "fsSize":
