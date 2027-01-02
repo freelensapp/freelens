@@ -19,7 +19,12 @@ import {
 import { createSharedLookup } from "./shared-lookup";
 
 import type { Logger } from "@freelensapp/logger";
-import type { PrometheusProvider, PrometheusService, PrometheusServiceInfo } from "@freelensapp/prometheus";
+import type {
+  PrometheusProvider,
+  PrometheusService,
+  PrometheusServiceInfo,
+  PrometheusServiceLookup,
+} from "@freelensapp/prometheus";
 
 import type { IComputedValue } from "mobx";
 
@@ -58,6 +63,28 @@ export interface PrometheusDetails {
    * The options the provider found with the service, to add to the options of every query.
    */
   queryOpts?: Record<string, string>;
+}
+
+/**
+ * No provider found its service in the namespaces to search.
+ */
+export class PrometheusServiceNotFoundError extends Error {
+  readonly namespaces: readonly string[];
+  /**
+   * The namespaces whose services the user may not list.
+   */
+  readonly forbiddenNamespaces: ReadonlySet<string>;
+  /**
+   * Why the services could not be listed, when that failed for another reason than a permission.
+   */
+  readonly listingFailure: Error | undefined;
+
+  constructor(lookup: PrometheusServiceLookup, errors: unknown[]) {
+    super("No Prometheus service found", { cause: errors });
+    this.namespaces = lookup.namespaces;
+    this.forbiddenNamespaces = lookup.forbiddenNamespaces;
+    this.listingFailure = lookup.listingFailure;
+  }
 }
 
 interface PrometheusServicePreferences {
@@ -228,7 +255,7 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     const potentialServices = await Promise.allSettled(
       providers.map((provider) => provider.getPrometheusService(lookup)),
     );
-    const errors = [];
+    const errors: unknown[] = [];
 
     for (const res of potentialServices) {
       switch (res.status) {
@@ -243,7 +270,7 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
       }
     }
 
-    throw new Error("No Prometheus service found", { cause: errors });
+    throw new PrometheusServiceNotFoundError(lookup, errors);
   };
 
   const getPrometheusDetails: ClusterPrometheusHandler["getPrometheusDetails"] = async () => {

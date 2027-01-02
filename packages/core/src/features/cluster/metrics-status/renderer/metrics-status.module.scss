@@ -1,0 +1,34 @@
+/**
+ * Copyright (c) Freelens Authors. All rights reserved.
+ * Licensed under MIT License. See LICENSE in root directory for more information.
+ */
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--margin);
+  margin-bottom: var(--margin);
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--margin);
+  overflow-wrap: anywhere;
+}
+
+.success {
+  color: var(--colorSuccess);
+}
+
+.warning {
+  color: var(--colorWarning);
+}
+
+.error {
+  color: var(--colorError);
+}
+
+.info {
+  color: var(--colorInfo);
+}

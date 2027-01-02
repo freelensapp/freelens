@@ -6,6 +6,7 @@
 
 import { getInjectable } from "@ogre-tools/injectable";
 import { withInjectables } from "@ogre-tools/injectable-react";
+import { ClusterMetricsStatus } from "../../../../features/cluster/metrics-status/renderer/metrics-status";
 import getClusterByIdInjectable from "../../../../features/cluster/storage/common/get-by-id.injectable";
 import { ClusterFetchMetricsSetting } from "../../cluster-settings/fetch-metrics-setting";
 import { ClusterMetricsSetting } from "../../cluster-settings/metrics-setting";
@@ -35,6 +36,8 @@ function NonInjectedMetricsKubernetesClusterSettings({
       <section>
         <ClusterFetchMetricsSetting cluster={cluster} />
       </section>
+      <hr />
+      <ClusterMetricsStatus cluster={cluster} />
       <hr />
       <section>
         <ClusterPrometheusSetting cluster={cluster} />
