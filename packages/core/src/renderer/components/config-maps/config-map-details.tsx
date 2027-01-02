@@ -16,7 +16,7 @@ import { observable } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import { CopyableMonacoEditor } from "../copyable-monaco-editor/copyable-monaco-editor";
-import { DrawerTitle } from "../drawer";
+import { DrawerItem, DrawerTitle } from "../drawer";
 import configMapStoreInjectable from "./store.injectable";
 
 import type { Logger } from "@freelensapp/logger";
@@ -33,6 +33,12 @@ interface Dependencies {
   showSuccessNotification: ShowNotification;
   showErrorNotification: ShowNotification;
 }
+
+const formatDecodedSize = (base64: string) => {
+  const size = Math.floor((base64.replace(/=+$/, "").length * 3) / 4);
+
+  return size === 1 ? "1 byte" : `${size} bytes`;
+};
 
 @observer
 class NonInjectedConfigMapDetails extends React.Component<ConfigMapDetailsProps & Dependencies> {
@@ -104,6 +110,7 @@ class NonInjectedConfigMapDetails extends React.Component<ConfigMapDetailsProps 
     }
 
     const data = Array.from(this.data.entries());
+    const binaryData = Object.entries(configMap.binaryData);
 
     return (
       <div className="ConfigMapDetails">
@@ -133,6 +140,16 @@ class NonInjectedConfigMapDetails extends React.Component<ConfigMapDetailsProps 
               </div>
             ))}
             <Button primary label="Save" waiting={this.isSaving} className="save-btn" onClick={this.save} />
+          </>
+        )}
+        {binaryData.length > 0 && (
+          <>
+            <DrawerTitle>Binary Data</DrawerTitle>
+            {binaryData.map(([name, value = ""]) => (
+              <DrawerItem key={name} name={name} data-testid={`config-map-binary-data-${name}`}>
+                {formatDecodedSize(value)}
+              </DrawerItem>
+            ))}
           </>
         )}
       </div>

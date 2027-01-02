@@ -21,6 +21,7 @@ function getConfigMap(
   resourceVersion: string,
   data: Partial<Record<string, string>>,
   annotations?: Partial<Record<string, string>>,
+  binaryData?: Partial<Record<string, string>>,
 ) {
   return new ConfigMap({
     apiVersion: "v1",
@@ -34,6 +35,7 @@ function getConfigMap(
       annotations,
     },
     data,
+    binaryData,
   });
 }
 
@@ -64,6 +66,17 @@ describe("ConfigMapDetails", () => {
     const result = render(<ConfigMapDetails object={getConfigMap("1", { greeting: "hello-v1" })} />);
 
     expect(result.getByTestId("monaco-editor-for-config-map-data-greeting")).toHaveValue("hello-v1");
+  });
+
+  it("shows the keys and the sizes of the binary data", () => {
+    const binaryData = { "logo.png": "iVBORw==", "blob.bin": "AAECAwQ=", newline: "Cg==", empty: "" };
+    const result = render(<ConfigMapDetails object={getConfigMap("1", {}, undefined, binaryData)} />);
+
+    expect(result.getByTestId("config-map-binary-data-logo.png")).toHaveTextContent("logo.png4 bytes");
+    expect(result.getByTestId("config-map-binary-data-blob.bin")).toHaveTextContent("blob.bin5 bytes");
+    expect(result.getByTestId("config-map-binary-data-newline")).toHaveTextContent(/^newline1 byte$/);
+    expect(result.getByTestId("config-map-binary-data-empty")).toHaveTextContent("empty0 bytes");
+    expect(result.queryByText("Save")).not.toBeInTheDocument();
   });
 
   it("shows the data of the newest object when the config map changes in the cluster", () => {
