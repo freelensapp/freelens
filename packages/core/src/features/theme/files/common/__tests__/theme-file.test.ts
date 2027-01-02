@@ -484,6 +484,19 @@ describe("theme files", () => {
     it("points at the JSON Schema", () => {
       expect(defaultThemeSource.split("\n")[0]).toBe(`# yaml-language-server: $schema=${themeSchemaUrl}`);
     });
+
+    it("keeps the terminated status at the WCAG AA contrast on dark surfaces", () => {
+      const colors = resolveThemeVariant(defaultTheme, "dark", defaultTheme).colors;
+      const surfaces = [colors.mainBackground, colors.contentColor, colors.dialogBackground];
+      const belowAA = surfaces
+        .map((background) => ({
+          background,
+          ratio: getContrastRatio(colors.colorTerminated, background) ?? 0,
+        }))
+        .filter(({ ratio }) => ratio < 4.5);
+
+      expect(belowAA).toEqual([]);
+    });
   });
 
   describe("the built-in themes", () => {

@@ -70,7 +70,7 @@ spec:
       colorSoftError: "#e85555"
       colorWarning: "#ff9800"
       colorVague: "#36393e"
-      colorTerminated: "#4c5053"
+      colorTerminated: "#909ba6"
       dockHeadBackground: "#2e3136"
       dockInfoBackground: "#1e2125"
       dockInfoBorderColor: "#303136"
