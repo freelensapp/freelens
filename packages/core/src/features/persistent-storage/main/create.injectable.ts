@@ -140,7 +140,7 @@ const createPersistentStorageInjectable = getInjectable({
             id: "persistent-storage-sync",
             channel: receiveChannel,
             handler: (model) => {
-              logger.silly(`[${displayName}]: syncing ${name}`, { model });
+              logger.silly(`[${displayName}]: syncing ${name}`);
 
               // todo: use "resourceVersion" if merge required (to avoid equality checks => better performance)
               if (!isEqual(toJSON(), model)) {

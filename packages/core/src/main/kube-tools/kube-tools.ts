@@ -63,7 +63,7 @@ export interface ComposeKubeToolsEnvironmentArgs {
   /** Set for a cluster, absent without one. */
   readonly clusterAccess?: KubeToolsClusterAccess;
   /**
-   * The proxy preference of the context, exported as `HTTPS_PROXY` in place of
+   * The proxy of the context with its password, exported as `HTTPS_PROXY` in place of
    * the user's own when set: the cluster's for a cluster, the application's
    * without one.
    */

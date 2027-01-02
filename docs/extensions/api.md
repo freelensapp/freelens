@@ -657,7 +657,9 @@ way with the components the overviews render:
   (`CapacityCardLabels`) for the names of the values, each of which keeps its
   English default when it is not given. The card warns when the limits are
   more than what is allocatable, and lists the capacity only when it differs
-  from it.
+  from it. `usageOf: "capacity"` makes the usage a part of the capacity instead,
+  for a usage that includes what is not allocatable, such as the one of whole
+  nodes with their system.
 - **`Renderer.Component.StatusCard`** shows the number of items of one kind and
   their statuses. Its props, `StatusCardProps`, are a `title`, the `statuses`
   in the order of the bar, an optional `total` that defaults to the sum of

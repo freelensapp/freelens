@@ -30,6 +30,7 @@ import { kubectlStatusOptionsFor, terminalStatusReporterFor } from "../../../mai
 import shellSessionEnvsInjectable from "../../../main/shell-session/shell-envs.injectable";
 import spawnPtyInjectable from "../../../main/shell-session/spawn-pty.injectable";
 import { closedDuring, websocketClosedSignal } from "../../../main/shell-session/websocket-closed";
+import getHttpsProxyInjectable from "../../proxy-password/main/get-https-proxy.injectable";
 import { buildVersionInitializable } from "../../vars/build-version/common/token";
 import { debugContainerCreateArgs } from "../common/debug-container";
 import { DebugContainerShellSession } from "./shell-session";
@@ -77,6 +78,7 @@ const openDebugContainerShellInjectable = getInjectable({
       computeUserShellEnvironment: di.inject(computeUserShellEnvironmentInjectable),
       getUserShell: di.inject(getUserShellInjectable),
       freelensProxyToken: di.inject(freelensProxyTokenInjectable).value,
+      getHttpsProxy: di.inject(getHttpsProxyInjectable),
       spawnPty: di.inject(spawnPtyInjectable),
       emitAppEvent: di.inject(emitAppEventInjectable),
       stat: di.inject(statInjectable),

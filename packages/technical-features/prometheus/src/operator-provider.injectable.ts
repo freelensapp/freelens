@@ -10,6 +10,7 @@ import {
   createPrometheusProvider,
   findFirstNamespacedService,
   nodeFilterAdditive,
+  podContainerResourceMetric,
   prometheusProviderInjectionToken,
 } from "./provider";
 
@@ -61,7 +62,7 @@ export const getOperatorLikeQueryFor =
       case "cluster":
         switch (queryName) {
           case "memoryUsage":
-            return `sum((node_memory_MemTotal_bytes - (node_memory_MemFree_bytes + node_memory_Buffers_bytes + node_memory_Cached_bytes))${nodeExporterJoin(opts)})`;
+            return `sum((node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)${nodeExporterJoin(opts)})`;
           case "workloadMemoryUsage":
             return `sum(container_memory_working_set_bytes{container!="",image!=""${nodeFilterAdditive(opts, "instance")}}) by (component)`;
           case "memoryRequests":
@@ -97,7 +98,7 @@ export const getOperatorLikeQueryFor =
       case "nodes":
         switch (queryName) {
           case "memoryUsage":
-            return `sum((node_memory_MemTotal_bytes - (node_memory_MemFree_bytes + node_memory_Buffers_bytes + node_memory_Cached_bytes)) * on (pod, namespace) group_left(node) ${podNodeInfo()}) by (node)`;
+            return `sum((node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) * on (pod, namespace) group_left(node) ${podNodeInfo()}) by (node)`;
           case "workloadMemoryUsage":
             return `sum(container_memory_working_set_bytes{container!="POD",container!="",image!=""}) by (node)`;
           case "memoryCapacity":
@@ -107,7 +108,7 @@ export const getOperatorLikeQueryFor =
           case "cpuUsage":
             return `sum(${cpuUsagePerNodeExporter(rateAccuracy)} * on (pod, namespace) group_left(node) ${podNodeInfo()}) by (node)`;
           case "cpuCapacity":
-            return `sum(kube_node_status_allocatable{resource="cpu"}) by (node)`;
+            return `sum(kube_node_status_capacity{resource="cpu"}) by (node)`;
           case "cpuAllocatableCapacity":
             return `sum(kube_node_status_allocatable{resource="cpu"}) by (node)`;
           case "fsSize":
@@ -120,16 +121,24 @@ export const getOperatorLikeQueryFor =
         switch (queryName) {
           case "cpuUsage":
             return `sum(rate(container_cpu_usage_seconds_total{container!="",image!="", pod=~"${opts.pods}", namespace="${opts.namespace}"}[${rateAccuracy}])) by (${opts.selector})`;
-          case "cpuRequests":
-            return `sum(kube_pod_container_resource_requests{pod=~"${opts.pods}", resource="cpu", namespace="${opts.namespace}"}) by (${opts.selector})`;
-          case "cpuLimits":
-            return `sum(kube_pod_container_resource_limits{pod=~"${opts.pods}", resource="cpu", namespace="${opts.namespace}"}) by (${opts.selector})`;
+          case "cpuRequests": {
+            const metric = podContainerResourceMetric(opts, "requests");
+            return `sum(${metric}{pod=~"${opts.pods}", resource="cpu", namespace="${opts.namespace}"}) by (${opts.selector})`;
+          }
+          case "cpuLimits": {
+            const metric = podContainerResourceMetric(opts, "limits");
+            return `sum(${metric}{pod=~"${opts.pods}", resource="cpu", namespace="${opts.namespace}"}) by (${opts.selector})`;
+          }
           case "memoryUsage":
             return `sum(container_memory_working_set_bytes{container!="",image!="", pod=~"${opts.pods}", namespace="${opts.namespace}"}) by (${opts.selector})`;
-          case "memoryRequests":
-            return `sum(kube_pod_container_resource_requests{pod=~"${opts.pods}", resource="memory", namespace="${opts.namespace}"}) by (${opts.selector})`;
-          case "memoryLimits":
-            return `sum(kube_pod_container_resource_limits{pod=~"${opts.pods}", resource="memory", namespace="${opts.namespace}"}) by (${opts.selector})`;
+          case "memoryRequests": {
+            const metric = podContainerResourceMetric(opts, "requests");
+            return `sum(${metric}{pod=~"${opts.pods}", resource="memory", namespace="${opts.namespace}"}) by (${opts.selector})`;
+          }
+          case "memoryLimits": {
+            const metric = podContainerResourceMetric(opts, "limits");
+            return `sum(${metric}{pod=~"${opts.pods}", resource="memory", namespace="${opts.namespace}"}) by (${opts.selector})`;
+          }
           case "fsUsage":
             return `sum(container_fs_usage_bytes{container!="",image!="", pod=~"${opts.pods}", namespace="${opts.namespace}"}) by (${opts.selector})`;
           case "fsWrites":

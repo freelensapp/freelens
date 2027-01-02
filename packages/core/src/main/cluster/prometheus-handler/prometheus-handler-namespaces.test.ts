@@ -57,6 +57,10 @@ const serviceOfProvider: Record<string, V1Service> = {
   "victoria-metrics-helm": service("monitoring", "vm-victoria-metrics-single-server", {
     "app.kubernetes.io/name": "victoria-metrics-single",
   }),
+  mimir: service("mimir", "mimir-gateway", {
+    "app.kubernetes.io/name": "mimir",
+    "app.kubernetes.io/component": "gateway",
+  }),
 };
 const kinds = Object.keys(serviceOfProvider);
 
@@ -171,6 +175,8 @@ describe("the namespaces where the Prometheus service is looked up", () => {
       "monitoring-system",
       "vm",
       "victoria-metrics",
+      "mimir",
+      "mimir-test",
     ]);
   });
 
@@ -292,6 +298,35 @@ describe("the namespaces where the Prometheus service is looked up", () => {
 
     await expect(detect()).resolves.toBe("operator some-team/services/my-prometheus:9091");
     expect(requests).toEqual([]);
+  });
+
+  it("uses the HTTPS set by the user with the address", async () => {
+    preferences.prometheusProvider = { type: "operator" };
+    preferences.prometheus = { namespace: "some-team", service: "my-prometheus", port: 9091, prefix: "", https: true };
+
+    await expect(detect()).resolves.toBe("operator some-team/services/https:my-prometheus:9091");
+  });
+
+  it("ignores the stored HTTPS with Auto Detect", async () => {
+    services = [operatorIn("monitoring")];
+    preferences.prometheus = { namespace: "some-team", service: "my-prometheus", port: 9091, prefix: "", https: true };
+
+    await expect(detect()).resolves.toBe("operator monitoring/services/prometheus-operated:9090");
+  });
+
+  it("looks up the service of a chosen provider when only a direct URL is stored, for OpenShift", async () => {
+    services = [operatorIn("monitoring")];
+    preferences.prometheusProvider = { type: "operator" };
+    preferences.prometheus = {
+      namespace: "",
+      service: "",
+      port: 0,
+      prefix: "",
+      https: true,
+      directUrl: "https://prometheus.example.com",
+    };
+
+    await expect(detect()).resolves.toBe("operator monitoring/services/prometheus-operated:9090");
   });
 
   describe("with auto-detection turned off in the preferences of the application", () => {

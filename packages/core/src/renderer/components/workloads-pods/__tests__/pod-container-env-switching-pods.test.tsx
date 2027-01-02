@@ -3,21 +3,19 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { configMapApiInjectable, secretApiInjectable } from "@freelensapp/kube-api-specifics";
 import { Pod, Secret, SecretType } from "@freelensapp/kube-object";
 import { base64 } from "@freelensapp/utilities";
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDiForUnitTesting } from "../../../getDiForUnitTesting";
-import configMapStoreInjectable from "../../config-maps/store.injectable";
-import secretStoreInjectable from "../../config-secrets/store.injectable";
 import { renderFor } from "../../test-utils/renderFor";
 import { ContainerEnvironment } from "../pod-container-env";
 
+import type { ConfigMapApi, SecretApi } from "@freelensapp/kube-api";
+
 import type { RenderResult } from "@testing-library/react";
 import type { Mock } from "vitest";
-
-import type { ConfigMapStore } from "../../config-maps/store";
-import type { SecretStore } from "../../config-secrets/store";
 
 const makePod = (name: string, secretName: string, configMapName: string) =>
   new Pod({
@@ -72,20 +70,16 @@ describe("<ContainerEnvironment /> when switching to another pod", () => {
   beforeEach(async () => {
     const di = getDiForUnitTesting();
 
-    loadConfigMap = vi.fn().mockResolvedValue(undefined);
+    loadConfigMap = vi.fn().mockResolvedValue(null);
 
     di.override(
-      secretStoreInjectable,
+      secretApiInjectable,
       () =>
         ({
-          load: vi.fn(async ({ name }: { name: string }) => secrets[name]),
-          getByName: vi.fn(),
-        }) as Partial<SecretStore> as SecretStore,
+          get: vi.fn(async ({ name }: { name: string }) => secrets[name]),
+        }) as Partial<SecretApi> as SecretApi,
     );
-    di.override(
-      configMapStoreInjectable,
-      () => ({ load: loadConfigMap, getByName: vi.fn() }) as Partial<ConfigMapStore> as ConfigMapStore,
-    );
+    di.override(configMapApiInjectable, () => ({ get: loadConfigMap }) as Partial<ConfigMapApi> as ConfigMapApi);
 
     const render = renderFor(di);
 
