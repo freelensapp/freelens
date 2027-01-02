@@ -12,6 +12,7 @@ import userPreferencesStateInjectable from "../../../../../features/user-prefere
 import { getDiForUnitTesting } from "../../../../getDiForUnitTesting";
 import activeEntityInternalClusterInjectable from "../get-active-cluster-entity.injectable";
 import enabledMetricsInjectable from "../metrics-enabled.injectable";
+import metricsStateInjectable from "../metrics-state.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 
@@ -66,7 +67,16 @@ describe("metrics-enabled", () => {
 
       Object.values(ClusterMetricsResourceType).forEach((resourceType) => {
         expect(di.inject(enabledMetricsInjectable, resourceType).get()).toBe(expected);
+        expect(di.inject(metricsStateInjectable, resourceType).get()).toBe(expected ? "shown" : "disabled");
       });
     },
   );
+
+  it.each([true, false])("given a hidden resource and fetching is %s, should be hidden", (fetchMetrics) => {
+    cluster.preferences.hiddenMetrics = [ClusterMetricsResourceType.Pod];
+    cluster.preferences.fetchMetrics = fetchMetrics;
+
+    expect(di.inject(metricsStateInjectable, ClusterMetricsResourceType.Pod).get()).toBe("hidden");
+    expect(di.inject(enabledMetricsInjectable, ClusterMetricsResourceType.Pod).get()).toBe(false);
+  });
 });

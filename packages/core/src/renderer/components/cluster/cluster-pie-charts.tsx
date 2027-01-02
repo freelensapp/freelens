@@ -63,7 +63,15 @@ const nodeUsageSlices = (usage: number | undefined, capacity: number | undefined
   usage ? (capacity ?? allocatable) - usage : 1,
 ];
 
-const renderCpuChart = (defaultColor: string, lastPoints: LastPoints) => {
+const getLegendColors = (defaultColor: string, withUsage: boolean) => [
+  ...(withUsage ? ["#c93dce"] : []),
+  "#4caf50",
+  "#00a7a0",
+  "#032b4d",
+  defaultColor,
+];
+
+const renderCpuChart = (defaultColor: string, lastPoints: LastPoints, withUsage: boolean) => {
   const { cpuUsage, cpuRequests, cpuAllocatableCapacity, cpuCapacity, cpuLimits } = lastPoints;
 
   if (typeof cpuAllocatableCapacity !== "number") {
@@ -72,12 +80,16 @@ const renderCpuChart = (defaultColor: string, lastPoints: LastPoints) => {
 
   const cpuData: PieChartData = {
     datasets: [
-      {
-        data: nodeUsageSlices(cpuUsage, cpuCapacity, cpuAllocatableCapacity),
-        backgroundColor: ["#c93dce", defaultColor],
-        id: "cpuUsage",
-        label: "Usage",
-      },
+      ...(withUsage
+        ? [
+            {
+              data: nodeUsageSlices(cpuUsage, cpuCapacity, cpuAllocatableCapacity),
+              backgroundColor: ["#c93dce", defaultColor],
+              id: "cpuUsage",
+              label: "Usage",
+            },
+          ]
+        : []),
       {
         data: [cpuRequests, cpuRequests ? cpuAllocatableCapacity - cpuRequests : 1],
         backgroundColor: ["#4caf50", defaultColor],
@@ -92,7 +104,7 @@ const renderCpuChart = (defaultColor: string, lastPoints: LastPoints) => {
       },
     ],
     labels: createLabels([
-      ["Usage", cpuUsage],
+      ...(withUsage ? [["Usage", cpuUsage] as [string, number | undefined]] : []),
       ["Requests", cpuRequests],
       ["Limits", cpuLimits],
       ["Allocatable Capacity", cpuAllocatableCapacity],
@@ -102,13 +114,13 @@ const renderCpuChart = (defaultColor: string, lastPoints: LastPoints) => {
 
   return (
     <>
-      <PieChart data={cpuData} title="CPU" legendColors={["#c93dce", "#4caf50", "#00a7a0", "#032b4d", defaultColor]} />
+      <PieChart data={cpuData} title="CPU" legendColors={getLegendColors(defaultColor, withUsage)} />
       {(cpuLimits ?? cpuAllocatableCapacity) > cpuAllocatableCapacity && renderLimitWarning()}
     </>
   );
 };
 
-const renderMemoryChart = (defaultColor: string, lastPoints: LastPoints) => {
+const renderMemoryChart = (defaultColor: string, lastPoints: LastPoints, withUsage: boolean) => {
   const { memoryUsage, memoryRequests, memoryAllocatableCapacity, memoryCapacity, memoryLimits } = lastPoints;
 
   if (typeof memoryAllocatableCapacity !== "number") {
@@ -117,12 +129,16 @@ const renderMemoryChart = (defaultColor: string, lastPoints: LastPoints) => {
 
   const memoryData: PieChartData = {
     datasets: [
-      {
-        data: nodeUsageSlices(memoryUsage, memoryCapacity, memoryAllocatableCapacity),
-        backgroundColor: ["#c93dce", defaultColor],
-        id: "memoryUsage",
-        label: "Usage",
-      },
+      ...(withUsage
+        ? [
+            {
+              data: nodeUsageSlices(memoryUsage, memoryCapacity, memoryAllocatableCapacity),
+              backgroundColor: ["#c93dce", defaultColor],
+              id: "memoryUsage",
+              label: "Usage",
+            },
+          ]
+        : []),
       {
         data: [memoryRequests, memoryRequests ? memoryAllocatableCapacity - memoryRequests : 1],
         backgroundColor: ["#4caf50", defaultColor],
@@ -137,7 +153,7 @@ const renderMemoryChart = (defaultColor: string, lastPoints: LastPoints) => {
       },
     ],
     labels: [
-      `Usage: ${checkedBytesToUnits(memoryUsage)}`,
+      ...(withUsage ? [`Usage: ${checkedBytesToUnits(memoryUsage)}`] : []),
       `Requests: ${checkedBytesToUnits(memoryRequests)}`,
       `Limits: ${checkedBytesToUnits(memoryLimits)}`,
       `Allocatable Capacity: ${bytesToUnits(memoryAllocatableCapacity)}`,
@@ -147,11 +163,7 @@ const renderMemoryChart = (defaultColor: string, lastPoints: LastPoints) => {
 
   return (
     <>
-      <PieChart
-        data={memoryData}
-        title="Memory"
-        legendColors={["#c93dce", "#4caf50", "#00a7a0", "#032b4d", defaultColor]}
-      />
+      <PieChart data={memoryData} title="Memory" legendColors={getLegendColors(defaultColor, withUsage)} />
       {(memoryLimits ?? memoryAllocatableCapacity) > memoryAllocatableCapacity && renderLimitWarning()}
     </>
   );
@@ -180,7 +192,10 @@ const renderPodsChart = (defaultColor: string, lastPoints: LastPoints) => {
   return <PieChart data={podsData} title="Pods" legendColors={["#4caf50", defaultColor]} />;
 };
 
-const chartOfResource: Record<ClusterOverviewResource, (defaultColor: string, lastPoints: LastPoints) => ReactNode> = {
+const chartOfResource: Record<
+  ClusterOverviewResource,
+  (defaultColor: string, lastPoints: LastPoints, withUsage: boolean) => ReactNode
+> = {
   cpu: renderCpuChart,
   memory: renderMemoryChart,
   pods: renderPodsChart,
@@ -194,6 +209,7 @@ const renderCharts = (
   defaultColor: string,
   lastPoints: LastPoints,
   isWaiting: (resource: ClusterOverviewResource) => boolean,
+  withUsage: boolean,
 ) => (
   <div className="flex justify-center grow shrink-0 basis-0 gap-2">
     {object.keys(chartOfResource).map((resource) => (
@@ -203,7 +219,7 @@ const renderCharts = (
           "justify-center": isWaiting(resource),
         })}
       >
-        {isWaiting(resource) ? <Spinner /> : chartOfResource[resource](defaultColor, lastPoints)}
+        {isWaiting(resource) ? <Spinner /> : chartOfResource[resource](defaultColor, lastPoints, withUsage)}
       </div>
     ))}
   </div>
@@ -225,16 +241,28 @@ const withPodCapacityOfNodes = (
   podAllocatableCapacity: lastPoints.podAllocatableCapacity ?? sumPods(nodes, "allocatable"),
 });
 
-const renderPoints = (
-  defaultColor: string,
-  overviewStyle: OverviewStylePreference,
-  lastPoints: LastPoints,
-  isWaiting: (resource: ClusterOverviewResource) => boolean,
-) =>
+interface RenderPointsOptions {
+  defaultColor: string;
+  overviewStyle: OverviewStylePreference;
+  lastPoints: LastPoints;
+  isWaiting: (resource: ClusterOverviewResource) => boolean;
+  /**
+   * Whether the usage of CPU and memory is fetched: without it they show the requests and the limits only.
+   */
+  withUsage?: boolean;
+}
+
+export const renderPoints = ({
+  defaultColor,
+  overviewStyle,
+  lastPoints,
+  isWaiting,
+  withUsage = true,
+}: RenderPointsOptions) =>
   overviewStyle === "cards" ? (
-    <ClusterCapacityCards lastPoints={lastPoints} isWaiting={isWaiting} />
+    <ClusterCapacityCards lastPoints={lastPoints} isWaiting={isWaiting} withUsage={withUsage} />
   ) : (
-    renderCharts(defaultColor, lastPoints, isWaiting)
+    renderCharts(defaultColor, lastPoints, isWaiting, withUsage)
   );
 
 const renderContent = (
@@ -271,7 +299,9 @@ const renderContent = (
   if (isWithoutPrometheus.current) {
     return (
       <ClusterMetricsServerCapacity nodes={nodes}>
-        {(points, isWaitingForPoints) => renderPoints(defaultColor, overviewStyle, points, isWaitingForPoints)}
+        {(points, isWaitingForPoints) =>
+          renderPoints({ defaultColor, overviewStyle, lastPoints: points, isWaiting: isWaitingForPoints })
+        }
       </ClusterMetricsServerCapacity>
     );
   }
@@ -284,7 +314,7 @@ const renderContent = (
     );
   }
 
-  return renderPoints(defaultColor, overviewStyle, lastPoints, isWaiting);
+  return renderPoints({ defaultColor, overviewStyle, lastPoints, isWaiting });
 };
 
 const NonInjectedClusterPieCharts = observer(

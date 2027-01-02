@@ -6,32 +6,16 @@
 
 import { getInjectable, lifecycleEnum } from "@ogre-tools/injectable";
 import { computed } from "mobx";
-import { isMetricsFetchingEnabled } from "../../../../common/cluster/metrics-fetching";
-import userPreferencesStateInjectable from "../../../../features/user-preferences/common/state.injectable";
-import activeEntityInternalClusterInjectable from "./get-active-cluster-entity.injectable";
+import metricsStateInjectable from "./metrics-state.injectable";
 
 import type { ClusterMetricsResourceType } from "../../../../common/cluster-types";
 
 const enabledMetricsInjectable = getInjectable({
   id: "enabled-metrics",
   instantiate: (di, kind) => {
-    const activeEntityInternalCluster = di.inject(activeEntityInternalClusterInjectable);
+    const metricsState = di.inject(metricsStateInjectable, kind);
 
-    const userPreferences = di.inject(userPreferencesStateInjectable);
-
-    return computed(() => {
-      const cluster = activeEntityInternalCluster.get();
-
-      if (cluster && !isMetricsFetchingEnabled(cluster.preferences, userPreferences.fetchMetrics)) {
-        return false;
-      }
-
-      if (!cluster?.preferences.hiddenMetrics) {
-        return true;
-      }
-
-      return !cluster.preferences.hiddenMetrics.includes(kind);
-    });
+    return computed(() => metricsState.get() === "shown");
   },
   lifecycle: lifecycleEnum.keyedSingleton({
     getInstanceKey: (di, kind: ClusterMetricsResourceType) => kind,

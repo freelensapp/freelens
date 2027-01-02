@@ -13,7 +13,7 @@ import { computed, observable, runInAction } from "mobx";
 import { Cluster } from "../../../common/cluster/cluster";
 import { ClusterMetadataKey } from "../../../common/cluster-types";
 import requestClusterApiUrlInjectable from "../../../features/cluster/connections/renderer/request-api-url.injectable";
-import enabledMetricsInjectable from "../../api/catalog/entity/metrics-enabled.injectable";
+import metricsStateInjectable from "../../api/catalog/entity/metrics-state.injectable";
 import hostedClusterInjectable from "../../cluster-frame-context/hosted-cluster.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
 import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
@@ -27,14 +27,19 @@ import { ClusterOverview } from "./cluster-overview";
 import type { NodeSystemInfo, NodeTaint } from "@freelensapp/kube-object";
 
 import type { DiContainer } from "@ogre-tools/injectable";
-import type { IObservableArray } from "mobx";
+import type { IObservableArray, IObservableValue } from "mobx";
 import type { Mock } from "vitest";
 
 import type { RequestClusterApiUrl } from "../../../features/cluster/connections/renderer/request-api-url.injectable";
+import type { MetricsState } from "../../api/catalog/entity/metrics-state.injectable";
 import type { DiRender } from "../test-utils/renderFor";
 
 vi.mock("./cluster-issues", () => ({
   ClusterIssues: () => <div data-testid="cluster-issues" />,
+}));
+
+vi.mock("./cluster-capacity-without-metrics", () => ({
+  ClusterCapacityWithoutMetrics: () => <div data-testid="cluster-capacity-without-metrics" />,
 }));
 
 const metricsBlockInjectable = getInjectable({
@@ -268,15 +273,15 @@ describe("ClusterInfoStrip", () => {
   });
 
   describe("in the cluster overview", () => {
-    let metricsVisible: ReturnType<typeof observable.box<boolean>>;
+    let metricsState: IObservableValue<MetricsState>;
 
     beforeEach(() => {
-      metricsVisible = observable.box(true);
+      metricsState = observable.box<MetricsState>("shown");
 
       di.override(eventStoreInjectable, () => ({ isLoaded: true }) as never);
       di.override(podStoreInjectable, () => ({}) as never);
       di.override(subscribeStoresInjectable, () => () => () => {});
-      di.override(enabledMetricsInjectable, () => computed(() => metricsVisible.get()));
+      di.override(metricsStateInjectable, () => computed(() => metricsState.get()));
       runInAction(() => di.register(metricsBlockInjectable));
     });
 
@@ -291,12 +296,25 @@ describe("ClusterInfoStrip", () => {
     });
 
     it("comes above the cluster issues when metrics are hidden", () => {
-      metricsVisible.set(false);
+      metricsState.set("hidden");
       render(<ClusterOverview />);
 
       const page = screen.getByTestId("cluster-overview-page");
 
       expect(page.previousElementSibling).toBe(screen.getByTestId("cluster-info-strip"));
+      expect(screen.queryByTestId("cluster-metrics")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("cluster-capacity-without-metrics")).not.toBeInTheDocument();
+      expect(screen.getByTestId("cluster-issues")).toBeInTheDocument();
+    });
+
+    it("comes above the capacity without the usage and the cluster issues when fetching metrics is disabled", () => {
+      metricsState.set("disabled");
+      render(<ClusterOverview />);
+
+      const capacity = screen.getByTestId("cluster-capacity-without-metrics");
+
+      expect(capacity.previousElementSibling).toBe(screen.getByTestId("cluster-info-strip"));
+      expect(capacity.nextElementSibling).toBe(screen.getByTestId("cluster-overview-page"));
       expect(screen.queryByTestId("cluster-metrics")).not.toBeInTheDocument();
       expect(screen.getByTestId("cluster-issues")).toBeInTheDocument();
     });

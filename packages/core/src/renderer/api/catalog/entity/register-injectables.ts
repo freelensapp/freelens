@@ -13,6 +13,7 @@ import activeEntityInternalClusterInjectable from "./get-active-cluster-entity.i
 import getEntityByIdInjectable from "./get-by-id.injectable";
 import metricsDetailsComponentEnabledInjectable from "./metrics-details-component-enabled.injectable";
 import enabledMetricsInjectable from "./metrics-enabled.injectable";
+import metricsStateInjectable from "./metrics-state.injectable";
 import catalogEntityRegistryInjectable from "./registry.injectable";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -55,6 +56,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(metricsDetailsComponentEnabledInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(metricsStateInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

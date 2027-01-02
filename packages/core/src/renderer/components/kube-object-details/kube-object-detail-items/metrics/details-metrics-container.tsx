@@ -5,23 +5,32 @@
  */
 
 import { observer } from "mobx-react";
+import { MetricsDisabled } from "../../../resource-metrics/metrics-disabled";
 
 import type { KubeObject } from "@freelensapp/kube-object";
 import type { KubeObjectDetailMetrics } from "@freelensapp/metrics";
 
 import type { IComputedValue } from "mobx";
 
+import type { MetricsState } from "../../../../api/catalog/entity/metrics-state.injectable";
+
 export interface DetailsMetricsContainerProps<K extends KubeObject> {
   metrics: IComputedValue<KubeObjectDetailMetrics<K>[]>;
+  metricsState: IComputedValue<MetricsState>;
   object?: K;
 }
 
 function NonObservingDetailsMetricsContainer<K extends KubeObject>({
   metrics,
+  metricsState,
   object,
 }: DetailsMetricsContainerProps<K>) {
   if (!object) {
     return null;
+  }
+
+  if (metricsState.get() === "disabled") {
+    return <MetricsDisabled />;
   }
 
   return (
