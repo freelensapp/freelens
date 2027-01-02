@@ -4,11 +4,13 @@
  */
 
 import { Spinner } from "@freelensapp/spinner";
-import { cssNames, interval } from "@freelensapp/utilities";
+import { cssNames, interval, noop } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
+import { when } from "mobx";
 import { observer } from "mobx-react";
 import { useEffect, useState } from "react";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
+import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import nodeStoreInjectable from "../nodes/store.injectable";
 import podStoreInjectable from "../workloads-pods/store.injectable";
 import { ClusterNoMetrics } from "./cluster-no-metrics";
@@ -20,6 +22,7 @@ import type { Node } from "@freelensapp/kube-object";
 import type { ReactNode } from "react";
 
 import type { ClusterContext } from "../../cluster-frame-context/cluster-frame-context";
+import type { SubscribeStores } from "../../kube-watch-api/kube-watch-api";
 import type { NodeStore } from "../nodes/store";
 import type { PodStore } from "../workloads-pods/store";
 import type { ClusterLastPoints } from "./cluster-capacity-cards";
@@ -36,10 +39,18 @@ interface Dependencies {
   nodeStore: NodeStore;
   podStore: PodStore;
   context: ClusterContext;
+  subscribeStores: SubscribeStores;
 }
 
 const NonInjectedClusterMetricsServerCapacity = observer(
-  ({ nodes, children, nodeStore, podStore, context }: ClusterMetricsServerCapacityProps & Dependencies) => {
+  ({
+    nodes,
+    children,
+    nodeStore,
+    podStore,
+    context,
+    subscribeStores,
+  }: ClusterMetricsServerCapacityProps & Dependencies) => {
     // Undefined until the first answer. A failed refresh hides the usage of the previous one, which is not current.
     const [hasAnswered, setHasAnswered] = useState<boolean>();
 
@@ -63,6 +74,37 @@ const NonInjectedClusterMetricsServerCapacity = observer(
       return () => refresh.stop();
     }, [nodeStore]);
 
+    // The overview watches the pods of the selected namespaces, and those of a part of them say nothing of the nodes.
+    // With a part selected, as at the first opening of a cluster, the pods of every namespace are followed here.
+    const [followsAllPods, setFollowsAllPods] = useState(false);
+    const needsAllPods =
+      hasAnswered === true &&
+      !context.hasSelectedAll &&
+      context.isLoadingAll(context.allNamespaces) &&
+      context.isGlobalWatchEnabled();
+
+    useEffect(() => {
+      if (!needsAllPods) {
+        return;
+      }
+
+      let unsubscribe = noop;
+      // The end of the load of the selected namespaces would otherwise pass for the end of this one.
+      const stopWaiting = when(
+        () => !podStore.isLoading,
+        () => {
+          unsubscribe = subscribeStores([podStore], { namespaces: context.allNamespaces, onLoadFailure: noop });
+          setFollowsAllPods(true);
+        },
+      );
+
+      return () => {
+        stopWaiting();
+        unsubscribe();
+        setFollowsAllPods(false);
+      };
+    }, [needsAllPods, context, podStore, subscribeStores]);
+
     if (hasAnswered === undefined) {
       return (
         <div className={cssNames(styles.empty, "flex justify-center items-center grow shrink-0 basis-0")}>
@@ -81,9 +123,8 @@ const NonInjectedClusterMetricsServerCapacity = observer(
       );
     }
 
-    // The overview watches the pods of the selected namespaces: those of a part of them say nothing of the nodes.
-    const arePodsWanted = context.hasSelectedAll && podStore.loadErrors.length === 0;
-    const arePodsLoaded = podStore.isLoaded && !podStore.isLoading;
+    const arePodsWanted = (context.hasSelectedAll || needsAllPods) && podStore.loadErrors.length === 0;
+    const arePodsLoaded = (context.hasSelectedAll || followsAllPods) && podStore.isLoaded && !podStore.isLoading;
     const lastPoints = getMetricsServerLastPoints(
       reportedNodes,
       nodeStore,
@@ -114,6 +155,7 @@ export const ClusterMetricsServerCapacity = withInjectables<Dependencies, Cluste
       nodeStore: di.inject(nodeStoreInjectable),
       podStore: di.inject(podStoreInjectable),
       context: di.inject(clusterFrameContextForNamespacedResourcesInjectable),
+      subscribeStores: di.inject(subscribeStoresInjectable),
     }),
   },
 );

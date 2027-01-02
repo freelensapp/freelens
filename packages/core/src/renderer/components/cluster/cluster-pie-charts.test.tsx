@@ -10,6 +10,7 @@ import { computed, observable, runInAction } from "mobx";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import clusterFrameContextForNamespacedResourcesInjectable from "../../cluster-frame-context/for-namespaced-resources.injectable";
 import { getDiForUnitTesting } from "../../getDiForUnitTesting";
+import subscribeStoresInjectable from "../../kube-watch-api/subscribe-stores.injectable";
 import activeThemeInjectable from "../../themes/active.injectable";
 import nodeStoreInjectable from "../nodes/store.injectable";
 import { renderFor } from "../test-utils/renderFor";
@@ -204,17 +205,27 @@ describe("ClusterPieCharts", () => {
       visible = () => ({}),
       pending,
       hasSelectedAll = true,
+      canWatchAll = true,
       pods = {},
     }: {
       reports: string[];
       hasSelectedAll?: boolean;
+      canWatchAll?: boolean;
       pods?: Partial<Pick<PodStore, "isLoaded" | "isLoading" | "loadErrors">>;
       visible?: () => Partial<ClusterMetricData>;
       pending?: () => ClusterMetricKey[];
     }) => {
       const di = getDiForUnitTesting();
       const loadKubeMetrics = vi.fn(async () => reports.length > 0);
-      const quantities = { cpu: "2", memory: "4Gi", pods: "110" };
+      const capacity = { cpu: "4", memory: "8Gi", pods: "110" };
+      const allocatable = { cpu: "2", memory: "4Gi", pods: "110" };
+      const unsubscribe = vi.fn();
+      const subscribeStores = vi.fn(() => unsubscribe);
+      const podStore = observable.object(
+        { isLoaded: true, isLoading: false, loadErrors: [] as Error[], getPodsByNode: () => [], ...pods },
+        {},
+        { deep: false },
+      );
 
       di.override(activeThemeInjectable, () =>
         computed(() => ({ colors: { pieChartDefaultColor: "#123456" } }) as never),
@@ -227,7 +238,7 @@ describe("ClusterPieCharts", () => {
           () =>
             ["worker-1", "worker-2"].map((name) => ({
               getName: () => name,
-              status: { capacity: quantities, allocatable: quantities },
+              status: { capacity, allocatable },
             })) as never,
         ),
         hasMasterNodes: computed(() => false),
@@ -242,26 +253,26 @@ describe("ClusterPieCharts", () => {
               reports.includes(node.getName()) ? { cpu: 0.25, memory: 1024 ** 3 / 2 } : { cpu: NaN, memory: NaN },
           }) as Partial<NodeStore> as NodeStore,
       );
-      di.override(
-        podStoreInjectable,
-        () =>
-          ({
-            isLoaded: true,
-            isLoading: false,
-            loadErrors: [],
-            getPodsByNode: () => [],
-            ...pods,
-          }) as Partial<PodStore> as PodStore,
-      );
+      di.override(podStoreInjectable, () => podStore as Partial<PodStore> as PodStore);
+      di.override(subscribeStoresInjectable, () => subscribeStores);
       di.override(
         clusterFrameContextForNamespacedResourcesInjectable,
-        () => ({ hasSelectedAll }) as Partial<ClusterContext> as ClusterContext,
+        () =>
+          ({
+            hasSelectedAll,
+            allNamespaces: ["default", "kube-system"],
+            isLoadingAll: () => true,
+            isGlobalWatchEnabled: () => canWatchAll,
+          }) as Partial<ClusterContext> as ClusterContext,
       );
 
       return {
         state: di.inject(userPreferencesStateInjectable),
         render: renderFor(di),
         loadKubeMetrics,
+        podStore,
+        subscribeStores,
+        unsubscribe,
       };
     };
 
@@ -284,10 +295,10 @@ describe("ClusterPieCharts", () => {
       expect(await screen.findByText("Current usage reported by Metrics Server.")).toBeInTheDocument();
       expect(screen.queryByTestId("no-metrics-message")).not.toBeInTheDocument();
       expect(pieChartMock.mock.calls.map(([{ title, data }]) => [title, data.labels])).toEqual([
-        ["CPU", ["Usage: 0.50", "Requests: 0.00", "Limits: 0.00", "Allocatable Capacity: 4.00", "Capacity: 4.00"]],
+        ["CPU", ["Usage: 0.50", "Requests: 0.00", "Limits: 0.00", "Allocatable Capacity: 4.00", "Capacity: 8.00"]],
         [
           "Memory",
-          ["Usage: 1.0GiB", "Requests: N/A", "Limits: N/A", "Allocatable Capacity: 8.0GiB", "Capacity: 8.0GiB"],
+          ["Usage: 1.0GiB", "Requests: N/A", "Limits: N/A", "Allocatable Capacity: 8.0GiB", "Capacity: 16.0GiB"],
         ],
         ["Pods", ["Usage: 0", "Capacity: 220"]],
       ]);
@@ -325,7 +336,7 @@ describe("ClusterPieCharts", () => {
     });
 
     it.each([
-      ["a part of the namespaces is selected", { hasSelectedAll: false }],
+      ["only the selected namespaces can be watched", { hasSelectedAll: false, canWatchAll: false }],
       ["the pods could not be listed", { pods: { loadErrors: [new Error("Forbidden")] } }],
     ])("shows nothing of the pods when %s", async (_, options) => {
       const { render } = setupWithMetricsServer({ reports: ["worker-1", "worker-2"], ...options });
@@ -338,6 +349,42 @@ describe("ClusterPieCharts", () => {
         expect.arrayContaining(["Requests: N/A", "Limits: N/A"]),
       );
       expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+    });
+
+    it("follows the pods of every namespace while only a part of them is selected", async () => {
+      const { render, podStore, subscribeStores, unsubscribe } = setupWithMetricsServer({
+        reports: ["worker-1", "worker-2"],
+        hasSelectedAll: false,
+        pods: { isLoading: true },
+      });
+      const { unmount } = render(<ClusterPieCharts />);
+
+      await screen.findByText("Current usage reported by Metrics Server.");
+
+      // The pods of the selected namespaces are still loading.
+      expect(subscribeStores).not.toHaveBeenCalled();
+      expect(screen.getByTestId("spinner")).toBeInTheDocument();
+
+      act(() => runInAction(() => (podStore.isLoading = false)));
+
+      expect(subscribeStores).toHaveBeenCalledExactlyOnceWith(
+        [podStore],
+        expect.objectContaining({ namespaces: ["default", "kube-system"] }),
+      );
+      expect(pieChartMock.mock.calls.at(-1)?.[0].data.labels).toEqual(["Usage: 0", "Capacity: 220"]);
+      expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
+
+      unmount();
+      expect(unsubscribe).toHaveBeenCalledOnce();
+    });
+
+    it("does not follow the pods by itself when every namespace is selected", async () => {
+      const { render, subscribeStores } = setupWithMetricsServer({ reports: ["worker-1", "worker-2"] });
+
+      render(<ClusterPieCharts />);
+      await screen.findByText("Current usage reported by Metrics Server.");
+
+      expect(subscribeStores).not.toHaveBeenCalled();
     });
 
     it("waits with the chart of the pods until they are loaded", async () => {
@@ -360,6 +407,8 @@ describe("ClusterPieCharts", () => {
       render(<ClusterPieCharts />);
 
       expect(await screen.findByTestId("capacity-card-cpu")).toHaveTextContent("0.50");
+      // A part of the capacity, as the usage from Prometheus is.
+      expect(screen.getByTestId("capacity-card-cpu-percent")).toHaveTextContent("6%");
       expect(screen.getByTestId("capacity-card-memory")).toBeInTheDocument();
       expect(screen.getByTestId("capacity-card-pods")).toBeInTheDocument();
     });
