@@ -10,6 +10,7 @@ import { observable, runInAction } from "mobx";
 import { useImperativeHandle } from "react";
 import userPreferencesStateInjectable from "../../../../../features/user-preferences/common/state.injectable";
 import { getDiForUnitTesting } from "../../../../getDiForUnitTesting";
+import openCopyPasteMenuInjectable from "../../../copy-paste-menu/open.injectable";
 import { renderFor } from "../../../test-utils/renderFor";
 import { LogList } from "../list";
 import { LogTabViewModel } from "../logs-view-model";
@@ -101,9 +102,13 @@ function getOnePodViewModel(
 describe("LogList", () => {
   let render: DiRender;
   let userPreferencesState: UserPreferencesState;
+  const openCopyPasteMenu = vi.fn();
 
   beforeEach(() => {
     const di = getDiForUnitTesting();
+
+    openCopyPasteMenu.mockClear();
+    di.override(openCopyPasteMenuInjectable, () => openCopyPasteMenu);
 
     render = renderFor(di);
     virtualListMock.mockClear();
@@ -123,6 +128,17 @@ describe("LogList", () => {
     const { container } = render(<LogList model={model} />);
 
     expect(container.querySelector(".LogRow.wordWrap")).toBeInTheDocument();
+  });
+
+  it("opens the copy menu with the selected text on right-click", () => {
+    const model = getOnePodViewModel("foobar", userPreferencesState, false);
+    const { getByText } = render(<LogList model={model} />);
+    const line = getByText("Regular log line");
+
+    window.getSelection()?.selectAllChildren(line);
+    fireEvent.contextMenu(line, { clientX: 10, clientY: 20 });
+
+    expect(openCopyPasteMenu).toHaveBeenCalledWith({ position: { x: 10, y: 20 }, selection: "Regular log line" });
   });
 
   describe("given the timestamps are shown", () => {

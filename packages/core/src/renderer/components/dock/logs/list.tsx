@@ -18,12 +18,14 @@ import { observer } from "mobx-react";
 import React from "react";
 import userPreferencesStateInjectable from "../../../../features/user-preferences/common/state.injectable";
 import { SearchStore } from "../../../search-store/search-store";
+import openCopyPasteMenuInjectable from "../../copy-paste-menu/open.injectable";
 import { VirtualList } from "../../virtual-list";
 import { ToBottom } from "./to-bottom";
 
 import type { ForwardedRef } from "react";
 
 import type { UserPreferencesState } from "../../../../features/user-preferences/common/state.injectable";
+import type { OpenCopyPasteMenu } from "../../copy-paste-menu/open.injectable";
 import type { VirtualListAlign, VirtualListRef } from "../../virtual-list";
 import type { LogTabViewModel } from "../logs/logs-view-model";
 
@@ -41,6 +43,7 @@ export interface LogListRef {
 
 interface Dependencies {
   state: UserPreferencesState;
+  openCopyPasteMenu: OpenCopyPasteMenu;
 }
 
 @observer
@@ -439,6 +442,13 @@ class NonForwardedLogList extends React.Component<
     }
   }, 700); // Increasing performance and giving some time for virtual list to settle down
 
+  onContextMenu = (evt: React.MouseEvent) => {
+    this.props.openCopyPasteMenu({
+      position: { x: evt.clientX, y: evt.clientY },
+      selection: window.getSelection()?.toString() ?? "",
+    });
+  };
+
   /**
    * A function is called by VirtualList for rendering each of the row
    * @param rowIndex index of the log element in logs array
@@ -508,7 +518,7 @@ class NonForwardedLogList extends React.Component<
     }
 
     return (
-      <div className={cssNames("LogList flex")}>
+      <div className={cssNames("LogList flex")} onContextMenu={this.onContextMenu}>
         <VirtualList
           items={this.logs}
           rowHeights={this.getRowHeights()}
@@ -531,6 +541,7 @@ const InjectedNonForwardedLogList = withInjectables<
   getProps: (di, props) => ({
     ...props,
     state: di.inject(userPreferencesStateInjectable),
+    openCopyPasteMenu: di.inject(openCopyPasteMenuInjectable),
   }),
 });
 
