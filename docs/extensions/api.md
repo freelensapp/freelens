@@ -463,6 +463,10 @@ last load of the store, observable through the host's mobx
 - The watch of a subscribed store lists again when the API server no longer
   has its place. A list of it that fails adds its error until one succeeds,
   or until the subscription ends.
+- In a load with `onLoadFailure`, when the list of one namespace fails, the
+  objects the store already holds for it stay, unless the API server refuses
+  the list with a 403. In a load without it, or when one list loads
+  everything, a list that fails empties the store.
 
 `Renderer.Component.KubeObjectListLayout` shows the `loadErrors` of the stores
 it subscribes, its `store` and its `dependentStores`, as the warning of its

@@ -5,6 +5,7 @@
  */
 
 import assert from "node:assert";
+import { getStatusCode } from "@freelensapp/json-api";
 import { parseKubeApi } from "@freelensapp/kube-api";
 import { isKubeStatusData, KubeStatus } from "@freelensapp/kube-object";
 import { isAbortError, noop, object, rejectPromiseBy, waitUntilDefined } from "@freelensapp/utilities";
@@ -42,6 +43,15 @@ export interface KubeObjectStoreLoadingParams {
    * being rejected with
    */
   onLoadFailure?: OnLoadFailure;
+}
+
+interface LoadingParamsWithKeepNamespaces extends KubeObjectStoreLoadingParams {
+  /**
+   * Filled in by `loadItems` with the namespaces whose list failed without
+   * saying that their objects are gone, so that `loadAll` keeps their existing
+   * items when merging.
+   */
+  keepNamespaces?: Set<string>;
 }
 
 export interface KubeObjectStoreLoadAllParams {
@@ -296,7 +306,8 @@ export class KubeObjectStore<
     }
   }
 
-  protected async loadItems({ namespaces, reqInit, onLoadFailure }: KubeObjectStoreLoadingParams): Promise<K[]> {
+  protected async loadItems(params: KubeObjectStoreLoadingParams): Promise<K[]> {
+    const { namespaces, reqInit, onLoadFailure, keepNamespaces } = params as LoadingParamsWithKeepNamespaces;
     const isLoadingAll = this.dependencies.context.isLoadingAll(namespaces);
 
     if (!this.api.isNamespaced || isLoadingAll) {
@@ -340,7 +351,7 @@ export class KubeObjectStore<
     );
     const res: K[] = [];
 
-    for (const result of results) {
+    for (const [index, result] of results.entries()) {
       switch (result.status) {
         case "fulfilled":
           // Not push(...items): spreading passes every item as an argument, and a namespace with
@@ -358,6 +369,13 @@ export class KubeObjectStore<
           }
 
           if (onLoadFailure) {
+            // A forbidden list says the user may no longer read the objects.
+            // Any other failure says nothing about them, so keep what the
+            // store already has for the namespace instead of emptying it.
+            if (getStatusCode(result.reason) !== 403) {
+              keepNamespaces?.add(namespaces[index]);
+            }
+
             onLoadFailure(new Error(`Failed to load ${this.api.apiBase}`, { cause: result.reason }));
           } else {
             // if onLoadFailure is not provided then preserve old behaviour
@@ -401,9 +419,19 @@ export class KubeObjectStore<
       });
 
     try {
-      const items = await this.loadItems({ namespaces, reqInit, onLoadFailure: reportLoadFailure });
+      const keepNamespaces = new Set<string>();
+      const params: LoadingParamsWithKeepNamespaces = {
+        namespaces,
+        reqInit,
+        onLoadFailure: reportLoadFailure,
+        keepNamespaces,
+      };
+      const items = await this.loadItems(params);
 
-      this.mergeItems(items, { merge, namespaces });
+      this.mergeItems(items, {
+        merge,
+        namespaces: namespaces.filter((namespace) => !keepNamespaces.has(namespace)),
+      });
 
       this.isLoaded = true;
       this.failedLoading = false;
