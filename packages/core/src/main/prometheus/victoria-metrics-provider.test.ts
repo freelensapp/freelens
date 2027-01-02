@@ -231,11 +231,12 @@ describe("the VictoriaMetrics providers", () => {
     });
 
     it.each([
-      ["nodes", ["memoryUsage", "cpuUsage", "fsSize", "fsUsage"]],
-      ["cluster", ["memoryUsage", "cpuUsage"]],
+      ["nodes", "or", ["memoryUsage", "cpuUsage", "fsSize", "fsUsage"]],
+      // The memory of the cluster may have a `component` in the first query only, and a plain `or` would give it twice.
+      ["cluster", "or on ()", ["memoryUsage", "cpuUsage"]],
     ])(
       "finds the nodes from the pod of the node-exporter too, when its series do not name them, for the %s",
-      (category, queryNames) => {
+      (category, or, queryNames) => {
         const opts = { category, mountpoints: "/", nodes: "node-1|node-2" };
 
         for (const queryName of queryNames) {
@@ -243,7 +244,7 @@ describe("the VictoriaMetrics providers", () => {
           const joined = getOperatorLikeQueryFor({ rateAccuracy: "5m" })(opts, queryName);
 
           expect(joined).toContain("kube_pod_info");
-          expect(helm.getQuery(opts, queryName)).toBe(`(${named}) or (${joined})`);
+          expect(helm.getQuery(opts, queryName)).toBe(`(${named}) ${or} (${joined})`);
         }
       },
     );

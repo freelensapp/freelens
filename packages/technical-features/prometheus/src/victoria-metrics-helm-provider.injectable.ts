@@ -51,8 +51,9 @@ const withOwnLabels = (query: string) =>
 /**
  * The scrape configuration of these charts names the node of a node-exporter in `node`. Another scraper that writes to
  * their storage may name the pod of the node-exporter instead, as Grafana Alloy does with its chart `k8s-monitoring`,
- * and the queries of the Prometheus Operator find the node from that pod. For the queries listed here both give the same
- * labels, so after `or` the second one only adds what the first one does not find.
+ * and the queries of the Prometheus Operator find the node from that pod. After `or` they only add the nodes that the
+ * first query does not find. For the cluster it is `or on ()`, which takes them only when the first query finds nothing:
+ * that one groups the memory by `component`, a label that `k8s-monitoring` sets, so a plain `or` would give it twice.
  */
 const nodeExporterQueries: Partial<Record<string, string[]>> = {
   cluster: ["memoryUsage", "cpuUsage"],
@@ -84,7 +85,9 @@ const victoriaMetricsHelmProviderInjectable = getInjectable({
         const query = getHelmLikeQuery(opts, queryName);
 
         if (nodeExporterQueries[opts.category]?.includes(queryName)) {
-          return `(${query}) or (${getOperatorLikeQuery(opts, queryName)})`;
+          const or = opts.category === "cluster" ? "or on ()" : "or";
+
+          return `(${query}) ${or} (${getOperatorLikeQuery(opts, queryName)})`;
         }
 
         return query && withOwnLabels(query);
