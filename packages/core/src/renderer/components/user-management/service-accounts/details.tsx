@@ -14,15 +14,14 @@ import { withInjectables } from "@ogre-tools/injectable-react";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
-import secretStoreInjectable from "../../config-secrets/store.injectable";
 import { DrawerItem, DrawerTitle } from "../../drawer";
 import getDetailsUrlInjectable from "../../kube-detail-params/get-details-url.injectable";
 import { ServiceAccountsSecret } from "./secret";
+import { ServiceAccountTokens } from "./tokens";
 
 import type { SecretApi } from "@freelensapp/kube-api";
 import type { Secret, ServiceAccount } from "@freelensapp/kube-object";
 
-import type { SecretStore } from "../../config-secrets/store";
 import type { GetDetailsUrl } from "../../kube-detail-params/get-details-url.injectable";
 import type { KubeObjectDetailsProps } from "../../kube-object-details";
 
@@ -30,7 +29,6 @@ export interface ServiceAccountsDetailsProps extends KubeObjectDetailsProps<Serv
 
 interface Dependencies {
   secretApi: SecretApi;
-  secretStore: SecretStore;
   getDetailsUrl: GetDetailsUrl;
 }
 
@@ -114,27 +112,16 @@ class NonInjectedServiceAccountsDetails extends React.Component<ServiceAccountsD
   }
 
   render() {
-    const { object: serviceAccount, secretStore } = this.props;
+    const { object: serviceAccount } = this.props;
 
     if (!serviceAccount) {
       return null;
     }
-    const tokens = secretStore.items.filter(
-      (secret) =>
-        secret.getNs() == serviceAccount.getNs() &&
-        secret
-          .getAnnotations()
-          .some((annot) => annot == `kubernetes.io/service-account.name: ${serviceAccount.getName()}`),
-    );
     const imagePullSecrets = serviceAccount.getImagePullSecrets();
 
     return (
       <div className="ServiceAccountsDetails">
-        {tokens.length > 0 && (
-          <DrawerItem name="Tokens" className="links">
-            {this.renderSecretLinks(tokens)}
-          </DrawerItem>
-        )}
+        <ServiceAccountTokens serviceAccount={serviceAccount} />
         {imagePullSecrets.length > 0 && (
           <DrawerItem name="ImagePullSecrets" className="links">
             {this.renderImagePullSecrets()}
@@ -155,7 +142,6 @@ export const ServiceAccountsDetails = withInjectables<Dependencies, ServiceAccou
       ...props,
       getDetailsUrl: di.inject(getDetailsUrlInjectable),
       secretApi: di.inject(secretApiInjectable),
-      secretStore: di.inject(secretStoreInjectable),
     }),
   },
 );

@@ -4,9 +4,15 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { createPrometheusServiceLookup, getPrometheusNamespaces } from "@freelensapp/prometheus";
+import {
+  createPrometheusServiceLookup,
+  getPrometheusNamespaces,
+  mimirFilterLabelOpt,
+  mimirFilterValueOpt,
+} from "@freelensapp/prometheus";
 import { CoreV1Api } from "@kubernetes/client-node";
 import {
+  getAppliedMimirClusterFilter,
   getAppliedPrometheusSettings,
   getPrometheusServiceSource,
 } from "../../../common/cluster/prometheus-service-source";
@@ -193,6 +199,12 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
     );
   };
 
+  const getMimirFilterOpts = (): Record<string, string> | undefined => {
+    const filter = getAppliedMimirClusterFilter(cluster.preferences);
+
+    return filter && { [mimirFilterLabelOpt]: filter.label, [mimirFilterValueOpt]: filter.value };
+  };
+
   const getPrometheusService = async (): Promise<PrometheusService> => {
     setupPrometheus(cluster.preferences);
 
@@ -243,7 +255,7 @@ export const createClusterPrometheusHandler = (...args: [Dependencies, Cluster])
       prometheusPath,
       provider,
       prefix: service.prefix,
-      queryOpts: await getQueryOpts(service, prometheusPath),
+      queryOpts: getMimirFilterOpts() ?? (await getQueryOpts(service, prometheusPath)),
     };
   };
 

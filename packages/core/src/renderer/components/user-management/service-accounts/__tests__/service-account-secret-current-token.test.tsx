@@ -8,13 +8,7 @@ import { Secret, SecretType, ServiceAccount } from "@freelensapp/kube-object";
 import { showCheckedErrorNotificationInjectable } from "@freelensapp/notifications";
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import directoryForKubeConfigsInjectable from "../../../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
-import directoryForUserDataInjectable from "../../../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import { Cluster } from "../../../../../common/cluster/cluster";
-import selectedNamespacesStorageInjectable from "../../../../../features/namespace-filtering/renderer/storage.injectable";
-import hostedClusterInjectable from "../../../../cluster-frame-context/hosted-cluster.injectable";
 import { getDiForUnitTesting } from "../../../../getDiForUnitTesting";
-import storesAndApisCanBeCreatedInjectable from "../../../../stores-apis-can-be-created.injectable";
 import { renderFor } from "../../../test-utils/renderFor";
 import { ServiceAccountsDetails } from "../details";
 
@@ -75,19 +69,6 @@ describe("<ServiceAccountsDetails /> when the secret of the token changes in the
     getSecret = vi.fn<SecretApi["get"]>().mockResolvedValue(makeSecret("secret-1", "old-token"));
     showCheckedErrorNotification = vi.fn();
 
-    di.override(directoryForUserDataInjectable, () => "/some-user-data");
-    di.override(directoryForKubeConfigsInjectable, () => "/some-kube-configs");
-    di.override(storesAndApisCanBeCreatedInjectable, () => true);
-    di.override(selectedNamespacesStorageInjectable, () => ({ get: () => ({}) }) as any);
-    di.override(
-      hostedClusterInjectable,
-      () =>
-        new Cluster({
-          contextName: "some-context-name",
-          id: "some-cluster-id",
-          kubeConfigPath: "/some-path-to-a-kubeconfig",
-        }),
-    );
     di.override(secretApiInjectable, () => ({ get: getSecret }) as Partial<SecretApi> as SecretApi);
     di.override(showCheckedErrorNotificationInjectable, () => showCheckedErrorNotification);
 

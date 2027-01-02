@@ -53,6 +53,15 @@ const renderLimitWarning = () => (
 
 type LastPoints = Partial<Record<keyof ClusterMetricData, number>>;
 
+/**
+ * The ring of the usage of whole nodes. It is a part of the capacity, as it includes the system and the kubelet, which
+ * what is allocatable leaves out; the rings of the requests and the limits are of the pods, which get what is allocatable.
+ */
+const nodeUsageSlices = (usage: number | undefined, capacity: number | undefined, allocatable: number) => [
+  usage,
+  usage ? (capacity ?? allocatable) - usage : 1,
+];
+
 const renderCpuChart = (defaultColor: string, lastPoints: LastPoints) => {
   const { cpuUsage, cpuRequests, cpuAllocatableCapacity, cpuCapacity, cpuLimits } = lastPoints;
 
@@ -63,7 +72,7 @@ const renderCpuChart = (defaultColor: string, lastPoints: LastPoints) => {
   const cpuData: PieChartData = {
     datasets: [
       {
-        data: [cpuUsage, cpuUsage ? cpuAllocatableCapacity - cpuUsage : 1],
+        data: nodeUsageSlices(cpuUsage, cpuCapacity, cpuAllocatableCapacity),
         backgroundColor: ["#c93dce", defaultColor],
         id: "cpuUsage",
         label: "Usage",
@@ -108,7 +117,7 @@ const renderMemoryChart = (defaultColor: string, lastPoints: LastPoints) => {
   const memoryData: PieChartData = {
     datasets: [
       {
-        data: [memoryUsage, memoryUsage ? memoryAllocatableCapacity - memoryUsage : 1],
+        data: nodeUsageSlices(memoryUsage, memoryCapacity, memoryAllocatableCapacity),
         backgroundColor: ["#c93dce", defaultColor],
         id: "memoryUsage",
         label: "Usage",

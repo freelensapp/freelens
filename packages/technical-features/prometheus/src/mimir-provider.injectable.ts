@@ -4,7 +4,7 @@
  */
 
 import { getInjectable } from "@ogre-tools/injectable";
-import { getHelmLikeQueryFor } from "./helm-provider.injectable";
+import { getMimirQuery } from "./mimir-query";
 import { createPrometheusProvider, findFirstNamespacedService, prometheusProviderInjectionToken } from "./provider";
 
 export const mimirProviderKind = "mimir";
@@ -31,7 +31,7 @@ const mimirPrometheusProviderInjectable = getInjectable({
       isConfigurable: true,
       // Mimir is a storage that other scrapers write to, often a Prometheus of the same cluster, so that one goes first.
       isFallback: true,
-      getQuery: getHelmLikeQueryFor({ rateAccuracy: "5m" }),
+      getQuery: getMimirQuery,
       getService: async (lookup) => ({
         ...(await findFirstNamespacedService(
           lookup,

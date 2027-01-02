@@ -16,6 +16,7 @@ import type { PrometheusProvider } from "@freelensapp/prometheus";
 import type { CoreV1Api, V1Pod, V1Service } from "@kubernetes/client-node";
 
 import type { Cluster } from "../../../common/cluster/cluster";
+import type { ClusterPrometheusPreferences } from "../../../common/cluster-types";
 import type { LoadProxyKubeconfig } from "../load-proxy-kubeconfig.injectable";
 
 const stubProvider = (kind: string, isFallback?: boolean): PrometheusProvider => ({
@@ -107,8 +108,8 @@ describe("the order of the providers for Auto Detect", () => {
       } as unknown as CoreV1Api;
     };
 
-    const detect = (client: CoreV1Api) => {
-      const cluster = { id: "some-cluster-id", preferences: {} } as unknown as Cluster;
+    const detect = (client: CoreV1Api, preferences: ClusterPrometheusPreferences = {}) => {
+      const cluster = { id: "some-cluster-id", preferences } as unknown as Cluster;
       const loadProxyKubeconfig = (async () => ({ makeApiClient: () => client })) as unknown as LoadProxyKubeconfig;
       const handler = createClusterPrometheusHandler(
         {
@@ -173,6 +174,22 @@ describe("the order of the providers for Auto Detect", () => {
       expect(details.provider.kind).toBe("mimir");
       expect(details.prometheusPath).toBe("mimir/services/mimir-gateway:80");
       expect(details.prefix).toBe("/prometheus");
+    });
+
+    it.each([
+      ["a service that was looked up", undefined],
+      [
+        "an external URL",
+        { namespace: "", service: "", port: 0, prefix: "", externalUrl: "https://mimir.example.com" },
+      ],
+    ])("adds the label filter to the queries to Mimir at %s", async (_, prometheus) => {
+      const mimirClusterFilter = { label: "cluster", value: "prod" };
+      const client = fakeClient([mimirGatewayService]);
+      const details = await detect(client, { prometheusProvider: { type: "mimir" }, prometheus, mimirClusterFilter });
+      const query = details.provider.getQuery({ ...details.queryOpts, category: "cluster" }, "memoryCapacity");
+
+      expect(query).toContain('cluster="prod"');
+      expect((await detect(client, { mimirClusterFilter })).queryOpts).toBeUndefined();
     });
 
     it("picks the VictoriaMetrics that its operator manages over the one of a chart", async () => {
