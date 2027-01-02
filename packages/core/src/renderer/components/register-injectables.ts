@@ -31,6 +31,7 @@ import { registerInjectables as registerConfigValidatingAdmissionPolicyBindingsI
 import { registerInjectables as registerConfigValidatingWebhookConfigurationsInjectables } from "./config-validating-webhook-configurations/register-injectables";
 import { registerInjectables as registerConfigVerticalPodAutoscalersInjectables } from "./config-vertical-pod-autoscalers/register-injectables";
 import { registerInjectables as registerConfirmDialogInjectables } from "./confirm-dialog/register-injectables";
+import { registerInjectables as registerCopyPasteMenuInjectables } from "./copy-paste-menu/register-injectables";
 import { registerInjectables as registerCountdownInjectables } from "./countdown/register-injectables";
 import { registerInjectables as registerCustomResourceDefinitionsInjectables } from "./custom-resource-definitions/register-injectables";
 import { registerInjectables as registerCustomResourcesInjectables } from "./custom-resources/register-injectables";
@@ -210,6 +211,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     registerConfirmDialogInjectables(di);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    registerCopyPasteMenuInjectables(di);
   } catch (e) {
     /* Ignore duplicate registration */
   }

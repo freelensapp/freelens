@@ -12,6 +12,7 @@ import { terminalFontInjectionToken } from "../../../../features/terminal/render
 import terminalConfigInjectable from "../../../../features/user-preferences/common/terminal-config.injectable";
 import terminalCopyOnSelectInjectable from "../../../../features/user-preferences/common/terminal-copy-on-select.injectable";
 import xtermColorThemeInjectable from "../../../themes/terminal-colors.injectable";
+import openCopyPasteMenuInjectable from "../../copy-paste-menu/open.injectable";
 import { Terminal } from "./terminal";
 import terminalSpawningPoolInjectable from "./terminal-spawning-pool.injectable";
 
@@ -31,6 +32,7 @@ const createTerminalInjectable = getInjectable({
       terminalFonts: di.injectMany(terminalFontInjectionToken),
       isMac: di.inject(isMacInjectable),
       openLinkInBrowser: di.inject(openLinkInBrowserInjectable),
+      openCopyPasteMenu: di.inject(openCopyPasteMenuInjectable),
       xtermColorTheme: di.inject(xtermColorThemeInjectable),
       logger: di.inject(loggerInjectionToken),
     };

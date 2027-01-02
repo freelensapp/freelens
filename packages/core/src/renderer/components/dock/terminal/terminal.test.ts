@@ -11,7 +11,10 @@ import { getMacNaturalTextEditingMapping, handleMacNaturalTextEditingKey } from 
 
 import type { Logger } from "@freelensapp/logger";
 
+import type { Mock } from "vitest";
+
 import type { TerminalApi } from "../../../api/terminal-api";
+import type { OpenCopyPasteMenu } from "../../copy-paste-menu/open.injectable";
 
 const keyDown = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
 const keyUp = (init: KeyboardEventInit) => new KeyboardEvent("keyup", init);
@@ -148,6 +151,7 @@ describe("Terminal status lines", () => {
         xtermColorTheme: computed(() => ({})),
         logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} } as unknown as Logger,
         openLinkInBrowser: vi.fn(),
+        openCopyPasteMenu: vi.fn(),
       },
       { tabId: "some-tab-id", api: api as unknown as TerminalApi },
     );
@@ -201,5 +205,113 @@ describe("Terminal status lines", () => {
 
     expect(written).toEqual([infoLine, erase, "$ ", infoLine, erase]);
     expect(cleared).toBe(1);
+  });
+});
+
+describe("Terminal context menu", () => {
+  const readText = vi.fn(async () => "pasted");
+  let openCopyPasteMenu: Mock<OpenCopyPasteMenu>;
+  let terminal: Terminal;
+  let pasted: string[];
+
+  const openTerminal = (copyOnSelect: boolean, isMac = false) => {
+    window.matchMedia ??= (() => ({
+      matches: false,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+
+    const spawningPool = document.createElement("div");
+
+    document.body.appendChild(spawningPool);
+    terminal = new Terminal(
+      {
+        spawningPool,
+        terminalConfig: computed(() => ({ fontSize: 12, fontFamily: "monospace" })),
+        terminalCopyOnSelect: computed(() => copyOnSelect),
+        terminalFonts: [],
+        isMac,
+        xtermColorTheme: computed(() => ({})),
+        logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} } as unknown as Logger,
+        openLinkInBrowser: vi.fn(),
+        openCopyPasteMenu,
+      },
+      { tabId: "some-tab-id", api: new EventEmitter() as unknown as TerminalApi },
+    );
+
+    const { xterm } = terminal as unknown as {
+      xterm: {
+        element: HTMLElement;
+        getSelection: () => string;
+        paste: (text: string) => void;
+        write: (data: string, callback: () => void) => void;
+      };
+    };
+
+    xterm.getSelection = () => "kubectl get pods";
+    xterm.paste = (text) => pasted.push(text);
+
+    return xterm;
+  };
+
+  const rightClick = (shiftKey = false) => {
+    const { xterm } = terminal as unknown as { xterm: { element: HTMLElement } };
+
+    xterm.element.dispatchEvent(new MouseEvent("contextmenu", { clientX: 10, clientY: 20, shiftKey }));
+  };
+
+  beforeEach(() => {
+    pasted = [];
+    openCopyPasteMenu = vi.fn<OpenCopyPasteMenu>();
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { readText } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    terminal.destroy();
+  });
+
+  it("opens with the selection on right-click", async () => {
+    openTerminal(false);
+    rightClick();
+
+    expect(openCopyPasteMenu).toHaveBeenCalledWith({
+      position: { x: 10, y: 20 },
+      selection: "kubectl get pods",
+      paste: expect.any(Function),
+    });
+    expect(pasted).toEqual([]);
+
+    openCopyPasteMenu.mock.calls[0][0].paste?.();
+    await vi.waitFor(() => expect(pasted).toEqual(["pasted"]));
+  });
+
+  it("does not open when right-click pastes", async () => {
+    openTerminal(true);
+    rightClick();
+
+    await vi.waitFor(() => expect(pasted).toEqual(["pasted"]));
+    expect(openCopyPasteMenu).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { platform: "Linux and Windows", isMac: false, opensWithShift: 1 },
+    { platform: "macOS", isMac: true, opensWithShift: 0 },
+  ])("leaves the right-click to a program that uses the mouse on $platform", async ({ isMac, opensWithShift }) => {
+    const xterm = openTerminal(false, isMac);
+
+    await new Promise<void>((resolve) => xterm.write("\x1b[?1000h", resolve));
+    rightClick();
+    expect(openCopyPasteMenu).not.toHaveBeenCalled();
+
+    rightClick(true);
+    expect(openCopyPasteMenu).toHaveBeenCalledTimes(opensWithShift);
+
+    openCopyPasteMenu.mockClear();
+    await new Promise<void>((resolve) => xterm.write("\x1b[?1000l", resolve));
+    rightClick();
+    expect(openCopyPasteMenu).toHaveBeenCalledTimes(1);
   });
 });

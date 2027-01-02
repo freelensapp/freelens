@@ -24,6 +24,7 @@ import type { OpenLinkInBrowser } from "../../../../common/utils/open-link-in-br
 import type { TerminalFont } from "../../../../features/terminal/renderer/fonts/token";
 import type { TerminalConfig } from "../../../../features/user-preferences/common/preferences-helpers";
 import type { TerminalApi } from "../../../api/terminal-api";
+import type { OpenCopyPasteMenu } from "../../copy-paste-menu/open.injectable";
 import type { TabId } from "../dock/store";
 
 export interface TerminalDependencies {
@@ -35,6 +36,7 @@ export interface TerminalDependencies {
   readonly xtermColorTheme: IComputedValue<Record<string, string>>;
   readonly logger: Logger;
   openLinkInBrowser: OpenLinkInBrowser;
+  openCopyPasteMenu: OpenCopyPasteMenu;
 }
 
 export interface TerminalArguments {
@@ -212,12 +214,26 @@ export class Terminal {
     this.viewport.scrollTop = this.scrollPos; // restore last scroll position
   };
 
-  onContextMenu = async () => {
-    // don't paste if user hasn't turned on the feature
-    if (!this.dependencies.terminalCopyOnSelect.get()) {
+  onContextMenu = (evt: MouseEvent) => {
+    if (this.dependencies.terminalCopyOnSelect.get()) {
+      void this.paste();
+
       return;
     }
 
+    // A program that uses the mouse gets the click. With Shift xterm keeps it from the program, except on macOS.
+    if (this.xterm.modes.mouseTrackingMode !== "none" && (this.dependencies.isMac || !evt.shiftKey)) {
+      return;
+    }
+
+    this.dependencies.openCopyPasteMenu({
+      position: { x: evt.clientX, y: evt.clientY },
+      selection: this.xterm.getSelection(),
+      paste: this.paste,
+    });
+  };
+
+  paste = async () => {
     try {
       const text = await navigator.clipboard.readText();
 
