@@ -7,6 +7,7 @@ import { parseKubeApi } from "@freelensapp/kube-api";
 import { checkCustomResourceColumn } from "../../renderer/components/custom-resources/custom-resource-columns-registration";
 
 import type { KubeObject } from "@freelensapp/kube-object";
+import type { StrictReactNode } from "@freelensapp/utilities";
 
 import type { IComputedValue } from "mobx";
 import type { ComponentType } from "react";
@@ -228,3 +229,72 @@ export function columnsFor<K extends KubeObject>(
     columns: { ...columns },
   };
 }
+
+/**
+ * One column an extension adds to the list of a built-in resource.
+ */
+export interface KubeObjectListColumn<K extends KubeObject> {
+  id: string;
+  title: string;
+  Render: ComponentType<{ object: K }>;
+  sortBy?: (object: K) => string | number;
+  search?: (object: K) => string | number | undefined | null;
+}
+
+/**
+ * A `kubeObjectListColumns` registration: columns added to the list of
+ * `kubeObjectClass`.
+ */
+export interface KubeObjectListColumnsRegistration<K extends KubeObject = KubeObject> {
+  kind: string;
+  apiVersions: string[];
+  columns: KubeObjectListColumn<K>[];
+}
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * A `kubeObjectListColumns` registration for `kubeObjectClass`. `Render` is
+ * checked against the class: a component written for another kind does not
+ * compile. `apiVersions` is resolved as for {@link detailsFor}.
+ */
+export function listColumnsFor<K extends KubeObject>(
+  kubeObjectClass: KubeObjectClass<K>,
+  registration: { columns: KubeObjectListColumn<K>[]; apiVersions?: readonly string[] },
+): KubeObjectListColumnsRegistration<K> {
+  const { columns, apiVersions } = registration;
+  const kind = kindOf("listColumnsFor", kubeObjectClass);
+
+  if (!Array.isArray(columns) || columns.length === 0) {
+    throw new Error(`${describeClass("listColumnsFor", kubeObjectClass)}: "columns" is empty`);
+  }
+
+  const ids = new Set<string>();
+
+  for (const column of columns) {
+    if (!isPlainObject(column) || typeof column.id !== "string" || !column.id || typeof column.title !== "string") {
+      throw new Error(`${describeClass("listColumnsFor", kubeObjectClass)}: a column needs "id" and "title"`);
+    }
+
+    if (ids.has(column.id)) {
+      throw new Error(`${describeClass("listColumnsFor", kubeObjectClass)}: column id ${JSON.stringify(column.id)} is repeated`);
+    }
+
+    ids.add(column.id);
+
+    if (typeof column.Render !== "function" && !isPlainObject(column.Render)) {
+      throw new Error(
+        `${describeClass("listColumnsFor", kubeObjectClass)}: column ${JSON.stringify(column.id)} has no "Render"`,
+      );
+    }
+  }
+
+  return {
+    kind,
+    apiVersions: apiVersionsOf("listColumnsFor", kubeObjectClass, apiVersions),
+    columns: columns.map((column) => ({ ...column })),
+  };
+}
+
+export type KubeObjectListColumnContent = StrictReactNode;

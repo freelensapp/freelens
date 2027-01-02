@@ -8,7 +8,7 @@ import { computed } from "mobx";
 import { describe, expect, it } from "vitest";
 import { LensExtensionKubeObject } from "../common-api/k8s-api";
 import * as extensions from "../extension-api";
-import { columnsFor, detailsFor, menuItemFor } from "../renderer-api/kube-object-registrations";
+import { columnsFor, detailsFor, listColumnsFor, menuItemFor } from "../renderer-api/kube-object-registrations";
 
 import type { CustomResourceColumnProps } from "../../renderer/components/custom-resources/custom-resource-columns-registration";
 import type { KubeObjectDetailsProps } from "../../renderer/components/kube-object-details/kube-object-details";
@@ -192,6 +192,39 @@ describe("Renderer.K8sApi registration helpers", () => {
       expect(() => menuItemFor(WithoutApiVersions, { MenuItem: AnyMenuItem })).toThrow(
         'menuItemFor(WithoutApiVersions): no "apiVersions" given',
       );
+    });
+  });
+
+  describe("listColumnsFor", () => {
+    const SecurityCell = ({ object }: { object: Pod }) => object.getName();
+
+    it("derives kind and apiVersions and keeps the columns", () => {
+      const registration = listColumnsFor(Pod, {
+        columns: [{ id: "security", title: "Security", Render: SecurityCell, sortBy: (pod) => pod.getName() }],
+      });
+
+      expect(registration.kind).toBe("Pod");
+      expect(registration.apiVersions).toEqual(["v1"]);
+      expect(registration.columns).toHaveLength(1);
+      expect(registration.columns[0]?.id).toBe("security");
+      expect(registration.columns[0]?.title).toBe("Security");
+    });
+
+    it("throws when a column has no Render", () => {
+      expect(() =>
+        listColumnsFor(Pod, { columns: [{ id: "security", title: "Security", Render: undefined as never }] }),
+      ).toThrow('listColumnsFor(Pod): column "security" has no "Render"');
+    });
+
+    it("throws when column ids repeat", () => {
+      expect(() =>
+        listColumnsFor(Pod, {
+          columns: [
+            { id: "security", title: "Security", Render: SecurityCell },
+            { id: "security", title: "Again", Render: SecurityCell },
+          ],
+        }),
+      ).toThrow('listColumnsFor(Pod): column id "security" is repeated');
     });
   });
 

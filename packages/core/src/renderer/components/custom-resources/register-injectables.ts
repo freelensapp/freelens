@@ -9,6 +9,7 @@
 import customResourceColumnsOfExtensionsInjectable from "./custom-resource-columns-of-extensions.injectable";
 import discoveredCustomResourcesInjectable from "./discovered-custom-resources.injectable";
 import extensionCustomResourceColumnsRegistratorInjectable from "./extension-custom-resource-columns-registrator.injectable";
+import extensionKubeObjectListColumnsRegistratorInjectable from "../kube-object-list-layout/extension-kube-object-list-columns-registrator.injectable";
 import customResourcesRouteComponentInjectable from "./route-component.injectable";
 import customResourcesRouteParametersInjectable from "./route-parameters.injectable";
 import customResourcesSidebarItemInjectable from "./sidebar-item.injectable";
@@ -43,6 +44,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(extensionCustomResourceColumnsRegistratorInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(extensionKubeObjectListColumnsRegistratorInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }
