@@ -18,6 +18,12 @@ export interface ForwardedPort {
   protocol?: string;
   status?: ForwardedPortStatus;
   address?: string;
+
+  /**
+   * It is "Disabled" because it ended by itself, not because the user stopped it: it starts again with the app, as
+   * the active ones do.
+   */
+  hasEnded?: boolean;
 }
 
 export class PortForwardItem implements ItemObject {
@@ -29,6 +35,7 @@ export class PortForwardItem implements ItemObject {
   protocol: string;
   status: ForwardedPortStatus;
   address: string;
+  hasEnded: boolean;
 
   constructor(pf: ForwardedPort) {
     this.kind = pf.kind;
@@ -39,6 +46,7 @@ export class PortForwardItem implements ItemObject {
     this.protocol = pf.protocol ?? "http";
     this.status = pf.status ?? "Active";
     this.address = pf.address ?? "localhost";
+    this.hasEnded = pf.hasEnded ?? false;
 
     autoBind(this);
   }

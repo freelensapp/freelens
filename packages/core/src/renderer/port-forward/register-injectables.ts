@@ -11,6 +11,7 @@ import notifyErrorPortForwardingInjectable from "./notify-error-port-forwarding.
 import openPortForwardInjectable from "./open-port-forward.injectable";
 import portForwardDialogClusterFrameChildComponentInjectable from "./port-forward-dialog-cluster-frame-child-component.injectable";
 import { registerInjectables as registerPortForwardDialogModelInjectables } from "./port-forward-dialog-model/register-injectables";
+import portForwardEndedListenerInjectable from "./port-forward-ended-listener.injectable";
 import { registerInjectables as registerPortForwardStoreInjectables } from "./port-forward-store/register-injectables";
 
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
@@ -33,6 +34,11 @@ export function registerInjectables(di: DiContainerForInjection): void {
   }
   try {
     di.register(portForwardDialogClusterFrameChildComponentInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
+  try {
+    di.register(portForwardEndedListenerInjectable);
   } catch (e) {
     /* Ignore duplicate registration */
   }

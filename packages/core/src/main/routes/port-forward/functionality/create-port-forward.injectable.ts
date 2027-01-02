@@ -5,7 +5,9 @@
  */
 
 import { loggerInjectionToken } from "@freelensapp/logger";
+import { sendMessageToChannelInjectionToken } from "@freelensapp/messaging";
 import { getInjectable } from "@ogre-tools/injectable";
+import { portForwardEndedChannel } from "../../../../common/port-forward/port-forward-ended-channel";
 import withFreelensProxyCredentialEnvInjectable from "../../../freelens-proxy/with-freelens-proxy-credential-env.injectable";
 import bundledKubectlInjectable from "../../../kubectl/bundled-kubectl.injectable";
 import getPortFromStreamInjectable from "../../../utils/get-port-from-stream.injectable";
@@ -21,11 +23,13 @@ const createPortForwardInjectable = getInjectable({
 
   instantiate: (di): CreatePortForward => {
     const bundledKubectl = di.inject(bundledKubectlInjectable);
+    const sendMessageToChannel = di.inject(sendMessageToChannelInjectionToken);
     const dependencies: PortForwardDependencies = {
       getKubectlBinPath: async () => bundledKubectl.getBundledPath(),
       getPortFromStream: di.inject(getPortFromStreamInjectable),
       logger: di.inject(loggerInjectionToken),
       withFreelensProxyCredentialEnv: di.inject(withFreelensProxyCredentialEnvInjectable),
+      emitPortForwardEnded: (portForward) => sendMessageToChannel(portForwardEndedChannel, portForward),
     };
 
     return (proxyKubeconfig, args) => new PortForward(dependencies, proxyKubeconfig, args);

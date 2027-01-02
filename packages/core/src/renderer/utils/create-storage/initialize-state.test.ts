@@ -66,6 +66,7 @@ describe("the local storage of the frame of a cluster", () => {
       protocol: "http",
       status: "Active",
       address: "localhost",
+      hasEnded: false,
     };
 
     createStorage<ForwardedPort[]>("port_forwards", []).set([new PortForwardItem(portForward)]);

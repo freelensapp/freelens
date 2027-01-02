@@ -16,7 +16,7 @@ const notifyErrorPortForwardingInjectable = getInjectable({
     const showErrorNotification = di.inject(showErrorNotificationInjectable);
     const navigateToPortForwards = di.inject(navigateToPortForwardsInjectable);
 
-    return (msg: string) => {
+    return (msg: string, id?: string) => {
       const removeNotification = showErrorNotification(
         <div className="flex flex-col gap-2">
           <b>Port Forwarding</b>
@@ -35,6 +35,7 @@ const notifyErrorPortForwardingInjectable = getInjectable({
         </div>,
         {
           timeout: 10_000,
+          ...(id && { id }),
         },
       );
     };
