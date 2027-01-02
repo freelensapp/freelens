@@ -8,6 +8,7 @@ import "./confirm-dialog.scss";
 
 import { Button } from "@freelensapp/button";
 import { Icon } from "@freelensapp/icon";
+import { JsonApiErrorParsed } from "@freelensapp/json-api";
 import { showErrorNotificationInjectable } from "@freelensapp/notifications";
 import { cssNames, noop, prevDefault } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
@@ -54,6 +55,18 @@ const defaultParams = {
   icon: <Icon big material="warning" />,
 };
 
+const getMessage = (error: unknown, fallback: string) => {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  if (error instanceof JsonApiErrorParsed) {
+    return error.toString() || fallback;
+  }
+
+  return typeof error === "string" ? error : fallback;
+};
+
 @observer
 class NonInjectedConfirmDialog extends React.Component<ConfirmDialogProps & Dependencies> {
   @observable accessor isSaving = false;
@@ -76,16 +89,15 @@ class NonInjectedConfirmDialog extends React.Component<ConfirmDialogProps & Depe
       this.isSaving = true;
       await (async () => this.params.ok())();
     } catch (error) {
+      // The API has already notified the user of a refused request (403).
+      if (error instanceof JsonApiErrorParsed && error.isUsedForNotification) {
+        return;
+      }
+
       this.props.showErrorNotification(
         <>
           <p>Confirmation action failed:</p>
-          <p>
-            {error instanceof Error
-              ? error.message
-              : typeof error === "string"
-                ? error
-                : "Unknown error occurred while ok-ing"}
-          </p>
+          <p>{getMessage(error, "Unknown error occurred while ok-ing")}</p>
         </>,
       );
     } finally {
@@ -112,16 +124,15 @@ class NonInjectedConfirmDialog extends React.Component<ConfirmDialogProps & Depe
     try {
       await Promise.resolve(this.params.cancel());
     } catch (error) {
+      // The API has already notified the user of a refused request (403).
+      if (error instanceof JsonApiErrorParsed && error.isUsedForNotification) {
+        return;
+      }
+
       this.props.showErrorNotification(
         <>
           <p>Cancelling action failed:</p>
-          <p>
-            {error instanceof Error
-              ? error.message
-              : typeof error === "string"
-                ? error
-                : "Unknown error occurred while cancelling"}
-          </p>
+          <p>{getMessage(error, "Unknown error occurred while cancelling")}</p>
         </>,
       );
     } finally {
