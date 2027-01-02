@@ -38,6 +38,6 @@ export class ConfigMap extends KubeObject<NamespaceScopedMetadata, void, void> {
   }
 
   getKeys(): string[] {
-    return Object.keys(this.data);
+    return [...Object.keys(this.data), ...Object.keys(this.binaryData)];
   }
 }
