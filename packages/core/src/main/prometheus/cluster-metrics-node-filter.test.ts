@@ -172,6 +172,29 @@ describe("cluster metrics node filter in the prometheus providers", () => {
     });
   });
 
+  // The kernel leaves the files of a tmpfs out of `MemAvailable`, as it cannot give their memory back, while it counts
+  // them in `Cached`.
+  it.each(["cluster", "nodes"])("takes the memory usage of the category %s from MemAvailable", (category) => {
+    for (const provider of providers) {
+      const query = queryOf(provider, { category, mountpoints: "/" }, "memoryUsage");
+
+      expect(query, `${provider.kind}: ${query}`).toContain("node_memory_MemAvailable_bytes");
+      expect(query, `${provider.kind}: ${query}`).not.toContain("node_memory_Cached_bytes");
+    }
+  });
+
+  it.each(["cluster", "nodes"])("tells the capacity of the category %s from what is allocatable", (category) => {
+    for (const provider of providers) {
+      for (const resource of ["cpu", "memory"]) {
+        const capacity = queryOf(provider, { category, mountpoints: "/" }, `${resource}Capacity`);
+        const allocatable = queryOf(provider, { category, mountpoints: "/" }, `${resource}AllocatableCapacity`);
+
+        expect(capacity, `${provider.kind}: ${capacity}`).toContain("kube_node_status_capacity{");
+        expect(allocatable, `${provider.kind}: ${allocatable}`).toContain("kube_node_status_allocatable{");
+      }
+    }
+  });
+
   // A finished pod keeps its request and limit series in kube-state-metrics, while `kubectl describe node` leaves it
   // out of the allocated resources.
   describe.each([
@@ -227,7 +250,7 @@ describe("cluster metrics node filter in the prometheus providers", () => {
 
     it("joins the whole expression of memoryUsage", () => {
       expect(operatorQueryOf("memoryUsage")).toBe(
-        `sum((node_memory_MemTotal_bytes - (node_memory_MemFree_bytes + node_memory_Buffers_bytes + node_memory_Cached_bytes))${join})`,
+        `sum((node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)${join})`,
       );
     });
 

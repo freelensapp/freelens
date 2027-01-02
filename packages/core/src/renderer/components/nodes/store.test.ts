@@ -3,68 +3,76 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
-import { nodeMetricsApiInjectable } from "@freelensapp/kube-api-specifics";
-import { NodeMetrics } from "@freelensapp/kube-object";
-import { beforeEach, describe, expect, it } from "vitest";
-import { mock } from "vitest-mock-extended";
-import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
-import directoryForUserDataInjectable from "../../../common/app-paths/directory-for-user-data/directory-for-user-data.injectable";
-import { Cluster } from "../../../common/cluster/cluster";
-import hostedClusterInjectable from "../../cluster-frame-context/hosted-cluster.injectable";
-import { getDiForUnitTesting } from "../../getDiForUnitTesting";
-import storesAndApisCanBeCreatedInjectable from "../../stores-apis-can-be-created.injectable";
-import nodeStoreInjectable from "./store.injectable";
+import { Node, NodeMetrics } from "@freelensapp/kube-object";
+import { observable, runInAction } from "mobx";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NodeStore } from "./store";
 
-import type { NodeMetricsApi } from "@freelensapp/kube-api";
+import type { NodeApi } from "@freelensapp/kube-api";
 
-import type { MockProxy } from "vitest-mock-extended";
+import type { NodeStoreDependencies } from "./store";
 
-import type { NodeStore } from "./store";
-
-const nodeMetrics = new NodeMetrics({
-  apiVersion: "metrics.k8s.io/v1beta1",
-  kind: "NodeMetrics",
-  metadata: {
-    name: "node-1",
-    resourceVersion: "1",
-    uid: "node-1",
-    selfLink: "/apis/metrics.k8s.io/v1beta1/nodes/node-1",
-    namespace: "",
-  },
-  timestamp: "now",
-  window: "30s",
-  usage: { cpu: "1", memory: "1Gi" },
-});
-
-describe("NodeStore", () => {
-  let cluster: Cluster;
-  let nodeMetricsApi: MockProxy<NodeMetricsApi>;
-  let nodeStore: NodeStore;
-
-  beforeEach(() => {
-    const di = getDiForUnitTesting();
-
-    cluster = new Cluster({ contextName: "some-context", id: "some-cluster-id", kubeConfigPath: "/some/kubeconfig" });
-    nodeMetricsApi = mock<NodeMetricsApi>();
-    nodeMetricsApi.list.mockResolvedValue([nodeMetrics]);
-
-    di.override(directoryForUserDataInjectable, () => "/some-user-store-path");
-    di.override(directoryForKubeConfigsInjectable, () => "/some-kube-configs");
-    di.override(storesAndApisCanBeCreatedInjectable, () => true);
-    di.override(hostedClusterInjectable, () => cluster);
-    di.override(nodeMetricsApiInjectable, () => nodeMetricsApi);
-
-    nodeStore = di.inject(nodeStoreInjectable);
+const node = (name: string) =>
+  new Node({
+    apiVersion: "v1",
+    kind: "Node",
+    metadata: { name, uid: name, resourceVersion: "1", selfLink: `/api/v1/nodes/${name}` },
   });
 
-  it("drops the metrics and requests none while the cluster disables fetching them", async () => {
-    await nodeStore.loadKubeMetrics();
-    expect(nodeStore.kubeMetrics).toHaveLength(1);
+const nodeMetrics = (name: string, usage: { cpu: string; memory: string }) =>
+  new NodeMetrics({
+    apiVersion: "metrics.k8s.io/v1beta1",
+    kind: "NodeMetrics",
+    metadata: { name, selfLink: `/apis/metrics.k8s.io/v1beta1/nodes/${name}` },
+    usage,
+  } as never);
 
-    cluster.preferences.fetchMetrics = false;
-    await nodeStore.loadKubeMetrics();
+const nodeStore = (list: () => Promise<NodeMetrics[]>, metricsFetchingEnabled = observable.box(true)) =>
+  new NodeStore(
+    { nodeMetricsApi: { list }, metricsFetchingEnabled } as unknown as NodeStoreDependencies,
+    {} as NodeApi,
+  );
 
-    expect(nodeStore.kubeMetrics).toHaveLength(0);
-    expect(nodeMetricsApi.list).toHaveBeenCalledOnce();
+describe("NodeStore metrics of Metrics Server", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("gives each node its own usage, and none to a node that is not reported", async () => {
+    const list = async () => [
+      nodeMetrics("node-1", { cpu: "250m", memory: "1Ki" }),
+      nodeMetrics("node-2", { cpu: "44876997n", memory: "2Ki" }),
+    ];
+    const store = nodeStore(list);
+
+    await expect(store.loadKubeMetrics()).resolves.toBe(true);
+    expect(store.getNodeKubeMetrics(node("node-1"))).toEqual({ cpu: 0.25, memory: 1024 });
+    expect(store.getNodeKubeMetrics(node("node-2"))).toEqual({ cpu: 0.044876997, memory: 2048 });
+    expect(store.getNodeKubeMetrics(node("node-3"))).toEqual({ cpu: NaN, memory: NaN });
+  });
+
+  it("tells that a load failed, and keeps the usage loaded before", async () => {
+    const list = vi.fn(async () => [nodeMetrics("node-1", { cpu: "1", memory: "1Ki" })]);
+    const store = nodeStore(list);
+
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await store.loadKubeMetrics();
+    list.mockRejectedValue(new Error("the server could not find the requested resource"));
+
+    await expect(store.loadKubeMetrics()).resolves.toBe(false);
+    expect(store.getNodeKubeMetrics(node("node-1"))).toEqual({ cpu: 1, memory: 1024 });
+  });
+
+  it("drops the usage and requests none while fetching metrics is disabled", async () => {
+    const list = vi.fn(async () => [nodeMetrics("node-1", { cpu: "1", memory: "1Ki" })]);
+    const metricsFetchingEnabled = observable.box(true);
+    const store = nodeStore(list, metricsFetchingEnabled);
+
+    await store.loadKubeMetrics();
+    runInAction(() => metricsFetchingEnabled.set(false));
+
+    await expect(store.loadKubeMetrics()).resolves.toBe(false);
+    expect(store.getNodeKubeMetrics(node("node-1"))).toEqual({ cpu: NaN, memory: NaN });
+    expect(list).toHaveBeenCalledOnce();
   });
 });

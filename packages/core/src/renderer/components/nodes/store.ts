@@ -35,19 +35,31 @@ export class NodeStore extends KubeObjectStore<Node, NodeApi> {
 
   readonly kubeMetrics = observable.array<NodeMetrics>([]);
 
-  async loadKubeMetrics() {
+  @computed private get kubeMetricsByNode(): Map<string, NodeMetrics> {
+    return new Map(this.kubeMetrics.map((metric) => [metric.getName(), metric]));
+  }
+
+  /**
+   * Resolves with whether the metrics were loaded. The ones loaded before stay when the request failed, and are dropped
+   * when fetching metrics is disabled.
+   */
+  async loadKubeMetrics(): Promise<boolean> {
     if (!this.dependencies.metricsFetchingEnabled.get()) {
       this.kubeMetrics.clear();
 
-      return;
+      return false;
     }
 
     try {
       const metrics = await this.dependencies.nodeMetricsApi.list();
 
       this.kubeMetrics.replace(metrics ?? []);
+
+      return true;
     } catch (error) {
       console.warn("loadKubeMetrics failed", error);
+
+      return false;
     }
   }
 
@@ -64,9 +76,7 @@ export class NodeStore extends KubeObjectStore<Node, NodeApi> {
   }
 
   getNodeKubeMetrics(node: Node) {
-    const metrics = this.kubeMetrics.find((metric) => {
-      return [metric.getName() === node.getName()].every((v) => v);
-    });
+    const metrics = this.kubeMetricsByNode.get(node.getName());
 
     if (!metrics) return { cpu: NaN, memory: NaN };
 

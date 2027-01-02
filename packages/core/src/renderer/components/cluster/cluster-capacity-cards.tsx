@@ -18,6 +18,8 @@ const isNumber = (value: unknown): value is number => typeof value === "number" 
 
 type ResourceCard = { resource: ClusterOverviewResource; card: CapacityCardProps | undefined };
 
+// The usage of CPU and memory is the one of the whole nodes, with the system and the kubelet, which what is allocatable
+// leaves out, so it is a part of the capacity. The requests and the limits are of the pods, which get what is allocatable.
 const getCapacityCards = (points: ClusterLastPoints): ResourceCard[] => [
   {
     resource: "cpu",
@@ -30,6 +32,7 @@ const getCapacityCards = (points: ClusterLastPoints): ResourceCard[] => [
             limits: points.cpuLimits,
             allocatable: points.cpuAllocatableCapacity,
             capacity: points.cpuCapacity,
+            usageOf: "capacity",
             format: (value) => `${value.toFixed(2)} cores`,
             formatHeadline: (value) => value.toFixed(2),
           }
@@ -46,6 +49,7 @@ const getCapacityCards = (points: ClusterLastPoints): ResourceCard[] => [
             limits: points.memoryLimits,
             allocatable: points.memoryAllocatableCapacity,
             capacity: points.memoryCapacity,
+            usageOf: "capacity",
             format: (value) => bytesToUnits(value),
           }
         : undefined,
@@ -76,8 +80,8 @@ export interface ClusterCapacityCardsProps {
 }
 
 /**
- * One card per resource of the cluster, CPU, memory and pods, with its usage, requests and limits on the
- * scale of what is allocatable. A resource without metrics has no card.
+ * One card per resource of the cluster, CPU, memory and pods, with its usage, requests and limits. A resource
+ * without metrics has no card.
  */
 export const ClusterCapacityCards = ({ lastPoints, isWaiting = () => false }: ClusterCapacityCardsProps) => (
   <div className={styles.cards} data-testid="cluster-capacity-cards">

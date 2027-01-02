@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 
 import { Node, Pod } from "@freelensapp/kube-object";
+import { act, fireEvent } from "@testing-library/react";
 import { observable } from "mobx";
 import appPathsStateInjectable from "../../../common/app-paths/app-paths-state.injectable";
 import directoryForKubeConfigsInjectable from "../../../common/app-paths/directory-for-kube-configs/directory-for-kube-configs.injectable";
@@ -29,6 +30,8 @@ import nodeStoreInjectable from "./store.injectable";
 
 import type { DiContainer } from "@ogre-tools/injectable";
 
+import type { MetricData } from "../../../common/k8s-api/endpoints/metrics.api";
+import type { NodeMetricData } from "../../../common/k8s-api/endpoints/metrics.api/request-metrics-for-all-nodes.injectable";
 import type { DiRender } from "../test-utils/renderFor";
 import type { PodStore } from "../workloads-pods/store";
 
@@ -46,6 +49,13 @@ const createPod = (name: string, nodeName: string, phase: string) =>
     spec: { nodeName } as Pod["spec"],
     status: { phase } as Pod["status"],
   });
+
+const gib = 1024 ** 3;
+
+const metricOfNode = (value: number): MetricData => ({
+  status: "success",
+  data: { resultType: "matrix", result: [{ metric: { node: "node-1" }, values: [[1, String(value)]] }] },
+});
 
 describe("<NodesRoute />", () => {
   let itemsAccesses: number;
@@ -109,14 +119,17 @@ describe("<NodesRoute />", () => {
 
     const nodeStore = di.inject(nodeStoreInjectable);
 
-    nodeStore.loadKubeMetrics = async () => {};
+    nodeStore.loadKubeMetrics = async () => true;
     nodeStore.items.replace([
       new Node({
         apiVersion: "v1",
         kind: "Node",
         metadata: { name: "node-1", resourceVersion: "1", uid: "node-1", selfLink: "/api/v1/nodes/node-1" },
         spec: {},
-        status: { allocatable: { pods: "110" } } as Node["status"],
+        status: {
+          allocatable: { pods: "110", cpu: "3", memory: "12Gi" },
+          capacity: { pods: "110", cpu: "4", memory: "16Gi" },
+        } as Node["status"],
       }),
     ]);
     nodeStore.isLoaded = true;
@@ -130,5 +143,85 @@ describe("<NodesRoute />", () => {
     expect(getByText("2 / 110")).toBeInTheDocument();
     expect(getPodsByNode).toHaveBeenCalledWith("node-1");
     expect(itemsAccesses).toBe(0);
+  });
+
+  describe("the usage of the CPU and the memory", () => {
+    const usageOf = async (
+      title: "cpu" | "memory",
+      metrics: Partial<NodeMetricData>,
+      kube: { cpu: number; memory: number } = { cpu: NaN, memory: NaN },
+    ) => {
+      di.override(requestAllNodeMetricsInjectable, () => async () => metrics as NodeMetricData);
+      di.inject(nodeStoreInjectable).getNodeKubeMetrics = () => kube;
+
+      const { container } = render(<NodesRoute />);
+
+      await act(async () => {});
+
+      const cell = container.querySelector(`#node-${title}-usage-node-1`) as HTMLElement;
+
+      fireEvent.mouseEnter(cell);
+
+      return {
+        text: cell.querySelector(".usageText")?.textContent,
+        width: cell.querySelector<HTMLElement>(".LineProgress .line:not(.secondary)")?.style.width,
+        tooltip: document.querySelector(".Tooltip")?.textContent ?? "",
+      };
+    };
+
+    it("shows the memory of the whole node as a part of its capacity", async () => {
+      const { text, width, tooltip } = await usageOf(
+        "memory",
+        {
+          memoryUsage: metricOfNode(14 * gib),
+          memoryCapacity: metricOfNode(16 * gib),
+          memoryAllocatableCapacity: metricOfNode(12 * gib),
+          workloadMemoryUsage: metricOfNode(9 * gib),
+        },
+        // Metrics Server counts a part of the page cache too, so its number would not match the bar.
+        { cpu: 1, memory: 15 * gib },
+      );
+
+      expect(width).toBe("87.5%");
+      expect(text).toBe("14.0Gi / 0.0Ki");
+      expect(tooltip).toContain("Memory: 87.50%, capacity: 16.000GiB");
+      expect(tooltip).toContain("Usage: 14.000GiB");
+      expect(tooltip).toContain("Workload usage: 9.000GiB");
+    });
+
+    it("shows the same CPU usage as the bar and the text, as a part of the capacity of the node", async () => {
+      const { text, width, tooltip } = await usageOf(
+        "cpu",
+        { cpuUsage: metricOfNode(3), cpuCapacity: metricOfNode(4) },
+        { cpu: 2, memory: gib },
+      );
+
+      expect(width).toBe("75%");
+      expect(text).toBe("3.00 / 0.00");
+      expect(tooltip).toContain("CPU: 75.00%, cores: 4.00");
+      expect(tooltip).toContain("Usage: 3.00 cores");
+    });
+
+    it("takes the memory from Metrics Server when Prometheus has none of the node", async () => {
+      const { text, width, tooltip } = await usageOf(
+        "memory",
+        { memoryCapacity: metricOfNode(16 * gib) },
+        { cpu: 1, memory: 8 * gib },
+      );
+
+      expect(width).toBe("50%");
+      expect(text).toBe("8.0Gi / 0.0Ki");
+      expect(tooltip).not.toContain("Workload usage");
+    });
+
+    it("takes the usage from Metrics Server as a part of the capacity of the node without Prometheus", async () => {
+      const kube = { cpu: 1, memory: 12 * gib };
+
+      expect((await usageOf("memory", {}, kube)).width).toBe("75%");
+    });
+
+    it("takes the CPU from Metrics Server as a part of the capacity of the node without Prometheus", async () => {
+      expect((await usageOf("cpu", {}, { cpu: 1, memory: gib })).width).toBe("25%");
+    });
   });
 });

@@ -25,6 +25,7 @@ import { LineProgress } from "../line-progress";
 import { WithTooltip } from "../with-tooltip";
 import loadPodsFromAllNamespacesInjectable from "../workloads-pods/load-pods-from-all-namespaces.injectable";
 import podStoreInjectable from "../workloads-pods/store.injectable";
+import { sumContainerResources } from "../workloads-pods/sum-container-resources";
 import nodeStoreInjectable from "./store.injectable";
 
 import type { Node, Pod } from "@freelensapp/kube-object";
@@ -211,19 +212,7 @@ class NonInjectedNodesRoute extends React.Component<Dependencies> {
   }
 
   getNodeResourceRequests(node: Node): { cpu: number; memory: number } {
-    let cpu = 0;
-    let memory = 0;
-
-    for (const pod of this.getNonTerminatedPods(node)) {
-      for (const container of pod.getContainers()) {
-        const requests = container.resources?.requests;
-
-        cpu += cpuUnitsToNumber(requests?.cpu ?? "") ?? 0;
-        memory += unitsToBytes(requests?.memory ?? "") || 0;
-      }
-    }
-
-    return { cpu, memory };
+    return sumContainerResources(this.getNonTerminatedPods(node), "requests");
   }
 
   getLastMetricValues(node: Node, metricNames: (keyof NodeMetricData)[]): number[] {
@@ -287,17 +276,19 @@ class NonInjectedNodesRoute extends React.Component<Dependencies> {
     const allocatable = cpuUnitsToNumber(node.status?.allocatable?.cpu ?? "") ?? 0;
     const podsLoaded = podStore.isLoaded;
 
-    // prefer prometheus metrics for the bar, fall back to metrics-server usage vs node allocatable
-    const usage = (promCapacity ? promUsage : kubeUsage) ?? NaN;
-    const capacity = promCapacity || allocatable;
-    const textUsage = Number.isFinite(kubeUsage) ? kubeUsage : usage;
+    // Prefer the metrics of Prometheus for the bar, and fall back to the ones of Metrics Server. Both are of the whole
+    // node, with the system and the kubelet, so they are a part of its capacity rather than of what is allocatable.
+    // The two measure differently, so the text shows the same one as the bar. No usage at all means that Prometheus
+    // has no metrics of node exporter.
+    const usage = promUsage || kubeUsage;
+    const capacity = promCapacity || cpuUnitsToNumber(node.status?.capacity?.cpu ?? "") || allocatable;
 
     const tooltipLines: string[] = [];
 
     if (Number.isFinite(usage) && capacity) {
       tooltipLines.push(`CPU: ${((usage * 100) / capacity).toFixed(2)}%, cores: ${formatCores(capacity)}`);
     }
-    tooltipLines.push(`Usage: ${formatCores(textUsage)} cores`);
+    tooltipLines.push(`Usage: ${formatCores(usage)} cores`);
     if (podsLoaded) {
       tooltipLines.push(
         `Requests: ${formatCores(requests)} cores${
@@ -314,15 +305,16 @@ class NonInjectedNodesRoute extends React.Component<Dependencies> {
       usage,
       capacity,
       requests: podsLoaded ? requests : undefined,
-      usageText: podsLoaded ? `${formatCores(textUsage)} / ${formatCores(requests)}` : formatCores(textUsage),
+      usageText: podsLoaded ? `${formatCores(usage)} / ${formatCores(requests)}` : formatCores(usage),
       tooltipLines,
     });
   }
 
   renderMemoryUsage(node: Node) {
-    const [promUsage, promCapacity] = this.getLastMetricValues(node, [
+    const [promUsage, promCapacity, workloadUsage] = this.getLastMetricValues(node, [
+      "memoryUsage",
+      "memoryCapacity",
       "workloadMemoryUsage",
-      "memoryAllocatableCapacity",
     ]);
     const { nodeStore, podStore } = this.observableProps;
     const { memory: kubeUsage } = nodeStore.getNodeKubeMetrics(node);
@@ -330,17 +322,20 @@ class NonInjectedNodesRoute extends React.Component<Dependencies> {
     const allocatable = unitsToBytes(node.status?.allocatable?.memory ?? "") || 0;
     const podsLoaded = podStore.isLoaded;
 
-    // prefer prometheus metrics for the bar, fall back to metrics-server usage vs node allocatable
-    const usage = (promCapacity ? promUsage : kubeUsage) ?? NaN;
-    const capacity = promCapacity || allocatable;
-    const textUsage = Number.isFinite(kubeUsage) ? kubeUsage : usage;
+    const usage = promUsage || kubeUsage;
+    const capacity = promCapacity || unitsToBytes(node.status?.capacity?.memory ?? "") || allocatable;
 
     const tooltipLines: string[] = [];
 
     if (Number.isFinite(usage) && capacity) {
-      tooltipLines.push(`Memory: ${((usage * 100) / capacity).toFixed(2)}%, ${bytesToUnits(usage, { precision: 3 })}`);
+      tooltipLines.push(
+        `Memory: ${((usage * 100) / capacity).toFixed(2)}%, capacity: ${bytesToUnits(capacity, { precision: 3 })}`,
+      );
     }
-    tooltipLines.push(`Usage: ${bytesToUnits(textUsage, { precision: 3 })}`);
+    tooltipLines.push(`Usage: ${bytesToUnits(usage, { precision: 3 })}`);
+    if (workloadUsage) {
+      tooltipLines.push(`Workload usage: ${bytesToUnits(workloadUsage, { precision: 3 })}`);
+    }
     if (podsLoaded) {
       tooltipLines.push(
         `Requests: ${bytesToUnits(requests, { precision: 3 })}${
@@ -358,8 +353,8 @@ class NonInjectedNodesRoute extends React.Component<Dependencies> {
       capacity,
       requests: podsLoaded ? requests : undefined,
       usageText: podsLoaded
-        ? `${bytesToUnitsAligned(textUsage)} / ${bytesToUnitsAligned(requests)}`
-        : bytesToUnitsAligned(textUsage),
+        ? `${bytesToUnitsAligned(usage)} / ${bytesToUnitsAligned(requests)}`
+        : bytesToUnitsAligned(usage),
       tooltipLines,
     });
   }

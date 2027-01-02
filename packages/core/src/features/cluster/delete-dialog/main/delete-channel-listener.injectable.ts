@@ -13,6 +13,7 @@ import removePathInjectable from "../../../../main/fs/remove.injectable";
 import getFrameLocalStorageFilePathInjectable from "../../../frame-local-storage/main/frame-local-storage-file-path.injectable";
 import withFrameLocalStorageFileLockInjectable from "../../../frame-local-storage/main/lock-frame-local-storage-file.injectable";
 import proxyPasswordsInjectable from "../../../proxy-password/main/proxy-passwords.injectable";
+import externalPrometheusSecretsInjectable from "../../external-prometheus-secret/main/external-prometheus-secrets.injectable";
 import openShiftPrometheusTokensInjectable from "../../openshift-prometheus-token/main/openshift-prometheus-tokens.injectable";
 import clustersStateInjectable from "../../storage/common/state.injectable";
 import { deleteClusterChannel } from "../common/delete-channel";
@@ -45,6 +46,7 @@ const deleteClusterChannelListenerInjectable = getRequestChannelListenerInjectab
 
       await di.inject(openShiftPrometheusTokensInjectable).delete(cluster.id).catch(noop);
       await di.inject(proxyPasswordsInjectable).delete({ kind: "cluster", clusterId: cluster.id }).catch(noop);
+      await di.inject(externalPrometheusSecretsInjectable).delete(cluster.id).catch(noop);
 
       // Remove the local storage file once the writes queued for it are done.
       // Main refuses any later write, as it no longer knows the cluster.
