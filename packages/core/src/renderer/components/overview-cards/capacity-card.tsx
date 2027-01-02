@@ -26,10 +26,16 @@ export interface CapacityCardProps {
   requests?: number;
   /** What the consumers may use at most. Without it the card has no limits. */
   limits?: number;
-  /** What can be used: the scale of the percentages and the marker on the bar. */
+  /** What can be used: the scale of the percentages, unless `usageOf` says otherwise, and the marker on the bar. */
   allocatable: number;
   /** All there is, listed only when it differs from what is allocatable. */
   capacity?: number;
+  /**
+   * What the usage is a part of, `"allocatable"` by default. `"capacity"` is for a usage that includes what is not
+   * allocatable, such as the memory of a whole node with its system; without a `capacity` it is `"allocatable"`. The
+   * requests and the limits are always on the scale of what is allocatable.
+   */
+  usageOf?: "allocatable" | "capacity";
   /**
    * The unit the default `format` appends to a value: "cores", "pods". Ignored when `format` is given.
    */
@@ -68,10 +74,11 @@ interface LegendRowProps {
   label: string;
   value: string;
   percent?: string;
+  percentTitle?: string;
   warning?: boolean;
 }
 
-const LegendRow = ({ swatch, label, value, percent, warning }: LegendRowProps) => (
+const LegendRow = ({ swatch, label, value, percent, percentTitle, warning }: LegendRowProps) => (
   <div className="CapacityCard-legendRow" data-warning={warning || undefined}>
     <span className="CapacityCard-swatch" data-swatch={swatch} aria-hidden="true" />
     <dt className="CapacityCard-legendLabel" title={label}>
@@ -79,15 +86,17 @@ const LegendRow = ({ swatch, label, value, percent, warning }: LegendRowProps) =
     </dt>
     <dd className="CapacityCard-legendValues">
       <span className="CapacityCard-legendValue">{value}</span>
-      <span className="CapacityCard-legendPercent">{percent}</span>
+      <span className="CapacityCard-legendPercent" title={percentTitle}>
+        {percent}
+      </span>
     </dd>
   </div>
 );
 
 /**
- * The usage of one resource on the scale of what is allocatable: the usage as a headline number and as a
- * percentage, a bar with the requests, the usage and the part of the limits beyond what is allocatable, and
- * a legend of the values. The card warns when the limits overcommit what is allocatable. Its colors are the
+ * The usage of one resource on the scale of what is allocatable, or of the whole capacity: the usage as a
+ * headline number and as a percentage, a bar with the requests, the usage and the part of the limits beyond what
+ * is allocatable, and a legend of the values. The card warns when the limits overcommit what is allocatable. Its colors are the
  * colors of the active theme.
  */
 export const CapacityCard = ({
@@ -97,6 +106,7 @@ export const CapacityCard = ({
   limits,
   allocatable,
   capacity,
+  usageOf = "allocatable",
   unit,
   format,
   formatHeadline,
@@ -110,7 +120,10 @@ export const CapacityCard = ({
   const overflow = isNumber(limits) && limits > allocatable ? limits - allocatable : 0;
   const isOvercommitted = overflow > 0;
   const overcommitRatio = isNumber(limits) && allocatable > 0 ? limits / allocatable : 0;
-  const scale = Math.max(allocatable, usage, requests ?? 0, limits ?? 0);
+  const usageBase = usageOf === "capacity" && isNumber(capacity) ? "capacity" : "allocatable";
+  const usageTotal = usageBase === "capacity" && isNumber(capacity) ? capacity : allocatable;
+  const usageTitle = `${labels.usage} / ${labels[usageBase]}`;
+  const scale = Math.max(allocatable, usageTotal, usage, requests ?? 0, limits ?? 0);
   const allocatableWidth = widthOf(allocatable, scale);
   const isMarkerAtEnd = scale > 0 && allocatable / scale > 0.85;
   // Capacity only earns a row when it differs from what is allocatable.
@@ -120,26 +133,22 @@ export const CapacityCard = ({
     <Card className={cssNames("CapacityCard", className)} aria-label={title} data-testid={testId}>
       <header className="CapacityCard-header">
         <h3 className="CapacityCard-title">{title}</h3>
-        <span
-          className="CapacityCard-percent"
-          title={`${labels.usage} / ${labels.allocatable}`}
-          data-testid={partTestId(testId, "percent")}
-        >
-          {percentOf(usage, allocatable)}
+        <span className="CapacityCard-percent" title={usageTitle} data-testid={partTestId(testId, "percent")}>
+          {percentOf(usage, usageTotal)}
         </span>
       </header>
 
       <div className="CapacityCard-summary">
         <span className="CapacityCard-value">{formatUsage(usage)}</span>
-        <span className="CapacityCard-of">{`/ ${formatValue(allocatable)}`}</span>
+        <span className="CapacityCard-of">{`/ ${formatValue(usageTotal)}`}</span>
       </div>
 
       <div
         className="CapacityCard-bar"
         role="img"
-        aria-label={`${title}: ${labels.usage} ${formatValue(usage)}, ${labels.allocatable} ${formatValue(allocatable)}`}
+        aria-label={`${title}: ${labels.usage} ${formatValue(usage)}, ${labels[usageBase]} ${formatValue(usageTotal)}`}
       >
-        <div className="CapacityCard-track" style={{ width: allocatableWidth }} />
+        <div className="CapacityCard-track" style={{ width: widthOf(usageTotal, scale) }} />
         {isOvercommitted && (
           <div
             className="CapacityCard-overflow"
@@ -170,7 +179,8 @@ export const CapacityCard = ({
           swatch="usage"
           label={labels.usage}
           value={formatValue(usage)}
-          percent={percentOf(usage, allocatable)}
+          percent={percentOf(usage, usageTotal)}
+          percentTitle={usageTitle}
         />
         {isNumber(requests) && (
           <LegendRow
@@ -178,6 +188,7 @@ export const CapacityCard = ({
             label={labels.requests}
             value={formatValue(requests)}
             percent={percentOf(requests, allocatable)}
+            percentTitle={`${labels.requests} / ${labels.allocatable}`}
           />
         )}
         {isNumber(limits) && (
@@ -186,6 +197,7 @@ export const CapacityCard = ({
             label={labels.limits}
             value={formatValue(limits)}
             percent={percentOf(limits, allocatable)}
+            percentTitle={`${labels.limits} / ${labels.allocatable}`}
             warning={isOvercommitted}
           />
         )}
