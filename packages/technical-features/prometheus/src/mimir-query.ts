@@ -35,10 +35,7 @@ const metricNames = new Set([
   "node_cpu_seconds_total",
   "node_filesystem_avail_bytes",
   "node_filesystem_size_bytes",
-  "node_memory_Buffers_bytes",
-  "node_memory_Cached_bytes",
   "node_memory_MemAvailable_bytes",
-  "node_memory_MemFree_bytes",
   "node_memory_MemTotal_bytes",
 ]);
 const queryWords = new Set(["sum", "rate", "max", "by", "on", "and", "group_left"]);
