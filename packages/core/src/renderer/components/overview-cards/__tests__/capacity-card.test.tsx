@@ -83,6 +83,35 @@ describe("CapacityCard", () => {
     expect(within(screen.getByTestId("card")).getByRole("img")).toHaveAccessibleName("Disk: Used 2, Allocatable 8");
   });
 
+  it("takes the usage as a part of what is allocatable, unless it is told to take it of the capacity", () => {
+    const props = { title: "Disk", usage: 9, requests: 4, allocatable: 8, capacity: 10, "data-testid": "card" };
+    const track = () => screen.getByTestId("card").querySelector(".CapacityCard-track");
+    const marker = () => screen.getByTestId("card").querySelector(".CapacityCard-marker");
+    const { rerender } = render(<CapacityCard {...props} />);
+
+    expect(screen.getByTestId("card-percent")).toHaveTextContent("113%");
+    expect(screen.getByTestId("card-percent")).toHaveAttribute("title", "Usage / Allocatable");
+    expect(within(screen.getByTestId("card")).getByText("/ 8")).toBeInTheDocument();
+
+    rerender(<CapacityCard {...props} usageOf="capacity" />);
+
+    expect(screen.getByTestId("card-percent")).toHaveTextContent("90%");
+    expect(screen.getByTestId("card-percent")).toHaveAttribute("title", "Usage / Capacity");
+    expect(within(screen.getByTestId("card")).getByText("/ 10")).toBeInTheDocument();
+    expect(within(screen.getByTestId("card")).getByRole("img")).toHaveAccessibleName("Disk: Usage 9, Capacity 10");
+    expect(legendRow("Usage")).toHaveTextContent("990%");
+    expect(legendRow("Requests")).toHaveTextContent("450%");
+    expect(track()).toHaveStyle({ width: "100%" });
+    expect(marker()).toHaveStyle({ left: "80%" });
+  });
+
+  it("takes the usage as a part of what is allocatable when the capacity is not known", () => {
+    render(<CapacityCard title="Disk" usage={2} allocatable={8} usageOf="capacity" data-testid="card" />);
+
+    expect(screen.getByTestId("card-percent")).toHaveTextContent("25%");
+    expect(screen.getByTestId("card-percent")).toHaveAttribute("title", "Usage / Allocatable");
+  });
+
   it("gives every part a class that starts with the name of the card", () => {
     // Generic classes such as `.header` or `.title` would pick up the styles of the page the card is on.
     const { container } = render(
