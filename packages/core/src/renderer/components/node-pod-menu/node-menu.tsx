@@ -18,6 +18,9 @@ import createTerminalTabInjectable from "../dock/terminal/create-terminal-tab.in
 import hideDetailsInjectable, { type HideDetails } from "../kube-detail-params/hide-details.injectable";
 import { MenuItem } from "../menu";
 import nodeStoreInjectable from "../nodes/store.injectable";
+import navigateToPodsOnNodeInjectable, {
+  type NavigateToPodsOnNode,
+} from "../workloads-pods/navigate-to-pods-on-node.injectable";
 
 import type { ShowNotification } from "@freelensapp/notifications";
 
@@ -38,6 +41,7 @@ interface Dependencies {
   showErrorNotification: ShowNotification;
   stopNodeDrain: (node: string) => Promise<unknown>;
   installationId: string;
+  navigateToPodsOnNode: NavigateToPodsOnNode;
 }
 
 const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
@@ -51,6 +55,7 @@ const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
     showErrorNotification,
     stopNodeDrain,
     installationId,
+    navigateToPodsOnNode,
   } = props;
 
   if (!object) return null;
@@ -164,6 +169,10 @@ const NonInjectedNodeMenu: React.FC<NodeMenuProps & Dependencies> = (props) => {
           <span className="title">Drain</span>
         </MenuItem>
       )}
+      <MenuItem onClick={() => navigateToPodsOnNode(nodeName)}>
+        <Icon material="format_list_bulleted" tooltip={toolbar && "Pods"} interactive={toolbar} />
+        <span className="title">Pods</span>
+      </MenuItem>
     </>
   );
 };
@@ -178,5 +187,6 @@ export const NodeMenu = withInjectables<Dependencies, NodeMenuProps>(NonInjected
     showErrorNotification: di.inject(showErrorNotificationInjectable),
     stopNodeDrain: (node) => di.inject(apiBaseInjectable).post("/nodes/drain/stop", { data: { node } }),
     installationId: di.inject(installationIdInitializable.stateToken),
+    navigateToPodsOnNode: di.inject(navigateToPodsOnNodeInjectable),
   }),
 });
