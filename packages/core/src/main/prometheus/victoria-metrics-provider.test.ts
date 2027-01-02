@@ -225,9 +225,36 @@ describe("the VictoriaMetrics providers", () => {
     });
 
     it("has the queries of the Prometheus chart, whose labels its scrape configuration follows", () => {
-      const opts = { category: "nodes", mountpoints: "/" };
+      const opts = { category: "pods", pods: "web-1", namespace: "shop", selector: "pod, namespace" };
 
       expect(helm.getQuery(opts, "memoryUsage")).toBe(getHelmLikeQueryFor({ rateAccuracy: "5m" })(opts, "memoryUsage"));
+    });
+
+    it.each([
+      ["nodes", "or", ["memoryUsage", "cpuUsage", "fsSize", "fsUsage"]],
+      // The memory of the cluster may have a `component` in the first query only, and a plain `or` would give it twice.
+      ["cluster", "or on ()", ["memoryUsage", "cpuUsage"]],
+    ])(
+      "finds the nodes from the pod of the node-exporter too, when its series do not name them, for the %s",
+      (category, or, queryNames) => {
+        const opts = { category, mountpoints: "/", nodes: "node-1|node-2" };
+
+        for (const queryName of queryNames) {
+          const named = getHelmLikeQueryFor({ rateAccuracy: "5m" })(opts, queryName);
+          const joined = getOperatorLikeQueryFor({ rateAccuracy: "5m" })(opts, queryName);
+
+          expect(joined).toContain("kube_pod_info");
+          expect(helm.getQuery(opts, queryName)).toBe(`(${named}) ${or} (${joined})`);
+        }
+      },
+    );
+
+    it("keeps to one query for the disk of the cluster, which the two families give with different labels", () => {
+      const opts = { category: "cluster", mountpoints: "/" };
+
+      for (const queryName of ["fsSize", "fsUsage"]) {
+        expect(helm.getQuery(opts, queryName)).toBe(getHelmLikeQueryFor({ rateAccuracy: "5m" })(opts, queryName));
+      }
     });
 
     describe("in the series that are about other objects, whose labels that configuration does not honor", () => {
