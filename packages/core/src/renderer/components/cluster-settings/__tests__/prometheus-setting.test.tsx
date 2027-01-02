@@ -104,6 +104,22 @@ describe("ClusterPrometheusSetting", () => {
   });
 
   it.each([
+    ["the address", "<namespace>/<service>:<port>", "monitoring/mim"],
+    ["the prefix", "/prometheus", "/prom"],
+    ["the tenant", "anonymous", "team"],
+  ])("keeps %s as it is typed when the settings are synced", async (_, placeholder, text) => {
+    const cluster = clusterWithProvider("mimir");
+    const dom = render(<ClusterPrometheusSetting cluster={cluster} />);
+
+    fireEvent.change(await dom.findByPlaceholderText(placeholder), { target: { value: text } });
+
+    // The same settings in new objects, as they come back from the main process.
+    act(() => cluster.updateModel(cluster.toJSON()));
+
+    expect(dom.queryByDisplayValue(text)).not.toBeNull();
+  });
+
+  it.each([
     ["victoria-metrics-operator", "managed by its operator"],
     ["victoria-metrics-helm", "installed with the chart victoria-metrics-single or victoria-metrics-cluster"],
   ])("says what the %s provider reads, and which path a vmselect needs", async (type, installation) => {
