@@ -26,14 +26,29 @@
 
     &.name {
       flex-grow: 2;
+
+      a {
+        display: flex;
+        align-items: center;
+      }
     }
 
     &.node {
       flex-grow: 2;
+
+      a {
+        display: flex;
+        align-items: center;
+      }
     }
 
     &.namespace {
       flex-grow: 1.2;
+
+      a {
+        display: flex;
+        align-items: center;
+      }
     }
 
     &.ports {

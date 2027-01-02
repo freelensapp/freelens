@@ -27,6 +27,11 @@
 
       &.name {
         flex-grow: 2;
+
+        a {
+          display: flex;
+          align-items: center;
+        }
       }
 
       &.warning {
@@ -35,6 +40,11 @@
 
       &.namespace {
         flex-grow: 1.2;
+
+        a {
+          display: flex;
+          align-items: center;
+        }
       }
 
       &.actions {
