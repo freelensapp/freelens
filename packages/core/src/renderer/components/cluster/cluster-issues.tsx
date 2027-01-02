@@ -4,6 +4,7 @@
  * Licensed under MIT License. See LICENSE in root directory for more information.
  */
 
+import { Button } from "@freelensapp/button";
 import { Icon } from "@freelensapp/icon";
 import { Spinner } from "@freelensapp/spinner";
 import { cssNames, prevDefault } from "@freelensapp/utilities";
@@ -13,6 +14,7 @@ import { observer } from "mobx-react";
 import React from "react";
 import apiManagerInjectable from "../../../common/k8s-api/api-manager/manager.injectable";
 import activeThemeInjectable from "../../themes/active.injectable";
+import { getLoadErrorMessage } from "../../utils/get-load-error-message";
 import { ReactiveDuration } from "../duration/reactive-duration";
 import { getEventCount, getEventLastSeen, getEventLastSeenTime } from "../events/event-occurrence";
 import { getInvolvedObjectKey } from "../events/store";
@@ -38,6 +40,11 @@ import type { NodeStore } from "../nodes/store";
 
 export interface ClusterIssuesProps {
   className?: string;
+
+  /**
+   * Called when the user asks to load the events again after a failed load.
+   */
+  onRetry?: () => void;
 }
 
 interface Warning {
@@ -88,13 +95,27 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
     this.observableProps = props;
   }
 
-  async componentDidMount() {
+  componentDidMount() {
+    void this.loadEvents();
+  }
+
+  private async loadEvents() {
     // The explicit list of namespaces is required to avoid loading items only
     // from the current namespace.
     await this.props.namespaceStore.loadAll({ namespaces: [] });
     const namespaces = this.props.namespaceStore.items.map((ns) => ns.getName());
-    this.props.eventStore.loadAll({ namespaces });
+
+    // A load of no namespaces asks for nothing and succeeds, which would hide
+    // that the events could not be loaded.
+    if (namespaces.length) {
+      this.props.eventStore.loadAll({ namespaces });
+    }
   }
+
+  private retry = () => {
+    this.props.onRetry?.();
+    void this.loadEvents();
+  };
 
   componentDidUpdate() {
     this.observableProps = this.props;
@@ -170,11 +191,28 @@ class NonInjectedClusterIssues extends React.Component<ClusterIssuesProps & Depe
     );
   };
 
+  renderLoadError() {
+    return (
+      <div
+        className={cssNames(styles.loadError, "flex flex-col grow shrink-0 basis-0 gap-2 items-center justify-start")}
+        data-testid="cluster-issues-load-error"
+      >
+        <Icon className={styles.Icon} material="warning" big />
+        <p className={styles.title}>The events could not be loaded</p>
+        {this.props.eventStore.loadErrors.map((error, index) => (
+          <p key={index}>{getLoadErrorMessage(error)}</p>
+        ))}
+        <Button primary label="Retry" onClick={this.retry} />
+      </div>
+    );
+  }
+
   renderContent() {
     const { warnings } = this;
+    const { eventStore } = this.props;
 
-    if (!this.props.eventStore.isLoaded) {
-      return <Spinner center />;
+    if (!eventStore.isLoaded) {
+      return eventStore.failedLoading && !eventStore.isLoading ? this.renderLoadError() : <Spinner center />;
     }
 
     if (!warnings.length) {

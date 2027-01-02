@@ -54,6 +54,21 @@
     }
   }
 
+  .loadError {
+    padding: 0 calc(var(--padding) * 3);
+    text-align: center;
+
+    .Icon {
+      color: var(--colorWarning);
+    }
+
+    .title {
+      font-size: large;
+      color: var(--textColorAccent);
+      font-weight: bold;
+    }
+  }
+
   .TableCell {
     &.reason {
       white-space: nowrap;
