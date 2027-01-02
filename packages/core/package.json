@@ -190,7 +190,7 @@
     "winston-transport": "catalog:"
   },
   "engines": {
-    "node": "^24.0.0"
+    "node": ">=24.0.0"
   },
   "publishConfig": {
     "access": "public",
