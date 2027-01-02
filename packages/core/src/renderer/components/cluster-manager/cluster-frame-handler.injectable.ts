@@ -6,9 +6,11 @@
 
 import { loggerInjectionToken } from "@freelensapp/logger";
 import { getInjectable } from "@ogre-tools/injectable";
+import navigateToClusterViewInjectable from "../../../common/front-end-routing/routes/cluster-view/navigate-to-cluster-view.injectable";
 import getClusterByIdInjectable from "../../../features/cluster/storage/common/get-by-id.injectable";
 import { ClusterFrameHandler } from "./cluster-frame-handler";
 import emitClusterVisibilityInjectable from "./emit-cluster-visibility.injectable";
+import splitClusterIdsInjectable from "./split-view/split-cluster-ids.injectable";
 
 const clusterFrameHandlerInjectable = getInjectable({
   id: "cluster-frame-handler",
@@ -17,6 +19,8 @@ const clusterFrameHandlerInjectable = getInjectable({
       emitClusterVisibility: di.inject(emitClusterVisibilityInjectable),
       getClusterById: di.inject(getClusterByIdInjectable),
       logger: di.inject(loggerInjectionToken),
+      splitClusterIds: di.inject(splitClusterIdsInjectable),
+      navigateToClusterView: di.inject(navigateToClusterViewInjectable),
     }),
 });
 
