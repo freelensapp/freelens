@@ -12,6 +12,7 @@ import createKubeJsonApiForClusterInjectable from "../../../common/k8s-api/creat
 import appNameInjectable from "../../../common/vars/app-name.injectable";
 import isMacInjectable from "../../../common/vars/is-mac.injectable";
 import isWindowsInjectable from "../../../common/vars/is-windows.injectable";
+import getHttpsProxyInjectable from "../../../features/proxy-password/main/get-https-proxy.injectable";
 import { buildVersionInitializable } from "../../../features/vars/build-version/common/token";
 import loadProxyKubeconfigInjectable from "../../cluster/load-proxy-kubeconfig.injectable";
 import freelensProxyTokenInjectable from "../../freelens-proxy/freelens-proxy-token.injectable";
@@ -66,6 +67,7 @@ const openNodeShellSessionInjectable = getInjectable({
       stat: di.inject(statInjectable),
       createKubeApi: di.inject(createKubeApiInjectable),
       freelensProxyToken: di.inject(freelensProxyTokenInjectable).value,
+      getHttpsProxy: di.inject(getHttpsProxyInjectable),
     };
 
     return async (args) => {

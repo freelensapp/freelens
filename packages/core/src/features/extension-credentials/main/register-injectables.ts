@@ -6,6 +6,7 @@
  * This replaces the webpack-based auto-registration system.
  */
 
+import createCredentialsStoreInjectable from "./create-credentials-store.injectable";
 import extensionCredentialsStoreInjectable from "./extension-credentials-store.injectable";
 import handleExtensionCredentialsRequestInjectable from "./handle-extension-credentials-request.injectable";
 import safeStorageInjectable from "./safe-storage.injectable";
@@ -13,6 +14,11 @@ import safeStorageInjectable from "./safe-storage.injectable";
 import type { DiContainerForInjection } from "@ogre-tools/injectable";
 
 export function registerInjectables(di: DiContainerForInjection): void {
+  try {
+    di.register(createCredentialsStoreInjectable);
+  } catch (e) {
+    /* Ignore duplicate registration */
+  }
   try {
     di.register(extensionCredentialsStoreInjectable);
   } catch (e) {

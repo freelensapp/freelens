@@ -127,6 +127,12 @@ export interface ClusterPreferences extends ClusterPrometheusPreferences {
 }
 
 /**
+ * How to log in to the external URL of a Prometheus. The token or the password is not here, because the settings are
+ * stored in clear text: main keeps it encrypted.
+ */
+export type ExternalPrometheusAuth = { type: "bearer" } | { type: "basic"; username: string };
+
+/**
  * A cluster's prometheus settings (a subset of cluster settings)
  */
 export interface ClusterPrometheusPreferences {
@@ -141,8 +147,17 @@ export interface ClusterPrometheusPreferences {
     https?: boolean;
     /** Direct URL to Prometheus, bypasses K8s service proxy (e.g. for OpenShift) */
     directUrl?: string;
-    /** Bearer token for authenticating to Prometheus (e.g. OpenShift service account token) */
+    /**
+     * The bearer token for `directUrl` in clear text, as earlier versions stored it. Main moves it to its encrypted
+     * storage, so it is here only when that failed, as on a system without a secret store. No new one is stored here.
+     */
     bearerToken?: string;
+    /**
+     * The URL of a Prometheus API outside the cluster, for every provider but OpenShift, which has `directUrl`. It wins
+     * over the address of the service.
+     */
+    externalUrl?: string;
+    externalAuth?: ExternalPrometheusAuth;
   };
   prometheusProvider?: {
     type: string;
@@ -157,6 +172,8 @@ export interface ClusterPrometheusPreferences {
    * `prometheus`, as it applies to a service that Freelens looks up as well.
    */
   mimirTenant?: string;
+  /** The label that the queries to Mimir filter on, for when it holds the metrics of several clusters. */
+  mimirClusterFilter?: { label: string; value: string };
   filesystemMountpoints?: string;
 }
 

@@ -22,6 +22,7 @@ import { kubectlStatusOptionsFor, terminalStatusReporterFor } from "../../../mai
 import shellSessionEnvsInjectable from "../../../main/shell-session/shell-envs.injectable";
 import spawnPtyInjectable from "../../../main/shell-session/spawn-pty.injectable";
 import { closedDuring, websocketClosedSignal } from "../../../main/shell-session/websocket-closed";
+import getHttpsProxyInjectable from "../../proxy-password/main/get-https-proxy.injectable";
 import { buildVersionInitializable } from "../../vars/build-version/common/token";
 import { PodTerminalSession } from "./pod-terminal-session";
 
@@ -65,6 +66,7 @@ const openPodTerminalSessionInjectable = getInjectable({
       stat: di.inject(statInjectable),
       execFile: di.inject(execFileInjectable),
       freelensProxyToken: di.inject(freelensProxyTokenInjectable).value,
+      getHttpsProxy: di.inject(getHttpsProxyInjectable),
     };
 
     return async (args) => {

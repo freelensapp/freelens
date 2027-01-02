@@ -19,7 +19,7 @@ import {
 } from "@freelensapp/prometheus";
 import { Spinner } from "@freelensapp/spinner";
 import { withInjectables } from "@ogre-tools/injectable-react";
-import { autorun, computed, observable } from "mobx";
+import { autorun, computed, observable, reaction } from "mobx";
 import { observer } from "mobx-react";
 import React from "react";
 import { getPrometheusServiceSource } from "../../../common/cluster/prometheus-service-source";
@@ -27,6 +27,11 @@ import { initialFilesystemMountpoints } from "../../../common/cluster-types";
 import requestMetricsProvidersInjectable from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import openLinkInBrowserInjectable from "../../../common/utils/open-link-in-browser.injectable";
 import productNameInjectable from "../../../common/vars/product-name.injectable";
+import { SecretField } from "../../../features/address-bound-secrets/renderer/secret-field";
+import { parseExternalPrometheusUrl } from "../../../features/cluster/external-prometheus-secret/common/parse-external-url";
+import requestExternalPrometheusSecretInjectable from "../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
+import { originOfDirectUrl } from "../../../features/cluster/openshift-prometheus-token/common/origin-of-direct-url";
+import requestOpenShiftPrometheusTokenInjectable from "../../../features/cluster/openshift-prometheus-token/renderer/request-openshift-prometheus-token.injectable";
 import userPreferencesStateInjectable from "../../../features/user-preferences/common/state.injectable";
 import { Checkbox } from "../checkbox";
 import { EditableList } from "../editable-list";
@@ -34,6 +39,7 @@ import { Input } from "../input";
 import { systemNames } from "../input/input_validators";
 import { SubTitle } from "../layout/sub-title";
 import { Select } from "../select";
+import { ExternalPrometheusAuthSetting } from "./external-prometheus-auth";
 
 import type { Cluster } from "../../../common/cluster/cluster";
 import type { ClusterPrometheusPreferences } from "../../../common/cluster-types";
@@ -42,6 +48,8 @@ import type {
   RequestMetricsProviders,
 } from "../../../common/k8s-api/endpoints/metrics.api/request-providers.injectable";
 import type { OpenLinkInBrowser } from "../../../common/utils/open-link-in-browser.injectable";
+import type { RequestExternalPrometheusSecret } from "../../../features/cluster/external-prometheus-secret/renderer/request-external-prometheus-secret.injectable";
+import type { RequestOpenShiftPrometheusToken } from "../../../features/cluster/openshift-prometheus-token/renderer/request-openshift-prometheus-token.injectable";
 import type { UserPreferencesState } from "../../../features/user-preferences/common/state.injectable";
 import type { SelectOption } from "../select";
 
@@ -54,6 +62,8 @@ function buildPrometheusConfig(
   https: boolean,
   directUrl?: string,
   bearerToken?: string,
+  externalUrl?: string,
+  externalAuth?: PrometheusConfig["externalAuth"],
 ): PrometheusConfig {
   return {
     namespace: parsed[0] || "",
@@ -63,8 +73,15 @@ function buildPrometheusConfig(
     https,
     directUrl: directUrl || undefined,
     bearerToken: bearerToken || undefined,
+    externalUrl: externalUrl || undefined,
+    externalAuth: externalUrl ? externalAuth : undefined,
   };
 }
+
+const isValidMimirFilter = (label: string, value: string) =>
+  /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(label) && label !== "__name__" && Boolean(value);
+
+type ConnectionMode = "service" | "external";
 
 export interface ClusterPrometheusSettingProps {
   cluster: Cluster;
@@ -79,6 +96,8 @@ interface Dependencies {
   requestMetricsProviders: RequestMetricsProviders;
   openLinkInBrowser: OpenLinkInBrowser;
   userPreferences: UserPreferencesState;
+  requestExternalPrometheusSecret: RequestExternalPrometheusSecret;
+  requestOpenShiftPrometheusToken: RequestOpenShiftPrometheusToken;
 }
 
 const requestMethodOptions: SelectOption<PrometheusRequestMethod>[] = [
@@ -97,13 +116,17 @@ const requestMethodOptions: SelectOption<PrometheusRequestMethod>[] = [
 @observer
 class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometheusSettingProps & Dependencies> {
   private readonly disposers: (() => void)[] = [];
+  private savingMimirFilter = false;
 
   @observable accessor mountpoints = "";
   @observable accessor path = ""; // <namespace>/<service>:<port>
   @observable accessor customPrefix = ""; // e.g. "/prometheus"
   @observable accessor useHttps = false; // whether to use https scheme for service proxy
   @observable accessor directUrl = ""; // direct URL to Prometheus (bypasses K8s service proxy)
-  @observable accessor bearerToken = ""; // bearer token for Prometheus authentication
+  @observable accessor externalUrl = ""; // URL of a Prometheus API outside the cluster, for all but OpenShift
+  @observable accessor connectionMode: ConnectionMode = "service";
+  @observable accessor mimirFilterLabel = "";
+  @observable accessor mimirFilterValue = "";
   @observable accessor mimirTenant = ""; // the tenant that the requests to Mimir name
   @observable accessor requestMethod: PrometheusRequestMethod = "POST";
   @observable accessor selectedOption: ProviderValue = autoDetectPrometheus;
@@ -146,6 +169,24 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     return this.selectedOption === gkePrometheusProviderKind;
   }
 
+  @computed get isExternal(): boolean {
+    return !this.isOpenShift && this.connectionMode === "external";
+  }
+
+  @computed get externalUrlError(): string | undefined {
+    if (!this.externalUrl.trim()) {
+      return undefined;
+    }
+
+    try {
+      parseExternalPrometheusUrl(this.externalUrl.trim());
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+
+    return undefined;
+  }
+
   @computed get isMimir(): boolean {
     return this.selectedOption === mimirProviderKind;
   }
@@ -184,13 +225,11 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           this.customPrefix = prefix;
           this.useHttps = Boolean(prometheus.https);
           this.directUrl = prometheus.directUrl || "";
-          this.bearerToken = prometheus.bearerToken || "";
         } else {
           this.path = "";
           this.customPrefix = "";
           this.useHttps = false;
           this.directUrl = "";
-          this.bearerToken = "";
         }
 
         this.requestMethod = prometheusRequestMethod === "GET" ? "GET" : "POST";
@@ -207,6 +246,33 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
           this.mountpoints = filesystemMountpoints;
         }
       }),
+    );
+
+    this.disposers.push(
+      reaction(
+        () => cluster.preferences.prometheus?.externalUrl ?? "",
+        (externalUrl) => {
+          // Only when the stored URL changes, and not on every sync of the settings: the external mode is stored with its
+          // URL, so until then it has to stay chosen, with what is typed so far.
+          this.externalUrl = externalUrl;
+          this.connectionMode = externalUrl ? "external" : "service";
+        },
+        { fireImmediately: true },
+      ),
+    );
+
+    this.disposers.push(
+      reaction(
+        () => cluster.preferences.mimirClusterFilter,
+        (filter) => {
+          // Half of a filter is not stored, and has to stay in its field while the other half is typed.
+          if (!this.savingMimirFilter) {
+            this.mimirFilterLabel = filter?.label ?? "";
+            this.mimirFilterValue = filter?.value ?? "";
+          }
+        },
+        { fireImmediately: true },
+      ),
     );
 
     this.props.requestMetricsProviders().then((values) => {
@@ -231,25 +297,49 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
     const prefix = this.sanitizePrefix(this.customPrefix);
 
-    // For OpenShift, allow saving with just directUrl (no service path needed)
-    if (this.isOpenShift && this.directUrl) {
-      const parsed = this.path ? this.path.split(/\/|:/, 3) : [];
-
-      return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken);
-    }
-
-    if (!this.path) {
-      return undefined;
-    }
-
+    // OpenShift does not use the external URL, but keeps it for the other providers.
+    const externalUrl = this.isExternal || this.isOpenShift ? this.externalUrl.trim() : "";
     const parsed = this.path.split(/\/|:/, 3);
+    const hasServiceAddress = Boolean(parsed[0] && parsed[1] && parsed[2]);
 
-    if (!parsed[0] || !parsed[1] || !parsed[2]) {
+    // The direct URL is enough for OpenShift, and the external URL for the other providers. Each keeps the one of the
+    // other for when the user goes back.
+    if (!hasServiceAddress && !externalUrl && !this.directUrl) {
       return undefined;
     }
 
-    return buildPrometheusConfig(parsed, prefix, this.useHttps, this.directUrl, this.bearerToken);
+    return buildPrometheusConfig(
+      hasServiceAddress || (this.isOpenShift && this.directUrl) ? parsed : [],
+      prefix,
+      this.useHttps,
+      this.directUrl,
+      this.tokenInSettings,
+      externalUrl,
+      this.props.cluster.preferences.prometheus?.externalAuth,
+    );
   };
+
+  /**
+   * The token that could not be moved out of the settings, as long as the direct URL has the origin it is stored with:
+   * a token is never sent to another host.
+   */
+  private get tokenInSettings(): string | undefined {
+    const { bearerToken, directUrl } = this.props.cluster.preferences.prometheus ?? {};
+    const isSameHost =
+      this.directUrl === (directUrl ?? "") ||
+      (originOfDirectUrl(directUrl) !== undefined &&
+        originOfDirectUrl(directUrl) === originOfDirectUrl(this.directUrl));
+
+    return isSameHost ? bearerToken : undefined;
+  }
+
+  private removeTokenFromSettings() {
+    const { cluster } = this.props;
+
+    if (cluster.preferences.prometheus?.bearerToken) {
+      cluster.preferences.prometheus = { ...cluster.preferences.prometheus, bearerToken: undefined };
+    }
+  }
 
   onSaveProvider = () => {
     this.props.cluster.preferences.prometheusProvider =
@@ -257,7 +347,26 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   };
 
   onSaveAll = () => {
-    this.props.cluster.preferences.prometheus = this.parsePrometheusPath();
+    const { cluster, requestExternalPrometheusSecret, requestOpenShiftPrometheusToken } = this.props;
+
+    // A URL with a password in it must not reach the settings, which are stored in clear text.
+    if (this.isExternal && this.externalUrlError) {
+      return;
+    }
+
+    const previous = cluster.preferences.prometheus;
+    const current = this.parsePrometheusPath();
+
+    cluster.preferences.prometheus = current;
+
+    // A secret goes away with the URL it belongs to.
+    if (previous?.externalUrl && !current?.externalUrl) {
+      void requestExternalPrometheusSecret({ operation: "delete", clusterId: cluster.id });
+    }
+
+    if (previous?.directUrl && !current?.directUrl) {
+      void requestOpenShiftPrometheusToken({ operation: "delete", clusterId: cluster.id });
+    }
   };
 
   onSaveMountpoints = () => {
@@ -270,6 +379,21 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
 
   onSaveMimirTenant = () => {
     this.props.cluster.preferences.mimirTenant = this.mimirTenant.trim() || undefined;
+  };
+
+  onSaveMimirFilter = () => {
+    const label = this.mimirFilterLabel.trim();
+    const value = this.mimirFilterValue;
+
+    this.savingMimirFilter = true;
+
+    try {
+      this.props.cluster.preferences.mimirClusterFilter = isValidMimirFilter(label, value)
+        ? { label, value }
+        : undefined;
+    } finally {
+      this.savingMimirFilter = false;
+    }
   };
 
   private get serviceSource() {
@@ -293,7 +417,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
   renderNamespaces() {
     const { cluster, productName } = this.props;
 
-    if (this.loading || this.serviceSource !== "lookup") {
+    if (this.loading || this.isExternal || this.serviceSource !== "lookup") {
       return null;
     }
 
@@ -347,6 +471,140 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
     );
   }
 
+  renderConnectionMode() {
+    return (
+      <>
+        <hr />
+        <section>
+          <SubTitle title="Connection mode" />
+          <Select<ConnectionMode, SelectOption<ConnectionMode>>
+            id="cluster-prometheus-connection-mode-input"
+            value={this.connectionMode}
+            onChange={(option) => {
+              this.connectionMode = option?.value ?? "service";
+
+              // The external mode is stored with its URL, once that is typed.
+              if (this.connectionMode === "service") {
+                this.externalUrl = "";
+                this.onSaveAll();
+              }
+            }}
+            options={[
+              { value: "service", label: "In-cluster service", isSelected: !this.isExternal },
+              { value: "external", label: "External URL", isSelected: this.isExternal },
+            ]}
+            themeName="lens"
+          />
+          <small className="hint">
+            How to reach Prometheus: a service in the cluster, through the Kubernetes API, or the URL of a Prometheus
+            API outside of it, straight from this computer.
+          </small>
+        </section>
+      </>
+    );
+  }
+
+  renderExternalUrl() {
+    return (
+      <>
+        <hr />
+        <section>
+          <SubTitle title="Prometheus external URL" />
+          <Input
+            theme="round-black"
+            value={this.externalUrl}
+            onChange={(value) => (this.externalUrl = value)}
+            onBlur={this.onSaveAll}
+            placeholder="https://prometheus.example.com"
+          />
+          {this.externalUrlError && (
+            <small className="hint" role="alert">
+              {this.externalUrlError}
+            </small>
+          )}
+          <small className="hint">
+            The URL of a Prometheus API with its whole path, without /api/v1.
+            {this.victoriaMetricsInstallation &&
+              " The URL of a vmselect ends with /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
+            {this.isMimir && " The URL of Mimir ends with /prometheus."}
+          </small>
+        </section>
+        <ExternalPrometheusAuthSetting cluster={this.props.cluster} />
+      </>
+    );
+  }
+
+  renderMimirFilter() {
+    const isIncomplete =
+      (this.mimirFilterLabel || this.mimirFilterValue) &&
+      !isValidMimirFilter(this.mimirFilterLabel.trim(), this.mimirFilterValue);
+
+    return (
+      <>
+        <hr />
+        <section>
+          <SubTitle title="Cluster label filter" />
+          <Input
+            theme="round-black"
+            placeholder="Cluster label name (e.g. cluster)"
+            value={this.mimirFilterLabel}
+            onChange={(value) => (this.mimirFilterLabel = value)}
+            onBlur={this.onSaveMimirFilter}
+          />
+          <Input
+            className="mt-4"
+            theme="round-black"
+            placeholder="Cluster label value"
+            value={this.mimirFilterValue}
+            onChange={(value) => (this.mimirFilterValue = value)}
+            onBlur={this.onSaveMimirFilter}
+          />
+          <small className="hint">
+            Shows only the metrics that have this label with this value, for a Mimir that holds the metrics of several
+            clusters. All the metrics have to carry the label. The filter is not a security boundary.
+          </small>
+          {isIncomplete && <small className="hint">Enter a valid label name and a value to save the filter.</small>}
+        </section>
+      </>
+    );
+  }
+
+  renderBearerToken() {
+    const { cluster, requestOpenShiftPrometheusToken } = this.props;
+    const clusterId = cluster.id;
+    const { bearerToken, directUrl = "" } = cluster.preferences.prometheus ?? {};
+
+    return (
+      <SecretField
+        title="Bearer token"
+        secretName="token"
+        subject={`${clusterId} ${directUrl}`}
+        hasAddress={originOfDirectUrl(directUrl) !== undefined}
+        isInSettings={Boolean(bearerToken)}
+        requestStatus={() => requestOpenShiftPrometheusToken({ operation: "status", clusterId, directUrl })}
+        storeSecret={async (token) => {
+          const response = await requestOpenShiftPrometheusToken({ operation: "set", clusterId, directUrl, token });
+
+          if (response.status === "fulfilled") {
+            this.removeTokenFromSettings();
+          }
+
+          return response;
+        }}
+        removeSecret={() => {
+          this.removeTokenFromSettings();
+
+          return requestOpenShiftPrometheusToken({ operation: "delete", clusterId });
+        }}
+        data-testid="cluster-prometheus-bearer-token"
+      >
+        Service account bearer token for authenticating to Prometheus. On OpenShift, Prometheus requires authentication
+        via kube-rbac-proxy. Generate a long-lived token with: oc create token &lt;service-account&gt; -n
+        openshift-monitoring --duration=8760h
+      </SecretField>
+    );
+  }
+
   render() {
     return (
       <>
@@ -373,9 +631,9 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
               {this.victoriaMetricsInstallation && <small className="hint">{this.victoriaMetricsInstallation}</small>}
               {this.isMimir && (
                 <small className="hint">
-                  Grafana Mimir in the cluster, whose metrics are labeled as the ones of the Prometheus Helm chart. If
-                  they are labeled as the ones of the Prometheus Operator, select Prometheus Operator, with the address
-                  of the gateway of Mimir and the path prefix /prometheus.
+                  Grafana Mimir, whose metrics are labeled as the ones of the Prometheus Helm chart. If they are labeled
+                  as the ones of the Prometheus Operator, select Prometheus Operator, with the address of the gateway of
+                  Mimir and the path prefix /prometheus, or with an external URL that ends with /prometheus.
                 </small>
               )}
               {this.serviceSource === "none" && (
@@ -387,7 +645,9 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
             </>
           )}
         </section>
-        {this.canEditPrometheusPath && (
+        {this.canEditPrometheusPath && !this.isOpenShift && this.renderConnectionMode()}
+        {this.canEditPrometheusPath && this.isExternal && this.renderExternalUrl()}
+        {this.canEditPrometheusPath && !this.isExternal && (
           <>
             <hr />
             <section>
@@ -412,41 +672,50 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
         {this.renderNamespaces()}
         {this.canEditPrometheusPath && (
           <>
-            <hr />
-            <section>
-              <SubTitle title="Prometheus HTTPS requests" />
-              <Checkbox
-                label={`Use HTTPS for Prometheus requests`}
-                value={this.useHttps}
-                onChange={(checked) => {
-                  this.useHttps = checked;
-                  this.onSaveAll();
-                }}
-              />
-              <small className="hint">
-                {this.isOpenShift
-                  ? "Enable HTTPS for the Kubernetes API service proxy path. Not needed when using a Prometheus ingress/route (the route URL scheme is used instead)."
-                  : "Externally hosted Prometheus might listen using HTTPS. Usually this is not needed."}
-              </small>
-            </section>
-            <hr />
-            <section>
-              <SubTitle title="Custom path prefix" />
-              <Input
-                theme="round-black"
-                value={this.customPrefix}
-                onChange={(value) => (this.customPrefix = value)}
-                onBlur={this.onSaveAll}
-                placeholder="/prometheus"
-              />
-              <small className="hint">
-                An optional path prefix added to all Prometheus requests. Useful if Prometheus expects e.g. /prometheus
-                to be added to all requests.
-                {this.victoriaMetricsInstallation &&
-                  " The address of a vmselect needs /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
-                {this.isMimir && " The address of Mimir needs /prometheus."}
-              </small>
-            </section>
+            {!this.isExternal && (
+              <>
+                <hr />
+                <section>
+                  <SubTitle title="Prometheus HTTPS requests" />
+                  <Checkbox
+                    label={`Use HTTPS for Prometheus requests`}
+                    value={this.useHttps}
+                    onChange={(checked) => {
+                      this.useHttps = checked;
+                      this.onSaveAll();
+                    }}
+                  />
+                  <small className="hint">
+                    {this.isOpenShift
+                      ? "Enable HTTPS for the Kubernetes API service proxy path. Not needed when using a Prometheus ingress/route (the route URL scheme is used instead)."
+                      : "Externally hosted Prometheus might listen using HTTPS. Usually this is not needed."}
+                  </small>
+                </section>
+              </>
+            )}
+            {!this.isExternal && (
+              <>
+                <hr />
+                <section>
+                  <SubTitle title="Custom path prefix" />
+                  <Input
+                    theme="round-black"
+                    value={this.customPrefix}
+                    onChange={(value) => (this.customPrefix = value)}
+                    onBlur={this.onSaveAll}
+                    placeholder="/prometheus"
+                  />
+                  <small className="hint">
+                    An optional path prefix added to all Prometheus requests. Useful if Prometheus expects e.g.
+                    /prometheus to be added to all requests.
+                    {this.victoriaMetricsInstallation &&
+                      " The address of a vmselect needs /select/<tenant>/prometheus, as /select/0/prometheus for the default tenant."}
+                    {this.isMimir && " The address of Mimir needs /prometheus."}
+                  </small>
+                </section>
+              </>
+            )}
+            {this.isMimir && this.renderMimirFilter()}
             {this.isMimir && (
               <>
                 <hr />
@@ -488,22 +757,7 @@ class NonInjectedClusterPrometheusSetting extends React.Component<ClusterPrometh
                   </small>
                 </section>
                 <hr />
-                <section>
-                  <SubTitle title="Bearer token" />
-                  <Input
-                    theme="round-black"
-                    type="password"
-                    value={this.bearerToken}
-                    onChange={(value) => (this.bearerToken = value)}
-                    onBlur={this.onSaveAll}
-                    placeholder="eyJhbGciOi..."
-                  />
-                  <small className="hint">
-                    Service account bearer token for authenticating to Prometheus. On OpenShift, Prometheus requires
-                    authentication via kube-rbac-proxy. Generate a long-lived token with: oc create token
-                    &lt;service-account&gt; -n openshift-monitoring --duration=8760h
-                  </small>
-                </section>
+                {this.renderBearerToken()}
               </>
             )}
           </>
@@ -559,6 +813,8 @@ export const ClusterPrometheusSetting = withInjectables<Dependencies, ClusterPro
       requestMetricsProviders: di.inject(requestMetricsProvidersInjectable),
       openLinkInBrowser: di.inject(openLinkInBrowserInjectable),
       userPreferences: di.inject(userPreferencesStateInjectable),
+      requestExternalPrometheusSecret: di.inject(requestExternalPrometheusSecretInjectable),
+      requestOpenShiftPrometheusToken: di.inject(requestOpenShiftPrometheusTokenInjectable),
     }),
   },
 );

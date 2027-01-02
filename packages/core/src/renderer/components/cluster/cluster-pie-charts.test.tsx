@@ -166,6 +166,29 @@ describe("ClusterPieCharts", () => {
     expect(screen.queryByTestId("spinner")).not.toBeInTheDocument();
   });
 
+  it("draws the usage of CPU and memory as a part of the capacity, and the requests of what is allocatable", () => {
+    const { render } = setupWith({ visible: () => allMetrics });
+
+    render(<ClusterPieCharts />);
+
+    const [cpu, memory] = pieChartMock.mock.calls.map(([props]) => props.data.datasets);
+
+    expect(cpu[0]).toMatchObject({ id: "cpuUsage", data: [1, 3] });
+    expect(cpu[1]).toMatchObject({ id: "cpuRequests", data: [2, 1] });
+    expect(memory[0]).toMatchObject({ id: "memoryUsage", data: [5, 3] });
+    expect(memory[1]).toMatchObject({ id: "memoryRequests", data: [6, 1] });
+  });
+
+  it("draws the usage as a part of what is allocatable when the capacity is not known", () => {
+    const { render } = setupWith({ visible: () => pick(["memoryCapacity"]) });
+
+    render(<ClusterPieCharts />);
+
+    const [, memory] = pieChartMock.mock.calls.map(([props]) => props.data.datasets);
+
+    expect(memory[0]).toMatchObject({ id: "memoryUsage", data: [5, 2] });
+  });
+
   it("shows the others while the resource whose part failed has no chart", () => {
     const { render } = setupWith({ visible: () => pick(cpuMetrics) });
 

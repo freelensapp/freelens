@@ -1081,36 +1081,86 @@ exports[`Showing correct entity settings > when navigating to non-local cluster 
                 </h2>
                 <section>
                   <section>
-                    <div
-                      class="SubTitle"
-                      id="http-proxy"
-                    >
-                      HTTP Proxy
-                       
-                    </div>
-                    <div
-                      class="Input theme round black"
-                    >
-                      <label
-                        class="input-area flex items-center gap-2"
-                        id=""
-                      >
-                        <input
-                          class="input grow"
-                          placeholder="http://<address>:<port>"
-                          spellcheck="false"
-                          value=""
-                        />
-                      </label>
+                    <section>
                       <div
-                        class="input-info flex gap-2"
-                      />
-                    </div>
-                    <small
-                      class="hint"
+                        class="SubTitle"
+                        id="http-proxy"
+                      >
+                        HTTP Proxy
+                         
+                      </div>
+                      <div
+                        class="Input theme round black"
+                      >
+                        <label
+                          class="input-area flex items-center gap-2"
+                          id=""
+                        >
+                          <input
+                            class="input grow"
+                            data-testid="http-proxy-url"
+                            placeholder="http://<address>:<port>"
+                            spellcheck="false"
+                            value=""
+                          />
+                        </label>
+                        <div
+                          class="input-info flex gap-2"
+                        />
+                      </div>
+                      <small
+                        class="hint"
+                      >
+                        Proxy for the connections of the views of this cluster to its Kubernetes API. Takes an http://, https:// or socks5:// URL. A proxy-url in the kubeconfig takes precedence. It is also HTTPS_PROXY in the terminal of this cluster, with the password. Reconnect the cluster and reopen its terminal after changing it.
+                      </small>
+                    </section>
+                    <section
+                      class="mt-5"
                     >
-                      Proxy for the connections of the views of this cluster to its Kubernetes API. Takes an http://, https:// or socks5:// URL. A proxy-url in the kubeconfig takes precedence. It is also HTTPS_PROXY in the terminal of this cluster. Reconnect the cluster and reopen its terminal after changing it.
-                    </small>
+                      <div
+                        class="SubTitle"
+                      >
+                        HTTP Proxy password
+                         
+                      </div>
+                      <div
+                        class="flex gap-2 items-center"
+                      >
+                        <div
+                          class="Input grow theme round black disabled"
+                        >
+                          <label
+                            class="input-area flex items-center gap-2"
+                            id=""
+                          >
+                            <input
+                              aria-label="HTTP Proxy password"
+                              autocomplete="off"
+                              class="input grow"
+                              data-testid="http-proxy-password"
+                              disabled=""
+                              placeholder="Set the URL first"
+                              spellcheck="false"
+                              type="password"
+                              value=""
+                            />
+                          </label>
+                          <div
+                            class="input-info flex gap-2"
+                          />
+                        </div>
+                      </div>
+                      <small
+                        class="hint"
+                      >
+                        The user name goes into the URL, as in http://user@proxy.acme.org:8080. A password in a URL that you type or paste moves here.
+                      </small>
+                      <small
+                        class="hint"
+                      >
+                        The password is stored encrypted, apart from the settings, and sent only to the host of the URL. After a change of the host it has to be typed again.
+                      </small>
+                    </section>
                   </section>
                 </section>
               </section>

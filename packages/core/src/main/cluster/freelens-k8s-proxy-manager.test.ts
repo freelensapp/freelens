@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Cluster } from "../../common/cluster/cluster";
 import broadcastMessageInjectable from "../../common/ipc/broadcast-message.injectable";
 import clusterApiUrlInjectable from "../../features/cluster/connections/main/api-url.injectable";
+import getHttpsProxyInjectable from "../../features/proxy-password/main/get-https-proxy.injectable";
 import spawnInjectable from "../child-process/spawn.injectable";
 import freelensK8sProxyCertificateInjectable from "../freelens-k8s-proxy/freelens-k8s-proxy-certificate.injectable";
 import waitUntilPortIsUsedInjectable from "../freelens-k8s-proxy/wait-until-port-is-used/wait-until-port-is-used.injectable";
@@ -43,6 +44,7 @@ describe("freelens-k8s-proxy manager", () => {
   let processes: FakeProxyProcess[];
   let freelensK8sProxyManager: FreelensK8sProxyManager;
   let clusterApiUrl: () => Promise<URL>;
+  let httpsProxy: string | undefined;
   const createAgent = vi.mocked(createFreelensK8sProxyAgent);
 
   /**
@@ -85,6 +87,12 @@ describe("freelens-k8s-proxy manager", () => {
       Promise.resolve({ cert: "some-cert", private: "some-private-key", public: "some-public-key" }),
     );
 
+    httpsProxy = undefined;
+    di.override(
+      getHttpsProxyInjectable,
+      () => (cluster) => (cluster?.id === "some-cluster-id" ? httpsProxy : undefined),
+    );
+
     const cluster = new Cluster({
       id: "some-cluster-id",
       kubeConfigPath: "/some/kube-config",
@@ -96,6 +104,18 @@ describe("freelens-k8s-proxy manager", () => {
 
   afterEach(() => {
     freelensK8sProxyManager.stop();
+  });
+
+  it("gives the proxy of the cluster with its password to each process it starts", async () => {
+    const lastEnv = () => spawnMock.mock.lastCall?.[2].env;
+
+    httpsProxy = "http://user:first@proxy.example.com:8080";
+    await freelensK8sProxyManager.ensureRunning();
+    expect(lastEnv().HTTPS_PROXY).toBe(httpsProxy);
+
+    httpsProxy = "http://user:second@proxy.example.com:8080";
+    await freelensK8sProxyManager.restart();
+    expect(lastEnv().HTTPS_PROXY).toBe(httpsProxy);
   });
 
   it.each([false, true])(

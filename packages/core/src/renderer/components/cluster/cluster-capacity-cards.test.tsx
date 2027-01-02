@@ -43,7 +43,7 @@ describe("ClusterCapacityCards", () => {
     expect(screen.getByTestId("capacity-card-pods")).toBeInTheDocument();
   });
 
-  it("states the usage as a number and as a percentage of allocatable", () => {
+  it("states the usage as a number and as a percentage", () => {
     render(<ClusterCapacityCards lastPoints={fullPoints} />);
 
     const cpu = screen.getByTestId("capacity-card-cpu");
@@ -52,6 +52,34 @@ describe("ClusterCapacityCards", () => {
     expect(within(cpu).getByText("/ 4.00 cores")).toBeInTheDocument();
     expect(screen.getByTestId("capacity-card-cpu-percent")).toHaveTextContent("20%");
     expect(screen.getByTestId("capacity-card-pods-percent")).toHaveTextContent("14%");
+  });
+
+  it("takes the usage of CPU and memory as a part of the capacity, and the requests and limits of allocatable", () => {
+    render(
+      <ClusterCapacityCards
+        lastPoints={{
+          ...fullPoints,
+          cpuUsage: 3.9,
+          cpuAllocatableCapacity: 3,
+          cpuRequests: 1.5,
+          cpuLimits: 2.4,
+          memoryUsage: 7.6 * gib,
+          memoryRequests: 3 * gib,
+        }}
+      />,
+    );
+
+    const cpu = screen.getByTestId("capacity-card-cpu");
+    const memory = screen.getByTestId("capacity-card-memory");
+
+    // More is in use than what is allocatable, as the system and the kubelet use the rest of the node.
+    expect(within(cpu).getByText("/ 4.00 cores")).toBeInTheDocument();
+    expect(legendRow(cpu, "Usage")).toHaveTextContent("3.90 cores98%");
+    expect(legendRow(cpu, "Requests")).toHaveTextContent("1.50 cores50%");
+    expect(legendRow(cpu, "Limits")).toHaveTextContent("2.40 cores80%");
+    expect(within(memory).getByText("/ 8.0GiB")).toBeInTheDocument();
+    expect(legendRow(memory, "Usage")).toHaveTextContent("7.6GiB95%");
+    expect(legendRow(memory, "Requests")).toHaveTextContent("3.0GiB40%");
   });
 
   it("lists usage, requests, limits and allocatable with their values and percentages", () => {
@@ -86,7 +114,7 @@ describe("ClusterCapacityCards", () => {
     render(<ClusterCapacityCards lastPoints={fullPoints} />);
 
     expect(within(screen.getByTestId("capacity-card-cpu")).getByRole("img")).toHaveAccessibleName(
-      "CPU: Usage 0.79 cores, Allocatable 4.00 cores",
+      "CPU: Usage 0.79 cores, Capacity 4.00 cores",
     );
   });
 
