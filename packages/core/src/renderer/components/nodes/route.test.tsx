@@ -119,7 +119,7 @@ describe("<NodesRoute />", () => {
 
     const nodeStore = di.inject(nodeStoreInjectable);
 
-    nodeStore.loadKubeMetrics = async () => {};
+    nodeStore.loadKubeMetrics = async () => true;
     nodeStore.items.replace([
       new Node({
         apiVersion: "v1",

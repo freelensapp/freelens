@@ -9,20 +9,21 @@ import { Spinner } from "@freelensapp/spinner";
 import { bytesToUnits, cssNames, object } from "@freelensapp/utilities";
 import { withInjectables } from "@ogre-tools/injectable-react";
 import { observer } from "mobx-react";
+import { useRef } from "react";
 import { getMetricLastPoints } from "../../../common/k8s-api/endpoints/metrics.api";
 import overviewStyleInjectable from "../../../features/user-preferences/common/overview-style.injectable";
 import activeThemeInjectable from "../../themes/active.injectable";
 import { PieChart } from "../chart";
 import { ClusterCapacityCards } from "./cluster-capacity-cards";
 import clusterOverviewMetricsInjectable, { clusterOverviewResourceMetrics } from "./cluster-metrics.injectable";
-import { ClusterNoMetrics } from "./cluster-no-metrics";
+import { ClusterMetricsServerCapacity } from "./cluster-metrics-server-capacity";
 import styles from "./cluster-pie-charts.module.scss";
 import selectedNodeRoleForMetricsInjectable from "./overview/selected-node-role-for-metrics.injectable";
 
 import type { Node } from "@freelensapp/kube-object";
 
 import type { IComputedValue } from "mobx";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import type { ClusterMetricData } from "../../../common/k8s-api/endpoints/metrics.api/request-cluster-metrics-by-node-names.injectable";
 import type { OverviewStylePreference } from "../../../features/user-preferences/common/preferences-helpers";
@@ -224,11 +225,24 @@ const withPodCapacityOfNodes = (
   podAllocatableCapacity: lastPoints.podAllocatableCapacity ?? sumPods(nodes, "allocatable"),
 });
 
+const renderPoints = (
+  defaultColor: string,
+  overviewStyle: OverviewStylePreference,
+  lastPoints: LastPoints,
+  isWaiting: (resource: ClusterOverviewResource) => boolean,
+) =>
+  overviewStyle === "cards" ? (
+    <ClusterCapacityCards lastPoints={lastPoints} isWaiting={isWaiting} />
+  ) : (
+    renderCharts(defaultColor, lastPoints, isWaiting)
+  );
+
 const renderContent = (
   defaultColor: string,
   overviewStyle: OverviewStylePreference,
   nodes: Node[],
   metrics: ClusterOverviewMetrics,
+  isWithoutPrometheus: RefObject<boolean>,
 ) => {
   if (!nodes.length) {
     return (
@@ -242,6 +256,26 @@ const renderContent = (
   const isWaiting = (resource: ClusterOverviewResource) => metrics.waitsFor(clusterOverviewResourceMetrics[resource]);
   const waiting = object.keys(clusterOverviewResourceMetrics).filter(isWaiting);
 
+  const lastPoints = withPodCapacityOfNodes(getMetricLastPoints(metrics.visible.get()), nodes);
+  const { memoryCapacity, cpuCapacity } = lastPoints;
+
+  // Only when there are none at all: a resource whose part failed has no chart, and does not hide the others. The
+  // capacity of the pods is no sign, as the nodes give it without Prometheus. Until the next refresh answers, it is
+  // taken to be as the last one found it.
+  if (memoryCapacity || cpuCapacity) {
+    isWithoutPrometheus.current = false;
+  } else if (!waiting.length) {
+    isWithoutPrometheus.current = true;
+  }
+
+  if (isWithoutPrometheus.current) {
+    return (
+      <ClusterMetricsServerCapacity nodes={nodes}>
+        {(points, isWaitingForPoints) => renderPoints(defaultColor, overviewStyle, points, isWaitingForPoints)}
+      </ClusterMetricsServerCapacity>
+    );
+  }
+
   if (waiting.length === object.keys(clusterOverviewResourceMetrics).length) {
     return (
       <div className={cssNames(styles.empty, "flex justify-center items-center grow shrink-0 basis-0")}>
@@ -250,37 +284,25 @@ const renderContent = (
     );
   }
 
-  const lastPoints = withPodCapacityOfNodes(getMetricLastPoints(metrics.visible.get()), nodes);
-  const { memoryCapacity, cpuCapacity } = lastPoints;
-
-  // Only when there are none at all: a resource whose part failed has no chart, and does not hide the others. The
-  // capacity of the pods is no sign, as the nodes give it without Prometheus.
-  if (!waiting.length && !memoryCapacity && !cpuCapacity) {
-    return (
-      <div className={styles.noMetrics}>
-        <ClusterNoMetrics className={styles.empty} />
-      </div>
-    );
-  }
-
-  if (overviewStyle === "cards") {
-    return <ClusterCapacityCards lastPoints={lastPoints} isWaiting={isWaiting} />;
-  }
-
-  return renderCharts(defaultColor, lastPoints, isWaiting);
+  return renderPoints(defaultColor, overviewStyle, lastPoints, isWaiting);
 };
 
 const NonInjectedClusterPieCharts = observer(
-  ({ selectedNodeRoleForMetrics, clusterOverviewMetrics, activeTheme, overviewStyle }: Dependencies) => (
-    <div className="flex">
-      {renderContent(
-        activeTheme.get().colors.pieChartDefaultColor,
-        overviewStyle.get(),
-        selectedNodeRoleForMetrics.nodes.get(),
-        clusterOverviewMetrics,
-      )}
-    </div>
-  ),
+  ({ selectedNodeRoleForMetrics, clusterOverviewMetrics, activeTheme, overviewStyle }: Dependencies) => {
+    const isWithoutPrometheus = useRef(false);
+
+    return (
+      <div className="flex">
+        {renderContent(
+          activeTheme.get().colors.pieChartDefaultColor,
+          overviewStyle.get(),
+          selectedNodeRoleForMetrics.nodes.get(),
+          clusterOverviewMetrics,
+          isWithoutPrometheus,
+        )}
+      </div>
+    );
+  },
 );
 
 export const ClusterPieCharts = withInjectables<Dependencies>(NonInjectedClusterPieCharts, {
